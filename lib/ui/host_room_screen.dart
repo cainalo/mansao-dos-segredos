@@ -111,28 +111,39 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   @override
   Widget build(BuildContext context) {
     final server = _server;
-    return Scaffold(
-      body: MansaoBackground(
-        child: Column(
-          children: [
-            FloatingTopBar(
-              leading: const GlassPill(
-                label: 'Sala do anfitrião',
-                icon: Icons.wifi_tethering,
-                accent: true,
+    return Theme(
+      data: turmoraTheme(),
+      child: Scaffold(
+        backgroundColor: TurmoraColors.background,
+        body: TurmoraBackground(
+          child: Column(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: TurmoraLogo(markSize: 42, compact: true, showTagline: false),
+                      ),
+                      IconButton(
+                        tooltip: 'Fechar',
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close, color: TurmoraColors.paper),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              trailing: IconButton(
-                icon: const Icon(Icons.close, color: MansaoColors.ivory),
-                onPressed: () => Navigator.of(context).pop(),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(19, 12, 19, 28),
+                  child: server == null ? _buildSetup() : _buildRoom(server),
+                ),
               ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-                child: server == null ? _buildSetup() : _buildRoom(server),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -142,21 +153,31 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const TitleText('Criar sala', size: 30),
-        const SizedBox(height: 8),
-        const BodyText(
-          'Seu celular vira o anfitrião: os amigos entram pelo QR code, '
-          'todos na mesma rede Wi-Fi, cada um jogando no próprio celular.',
-          muted: true,
-          size: 15,
+        const SizedBox(height: 12),
+        const Text(
+          'Criar sala',
+          style: TextStyle(
+            color: TurmoraColors.paper,
+            fontSize: 31,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.6,
+          ),
         ),
-        const SizedBox(height: 20),
-        GlassCard(
+        const SizedBox(height: 9),
+        const Text(
+          'Seu celular organiza a partida. Os amigos entram pelo QR code, na mesma rede Wi-Fi, e cada um joga no próprio aparelho.',
+          style: TextStyle(color: TurmoraColors.muted, height: 1.45, fontSize: 14),
+        ),
+        const SizedBox(height: 22),
+        TurmoraPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SectionLabel('Seu nome', icon: Icons.person),
-              const SizedBox(height: 10),
+              const Text(
+                'Seu nome',
+                style: TextStyle(color: TurmoraColors.yellow, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 9),
               TextField(
                 controller: _nameController,
                 maxLength: 24,
@@ -167,11 +188,11 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const SectionLabel(
+              const Text(
                 'IP do seu celular no Wi-Fi',
-                icon: Icons.router,
+                style: TextStyle(color: TurmoraColors.yellow, fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 9),
               TextField(
                 controller: _ipController,
                 keyboardType: TextInputType.number,
@@ -179,8 +200,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
                   hintText: _detectedIp ?? 'Ex.: 192.168.0.10',
                   helperText: _detectedIp != null
                       ? 'Detectado: $_detectedIp (deixe vazio para usar esse)'
-                      : 'Não detectei automaticamente; confira nas '
-                            'configurações de Wi-Fi do celular.',
+                      : 'Confira o IP nas configurações de Wi-Fi do celular.',
                 ),
               ),
             ],
@@ -188,13 +208,11 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
         ),
         if (_error != null) ...[
           const SizedBox(height: 14),
-          BodyText(_error!, size: 14.5),
+          Text(_error!, style: const TextStyle(color: TurmoraColors.coral, height: 1.4)),
         ],
-        const SizedBox(height: 20),
-        PrimaryButton(
-          label: _starting
-              ? 'Abrindo a sala…'
-              : 'Criar sala e mostrar QR codes',
+        const SizedBox(height: 18),
+        TurmoraActionButton(
+          label: _starting ? 'Abrindo a sala…' : 'Criar sala e mostrar QR codes',
           icon: Icons.qr_code_2,
           onPressed: _starting ? null : _createRoom,
         ),
@@ -331,26 +349,41 @@ class _QrCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
+    return TurmoraPanel(
       child: Column(
         children: [
-          SectionLabel(title, icon: Icons.qr_code_2),
+          Text(
+            title,
+            style: const TextStyle(
+              color: TurmoraColors.paper,
+              fontWeight: FontWeight.w900,
+              fontSize: 16,
+            ),
+          ),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: MansaoColors.ivory,
-              borderRadius: BorderRadius.circular(MansaoRadius.tile),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(19),
             ),
             child: QrImageView(
               data: data,
               version: QrVersions.auto,
               size: 190,
-              backgroundColor: MansaoColors.ivory,
+              backgroundColor: Colors.white,
             ),
           ),
           const SizedBox(height: 10),
-          BodyText(subtitle, muted: true, size: 13.5),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: TurmoraColors.muted,
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
         ],
       ),
     );
