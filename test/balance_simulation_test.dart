@@ -92,8 +92,6 @@ _SimulationResult _simulateMatch({
     }
 
     final actions = <int, NightAction>{};
-    var thiefSpecial = ThiefSpecial.nenhum;
-    int? thiefTarget;
 
     for (var i = 0; i < playerCount; i++) {
       final player = game.players[i];
@@ -102,30 +100,6 @@ _SimulationResult _simulateMatch({
         final destinations =
             game.reachable(game.thiefRoom, game.thiefMoveAllowance).toList();
         final destination = _pick(random, destinations);
-        final roll = random.nextDouble();
-
-        if (game.night >= 2 && roll < 0.18) {
-          thiefSpecial = ThiefSpecial.roubar;
-        } else if (roll < 0.42) {
-          thiefSpecial = ThiefSpecial.plantarPista;
-        } else if (roll < 0.72) {
-          thiefSpecial = ThiefSpecial.silenciar;
-          final targets = _availablePlayers(game, i);
-          final activeDetectives = targets
-              .where((target) =>
-                  game.players[target].role == Role.detetive &&
-                  !game.players[target].silenced &&
-                  game.memoryLossPlayer != target)
-              .toList();
-          if (activeDetectives.isNotEmpty) {
-            thiefTarget = _pick(random, activeDetectives);
-          } else if (targets.isNotEmpty) {
-            thiefTarget = _pick(random, targets);
-          } else {
-            thiefSpecial = ThiefSpecial.nenhum;
-          }
-        }
-
         actions[i] = NightAction(
           ActionType.mover,
           targetRoom: destination,
@@ -133,19 +107,7 @@ _SimulationResult _simulateMatch({
         continue;
       }
 
-      if (player.silenced || game.memoryLossPlayer == i) {
-        player.silenced = false;
-        actions[i] = const NightAction(ActionType.descansar);
-        continue;
-      }
-
-      if (player.ghost) {
-        actions[i] = NightAction(
-          ActionType.dicaFantasma,
-          targetRoom: random.nextInt(game.ghostTips().length),
-        );
-        continue;
-      }
+      if (player.ghost) continue;
 
       switch (player.role) {
         case Role.detetive:
@@ -285,11 +247,7 @@ _SimulationResult _simulateMatch({
       }
     }
 
-    game.resolveNight(
-      actions,
-      thiefSpecial: thiefSpecial,
-      thiefTarget: thiefTarget,
-    );
+    game.resolveNight(actions);
     if (game.over) break;
 
     // Na discussão, evidências privadas podem ser compartilhadas pelo grupo.

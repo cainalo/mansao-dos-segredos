@@ -53,6 +53,7 @@ void main() {
       expect(view.containsKey('truthThief'), isFalse);
       expect(view.containsKey('truthRoom'), isFalse);
       expect(view.containsKey('stolenObject'), isFalse);
+      expect(jsonEncode(view), isNot(contains(game.stolenObject)));
       final players = (view['players'] as List).cast<Map<String, dynamic>>();
       for (final player in players) {
         expect(player.containsKey('role'), isFalse);

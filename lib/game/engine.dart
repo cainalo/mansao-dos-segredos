@@ -544,7 +544,6 @@ class Game {
   }
 
   // ---------- mapa ----------
-  // ---------- mapa ----------
   static String _key(int a, int b) => a < b ? '$a-$b' : '$b-$a';
   bool linked(int a, int b) => _links.contains(_key(a, b));
   List<int> neighbors(int room) => [
@@ -664,7 +663,7 @@ class Game {
       });
     }
     publicLog.add('$scenario em $mapName. '
-        '$stolenObject desapareceu durante a festa!');
+        'Um objeto valioso desapareceu durante a festa!');
   }
 
   Objective _objectiveFor(Role role) => const Objective(
@@ -673,7 +672,7 @@ class Game {
       );
 
   /// Gera um fragmento ligado ao local do crime ou a um deslocamento real.
-  String _fragment() {
+  String _fragment({bool includeObject = true}) {
     final movements = [
       for (var i = 1; i < thiefPath.length; i++)
         if (thiefPath[i - 1] != thiefPath[i]) i,
@@ -685,9 +684,14 @@ class Game {
     final room = thiefPath[pathIndex];
     final origin = hasMovement ? thiefPath[pathIndex - 1] : room;
     final destination = hasMovement ? thiefPath[pathIndex] : room;
-    final availableFragments = hasMovement
+    final fragmentPool = includeObject
         ? witnessFragments
         : witnessFragments
+            .where((fragment) => !fragment.contains('{objeto}'))
+            .toList();
+    final availableFragments = hasMovement
+        ? fragmentPool
+        : fragmentPool
             .where((fragment) =>
                 !fragment.contains('{origem}') &&
                 !fragment.contains('{destino}'))
@@ -1014,7 +1018,7 @@ class Game {
         morningNews.add(eventText);
       case 3:
         eventTitle = 'Visita inesperada';
-        eventText = 'Uma visita contou: "${_fragment()}"';
+        eventText = 'Uma visita contou: "${_fragment(includeObject: false)}"';
         morningNews.add(eventText);
     }
   }
