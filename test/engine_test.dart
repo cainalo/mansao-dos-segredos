@@ -351,6 +351,40 @@ void main() {
       expect(g.stormNext, isFalse);
     });
 
+    test('fragmentos de testemunha citam apenas cômodos do trajeto real', () {
+      final g = makeGame(6);
+      final witness = g.players.indexWhere((p) => p.role == Role.testemunha);
+      g.players[witness].inbox.clear();
+      final destination = g.neighbors(g.thiefRoom).first;
+
+      g.resolveNight({
+        g.truthThief: NightAction(
+          ActionType.mover,
+          targetRoom: destination,
+        ),
+      });
+
+      expect(g.thiefPath, [g.truthRoom, destination]);
+      expect(g.players[witness].inbox, hasLength(1));
+      final clue = g.players[witness].inbox.single;
+      expect(
+        g.thiefPath.any((room) => clue.contains(rooms[room].name)),
+        isTrue,
+      );
+    });
+
+    test('testemunha desmaiada não recebe fragmento secreto', () {
+      final g = makeGame(6);
+      final witness = g.players.indexWhere((p) => p.role == Role.testemunha);
+      g.players[witness].inbox.clear();
+      g.memoryLossPlayer = witness;
+
+      g.resolveNight({});
+
+      expect(g.players[witness].inbox, isEmpty);
+      expect(g.memoryLossPlayer, isNull);
+    });
+
     test('encurralar encerra a noite sem sortear outro evento', () {
       final g = makeGame(8);
       final searchers = [
@@ -381,6 +415,19 @@ void main() {
       final vote = g.vote({0: 99, 99: 1, 1: 1});
       expect(vote.tie, isTrue);
       expect(vote.counts, isEmpty);
+
+      final validVoteGame = makeGame(4);
+      final validVoter = (validVoteGame.truthThief + 1) % 4;
+      final validVoterPoints = validVoteGame.players[validVoter].points;
+      final validVote = validVoteGame.vote({
+        validVoter: validVoteGame.truthThief,
+        99: validVoteGame.truthThief,
+      });
+      expect(validVote.expelled, validVoteGame.truthThief);
+      expect(
+        validVoteGame.players[validVoter].points,
+        validVoterPoints + 6,
+      );
 
       final thiefRoom = g.thiefRoom;
       expect(g.finalChase(99, {0: thiefRoom}), isFalse);
