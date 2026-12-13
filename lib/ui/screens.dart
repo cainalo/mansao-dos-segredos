@@ -118,6 +118,7 @@ class _GameFlowState extends State<GameFlow> {
   int? accuseSuspect;
   int? accuseRoom;
   String? accuseObject;
+  int? accusationNight;
 
   // Vídeo de transição em tela cheia (abertura, noite, manhã...)
   TransitionVideo? _transitionVideo;
@@ -1353,7 +1354,7 @@ class _GameFlowState extends State<GameFlow> {
           if (g.over) {
             _go(Phase.end);
           } else {
-            secondsLeft = g.discussionSeconds;
+            secondsLeft = 180;
             dayBanner = null;
             _go(Phase.day);
           }
@@ -1554,7 +1555,7 @@ class _GameFlowState extends State<GameFlow> {
           ),
         ),
         _gap(18),
-        if (g.accusationsToday < 1)
+        if (accusationNight != g.night)
           OptionTile(
             title: 'Acusação formal',
             subtitle:
@@ -1633,6 +1634,7 @@ class _GameFlowState extends State<GameFlow> {
                       accuseRoom!,
                       accuseObject!,
                     );
+                    accusationNight = g.night;
                     _buzz(heavy: true);
                     if (g.over || result.correct) {
                       _go(Phase.end);
