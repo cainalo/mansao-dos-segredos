@@ -173,6 +173,8 @@ class Game {
       final entry = Map<String, dynamic>.from(item as Map);
       pendingChaseChoices[entry['playerId'] as String] = (entry['room'] as num).toInt();
     }
+    submittedAccusations.addAll(
+        (json['submittedAccusations'] as List? ?? const []).cast<String>());
   }
 
   final SerializableRandom rng;
@@ -221,6 +223,7 @@ class Game {
   final Map<String, NightAction> pendingNightActions = {};
   final Map<String, String?> pendingVotes = {};
   final Map<String, int> pendingChaseChoices = {};
+  final Set<String> submittedAccusations = {};
 
   /// Snapshot completo para armazenamento privado do anfitrião.
   /// Nunca transmitir este JSON integral aos aparelhos dos participantes.
@@ -277,6 +280,7 @@ class Game {
           for (final item in pendingChaseChoices.entries)
             {'playerId': item.key, 'room': item.value},
         ],
+        'submittedAccusations': submittedAccusations.toList(),
       };
 
   /// Dados que todos os participantes podem conhecer durante a partida.
@@ -456,6 +460,36 @@ class Game {
     return null;
   }
 
+  ({String? error, AccusationResult? result}) submitPlayerAccusation(
+    String accuserId, {
+    required String suspectId,
+    required int room,
+    required String object,
+  }) {
+    if (multiplayerPhase != MultiplayerPhase.day) {
+      return (error: 'A fase de discussão não está aberta.', result: null);
+    }
+    final accuser = players.indexWhere((player) => player.id == accuserId);
+    if (accuser < 0) {
+      return (error: 'Participante não encontrado nesta partida.', result: null);
+    }
+    if (players[accuser].ghost) {
+      return (error: 'Participante expulso não pode acusar.', result: null);
+    }
+    if (submittedAccusations.contains(accuserId)) {
+      return (error: 'Este participante já fez uma acusação nesta rodada.', result: null);
+    }
+    final suspect = players.indexWhere((player) => player.id == suspectId);
+    if (suspect < 0 || players[suspect].ghost || suspect == accuser ||
+        room < 0 || room >= mapRooms.length || !objectsInGame.contains(object)) {
+      return (error: 'A acusação contém um alvo ou elemento inválido.', result: null);
+    }
+    submittedAccusations.add(accuserId);
+    final result = accuse(accuser, suspect, room, object);
+    if (over) multiplayerPhase = MultiplayerPhase.ended;
+    return (error: null, result: result);
+  }
+
   VoteResult? resolveSubmittedVotes() {
     if (multiplayerPhase != MultiplayerPhase.day || over) return null;
     final active = players.where((player) => !player.ghost);
@@ -469,6 +503,7 @@ class Game {
     }
     pendingVotes.clear();
     final result = vote(votes);
+    submittedAccusations.clear();
     if (over) {
       multiplayerPhase = MultiplayerPhase.ended;
     } else if (isLastNight) {
