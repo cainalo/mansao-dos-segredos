@@ -31,6 +31,15 @@ catálogo de jogos, jogadores reaproveitados e placar geral da noite.
 
 A ordem dos jogos novos é a que o Cainã escolher.
 
+## Identidade geral e distribuição
+
+- [x] Nome geral do aplicativo separado do jogo de mistério: **Turmora**.
+- [x] Símbolo/wordmark de plataforma, ícone adaptativo Android e home de catálogo independentes da arte dos jogos.
+- [x] Página própria de instalação em site/instalar/, preparada para publicar pelo Netlify e baixar a release mais recente sem abrir a página do GitHub.
+- [ ] Publicar o site num endereço HTTPS próprio e definir TURMORA_INSTALL_URL nas variáveis do repositório. O QR de instalação permanece desativado até essa URL existir. O QR de entrada na sala continua local (IP do anfitrião).
+
+Cada jogo preserva sua própria identidade. Não aplicar a pintura clássica da Mansão à home da Turmora nem forçar a paleta da Turmora dentro das telas narrativas de cada jogo.
+
 ## Próximas fases
 
 1. **Catálogo de jogos + refinamento de estilo**.
