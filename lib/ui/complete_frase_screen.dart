@@ -1,4 +1,4 @@
-/// **Complete a frase** — telas do jogo, com direção artística própria.
+/// **Última palavra da frase** — telas do jogo, com direção artística própria.
 ///
 /// Arte do jogo: **cartazes tipográficos coloridos**. Letras grandes e
 /// expressivas, paleta vibrante (amarelo, rosa choque, turquesa, laranja)
@@ -27,7 +27,7 @@ import 'lobby_screen.dart';
 import 'theme.dart';
 import 'party_game_screens.dart';
 
-/// Paleta própria do Complete a frase.
+/// Paleta própria do Última palavra da frase.
 abstract final class FraseColors {
   static const fundo = Color(0xFF2B1055);
   static const fundoClaro = Color(0xFF3D1A78);
@@ -512,7 +512,7 @@ class _ConfettiPainter extends CustomPainter {
 // Vídeos no estilo do jogo
 // ---------------------------------------------------------------------------
 
-/// Transição de vídeo do Complete a frase: tela cheia, título de cartaz,
+/// Transição de vídeo do Última palavra da frase: tela cheia, título de cartaz,
 /// toque para pular, avanço automático e capa estática de reserva.
 class _FraseVideoTransition extends StatefulWidget {
   const _FraseVideoTransition({
@@ -779,7 +779,7 @@ class _AmbientBannerState extends State<_AmbientBanner> {
 // Tela de configuração / entrada do jogo
 // ---------------------------------------------------------------------------
 
-/// Entrada do Complete a frase: capa do jogo, configuração da partida e
+/// Entrada do Última palavra da frase: capa do jogo, configuração da partida e
 /// os dois caminhos (criar sala como anfitrião ou entrar pelo QR code).
 class CompleteFraseSetupScreen extends StatefulWidget {
   const CompleteFraseSetupScreen({super.key});
@@ -1018,7 +1018,7 @@ List<Map<String, Object?>> _mapList(Object? value) =>
         .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
         .toList();
 
-/// Tela do Complete a frase durante a partida. Renderiza só a visão que o
+/// Tela do Última palavra da frase durante a partida. Renderiza só a visão que o
 /// anfitrião enviou para este jogador e devolve ações pelo [onAction].
 class CompleteFraseView extends StatefulWidget {
   const CompleteFraseView({
