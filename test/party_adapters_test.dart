@@ -63,16 +63,23 @@ void main() {
         adapter.viewFor('p2')['public'] as Map,
       );
       expect(public['phase'], 'day');
-      final nonHost = players[1];
+      final aliveNonHost = (public['players'] as List)
+          .whereType<Map>()
+          .where((player) =>
+              player['alive'] == true && player['id'] != 'p1')
+          .first;
 
       expect(
         adapter.handleAction(
-          nonHost.id,
+          aliveNonHost['id'] as String,
           {'kind': 'iniciar_votacao'},
         ),
         isNull,
       );
-      expect(adapter.viewFor(nonHost.id)['phase'], 'voting');
+      expect(
+        adapter.viewFor(aliveNonHost['id'] as String)['phase'],
+        'voting',
+      );
     });
   });
 
