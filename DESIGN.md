@@ -241,3 +241,47 @@ serializável, visão por jogador e ações validadas.
 todos os jogos do catálogo**, cada um seguindo a direção artística própria
 do jogo: abertura, fases principais e desfecho com vídeo curto pulável,
 cards e revelações animados, capa e fundos ilustrados no estilo do jogo.
+
+## Complete a frase — primeiro jogo novo (2026-12-13)
+
+Construído de ponta a ponta pelo Muse (ChatGPT descansando), já no
+formato definitivo: cada um no seu próprio celular, entrando pelo QR
+code do anfitrião, sobre a infraestrutura multiplayer existente.
+
+### Regras
+
+- De 3 a 12 jogadores. Rodadas configuráveis pelo anfitrião (padrão 5),
+  tempo de escrita (padrão 60s) e de votação (padrão 30s).
+- A cada rodada, uma frase incompleta engraçada aparece para todos ao
+  mesmo tempo. Cada um escreve a continuação no próprio celular e pode
+  trocar a resposta até o tempo acabar. A fase encerra quando todos
+  respondem ou o cronômetro zera.
+- Quem não responde a tempo é substituído pelo **Robô da Mansão**, com
+  uma resposta automática engraçada que entra na votação e acumula
+  pontos no placar como qualquer jogador (pode até vencer).
+- Votação: respostas embaralhadas e anônimas em cards; cada um vota na
+  mais engraçada, sem poder votar na própria, podendo trocar o voto até
+  o fim da fase.
+- Pontos: 100 por voto recebido e bônus de 50 para a(s) resposta(s)
+  mais votada(s) da rodada; em empate, todas as empatadas ganham o
+  bônus. Resultados revelam autores, votos e pontos; placar acumulado e
+  pódio final, com "jogar de novo" na mesma sala pelo anfitrião.
+- Banco de 132 frases em pt-BR em 6 categorias (cotidiano, escola e
+  trabalho, família, animais, comida, tecnologia), sorteio sem repetição
+  na mesma partida.
+
+### Direção artística própria
+
+**Cartazes tipográficos coloridos**: letras grandes e expressivas,
+paleta vibrante (amarelo, rosa choque, turquesa, laranja, verde, azul)
+sobre roxo profundo, cards como cartazes de papel creme com borda grossa
+de tinta, sombra dura deslocada e leve rotação de cartaz colado na
+parede, clima de programa de humor. Distinta do vermelho/dourado da
+mansão.
+
+Mídia no estilo do jogo: vídeos de transição de abertura, votação,
+resultados e pódio, vídeo ambiente na fase de escrita
+(`assets/videos/complete-frase/`), capa/cartaz e fundo próprios
+(`assets/images/complete-frase/`). Animações: cards de respostas entram
+em cascata, contagem regressiva pulsante com barra, revelação de votos
+com confetes e pódio com colunas que crescem.

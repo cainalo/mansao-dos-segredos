@@ -1,7 +1,7 @@
 name: mansao_dos_segredos
 description: "A Mansão dos Segredos — jogo de festa de investigação para 4 a 12 jogadores num único celular."
 publish_to: 'none'
-version: 1.3.0+4
+version: 1.4.0+5
 
 environment:
   sdk: ^3.14.2
@@ -27,4 +27,6 @@ flutter:
     - assets/images/capa.webp
     - assets/images/retrato-dama.webp
     - assets/images/retrato-cavalheiro.webp
+    - assets/images/complete-frase/
     - assets/videos/
+    - assets/videos/complete-frase/
