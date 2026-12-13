@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_interpolation_to_compose_strings
 /// Novos jogos rápidos da Turmora, todos executados pela mesma sala
 /// autoritativa e com uma visão independente para cada celular.
 library;
