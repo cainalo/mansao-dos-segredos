@@ -4,8 +4,8 @@ Direção atual do Cainã (2026-12-13): simplificar o ciclo do jogo, manter a id
 
 ## Fila de execução obrigatória
 
-1. **Simplificação do motor** (ChatGPT): cortes implementados em `lib/game/engine.dart` e documentados em `DESIGN.md`. A validação integral ainda depende de Muse concluir as telas legadas e o CI passar; os testes foram reorganizados para executar antes da análise visual.
-2. **Motor pronto para multiplayer local** (ChatGPT, em implementação): IDs estáveis, RNG persistível, snapshot JSON completo, projeções pública/privada e submissão de ações, acusações, votos e perseguição por jogador; testes de round-trip, isolamento e reconexão em execução no CI. O anfitrião é autoritativo na mesma rede Wi-Fi. Muse implementa conexão, sala e QR code.
+1. **Simplificação do motor** (ChatGPT): cortes no motor e fluxo visual de Muse implementados; ajustes finais de compatibilidade e documentação em andamento.
+2. **Motor pronto para multiplayer local** (ChatGPT, implementação principal concluída): IDs estáveis, RNG persistível, snapshot JSON completo host-only, projeções pública/privada, ações/acusações/votos/perseguição por jogador e persistência de envios pendentes. Testes já cobrem round-trip, isolamento e retomada. Muse implementa conexão local, sala, QR code e reconexão.
 3. **Rebalanceamento** (ChatGPT, em execução): primeira simulação pós-cortes mostrou 72%–97,6% de vitórias dos investigadores. Primeira alteração: expulsão por maioria absoluta dos participantes ativos, com abstenção válida. Repetir 18 cenários e calibrar movimento/eventos conforme os resultados.
 
 ## Depois da base simplificada e multiplayer

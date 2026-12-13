@@ -372,7 +372,13 @@ class Game {
         target != null && target >= 0 && target < players.length &&
         target != index && !players[target].ghost;
     bool canExplore(Role role) => switch (role) {
-          Role.jornalista || Role.cumplice || Role.testemunha || Role.convidado => true,
+          Role.jornalista ||
+          Role.cumplice ||
+          Role.testemunha ||
+          Role.vidente ||
+          Role.herdeiro ||
+          Role.colecionador ||
+          Role.convidado => true,
           _ => false,
         };
     return switch (action.type) {
@@ -745,6 +751,9 @@ class Game {
           Role.jornalista ||
           Role.cumplice ||
           Role.testemunha ||
+          Role.vidente ||
+          Role.herdeiro ||
+          Role.colecionador ||
           Role.convidado => true,
           _ => false,
         };

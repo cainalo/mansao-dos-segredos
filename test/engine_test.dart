@@ -226,6 +226,22 @@ void main() {
       );
     });
 
+    test('Vidente, Herdeiro e Colecionador podem explorar após gastar seu poder', () {
+      final game = makeGame(12);
+      final roles = [Role.vidente, Role.herdeiro, Role.colecionador];
+      for (final role in roles) {
+        final index = indexOfRole(game, role);
+        final player = game.players[index];
+        player.usedVision = true;
+        player.usedHeirloom = true;
+        player.usedCollection = true;
+        final room = game.neighbors(game.thiefRoom).first;
+        game.resolveNight({
+          index: NightAction(ActionType.vasculhar, targetRoom: room),
+        });
+        expect(player.searches, 1, reason: role.label);
+      }
+    });
     test('colecionador transfere uma carta não pública e avisa a vítima', () {
       final game = makeGame(12);
       final collector = indexOfRole(game, Role.colecionador);

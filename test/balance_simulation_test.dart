@@ -141,21 +141,13 @@ _SimulationResult _simulateMatch({
             );
           }
         case Role.guardiao:
-          final targets = _availablePlayers(game, i);
-          if (targets.isNotEmpty && random.nextDouble() < 0.65) {
-            actions[i] = NightAction(
-              ActionType.proteger,
-              targetPlayer: _pick(random, targets),
-            );
-          } else {
-            actions[i] = _guestAction(
-              game,
-              random,
-              i,
-              privateRoomHints[i],
-              latestPublicRoomHint,
-            );
-          }
+          actions[i] = _guestAction(
+            game,
+            random,
+            i,
+            privateRoomHints[i],
+            latestPublicRoomHint,
+          );
         case Role.mordomo:
           final hints = <int>{
             ...privateRoomHints[i],
@@ -183,17 +175,13 @@ _SimulationResult _simulateMatch({
             );
           }
         case Role.cumplice:
-          if (!game.divertUsed && random.nextDouble() < 0.45) {
-            actions[i] = const NightAction(ActionType.desviar);
-          } else {
-            actions[i] = _guestAction(
-              game,
-              random,
-              i,
-              privateRoomHints[i],
-              latestPublicRoomHint,
-            );
-          }
+          actions[i] = _guestAction(
+            game,
+            random,
+            i,
+            privateRoomHints[i],
+            latestPublicRoomHint,
+          );
         case Role.vidente:
           final targets = _availablePlayers(game, i)
               .where((target) => game.players[target].cards.any(

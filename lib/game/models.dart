@@ -2,29 +2,28 @@
 library;
 
 enum Role {
-  ladrao('Ladrão', 'Você roubou o objeto. Mova-se em segredo pelo mapa, '
-      'plante pistas falsas, silencie quem chegar perto demais e sobreviva '
-      'até o amanhecer da última noite — ou escape na perseguição final.'),
-  cumplice('Cúmplice', 'Você ajuda o ladrão sem saber quem ele é. Uma vez '
-      'por partida pode desviar uma investigação; nas outras noites, '
-      'comporte-se como um convidado comum para não levantar suspeita.'),
+  ladrao('Ladrão', 'Você roubou o objeto. Mova-se em segredo pelo mapa e '
+      'sobreviva até a última noite — ou tente escapar na perseguição final.'),
+  cumplice('Cúmplice', 'Você ajuda o ladrão sem saber quem ele é. Vasculhe '
+      'cômodos, siga suspeitos e ajude a confundir a investigação sem revelar '
+      'sua aliança.'),
   detetive('Detetive', 'A cada noite, investigue um jogador (descobre se '
       'ele é suspeito ou inocente — mas o cúmplice parece inocente) ou um '
       'cômodo (descobre se o ladrão passou por lá).'),
-  guardiao('Guardião', 'A cada noite, proteja um jogador. Se o ladrão '
-      'tentar silenciá-lo, a proteção impede o ataque.'),
+  guardiao('Guardião', 'Papel reservado, não sorteado nesta versão simplificada.'),
   mordomo('Mordomo', 'Você conhece o local como ninguém. A cada noite, '
       'escolha um cômodo e descubra quais convidados estiveram lá.'),
-  testemunha('Testemunha', 'Você viu algo na noite do roubo. A cada noite '
-      'recebe um fragmento de pista verdadeiro; decida com quem compartilhar.'),
-  jornalista('Jornalista', 'A cada noite pode publicar uma pista para todos '
-      'e ganhar pontos — mas o ladrão também fica sabendo o que você sabe.'),
-  vidente('Vidente', 'Uma vez por partida, escolha alguém vivo e veja em '
-      'segredo uma carta de sua mão. A carta não muda de dono.'),
-  herdeiro('Herdeiro', 'Uma vez por partida, examine um objeto candidato e '
-      'descubra em segredo se ele é o objeto roubado.'),
-  colecionador('Colecionador', 'Você ajuda o ladrão sem saber quem ele é. Uma '
-      'vez por partida, furte uma carta da mão de alguém e guarde-a.'),
+  testemunha('Testemunha', 'Você viu algo na noite do roubo. Recebe pistas '
+      'verdadeiras sobre o trajeto do ladrão; decida como compartilhá-las.'),
+  jornalista('Jornalista', 'A cada noite pode publicar uma de suas cartas, '
+      'revelando a todos que ela está fora do trio do crime.'),
+  vidente('Vidente', 'Uma vez por partida, veja em segredo uma carta da mão '
+      'de alguém. Nas outras noites, pode vasculhar ou seguir como um convidado.'),
+  herdeiro('Herdeiro', 'Uma vez por partida, descubra em segredo se um objeto '
+      'candidato é o roubado. Nas outras noites, pode vasculhar ou seguir.'),
+  colecionador('Colecionador', 'Você ajuda o ladrão sem saber quem ele é. '
+      'Uma vez por partida, furte uma carta; nas outras noites, pode vasculhar '
+      'ou seguir sem revelar sua aliança.'),
   convidado('Convidado', 'Vasculhe cômodos, siga suspeitos ou fique em '
       'segurança. Suas cartas de pista e suas anotações valem ouro.');
 
