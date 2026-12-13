@@ -25,6 +25,7 @@ import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'lobby_screen.dart';
 import 'theme.dart';
+import 'party_game_screens.dart';
 
 /// Paleta própria do Complete a frase.
 abstract final class FraseColors {
@@ -54,13 +55,23 @@ Widget buildRoomGameView({
   required void Function(Map<String, Object?> action) onAction,
   required bool isHost,
 }) {
-  if (view['gameId'] == 'complete-a-frase') {
-    return CompleteFraseView(view: view, onAction: onAction, isHost: isHost);
+  switch (view['gameId']) {
+    case 'complete-a-frase':
+      return CompleteFraseView(view: view, onAction: onAction, isHost: isHost);
+    case 'cidade-dorme':
+      return CidadeDormeView(view: view, onAction: onAction);
+    case 'infiltrado':
+      return InfiltradoView(view: view, onAction: onAction);
+    case 'contagem-silenciosa':
+      return ContagemSilenciosaView(view: view, onAction: onAction);
+    case 'historia-em-cadeia':
+      return HistoriaEmCadeiaView(view: view, onAction: onAction);
+    default:
+      return DemoGameView(
+        view: view,
+        onTap: () => onAction({'kind': 'toque'}),
+      );
   }
-  return DemoGameView(
-    view: view,
-    onTap: () => onAction({'kind': 'toque'}),
-  );
 }
 
 class _FraseBackground extends StatelessWidget {
