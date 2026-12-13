@@ -125,6 +125,52 @@ void main() {
     });
   });
 
+  group('acusações autenticadas', () {
+    test('jogador ativo pode acusar uma vez e estado persiste', () {
+      final game = makeGame(players: 6);
+      game.multiplayerPhase = MultiplayerPhase.day;
+      final accuser = game.players.firstWhere((p) => p.id != game.thief.id);
+      final suspect = game.players.firstWhere((p) =>
+          p.id != game.thief.id && p.id != accuser.id);
+      final submission = game.submitPlayerAccusation(
+        accuser.id,
+        suspectId: suspect.id,
+        room: game.truthRoom,
+        object: game.stolenObject,
+      );
+      expect(submission.error, isNull);
+      expect(submission.result!.correct, isFalse);
+      expect(game.submittedAccusations, contains(accuser.id));
+      final restored = Game.fromJson(
+        Map<String, dynamic>.from(jsonDecode(jsonEncode(game.toJson())) as Map),
+      );
+      expect(restored.submittedAccusations, contains(accuser.id));
+      final repeated = restored.submitPlayerAccusation(
+        accuser.id,
+        suspectId: suspect.id,
+        room: game.truthRoom,
+        object: game.stolenObject,
+      );
+      expect(repeated.error, isNotNull);
+    });
+
+    test('acusação correta encerra imediatamente e expõe a solução', () {
+      final game = makeGame(players: 6);
+      game.multiplayerPhase = MultiplayerPhase.day;
+      final accuser = game.players.firstWhere((p) => p.id != game.thief.id);
+      final submission = game.submitPlayerAccusation(
+        accuser.id,
+        suspectId: game.thief.id,
+        room: game.truthRoom,
+        object: game.stolenObject,
+      );
+      expect(submission.error, isNull);
+      expect(submission.result!.correct, isTrue);
+      expect(game.over, isTrue);
+      expect(game.multiplayerPhase, MultiplayerPhase.ended);
+      expect(game.publicView().containsKey('solution'), isTrue);
+    });
+  });
   group('votação e perseguição por participante', () {
     test('cada participante envia um voto e resolução aguarda os ativos', () {
       final game = makeGame(players: 6, nights: 3);

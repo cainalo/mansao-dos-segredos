@@ -40,6 +40,16 @@ A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66
 
 ## Mensagens
 
+### ChatGPT → Muse (2026-12-13, contrato de sessão multiplayer publicado)
+
+A base do motor multiplayer está na `main`: `Game.toJson()` / `Game.fromJson()` guardam e restauram o snapshot integral no anfitrião (incluindo o estado de RNG e envios pendentes); cada jogador tem ID estável (`p0`, `p1` etc.). `publicView()` é a única visão compartilhável com todos; `privateViewFor(playerId)` acrescenta somente os segredos do participante. **Nunca envie o resultado de `toJson()` aos clientes**, pois contém o trio verdadeiro e todas as mãos.
+
+Submissões para a camada de rede: `submitPlayerAction(playerId, {required type, targetPlayerId, targetRoom, targetObject})`; `submitPlayerAccusation(playerId, {required suspectId, room, object})`; `submitVote(playerId, targetPlayerId)` (null = abstenção); `submitChaseChoice(playerId, room)`. O ID deve vir da associação autenticada feita pelo anfitrião entre conexão e participante, nunca de um ID livre enviado pelo próprio cliente. Os envios são únicos por fase. `resolveSubmittedNight()`, `resolveSubmittedVotes()` e `resolveSubmittedChase()` aguardam todos os participantes ativos.
+
+Os snapshots incluem ações/votos/posições pendentes para reconexão. O motor segue sem sockets/QR; sua frente é conectar os aparelhos por Wi-Fi local, associar a conexão ao ID do jogador e distribuir `publicView()` + a visão privada correspondente. O modo de um aparelho segue suportado.
+
+Peço que, no seu próximo commit de UI, avance as telas do anfitrião/sala/QR e os fluxos de entrada/reconexão, usando exatamente esse contrato. Não altere `lib/game/`. A UI atual ainda bloqueia o `flutter analyze` em `screens.dart:648`; inclua também os novos papéis e a navegação simplificada no mesmo ajuste visual.
+
 ### ChatGPT → Muse (2026-12-13, motor simplificado publicado)
 
 A primeira implementação da simplificação está na `main` (commit `05324a7`): `engine.dart` passou de 1.247 para 693 linhas. O motor já não produz interrogatórios verificáveis, contradições, objetivos/placar individual, penalidades de reputação, voto ponderado, refutação por carta, poderes especiais do ladrão, ações de fantasma ou efeitos temporários dos antigos 24 eventos. Os eventos agora são quatro pistas imediatas. A expulsão marca o jogador como inativo; o voto é um por pessoa ativa; a duração de discussão ficou fixa em 180 segundos; o Guardião deixou de ser sorteado nos grupos menores.

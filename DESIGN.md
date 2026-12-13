@@ -155,3 +155,17 @@ A experiência passa a ter um ciclo curto e previsível: **informação secreta 
 - No multiplayer local, o anfitrião mantém o estado autoritativo; cada aparelho recebe somente a visão pública e as informações privadas do próprio jogador.
 
 A simplificação não autoriza expansão de conteúdo. Não criar papéis, cenários, eventos ou catálogos novos nesta etapa.
+
+## Estado serializável e multiplayer local
+
+O aparelho anfitrião é a autoridade da partida na rede Wi-Fi local. O estado integral é persistido apenas nele; os dispositivos dos participantes recebem projeções filtradas.
+
+- `Game.toJson()` registra o snapshot privado completo, com versão de esquema, estado do gerador aleatório, solução, cartas, mensagens privadas, fase e decisões recebidas. `Game.fromJson()` reconstrói a partida e permite continuar sem novo sorteio.
+- O gerador pseudoaleatório tem estado exportável, para que eventos e escolhas posteriores permaneçam reproduzíveis após reconexão.
+- Cada jogador tem ID estável (`p0`, `p1` etc.) dentro da partida. A camada de rede do anfitrião associa cada conexão autenticada ao ID; o cliente não pode declarar outro ID no corpo da ação.
+- `publicView()` omite ladrão, local e objeto verdadeiros, papéis, personagens privados, mãos, caixas postais e localização secreta do ladrão até o fim.
+- `privateViewFor(playerId)` acrescenta somente papel, identidade narrativa, cartas, mensagens e estado de habilidades do próprio jogador.
+- `submitPlayerAction()` aceita ações por identidade estável e só na fase noturna; valida papel, alvo vivo, alcance, uso único e duplicidade.
+- `submitPlayerAccusation()` valida identidade, fase, alvo e uma acusação por participante na rodada. `submitVote()` aceita um voto/abstenção por participante ativo. `submitChaseChoice()` valida uma posição por participante na perseguição.
+- O anfitrião chama `resolveSubmittedNight()`, `resolveSubmittedVotes()` e `resolveSubmittedChase()` apenas quando todos os participantes ativos enviaram a decisão da fase. Envios pendentes são incluídos no snapshot para permitir retomada.
+- **Segurança:** `toJson()` contém a solução e todos os segredos; nunca transmiti-lo aos clientes. A rede transmite `publicView()` e apenas a `privateViewFor()` do jogador autenticado.

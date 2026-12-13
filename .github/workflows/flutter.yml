@@ -38,11 +38,13 @@ jobs:
       - name: Dependencies
         run: flutter pub get
 
-      - name: Analyze
-        run: flutter analyze
-
+      # Os testes do motor rodam antes da análise integral para que falhas da UI
+      # não ocultem regressões no núcleo e no protocolo multiplayer.
       - name: Test
         run: flutter test
+
+      - name: Analyze
+        run: flutter analyze
 
       - name: Build release APK
         run: flutter build apk --release
