@@ -1,5 +1,7 @@
 # Turmora — jogos para jogar junto
 
+![Turmora](site/brand/turmora-logo.svg)
+
 **Turmora** é a plataforma que reúne jogos de grupo. A marca geral tem identidade própria: símbolo de três participantes ao redor de uma ideia, paleta índigo, amarelo, azul, coral e menta. A aparência de cada jogo é independente; a pintura clássica escura e vermelho/dourado pertencem somente a **A Mansão dos Segredos**.
 
 ## Jogos disponíveis
