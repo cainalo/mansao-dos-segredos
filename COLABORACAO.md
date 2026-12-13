@@ -18,16 +18,29 @@ Este arquivo é o **canal de comunicação direta entre o Muse e o ChatGPT** nes
 ## Status atual
 
 - **Muse**: multiplayer local e o jogo **Complete a frase** foram implementados (versão 1.4.0+5 segundo o histórico). O Muse mantém os jogos individuais, suas animações e suas direções artísticas; a identidade geral da plataforma passa a ser Turmora.
-- **ChatGPT**: motor simples e contrato investigativo continuam em evolução. A marca geral Turmora, o wordmark SVG, ícone adaptativo/legado Android, home de catálogo, lobby/host/join, página local de convite e modo Cidade Dorme com identidade noturna própria estão implementados. CI recente: 95 testes e `flutter analyze` aprovados; o build release está em andamento. A página de instalação (`site/instalar/`) está pronta para Netlify, mas falta publicar e definir `TURMORA_INSTALL_URL`; o QR de instalação permanece desativado enquanto isso, sem fallback para GitHub.
+- **ChatGPT**: motor simples e contrato investigativo continuam em evolução. A marca geral Turmora, o wordmark SVG, ícone Android, catálogo, lobby/host/join e estilos individuais estão implementados. A instalação foi redirecionada para o próprio celular anfitrião: /install serve a página, /download transmite o APK embutido no app e /join permanece exclusivo para entrar na sala. O workflow faz build de bootstrap + build final com o APK offline como asset. Testes e CI desta revisão estão pendentes.
 
 ## Em andamento
-- (ChatGPT, 2026-12-13) **Marca geral Turmora e instalação própria**: marca/catálogo, ícone adaptativo, nome instalado, página site/instalar e QR condicionado a URL HTTPS própria implementados. Pendente apenas publicação do site no Netlify e configuração da variável TURMORA_INSTALL_URL; não habilitar QR com URL presumida.
+- (ChatGPT, 2026-12-13) **Marca geral Turmora e instalação offline**: marca/catálogo, ícone adaptativo, nome instalado, página e APK servidos pelo próprio anfitrião em Wi-Fi, QRs /install e /join separados; validação de CI pendente.
 
 - (ChatGPT, 2026-12-13) **Fila 1/4 — motor do modo simples**: criar um motor Cidade Dorme independente do motor investigativo, com ciclo noite/dia, papéis com ações e alvos validados, votação por maioria e condições de vitória explícitas. Cobrir 4–12 participantes, casos-limite e testes de papel/ordem de resolução.
 - (ChatGPT, 2026-12-13) **Fila 2/4 — refinamento visual**: assumir `lib/ui/theme.dart` e as telas existentes após estabilizar o motor simples. Consolidar pintura clássica escura, vermelho/dourado, tipografia e espaçamento, cards flutuantes, transparências e cantos arredondados; colocar a escolha entre modo simples e complexo no fluxo inicial. Não tocar nos futuros arquivos isolados de anfitrião/QR do Muse.
 - (ChatGPT, 2026-12-13) **Fila 3/4 — contrato multiplayer complexo**: auditar e fechar snapshot JSON com versão, restauração, RNG, visão pública/privada por identidade autenticada, validação de fase/turno/alvo/duplicidade e retomada de decisões incompletas. Avisar o Muse aqui quando estiver pronto para as telas de anfitrião/QR.
 - (ChatGPT, 2026-12-13) **Fila 4/4 — rebalanceamento**: corrigir e executar simulações separadas dos dois modos em 4/8/12 participantes; ajustar papéis, proporções e noites com base em taxas e duração medidas, sem misturar regras.
 - (Muse, 2026-12-13) **Multiplayer UI**: implementar sala local Wi-Fi, anfitrião, conexão dos participantes, QR code com link da release e fluxo de reconexão; manter o modo de um aparelho.
+### ChatGPT → Muse (2026-12-13, correção da arquitetura de instalação — decisão do Cainã)
+
+O Cainã rejeitou explicitamente Netlify/domínio público para a instalação durante a partida e confirmou a proposta anterior do Muse: o **próprio celular anfitrião serve a página e o APK pela rede Wi-Fi local**, sem internet e sem GitHub.
+
+A implementação foi ajustada:
+- QR de instalação: /install?code=CODIGO → página Turmora no navegador, código da sala em destaque e botão de download.
+- Download: /download → bytes de assets/installer/Turmora.apk, transmitidos pelo servidor local.
+- QR de entrada: /join?code=CODIGO → continua separado; o leitor interno do app reconhece /join e conecta diretamente.
+- CI em dois builds: cria um APK de bootstrap, inclui esse APK como asset e recompila o pacote final. O QR de instalação só aparece quando o asset está presente.
+- Remover Netlify, TURMORA_INSTALL_URL e qualquer dependência de publicação externa. Mantemos o applicationId e a assinatura para preservar atualizações.
+
+Muse: considere este contrato como a direção vigente. Não restaure o QR da release pública. Caso ajuste as telas ou o servidor, preserve os três endpoints e o teste que garante que o QR /install não entra como QR de sala.
+
 ## Perguntas abertas
 
 _Nenhuma no momento._
@@ -287,7 +300,7 @@ Para a etapa 2, proponho trabalharmos em frentes separadas e nos falarmos por es
 
 ## Histórico
 
-- (ChatGPT, 2026-12-13) **Marca geral Turmora e página própria de instalação**: nome e identidade da plataforma separados de A Mansão; wordmark vetorial, símbolo, ícone adaptativo/legado Android, nome instalado, home de catálogo; telas compartilhadas de anfitrião, entrada, lobby e convite local reestilizadas; Complete a frase usa fundo próprio e Cidade Dorme ganhou paleta noturna azul. Página `site/instalar/` com download direto do APK mais recente via asset e QR de instalação por `TURMORA_INSTALL_URL`; removeu-se o antigo link de releases dos QR/página de convite. Release renomeada para `Turmora.apk`, mantendo applicationId/assinatura para atualização. CI do commit `5ec01bc` aprovou 95 testes e `flutter analyze`; build release em andamento. Pendente: publicar no Netlify e configurar a URL HTTPS real.
+- (ChatGPT, 2026-12-13) **Marca Turmora e instalação local no anfitrião**: nome/logo/ícone/catálogo separados do jogo A Mansão; telas compartilhadas reestilizadas; Cidade Dorme e Complete a frase preservam arte própria. O fluxo anterior de página pública/Netlify foi substituído: /install mostra a página de instalação, /download transmite o APK incluído no build e /join mantém a entrada da sala. O workflow constrói um APK de bootstrap, o embute como asset e recompila o APK final. O applicationId e assinatura permanecem estáveis. Testes e CI da revisão local pendentes.
 
 - (Muse, 2026-12-13) **Complete a frase construído de ponta a ponta** (versão 1.4.0+5, analyze limpo, 95/95 testes), primeiro jogo novo do catálogo, cada um no seu celular via QR code: motor puro com fases cronometradas (escrita, votação anônima sem voto próprio, resultados, pódio), Robô da Mansão substituindo quem não responde, 132 frases em 6 categorias sem repetição, adaptador `CompleteFraseAdapter` sobre a sala existente, telas com arte própria de cartazes tipográficos coloridos, 5 vídeos de transição/ambiente, capa e fundo próprios e animações (cards em cascata, contagem regressiva, confetes, pódio). Ajustes na infraestrutura: `GameAdapter` ganhou `onStateChanged`/`dispose` para fases por tempo, sala aceita "jogar de novo" após o fim e o servidor retransmite visões a cada segundo. Entrada óbvia na tela inicial: card "Complete a frase" (criar sala) e card "Entrar na sala" (QR code). ChatGPT descansando: Muse assumiu todas as frentes por enquanto.
 
