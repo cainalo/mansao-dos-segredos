@@ -1,57 +1,44 @@
 # Roadmap — Turmora
 
-Direção atual do Cainã (2026-12-13): **app completo de jogos de festa em
-grupo, com várias opções de jogos divertidos e competitivos**, sem jogos
-clichês meio adultos ("Eu nunca" e "Verdade ou desafio" fora). **Cada jogo
-com direção artística própria**, dentro de um app coeso. Tela inicial como
-catálogo de jogos, jogadores reaproveitados e placar geral da noite.
+Direção atual: catálogo de jogos de festa em que **cada participante usa o próprio celular**. Uma pessoa cria a sala; os demais entram por QR/código na mesma rede Wi-Fi. O aparelho anfitrião mantém o estado autoritativo e cada celular recebe apenas a informação autorizada para aquele participante.
 
-## Jogos
+## Disponíveis no catálogo
 
-1. **Cidade Dorme** — modo simples, um celular, papéis e ações variadas.
-   Arte: céu noturno azul-marinho, luz de lua e acentos celestes. (Motor e estilo próprios construídos.)
-2. **A Mansão dos Segredos — investigação complexa** — mapa, cartas, acusação e perseguição, cada
-   um no seu celular com QR code na rede Wi-Fi. Arte: pintura clássica
-   escura. (Motor pronto; anfitrião/QR com o Muse.)
-3. **Stop** — adedonha com letra e categorias contra o tempo.
-   Arte: papel pautado, tinta e carimbos.
-4. **Desenho** — desenhar e adivinhar, telefone sem fio desenhado.
-   Arte: caderno de esboços em aquarela.
-5. **Complete a frase** — respostas criativas e votação na mais engraçada,
-   cada um no seu celular via QR code. Arte: cartazes tipográficos
-   coloridos, com vídeos, imagens e animações próprios. (Construído pelo
-   Muse em 2026-12-13, versão 1.4.0; primeiro jogo novo do catálogo.)
-6. **Impostor** — palavra secreta, um não sabe e blefa. Arte: noir.
-7. **Quem sou eu?** — personagem secreto, perguntas de sim/não.
-   Arte: retratos em cores vivas.
-8. **Mímica** — charadas com cronômetro e placar por equipes.
-   Arte: palco de teatro.
-9. **Quiz** — conhecimentos gerais por equipes.
-   Arte: programa de auditório dourado.
+1. **Cidade Dorme** — jogo de dedução com papéis secretos, ações noturnas, conversa e votação. Multiplayer por aparelho individual, 4 a 12 jogadores.
+2. **Última palavra da frase** — todos recebem o mesmo começo de frase, enviam finais privados e votam nas respostas mais engraçadas. Multiplayer por aparelho individual, 3 a 12 jogadores. O motor interno mantém o identificador técnico legado `complete-a-frase` para preservar a compatibilidade do protocolo.
 
-A ordem dos jogos novos é a que o Cainã escolher.
+O antigo jogo de investigação **A Mansão dos Segredos** está retirado do catálogo. Não criar novas telas ou fluxos para esse título.
 
-## Identidade geral e distribuição
+## Em desenvolvimento — ainda não publicar no catálogo
 
-- [x] Nome geral do aplicativo separado do jogo de mistério: **Turmora**.
-- [x] Símbolo/wordmark de plataforma, ícone adaptativo Android e home de catálogo independentes da arte dos jogos.
-- [x] Página de instalação local `/install`, servida pelo celular anfitrião na mesma rede Wi-Fi.
-- [x] QR de instalação `/install` e QR de entrada `/join` separados; o leitor do app rejeita o caminho de instalação.
-- [x] Workflow em dois builds: gera o APK de bootstrap, embute-o como asset e recompila o APK final para compartilhar pela rede local.
-- [ ] Validar no CI o download HTTP do APK e instalar em outro Android conectado ao mesmo Wi-Fi; verificar que a atualização conserva applicationId e assinatura.
+1. **Infiltrado** — semi-colaborativo, com palavras secretas próximas, pistas, blefe, votação e uma chance final do infiltrado.
+2. **Contagem Silenciosa** — cooperativo: o grupo tenta alcançar uma contagem-alvo sem combinar a ordem e sem repetir consecutivamente a pessoa que enviou o número anterior.
+3. **História em Cadeia** — colaborativo: todos escrevem trechos numa ordem circular e formam uma história coletiva.
 
-Cada jogo preserva sua própria identidade. Não aplicar a pintura clássica da Mansão à home da Turmora nem forçar a paleta da Turmora dentro das telas narrativas de cada jogo.
+Esses três protótipos têm adaptadores de sala e interfaces iniciais. Antes de disponibilizar: completar testes automatizados, validar reconexão e abandono, definir tempos/limites de rodada, revisar o equilíbrio e testar partidas com vários aparelhos.
 
-## Próximas fases
+## Próximos jogos para pesquisa e implementação
 
-1. **Catálogo de jogos + refinamento de estilo**.
-2. **Ligar a investigação complexa à sala multiplayer** (motor pronto;
-   falta o adaptador e as telas por jogador).
-3. **Novos jogos um a um**, cada um com motor testado, arte própria e
-   vídeos/animações/imagens no seu estilo, todos cada um no seu celular
-   via QR code.
+- **Stop** — competitivo, resposta simultânea por categorias e letra.
+- **Desenho em cadeia** — cooperativo/semi-cooperativo, alternância entre desenho e interpretação.
+- **Sintonize** — cooperativo ou equipes, com pista para localizar um alvo secreto numa escala.
+- **Quiz em equipes** — semi-colaborativo, perguntas privadas, discussão em equipe e resultado coletivo.
 
-ChatGPT e Muse trabalham em frentes coordenadas; a marca geral é Turmora e cada jogo preserva a própria direção artística.
-4. **Som ambiente e tensão**; mais retratos; fonte serifada embutida;
-   ícone do app.
-5. **Balanceamento com testes reais** em todos os jogos, 4 a 12 jogadores.
+Critérios para aprovar um novo jogo: regras que cabem numa explicação curta, pouco tempo parado, decisões simultâneas quando possível, visão privada por participante quando necessário, motor testável e identidade visual própria.
+
+## Plataforma e multiplayer
+
+- [x] Marca geral Turmora separada da identidade visual de cada jogo.
+- [x] Catálogo como tela inicial da aplicação.
+- [x] QR de instalação `/install` e QR de entrada `/join` separados.
+- [x] Página `/install` servida pelo celular anfitrião na rede local.
+- [x] APK de instalação offline embutido no build final.
+- [x] Adaptador multiplayer para Cidade Dorme.
+- [x] Adaptador multiplayer para Última palavra da frase (identificador interno legado preservado).
+- [x] Protótipos de adaptadores e telas para Infiltrado, Contagem Silenciosa e História em Cadeia.
+- [ ] Testes de integração de todos os novos jogos com quatro ou mais aparelhos.
+- [ ] Testar reconexão, desconexão e retomada de partida em todos os jogos.
+- [ ] Validar instalação local pelo QR numa rede doméstica real.
+- [ ] Corrigir assinatura Android para keystore permanente e idêntica em todas as releases.
+
+Cada jogo deve manter sua direção artística própria. A interface da plataforma usa índigo, roxo, amarelo, azul, coral e menta; cada experiência pode ter paleta e linguagem independentes.

@@ -2,44 +2,42 @@
 
 ![Turmora](site/brand/turmora-logo.svg)
 
-**Turmora** é a plataforma que reúne jogos de grupo. A marca geral tem identidade própria: símbolo de três participantes ao redor de uma ideia, paleta índigo, amarelo, azul, coral e menta. A aparência de cada jogo é independente; a pintura clássica escura e vermelho/dourado pertencem somente a **A Mansão dos Segredos**.
+**Turmora** reúne jogos de festa para grupos. Cada jogo tem sua própria experiência, mas todos usam a mesma sala: uma pessoa cria a partida e os demais entram pelo código ou QR, cada um no seu celular, pela rede Wi-Fi local.
 
 ## Jogos disponíveis
 
-Todos os jogos ativos são multiplayer por rede Wi-Fi local: cada participante entra pelo próprio celular, enquanto o anfitrião cria a sala e coordena a partida.
+- **Cidade Dorme** — papéis secretos, ações noturnas, conversa e votação. De 4 a 12 participantes; cada pessoa recebe seu papel e toma suas decisões no próprio aparelho.
+- **Última palavra da frase** — todos recebem o mesmo começo de frase, escrevem um final inesperado em seus celulares e votam nas respostas mais engraçadas. De 3 a 12 participantes.
 
-- **Cidade Dorme** — papéis secretos, ações noturnas privadas, discussão e votação.
-- **Última palavra da frase** — respostas criativas e votação da turma.
-- **Infiltrado** — todos recebem uma palavra parecida, menos uma pessoa; pistas e votação tentam revelar quem está blefando.
-- **Contagem Silenciosa** — desafio cooperativo de contar em sequência sem combinar a ordem dos participantes.
-- **História em Cadeia** — cada pessoa escreve um trecho no próprio celular até formar uma história coletiva.
+O antigo jogo de investigação **A Mansão dos Segredos** foi retirado do catálogo e não faz parte da experiência atual.
 
-O catálogo ativo não inclui mais A Mansão dos Segredos. Seus arquivos antigos permanecem no repositório, mas o jogo foi retirado da navegação principal. Cada título mantém sua própria identidade visual.
+## Jogos em desenvolvimento
 
-## Instalação e convite
+Estes protótipos permanecem fora do catálogo enquanto passam por implementação e testes:
 
-A instalação durante uma partida acontece inteiramente pela rede Wi-Fi local. O celular anfitrião serve a página `/install` e o arquivo `/download` diretamente pelo servidor HTTP da sala. O APK instalador vem embutido no próprio aplicativo: o CI gera um APK de bootstrap, inclui esse arquivo em `assets/installer/Turmora.apk` e recompila o APK final. Não há Netlify, domínio público, GitHub ou internet no fluxo de instalação da festa.
+- **Infiltrado** — jogo semi-colaborativo de blefe e dedução. Quase todos recebem uma palavra; uma pessoa recebe uma palavra próxima e tenta acompanhar as pistas sem ser descoberta.
+- **Contagem Silenciosa** — desafio cooperativo em que o grupo precisa contar em sequência sem combinar a ordem dos participantes.
+- **História em Cadeia** — criação colaborativa: cada pessoa acrescenta um trecho e a turma lê a história completa no final.
 
-O QR de instalação aponta para `http://IP-DO-ANFITRIAO:8765/install?code=CODIGO`; a página mostra a marca Turmora, o código da sala, o botão de baixar e as instruções do Android. O QR separado de entrada aponta para `/join?code=CODIGO` e é interpretado pelo leitor interno do aplicativo para conectar diretamente à sala.
+## Ideias priorizadas para próximas versões
 
-## Como funcionam os jogos
+- **Stop** — categorias e letra sorteada, respostas privadas simultâneas, pontuação por respostas válidas e diferentes.
+- **Desenho em cadeia** — uma pessoa recebe uma palavra e desenha; a seguinte interpreta o desenho e escreve uma descrição; a próxima desenha essa descrição. A rodada revela a transformação até o final.
+- **Sintonize** — jogo semi-cooperativo de pistas: uma pessoa conhece um alvo secreto numa escala, dá uma pista e a equipe tenta posicionar sua resposta o mais perto possível.
+- **Quiz em equipes** — perguntas simultâneas nos celulares, equipes combinam respostas e pontuam em conjunto.
 
-**Cidade Dorme** distribui os papéis individualmente. Ladrões, Detetives, Guardiões e Videntes recebem ações privadas no próprio celular; o grupo conversa presencialmente durante o dia e cada participante vivo pode iniciar a votação. Papéis secretos e ações não são enviados na visão pública.
+As próximas implementações serão avaliadas por clareza das regras, tempo de espera, variedade de decisões e possibilidade de jogar com cada participante em seu próprio telefone.
 
-**Última palavra da frase** mantém o formato de escrita e votação: cada pessoa envia sua resposta no próprio aparelho, e as fases, o cronômetro e o resultado são sincronizados pela sala.
+## Salas e conexão
 
-**Infiltrado** é um jogo semicolaborativo de palavra secreta. A maioria recebe a mesma palavra; uma pessoa recebe uma palavra próxima. Cada uma dá uma pista, o grupo vota e, se encontrar o infiltrado, ele ainda pode tentar adivinhar a palavra da maioria.
+O celular anfitrião coordena a partida. Os convidados entram pela mesma rede Wi-Fi com QR code ou código. O servidor envia a cada aparelho apenas a visão que aquele participante pode ver; papéis, palavras e decisões privadas não são compartilhados indevidamente.
 
-**Contagem Silenciosa** é cooperativo: o grupo tenta alcançar uma meta numérica sem combinar a ordem dos toques. Duas ações seguidas da mesma pessoa ou um número fora da sequência fazem a contagem recomeçar.
-
-**História em Cadeia** é cooperativo e por turnos. Cada aparelho recebe a vez de escrever um trecho curto, e a turma acompanha a narrativa compartilhada até o fim da rodada.
-
-A infraestrutura multiplayer local utiliza o celular do anfitrião como autoridade. Os convidados entram pela mesma rede Wi-Fi, com QR de sala ou IP/código; o estado integral permanece no anfitrião e cada participante recebe apenas sua visão autorizada. O QR de instalação é separado do QR de sala e abre a página local servida pelo anfitrião; o APK é transferido diretamente pelo Wi-Fi.
+A página de instalação `/install` e o APK `/download` são servidos pelo próprio celular anfitrião. O QR de instalação é separado do QR de entrada `/join`. O download local não depende de Netlify ou de um domínio público.
 
 ## Desenvolvimento
 
 App Flutter (Android), `applicationId`
-`br.com.mansaodossegredos.mansao_dos_segredos`, interface em pt-BR.
+`br.com.mansaodossegredos.mansao_dos_segredos`, interface em português brasileiro.
 
 ```bash
 flutter pub get
@@ -48,19 +46,6 @@ flutter test
 flutter run
 ```
 
-Estrutura:
+O CI executa análise estática e testes, compila o APK Android e publica uma release quando o workflow conclui com sucesso. A chave de assinatura Android precisa permanecer estável entre as versões para permitir atualizações sem remover a instalação anterior.
 
-- `lib/main.dart` — entrada, retrato e modo imersivo.
-- `lib/data/content.dart` — listas de conteúdo procedural.
-- `lib/game/models.dart` — papéis, cartas, jogadores, ações.
-- `lib/game/engine.dart` — motor do jogo (lógica pura, testável).
-- `lib/ui/theme.dart` — tema pintura clássica, molduras e retratos.
-- `lib/ui/screens.dart` — fluxo guiado de telas e mapa da mansão.
-- `test/engine_test.dart` — testes do motor.
-
-O CI (`.github/workflows/flutter.yml`) roda analyze e testes, builda o APK
-release com assinatura fixa (keystore restaurado do cache do Actions, para
-atualizações instalarem por cima preservando dados) e publica uma release no
-GitHub a cada push na `main`.
-
-Backlog e ideias futuras em [ROADMAP.md](ROADMAP.md).
+O backlog técnico e as próximas ideias estão em [ROADMAP.md](ROADMAP.md).

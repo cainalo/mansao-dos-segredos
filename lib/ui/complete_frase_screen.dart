@@ -923,10 +923,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                     ),
                     const SizedBox(height: 10),
                     const BodyText(
-                      'Uma frase incompleta aparece para todos. Cada um '
-                      'escreve a continuação mais engraçada no próprio '
-                      'celular e a turma vota na melhor. De 3 a 12 '
-                      'jogadores, todos na mesma rede Wi-Fi.',
+                      'Todos recebem o mesmo começo de frase. Cada participante escreve um final inesperado no próprio celular, e a turma vota nas respostas mais engraçadas. De 3 a 12 jogadores, todos na mesma rede Wi-Fi.',
                       muted: true,
                       size: 15,
                     ),
@@ -1075,7 +1072,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       'escrita' when rodada == 1 => (
         key: 'abertura',
         asset: '$_videos/abertura.mp4',
-        title: 'COMPLETE A FRASE!',
+        title: 'ÚLTIMA PALAVRA DA FRASE',
         subtitle: 'Escreva a continuação mais engraçada',
         max: const Duration(milliseconds: 4800),
       ),
@@ -1198,7 +1195,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       'votacao' => 'VOTE!',
       'resultados' => 'RESULTADO',
       'fim' => 'PÓDIO',
-      _ => 'COMPLETE A FRASE',
+      _ => 'ÚLTIMA PALAVRA DA FRASE',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1207,7 +1204,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           children: [
             Expanded(
               child: Text(
-                'COMPLETE A FRASE · RODADA $_rodada DE $total',
+                'ÚLTIMA PALAVRA DA FRASE · RODADA $_rodada DE $total',
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w900,
