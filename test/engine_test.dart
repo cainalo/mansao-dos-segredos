@@ -111,6 +111,22 @@ void main() {
       );
     });
 
+    test('dois investigadores no cômodo não encerram a partida sozinhos', () {
+      final game = makeGame(8);
+      final searchers = [
+        for (var i = 0; i < game.players.length; i++)
+          if (i != game.truthThief &&
+              [Role.guardiao, Role.jornalista, Role.cumplice, Role.testemunha,
+               Role.vidente, Role.herdeiro, Role.colecionador, Role.convidado]
+                  .contains(game.players[i].role)) i,
+      ];
+      expect(searchers.length, greaterThanOrEqualTo(2));
+      game.resolveNight({
+        searchers[0]: NightAction(ActionType.vasculhar, targetRoom: game.thiefRoom),
+        searchers[1]: NightAction(ActionType.vasculhar, targetRoom: game.thiefRoom),
+      });
+      expect(game.over, isFalse);
+    });
     test('testemunha recebe automaticamente uma pista verdadeira', () {
       final game = makeGame(6);
       final witness = indexOfRole(game, Role.testemunha);
@@ -133,11 +149,13 @@ void main() {
               ].contains(game.players[i].role))
             i,
       ];
-      expect(searchers.length, greaterThanOrEqualTo(2));
+      expect(searchers.length, greaterThanOrEqualTo(3));
       game.resolveNight({
         searchers[0]:
             NightAction(ActionType.vasculhar, targetRoom: game.thiefRoom),
         searchers[1]:
+            NightAction(ActionType.vasculhar, targetRoom: game.thiefRoom),
+        searchers[2]:
             NightAction(ActionType.vasculhar, targetRoom: game.thiefRoom),
       });
       expect(game.over, isTrue);

@@ -193,7 +193,13 @@ _SimulationResult _simulateMatch({
               targetPlayer: _pick(random, targets),
             );
           } else {
-            actions[i] = const NightAction(ActionType.descansar);
+            actions[i] = _guestAction(
+              game,
+              random,
+              i,
+              privateRoomHints[i],
+              latestPublicRoomHint,
+            );
           }
         case Role.herdeiro:
           final candidates = game.objectsInGame
@@ -205,7 +211,13 @@ _SimulationResult _simulateMatch({
               targetObject: candidates[random.nextInt(candidates.length)],
             );
           } else {
-            actions[i] = const NightAction(ActionType.descansar);
+            actions[i] = _guestAction(
+              game,
+              random,
+              i,
+              privateRoomHints[i],
+              latestPublicRoomHint,
+            );
           }
         case Role.colecionador:
           final targets = _availablePlayers(game, i)
@@ -218,7 +230,13 @@ _SimulationResult _simulateMatch({
               targetPlayer: _pick(random, targets),
             );
           } else {
-            actions[i] = const NightAction(ActionType.descansar);
+            actions[i] = _guestAction(
+              game,
+              random,
+              i,
+              privateRoomHints[i],
+              latestPublicRoomHint,
+            );
           }
         case Role.testemunha:
         case Role.convidado:

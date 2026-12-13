@@ -179,3 +179,9 @@ A votação continua tendo um voto por participante ativo, mas só expulsa algu�
 A limpeza posterior à migração da interface retirou do modelo executável as estruturas sem efeito de jogo: `Objective`/`ObjectiveType`, `Contradiction`, `Interrogation`, reputação, pontos individuais, estatísticas de ações, silêncio, proteções, poderes antigos do ladrão, votos especiais de fantasmas e estados temporários de eventos.
 
 Também saíram `ActionType.proteger`, `plantarPista`, `silenciar`, `desviar` e `dicaFantasma`; métodos de interrogatório, ranking e pontuação foram removidos. A expulsão permanece representada pelo marcador `ghost` apenas por compatibilidade visual; significa expulso/inativo. O Guardião fica reservado no enum, não é sorteado nesta versão.
+
+### Rebalanceamento após as primeiras simulações
+
+As primeiras 250 partidas por configuração, após exigir maioria absoluta na votação, ainda mostraram vitórias dos investigadores entre 46,4% e 89,6% em mesas casuais e 82,8% a 99,6% em mesas coordenadas. A simulação foi atualizada para que Vidente, Herdeiro e Colecionador usem vasculhar/seguir nas noites sem o poder único, em vez de descansar.
+
+Para reduzir o encerramento automático por coincidência de dois jogadores, o cerco noturno agora exige **três investigadores** vasculhando o cômodo atual do ladrão na mesma noite. O limiar é explícito e testado; as próximas 18 combinações medirão o efeito antes de novos ajustes.

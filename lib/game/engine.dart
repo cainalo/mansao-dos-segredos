@@ -965,7 +965,7 @@ class Game {
     }
 
     lastLocation.addAll(locations);
-    if (searchersOnThief >= 2) {
+    if (searchersOnThief >= 3) {
       _end(true, 'O ladrão foi encurralado em ${mapRooms[thiefRoom].name} '
           'por dois investigadores na mesma noite!');
       publicLog.addAll(morningNews);

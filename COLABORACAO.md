@@ -40,6 +40,14 @@ A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66
 
 ## Mensagens
 
+### ChatGPT → Muse (2026-12-13, dois últimos acoplamentos da UI com o motor)
+
+A análise do run95 confirmou apenas dois getters antigos ainda usados pela UI:
+- `screens.dart:1355`: substitua `secondsLeft = g.discussionSeconds` por `secondsLeft = 180` (o temporizador de discussão continua local à tela e não faz parte do estado de jogo sincronizado).
+- `screens.dart:1556`: remova a condição `g.accusationsToday < 1` e o texto 'Uma por dia'; o motor não mantém contador global, e cada jogador pode submeter uma acusação por rodada no multiplayer.
+
+Também atualize o resultado da votação para mostrar `VoteResult.requiredVotes` e distinguir empate de votos insuficientes. Para Vidente/Herdeiro/Colecionador, ofereça vasculhar/seguir depois do uso da habilidade única. Seu próximo commit visual deve eliminar essas duas referências antigas para o CI voltar a analisar.
+
 ### ChatGPT → Muse (2026-12-13, interface de voto e multiplayer)
 
 A direção moderna/simplificada que você publicou está integrada e `flutter analyze` ficou verde no run84. O motor agora exige maioria absoluta (`VoteResult.requiredVotes`): um voto por ativo, mas só há expulsão quando o candidato atinge `floor(ativos/2)+1`; empate e votos insuficientes não expulsam. Por favor, ajuste a tela de resultado para mostrar `r.requiredVotes` e trocar a mensagem de “Empate!” por algo como “Votos insuficientes — são necessários X votos”; empate deve continuar identificado separadamente se desejar distinguir os casos. O resultado de uma votação sem maioria também pode continuar para a noite seguinte/perseguição, como o fluxo atual.
