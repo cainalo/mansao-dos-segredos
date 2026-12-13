@@ -58,8 +58,14 @@ void main() {
         expect(roles, hasLength(count));
         expect(roles.where((role) => role == SimpleRole.ladrao).length,
             count < 7 ? 1 : count < 10 ? 2 : 3);
-        expect(roles.where((role) => role == SimpleRole.detetive), hasLength(1));
-        expect(roles.where((role) => role == SimpleRole.guardiao), hasLength(1));
+        expect(
+          roles.where((role) => role == SimpleRole.detetive),
+          hasLength(count >= 10 ? 2 : 1),
+        );
+        expect(
+          roles.where((role) => role == SimpleRole.guardiao),
+          hasLength(count >= 10 ? 2 : 1),
+        );
         expect(roles.where((role) => role == SimpleRole.vidente).length,
             count >= 6 ? 1 : 0);
         expect(roles.where((role) => role == SimpleRole.cacador).length,
@@ -132,6 +138,7 @@ void main() {
 
     test('Guardião bloqueia o ataque e o Detetive recebe resultado privado', () {
       final game = makeGame(6);
+      final thief = playerWithRole(game, SimpleRole.ladrao);
       final detective = playerWithRole(game, SimpleRole.detetive);
       final attacked = game.players.firstWhere((p) => p.role != SimpleRole.ladrao && p.role != SimpleRole.guardiao).id;
       submitNight(
@@ -154,8 +161,14 @@ void main() {
 
     test('Guardião não pode proteger a mesma pessoa em noites consecutivas', () {
       final game = makeGame(6);
-      final protected = game.players.firstWhere((p) => p.role != SimpleRole.ladrao && p.role != SimpleRole.guardiao).id;
-      submitNight(game, protectTarget: protected);
+      final protected = game.players.firstWhere(
+        (p) => p.role != SimpleRole.ladrao && p.role != SimpleRole.guardiao,
+      ).id;
+      submitNight(
+        game,
+        attackTarget: protected,
+        protectTarget: protected,
+      );
       game.resolveNight();
       expect(game.startVoting(), isTrue);
       submitAllVotes(game, null);
@@ -203,7 +216,7 @@ void main() {
   });
 
   group('votação e vitória', () {
-    test('votação exige maioria absoluta; empate ou abstenções não eliminam', () {
+    test('empate no primeiro lugar não elimina ninguém', () {
       final game = makeGame(4);
       final thief = playerWithRole(game, SimpleRole.ladrao);
       final guardedTarget = game.players.firstWhere(
@@ -216,29 +229,65 @@ void main() {
       );
       game.resolveNight();
       expect(game.startVoting(), isTrue);
-      var submitted = 0;
-      for (final player in game.players.where((p) => p.alive)) {
-        final target = player.id == thief.id ? null : thief.id;
-        if (submitted == 0) {
-          expect(game.submitVote(player.id, target), isNull);
-        } else {
-          expect(game.submitVote(player.id, null), isNull);
-        }
-        submitted++;
+      final first = game.players[0];
+      final second = game.players[1];
+      final firstTarget = game.players[2];
+      final secondTarget = game.players[3];
+      for (final player in game.players) {
+        final target = player.id == first.id
+            ? firstTarget.id
+            : player.id == second.id
+                ? secondTarget.id
+                : null;
+        expect(game.submitVote(player.id, target), isNull);
       }
       final result = game.resolveVote();
       expect(result, isNotNull);
       expect(result!.expelledPlayerId, isNull);
       expect(result.tie, isTrue);
-      expect(result.requiredVotes, 3);
+      expect(result.requiredVotes, 1);
       expect(thief.alive, isTrue);
       expect(game.phase, SimplePhase.night);
+    });
+
+    test('um voto único com maior contagem elimina o suspeito', () {
+      final game = makeGame(4);
+      final thief = playerWithRole(game, SimpleRole.ladrao);
+      final guardedTarget = game.players.firstWhere(
+        (p) => p.role != SimpleRole.ladrao && p.role != SimpleRole.guardiao,
+      );
+      submitNight(
+        game,
+        attackTarget: guardedTarget.id,
+        protectTarget: guardedTarget.id,
+      );
+      game.resolveNight();
+      expect(game.startVoting(), isTrue);
+      final voter = game.players.firstWhere((p) => p.id != thief.id);
+      for (final player in game.players) {
+        expect(
+          game.submitVote(player.id, player.id == voter.id ? thief.id : null),
+          isNull,
+        );
+      }
+      final result = game.resolveVote();
+      expect(result!.expelledPlayerId, thief.id);
+      expect(result.requiredVotes, 1);
+      expect(game.phase, SimplePhase.ended);
+      expect(game.winner, SimpleWinner.guests);
     });
 
     test('expulsar o último ladrão encerra com vitória dos convidados', () {
       final game = makeGame(4);
       final thief = playerWithRole(game, SimpleRole.ladrao);
-      submitNight(game, protectTarget: thief.id);
+      final guardedTarget = game.players.firstWhere(
+        (p) => p.role != SimpleRole.ladrao && p.role != SimpleRole.guardiao,
+      );
+      submitNight(
+        game,
+        attackTarget: guardedTarget.id,
+        protectTarget: guardedTarget.id,
+      );
       game.resolveNight();
       game.startVoting();
       submitAllVotes(game, thief.id);
