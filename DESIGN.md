@@ -224,3 +224,13 @@ esboços em aquarela para o desenho; cartazes tipográficos coloridos para o
 complete a frase; noir para o Impostor; palco de teatro para a Mímica;
 programa de auditório dourado para o Quiz; retratos em cores vivas para o
 Quem sou eu?.
+
+### Todos os jogos cada um no seu celular, via QR code (2026-12-13)
+
+Todos os jogos do catálogo são para **cada um jogar no seu próprio
+celular**, entrando pelo **QR code** do anfitrião na mesma rede Wi-Fi: o
+celular do anfitrião cria a sala, mostra QR code para baixar o jogo e QR
+code/código para entrar, e coordena a partida como autoridade, enviando a
+cada jogador só a sua visão secreta. O modo de um celular passando de mão
+em mão é apenas reserva. Todo motor de jogo nasce com estado
+serializável, visão por jogador e ações validadas.
