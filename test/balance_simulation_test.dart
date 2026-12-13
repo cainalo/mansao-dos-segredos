@@ -283,7 +283,7 @@ _SimulationResult _simulateMatch({
         final useHint = latestPublicRoomHint != null &&
             random.nextDouble() < 0.60;
         guards[i] = useHint
-            ? latestPublicRoomHint!
+            ? latestPublicRoomHint
             : random.nextInt(rooms.length);
       }
       game.finalChase(thiefChoice, guards);
