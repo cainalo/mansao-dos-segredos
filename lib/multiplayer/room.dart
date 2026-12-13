@@ -1,0 +1,334 @@
+/// Sala multiplayer e contrato de adaptador de jogo.
+///
+/// A sala é lógica pura (sem rede): valida entrada, prontidão, início e
+/// reconexão, e roteia ações para o [GameAdapter] do jogo escolhido.
+/// Quem fala com a rede é o servidor do anfitrião (`host_server.dart`).
+library;
+
+import 'protocol.dart';
+
+/// Um jogador da sala.
+class RoomPlayer {
+  RoomPlayer({
+    required this.id,
+    required this.name,
+    required this.token,
+    this.isHost = false,
+    this.ready = false,
+    this.connected = true,
+  });
+
+  final String id;
+  String name;
+  final String token;
+  final bool isHost;
+  bool ready;
+  bool connected;
+
+  /// Visão pública do jogador no lobby (sem o token, que é secreto).
+  Map<String, Object?> toLobbyJson() => {
+    'id': id,
+    'name': name,
+    'isHost': isHost,
+    'ready': ready,
+    'connected': connected,
+  };
+}
+
+enum RoomPhase { lobby, playing, finished }
+
+/// Resultado de uma operação da sala: sucesso ou erro com código estável.
+class RoomResult {
+  const RoomResult.ok([this.player]) : errorCode = null, errorMessage = null;
+  const RoomResult.error(this.errorCode, this.errorMessage) : player = null;
+
+  final RoomPlayer? player;
+  final String? errorCode;
+  final String? errorMessage;
+
+  bool get ok => errorCode == null;
+}
+
+/// Contrato para plugar um motor de jogo na sala.
+///
+/// O anfitrião chama [start] com os jogadores, entrega ações já validadas
+/// quanto a identidade/fase via [handleAction] e pede a visão serializável
+/// de cada jogador em [viewFor] — é essa visão (e só ela) que viaja para o
+/// celular de cada um, preservando informações secretas.
+abstract interface class GameAdapter {
+  String get gameId;
+  String get title;
+  int get minPlayers;
+  int get maxPlayers;
+  bool get isFinished;
+
+  void start(List<RoomPlayer> players);
+
+  /// Visão do jogo para um jogador específico (JSON serializável).
+  Map<String, Object?> viewFor(String playerId);
+
+  /// Aplica uma ação de um jogador. Retorna erro legível ou `null` se ok.
+  String? handleAction(String playerId, Map<String, Object?> action);
+}
+
+/// Adaptador de demonstração, só para provar a sincronização da sala:
+/// cada jogador toca para somar pontos e todos veem o placar ao vivo.
+/// Não é um jogo do catálogo.
+class DemoAdapter implements GameAdapter {
+  final Map<String, int> _taps = {};
+  final Map<String, String> _names = {};
+  String? _lastTapBy;
+
+  @override
+  String get gameId => 'demonstracao';
+
+  @override
+  String get title => 'Demonstração da sala';
+
+  @override
+  int get minPlayers => 2;
+
+  @override
+  int get maxPlayers => 12;
+
+  @override
+  bool get isFinished => false;
+
+  @override
+  void start(List<RoomPlayer> players) {
+    _taps.clear();
+    _names.clear();
+    _lastTapBy = null;
+    for (final player in players) {
+      _taps[player.id] = 0;
+      _names[player.id] = player.name;
+    }
+  }
+
+  @override
+  Map<String, Object?> viewFor(String playerId) => {
+    'gameId': gameId,
+    'demonstracao': true,
+    'seusToques': _taps[playerId] ?? 0,
+    'ultimoToqueDe': _lastTapBy == null ? null : _names[_lastTapBy],
+    'placar': [
+      for (final entry in _taps.entries)
+        {'nome': _names[entry.key], 'toques': entry.value},
+    ],
+  };
+
+  @override
+  String? handleAction(String playerId, Map<String, Object?> action) {
+    if (!_taps.containsKey(playerId)) return 'Você não está nesta partida.';
+    if (action['kind'] != 'toque') return 'Ação desconhecida.';
+    _taps[playerId] = (_taps[playerId] ?? 0) + 1;
+    _lastTapBy = playerId;
+    return null;
+  }
+}
+
+/// A sala do anfitrião: jogadores, fase e o jogo em andamento.
+class Room {
+  Room({
+    required this.code,
+    required String hostName,
+    GameAdapter? adapter,
+    this.maxPlayers = 12,
+  }) : adapter = adapter ?? DemoAdapter() {
+    final host = RoomPlayer(
+      id: 'p1',
+      name: hostName.trim(),
+      token: generateToken(),
+      isHost: true,
+      ready: true,
+    );
+    _players.add(host);
+    _hostId = host.id;
+  }
+
+  final String code;
+  final int maxPlayers;
+  GameAdapter adapter;
+  RoomPhase phase = RoomPhase.lobby;
+
+  final List<RoomPlayer> _players = [];
+  late final String _hostId;
+  int _nextId = 2;
+
+  List<RoomPlayer> get players => List.unmodifiable(_players);
+  RoomPlayer get host => _players.firstWhere((p) => p.id == _hostId);
+  int get minPlayers => adapter.minPlayers;
+
+  RoomPlayer? playerById(String id) {
+    for (final player in _players) {
+      if (player.id == id) return player;
+    }
+    return null;
+  }
+
+  /// Todos os conectados prontos e gente suficiente para começar.
+  bool get canStart =>
+      phase == RoomPhase.lobby &&
+      _players.where((p) => p.connected).length >= minPlayers &&
+      _players.where((p) => p.connected).every((p) => p.ready);
+
+  /// Entrada de um convidado. Com [token] válido, é reconexão do mesmo
+  /// jogador (mesmo durante a partida); sem token, é jogador novo e só
+  /// entra no lobby.
+  RoomResult join({required String name, required String code, String? token}) {
+    if (code.trim().toUpperCase() != this.code.toUpperCase()) {
+      return const RoomResult.error(
+        'codigo_invalido',
+        'Código da sala incorreto. Confira com o anfitrião.',
+      );
+    }
+    if (token != null && token.isNotEmpty) {
+      for (final player in _players) {
+        if (player.token == token) {
+          player.connected = true;
+          return RoomResult.ok(player);
+        }
+      }
+      // Token desconhecido: cai para entrada normal se ainda der.
+    }
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.length > 24) {
+      return const RoomResult.error(
+        'nome_invalido',
+        'Digite um nome de 1 a 24 caracteres.',
+      );
+    }
+    if (phase != RoomPhase.lobby) {
+      return const RoomResult.error(
+        'partida_iniciada',
+        'A partida já começou. Peça ao anfitrião para abrir uma nova sala.',
+      );
+    }
+    final duplicate = _players.any(
+      (p) => p.name.toLowerCase() == trimmed.toLowerCase(),
+    );
+    if (duplicate) {
+      return const RoomResult.error(
+        'nome_duplicado',
+        'Já há um jogador com esse nome na sala.',
+      );
+    }
+    if (_players.length >= maxPlayers) {
+      return const RoomResult.error(
+        'sala_cheia',
+        'A sala está cheia (máximo de 12 jogadores).',
+      );
+    }
+    final player = RoomPlayer(
+      id: 'p${_nextId++}',
+      name: trimmed,
+      token: generateToken(),
+    );
+    _players.add(player);
+    return RoomResult.ok(player);
+  }
+
+  RoomResult setReady(String playerId, bool ready) {
+    final player = playerById(playerId);
+    if (player == null) {
+      return const RoomResult.error(
+        'jogador_desconhecido',
+        'Jogador não está na sala.',
+      );
+    }
+    if (phase != RoomPhase.lobby) {
+      return const RoomResult.error(
+        'partida_iniciada',
+        'A partida já começou.',
+      );
+    }
+    player.ready = player.isHost ? true : ready;
+    return RoomResult.ok(player);
+  }
+
+  /// Só o anfitrião inicia, com gente suficiente e todos prontos.
+  RoomResult start(String requesterId) {
+    if (requesterId != _hostId) {
+      return const RoomResult.error(
+        'so_anfitriao',
+        'Só o anfitrião pode começar a partida.',
+      );
+    }
+    if (phase != RoomPhase.lobby) {
+      return const RoomResult.error(
+        'partida_iniciada',
+        'A partida já começou.',
+      );
+    }
+    if (_players.where((p) => p.connected).length < minPlayers) {
+      return RoomResult.error(
+        'jogadores_insuficientes',
+        'É preciso pelo menos $minPlayers jogadores conectados.',
+      );
+    }
+    if (!_players.where((p) => p.connected).every((p) => p.ready)) {
+      return const RoomResult.error(
+        'nem_todos_prontos',
+        'Espere todos marcarem que estão prontos.',
+      );
+    }
+    phase = RoomPhase.playing;
+    adapter.start(_players.where((p) => p.connected).toList());
+    return RoomResult.ok(host);
+  }
+
+  /// Ação de um jogador durante a partida, roteada ao adaptador.
+  RoomResult act(String playerId, Map<String, Object?> action) {
+    final player = playerById(playerId);
+    if (player == null || !player.connected) {
+      return const RoomResult.error(
+        'jogador_desconhecido',
+        'Jogador não está conectado.',
+      );
+    }
+    if (phase != RoomPhase.playing) {
+      return const RoomResult.error(
+        'fora_da_partida',
+        'A partida ainda não começou.',
+      );
+    }
+    final error = adapter.handleAction(playerId, action);
+    if (error != null) return RoomResult.error('acao_invalida', error);
+    if (adapter.isFinished) phase = RoomPhase.finished;
+    return RoomResult.ok(player);
+  }
+
+  /// Queda de conexão: o jogador fica na sala para poder reconectar com o
+  /// token. No lobby, quem saiu de vez pode ser removido pelo anfitrião.
+  void disconnect(String playerId) {
+    final player = playerById(playerId);
+    if (player != null && !player.isHost) {
+      player.connected = false;
+      if (phase == RoomPhase.lobby) player.ready = false;
+    }
+  }
+
+  /// Saída voluntária no lobby remove o jogador; durante a partida, só
+  /// marca desconectado para não quebrar o jogo dos outros.
+  void leave(String playerId) {
+    final player = playerById(playerId);
+    if (player == null || player.isHost) return;
+    if (phase == RoomPhase.lobby) {
+      _players.remove(player);
+    } else {
+      player.connected = false;
+    }
+  }
+
+  /// Estado do lobby para transmitir a todos (sem tokens).
+  Map<String, Object?> lobbyJson() => {
+    'roomCode': code,
+    'phase': phase.name,
+    'gameId': adapter.gameId,
+    'gameTitle': adapter.title,
+    'minPlayers': minPlayers,
+    'maxPlayers': maxPlayers,
+    'canStart': canStart,
+    'players': [for (final p in _players) p.toLobbyJson()],
+  };
+}
