@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mansao_dos_segredos/multiplayer/guest_client.dart';
@@ -20,7 +21,11 @@ Future<ProtocolMessage> nextOfType(
 void main() {
   test('anfitrião e convidado sincronizam lobby, início e ações', () async {
     final room = Room(code: 'ABCD', hostName: 'Anfitrião');
-    final server = HostServer(room: room, port: 0);
+    final server = HostServer(
+      room: room,
+      port: 0,
+      installerApk: Uint8List.fromList([0x54, 0x55, 0x52, 0x4d]),
+    );
     await server.start();
     addTearDown(server.stop);
     final target = JoinTarget(
@@ -29,21 +34,62 @@ void main() {
       code: 'ABCD',
     );
 
-    // Página de entrada para quem escaneia o QR sem o app.
+    // Página própria de instalação local, com o código da sala e o APK servido pelo anfitrião.
     final http = HttpClient();
-    final request = await http.get('127.0.0.1', server.actualPort, '/join');
-    final response = await request.close();
-    final page = await response
+    final installRequest = await http.get(
+      '127.0.0.1',
+      server.actualPort,
+      '/install?code=ABCD',
+    );
+    final installResponse = await installRequest.close();
+    final installPage = await installResponse
         .transform(const SystemEncoding().decoder)
         .join();
-    expect(page, contains('Turmora'));
-    expect(page, contains('ABCD'));
-    expect(page, isNot(contains('github.com')));
-    if (hasInstallPageUrl) {
-      expect(page, contains(installPageUrl));
-    } else {
-      expect(page, contains('página oficial de instalação'));
-    }
+    expect(installResponse.statusCode, HttpStatus.ok);
+    expect(installPage, contains('Turmora'));
+    expect(installPage, contains('ABCD'));
+    expect(installPage, contains('/download?code=ABCD'));
+    expect(installPage, contains('Baixar APK da Turmora'));
+    expect(installPage, contains('mesma rede Wi-Fi'));
+    expect(installPage, isNot(contains('github.com')));
+    expect(installPage, isNot(contains('netlify')));
+
+    // O QR /join permanece separado e é interpretado pelo leitor do app.
+    final joinRequest = await http.get(
+      '127.0.0.1',
+      server.actualPort,
+      '/join?code=ABCD',
+    );
+    final joinResponse = await joinRequest.close();
+    final joinPage = await joinResponse
+        .transform(const SystemEncoding().decoder)
+        .join();
+    expect(joinResponse.statusCode, HttpStatus.ok);
+    expect(joinPage, contains('Entre na sala'));
+    expect(joinPage, contains('ABCD'));
+    expect(joinPage, contains('/install?code=ABCD'));
+
+    // O download responde com os bytes do APK, não com uma página externa.
+    final downloadRequest = await http.get(
+      '127.0.0.1',
+      server.actualPort,
+      '/download?code=ABCD',
+    );
+    final downloadResponse = await downloadRequest.close();
+    expect(downloadResponse.statusCode, HttpStatus.ok);
+    expect(
+      downloadResponse.headers.contentType?.mimeType,
+      'application/vnd.android.package-archive',
+    );
+    expect(
+      downloadResponse.headers.value('content-disposition'),
+      contains('Turmora.apk'),
+    );
+    final downloadedBytes = await downloadResponse.fold<List<int>>(
+      <int>[],
+      (bytes, chunk) => bytes..addAll(chunk),
+    );
+    expect(downloadedBytes, [0x54, 0x55, 0x52, 0x4d]);
     http.close();
 
     // Convidado com código errado recebe erro e não entra.
