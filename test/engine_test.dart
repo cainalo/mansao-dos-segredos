@@ -373,6 +373,16 @@ void main() {
       );
     });
 
+    test('pista inicial não inventa um trajeto antes da primeira noite', () {
+      final g = makeGame(6);
+      final witness = g.players.indexWhere((p) => p.role == Role.testemunha);
+      final clue = g.players[witness].inbox.single;
+
+      expect(clue, isNot(contains('{')));
+      expect(clue, isNot(contains('{origem}')));
+      expect(clue, isNot(contains('{destino}')));
+    });
+
     test('testemunha desmaiada não recebe fragmento secreto', () {
       final g = makeGame(6);
       final witness = g.players.indexWhere((p) => p.role == Role.testemunha);
