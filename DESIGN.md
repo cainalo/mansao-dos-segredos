@@ -83,6 +83,10 @@ O sorteio escolhe um dos 24 eventos sem repetição até que todo o catálogo te
 Os efeitos temporários são consumidos na fase apropriada: proteções e bloqueios na noite seguinte; suspensão e reforço de votos na votação do mesmo dia. Cartas reveladas deixam de permanecer na mão do jogador.
 
 
+## Habilidades especiais de uso único
+
+O Vidente (a partir de 10 participantes) vê uma carta não pública da mão de outro jogador vivo, sem removê-la. O Herdeiro (a partir de 11 participantes) examina um objeto ainda não descartado e descobre se é o objeto roubado. O Colecionador (12 participantes) pertence ao lado do ladrão e furta uma carta não pública da mão de outro jogador vivo, recebendo-a para si e avisando a vítima. Cada poder é usado uma única vez; apagões impedem as habilidades informativas do Vidente e do Herdeiro sem consumi-las.
+
 ## Validação de ações e casos extremos
 
 O motor valida cada ação recebida de acordo com o papel, o estado do jogador e o alvo. Fantasmas só podem enviar um sussurro ou descansar; jogadores silenciados ou desmaiados não executam ação naquela noite; o cúmplice só pode desviar uma investigação uma vez e enquanto estiver vivo. O ladrão só pode se mover para um cômodo alcançável naquela noite. Índices inválidos ou ações fora do papel são ignorados sem interromper a partida. Ações que selecionam cartas ou opções de sussurro não são confundidas com deslocamento físico no mapa. Na perseguição final, apenas investigadores vivos e distintos do ladrão podem cercá-lo.

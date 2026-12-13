@@ -19,6 +19,12 @@ enum Role {
       'recebe um fragmento de pista verdadeiro; decida com quem compartilhar.'),
   jornalista('Jornalista', 'A cada noite pode publicar uma pista para todos '
       'e ganhar pontos — mas o ladrão também fica sabendo o que você sabe.'),
+  vidente('Vidente', 'Uma vez por partida, escolha alguém vivo e veja em '
+      'segredo uma carta de sua mão. A carta não muda de dono.'),
+  herdeiro('Herdeiro', 'Uma vez por partida, examine um objeto candidato e '
+      'descubra em segredo se ele é o objeto roubado.'),
+  colecionador('Colecionador', 'Você ajuda o ladrão sem saber quem ele é. Uma '
+      'vez por partida, furte uma carta da mão de alguém e guarde-a.'),
   convidado('Convidado', 'Vasculhe cômodos, siga suspeitos ou fique em '
       'segurança. Suas cartas de pista e suas anotações valem ouro.');
 
@@ -54,6 +60,9 @@ enum ObjectiveType {
   investigar,
   proteger,
   vigiar,
+  videnteEspiar,
+  herdeiroExaminar,
+  colecionadorFurtar,
 }
 
 class Objective {
@@ -96,6 +105,9 @@ class Player {
   int protections = 0;
   int watchedRooms = 0;
   int successfulSilences = 0;
+  bool usedVision = false;
+  bool usedHeirloom = false;
+  bool usedCollection = false;
 
   String get display => '$name (${character.split(' ').take(2).join(' ')})';
 }
@@ -113,15 +125,24 @@ enum ActionType {
   desviar,
   vasculhar,
   seguir,
+  espiarCarta,
+  examinarObjeto,
+  furtarCarta,
   descansar,
   dicaFantasma,
 }
 
 class NightAction {
-  const NightAction(this.type, {this.targetPlayer, this.targetRoom});
+  const NightAction(
+    this.type, {
+    this.targetPlayer,
+    this.targetRoom,
+    this.targetObject,
+  });
   final ActionType type;
   final int? targetPlayer;
   final int? targetRoom;
+  final String? targetObject;
 }
 
 class Contradiction {

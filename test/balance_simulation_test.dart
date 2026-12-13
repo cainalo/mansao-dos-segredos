@@ -232,6 +232,44 @@ _SimulationResult _simulateMatch({
               latestPublicRoomHint,
             );
           }
+        case Role.vidente:
+          final targets = _availablePlayers(game, i)
+              .where((target) => game.players[target].cards.any(
+                  (card) => !game.publishedCards.contains(card.label)))
+              .toList();
+          if (!player.usedVision && targets.isNotEmpty) {
+            actions[i] = NightAction(
+              ActionType.espiarCarta,
+              targetPlayer: _pick(random, targets),
+            );
+          } else {
+            actions[i] = const NightAction(ActionType.descansar);
+          }
+        case Role.herdeiro:
+          final candidates = game.objectsInGame
+              .where((object) => !game.publishedCards.contains(object))
+              .toList();
+          if (!player.usedHeirloom && candidates.isNotEmpty) {
+            actions[i] = NightAction(
+              ActionType.examinarObjeto,
+              targetObject: candidates[random.nextInt(candidates.length)],
+            );
+          } else {
+            actions[i] = const NightAction(ActionType.descansar);
+          }
+        case Role.colecionador:
+          final targets = _availablePlayers(game, i)
+              .where((target) => game.players[target].cards.any(
+                  (card) => !game.publishedCards.contains(card.label)))
+              .toList();
+          if (!player.usedCollection && targets.isNotEmpty) {
+            actions[i] = NightAction(
+              ActionType.furtarCarta,
+              targetPlayer: _pick(random, targets),
+            );
+          } else {
+            actions[i] = const NightAction(ActionType.descansar);
+          }
         case Role.testemunha:
         case Role.convidado:
           actions[i] = _guestAction(

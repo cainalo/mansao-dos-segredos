@@ -29,6 +29,9 @@ void main() {
         expect(roles.where((r) => r == Role.ladrao).length, 1);
         expect(roles.where((r) => r == Role.detetive).length, 1);
         expect(roles.contains(Role.cumplice), n >= 8);
+        expect(roles.contains(Role.vidente), n >= 10);
+        expect(roles.contains(Role.herdeiro), n >= 11);
+        expect(roles.contains(Role.colecionador), n >= 12);
       }
     });
 
@@ -797,6 +800,104 @@ void main() {
       );
     });
 
+    test('Vidente vê uma carta sem removê-la e só pode usar uma vez', () {
+      final g = makeGame(10, seed: 100);
+      final vidente = g.players.indexWhere((p) => p.role == Role.vidente);
+      final target = (vidente + 1) % g.players.length;
+      final before = g.players[target].cards.length;
+
+      g.resolveNight({
+        vidente: NightAction(ActionType.espiarCarta, targetPlayer: target),
+      });
+      expect(g.players[vidente].usedVision, isTrue);
+      expect(g.players[target].cards.length, before);
+      expect(
+        g.players[vidente].inbox.any((m) => m.contains('Sua visão revelou')),
+        isTrue,
+      );
+
+      g.night++;
+      g.players[vidente].inbox.clear();
+      g.resolveNight({
+        vidente: NightAction(ActionType.espiarCarta, targetPlayer: target),
+      });
+      expect(
+        g.players[vidente].inbox.any((m) => m.contains('Sua visão revelou')),
+        isFalse,
+      );
+    });
+
+    test('apagão não consome poderes informativos', () {
+      final g = makeGame(11, seed: 101);
+      final vidente = g.players.indexWhere((p) => p.role == Role.vidente);
+      final heir = g.players.indexWhere((p) => p.role == Role.herdeiro);
+      final target = (vidente + 1) % g.players.length;
+      g.blackoutNext = true;
+
+      g.resolveNight({
+        vidente: NightAction(ActionType.espiarCarta, targetPlayer: target),
+        heir: NightAction(
+          ActionType.examinarObjeto,
+          targetObject: g.stolenObject,
+        ),
+      });
+      expect(g.players[vidente].usedVision, isFalse);
+      expect(g.players[heir].usedHeirloom, isFalse);
+    });
+
+    test('Herdeiro identifica objeto roubado e usa o poder uma vez', () {
+      final g = makeGame(11, seed: 102);
+      final heir = g.players.indexWhere((p) => p.role == Role.herdeiro);
+      g.resolveNight({
+        heir: NightAction(
+          ActionType.examinarObjeto,
+          targetObject: g.stolenObject,
+        ),
+      });
+      expect(g.players[heir].usedHeirloom, isTrue);
+      expect(
+        g.players[heir].inbox.any((m) => m.contains('é o objeto roubado')),
+        isTrue,
+      );
+
+      g.night++;
+      g.players[heir].inbox.clear();
+      final other = g.objectsInGame.firstWhere((o) => o != g.stolenObject);
+      g.resolveNight({
+        heir: NightAction(
+          ActionType.examinarObjeto,
+          targetObject: other,
+        ),
+      });
+      expect(
+        g.players[heir].inbox.any((m) => m.contains('não é o objeto roubado')),
+        isFalse,
+      );
+    });
+
+    test('Colecionador furta carta e pontua pelo lado do ladrão', () {
+      final g = makeGame(12, seed: 103);
+      final collector = g.players.indexWhere((p) => p.role == Role.colecionador);
+      final target = (collector + 1) % g.players.length;
+      final collectorCards = g.players[collector].cards.length;
+      final targetCards = g.players[target].cards.length;
+      g.players[target].inbox.clear();
+
+      g.resolveNight({
+        collector: NightAction(ActionType.furtarCarta, targetPlayer: target),
+      });
+      expect(g.players[collector].usedCollection, isTrue);
+      expect(g.players[collector].cards.length, collectorCards + 1);
+      expect(g.players[target].cards.length, targetCards - 1);
+      expect(
+        g.players[target].inbox.any((m) => m.contains('Uma carta desapareceu')),
+        isTrue,
+      );
+
+      g.finalChase(g.thiefRoom, {});
+      expect(g.players[collector].points, greaterThanOrEqualTo(3));
+    });
+
     test('sorteios de 4, 8 e 12 jogadores não repetem elementos dos catálogos', () {
       for (final count in [4, 8, 12]) {
         for (var seed = 0; seed < 80; seed++) {
@@ -838,6 +939,9 @@ void main() {
               ObjectiveType.ladraoSilenciar =>
                 p.role == Role.ladrao,
               ObjectiveType.cumpliceVencer => p.role == Role.cumplice,
+              ObjectiveType.videnteEspiar => p.role == Role.vidente,
+              ObjectiveType.herdeiroExaminar => p.role == Role.herdeiro,
+              ObjectiveType.colecionadorFurtar => p.role == Role.colecionador,
               ObjectiveType.investigar => p.role == Role.detetive,
               ObjectiveType.proteger => p.role == Role.guardiao,
               ObjectiveType.vigiar => p.role == Role.mordomo,

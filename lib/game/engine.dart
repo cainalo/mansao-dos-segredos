@@ -132,8 +132,17 @@ class Game {
     if (n >= 6) roles.add(Role.mordomo);
     if (n >= 7) roles.add(Role.jornalista);
     if (n >= 8) roles.add(Role.cumplice);
-    if (n >= 10) roles.add(Role.testemunha);
-    if (n >= 12) roles.add(Role.guardiao);
+    if (n >= 10) {
+      roles
+        ..add(Role.testemunha)
+        ..add(Role.vidente);
+    }
+    if (n >= 11) roles.add(Role.herdeiro);
+    if (n >= 12) {
+      roles
+        ..add(Role.colecionador)
+        ..add(Role.guardiao);
+    }
     while (roles.length < n) {
       roles.add(Role.convidado);
     }
@@ -225,6 +234,18 @@ class Game {
       Role.cumplice => const [
           Objective(ObjectiveType.cumpliceVencer,
               'Faça o ladrão escapar sem ser expulso.'),
+        ],
+      Role.vidente => const [
+          Objective(ObjectiveType.videnteEspiar,
+              'Use sua visão para examinar uma carta de outro participante.'),
+        ],
+      Role.herdeiro => const [
+          Objective(ObjectiveType.herdeiroExaminar,
+              'Descubra se um dos objetos do caso é o objeto roubado.'),
+        ],
+      Role.colecionador => const [
+          Objective(ObjectiveType.colecionadorFurtar,
+              'Furte uma carta para enfraquecer a investigação.'),
         ],
       Role.detetive => const [
           Objective(ObjectiveType.sobreviver,
@@ -405,6 +426,24 @@ class Game {
               action.targetRoom != null &&
               action.targetRoom! >= 0 &&
               action.targetRoom! < ghostTips().length,
+        ActionType.espiarCarta =>
+          player.role == Role.vidente &&
+              !player.usedVision &&
+              validPlayerTarget(playerIndex, action.targetPlayer) &&
+              players[action.targetPlayer!].cards.any(
+                  (card) => !publishedCards.contains(card.label)),
+        ActionType.examinarObjeto =>
+          player.role == Role.herdeiro &&
+              !player.usedHeirloom &&
+              action.targetObject != null &&
+              objectsInGame.contains(action.targetObject) &&
+              !publishedCards.contains(action.targetObject),
+        ActionType.furtarCarta =>
+          player.role == Role.colecionador &&
+              !player.usedCollection &&
+              validPlayerTarget(playerIndex, action.targetPlayer) &&
+              players[action.targetPlayer!].cards.any(
+                  (card) => !publishedCards.contains(card.label)),
       };
       if (allowed) actions[playerIndex] = action;
     });
@@ -418,7 +457,8 @@ class Game {
       final action = actions[i];
       final targetRepresentsLocation = action != null &&
           action.type != ActionType.publicar &&
-          action.type != ActionType.dicaFantasma;
+          action.type != ActionType.dicaFantasma &&
+          action.type != ActionType.examinarObjeto;
       location[i] = targetRepresentsLocation
           ? action.targetRoom ?? lastLocation[i] ?? 0
           : lastLocation[i] ?? 0;
@@ -590,6 +630,45 @@ class Game {
             thief.inbox.add('${p.name} vasculhou ${mapRooms[r].name} '
                 'fazendo barulho esta noite.');
           }
+        case ActionType.espiarCarta:
+          if (blackout) {
+            p.inbox.add('O apagão impediu sua visão esta noite.');
+          } else {
+            final target = players[a.targetPlayer!];
+            final hiddenCards = target.cards
+                .where((card) => !publishedCards.contains(card.label))
+                .toList();
+            if (hiddenCards.isNotEmpty) {
+              final card = hiddenCards[rng.nextInt(hiddenCards.length)];
+              p.usedVision = true;
+              p.inbox.add('Sua visão revelou uma carta de ${target.name}: '
+                  '"${card.label}" (${card.typeLabel}).');
+            }
+          }
+        case ActionType.examinarObjeto:
+          if (blackout) {
+            p.inbox.add('O apagão impediu o exame do objeto esta noite.');
+          } else {
+            final object = a.targetObject!;
+            p.usedHeirloom = true;
+            p.inbox.add(object == stolenObject
+                ? 'A análise confirmou: $object é o objeto roubado.'
+                : 'A análise confirmou: $object não é o objeto roubado.');
+          }
+        case ActionType.furtarCarta:
+          final target = players[a.targetPlayer!];
+          final hiddenCards = target.cards
+              .where((card) => !publishedCards.contains(card.label))
+              .toList();
+          if (hiddenCards.isNotEmpty) {
+            final card = hiddenCards[rng.nextInt(hiddenCards.length)];
+            target.cards.remove(card);
+            p.cards.add(card);
+            p.usedCollection = true;
+            p.inbox.add('Você furtou a carta "${card.label}" '
+                '(${card.typeLabel}) de ${target.name}.');
+            target.inbox.add('Uma carta desapareceu de sua mão durante a noite.');
+          }
         case ActionType.seguir:
           final t = a.targetPlayer!;
           p.follows++;
@@ -685,7 +764,8 @@ class Game {
     final livingInvestigators = alive
         .where((i) =>
             players[i].role != Role.ladrao &&
-            players[i].role != Role.cumplice)
+            players[i].role != Role.cumplice &&
+            players[i].role != Role.colecionador)
         .toList();
     int? randomInvestigator() => livingInvestigators.isEmpty
         ? null
@@ -1133,7 +1213,9 @@ class Game {
     _scored = true;
     for (var i = 0; i < players.length; i++) {
       final p = players[i];
-      final isThiefSide = p.role == Role.ladrao || p.role == Role.cumplice;
+      final isThiefSide = p.role == Role.ladrao ||
+          p.role == Role.cumplice ||
+          p.role == Role.colecionador;
       if (investigatorsWon != isThiefSide) p.points += 3;
       final objectiveDone = switch (p.objective.type) {
         ObjectiveType.sobreviver || ObjectiveType.naoSerExpulso => !p.ghost,
@@ -1147,6 +1229,9 @@ class Game {
         ObjectiveType.investigar => p.investigations >= 2,
         ObjectiveType.proteger => p.protections >= 2,
         ObjectiveType.vigiar => p.watchedRooms >= 2,
+        ObjectiveType.videnteEspiar => p.usedVision,
+        ObjectiveType.herdeiroExaminar => p.usedHeirloom,
+        ObjectiveType.colecionadorFurtar => p.usedCollection,
       };
       if (objectiveDone) p.points += 2;
       p.points += p.reputation;
