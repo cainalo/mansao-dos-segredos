@@ -256,4 +256,25 @@ class Contradiction {
   final String truth;
   final int createdAtNight;
   bool revealed = false;
+
+  Map<String, dynamic> toJson() => {
+        'player': player,
+        'question': question,
+        'answer': answer,
+        'truth': truth,
+        'createdAtNight': createdAtNight,
+        'revealed': revealed,
+      };
+
+  factory Contradiction.fromJson(Map<String, dynamic> json) {
+    final item = Contradiction(
+      (json['player'] as num).toInt(),
+      json['question'] as String,
+      json['answer'] as String,
+      json['truth'] as String,
+      createdAtNight: (json['createdAtNight'] as num).toInt(),
+    );
+    item.revealed = json['revealed'] as bool? ?? false;
+    return item;
+  }
 }

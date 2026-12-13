@@ -62,7 +62,7 @@ _SimulationResult _simulateMatch({
   final game = Game(
     names: [for (var i = 0; i < playerCount; i++) 'Jogador ${i + 1}'],
     maxNights: nights,
-    rng: random,
+    seed: seed,
   );
 
   final privateRoomHints = [
