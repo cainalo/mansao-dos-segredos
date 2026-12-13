@@ -587,6 +587,25 @@ void main() {
       expect(g.eventTitle, isEmpty);
     });
 
+    test('eventos direcionados não quebram quando todos os investigadores são fantasmas', () {
+      const targetedEvents = {
+        'Ronda dos guardas',
+        'Bilhete da governanta',
+        'Rumor contraditório',
+      };
+      final discovered = <String>{};
+      for (var seed = 0; seed < 3000 && discovered.length < targetedEvents.length; seed++) {
+        final g = makeGame(4, seed: seed);
+        for (var i = 0; i < g.players.length; i++) {
+          if (i != g.truthThief) g.players[i].ghost = true;
+        }
+        expect(() => g.resolveNight({}), returnsNormally);
+        if (targetedEvents.contains(g.eventTitle)) {
+          discovered.add(g.eventTitle);
+        }
+      }
+      expect(discovered, targetedEvents);
+    });
     test('entradas inválidas não alteram acusação, votação ou perseguição', () {
       final g = makeGame(4);
       final reputation = g.players[0].reputation;
