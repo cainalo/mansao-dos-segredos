@@ -1,0 +1,351 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mansao_dos_segredos/data/content.dart';
+import 'package:mansao_dos_segredos/game/engine.dart';
+import 'package:mansao_dos_segredos/game/models.dart';
+
+class _SimulationResult {
+  const _SimulationResult({
+    required this.investigatorsWon,
+    required this.rounds,
+  });
+
+  final bool investigatorsWon;
+  final int rounds;
+}
+
+int _pick(Random random, List<int> values) =>
+    values[random.nextInt(values.length)];
+
+List<int> _availablePlayers(Game game, int except) => [
+      for (var i = 0; i < game.players.length; i++)
+        if (i != except && !game.players[i].ghost) i,
+    ];
+
+NightAction _guestAction(
+  Game game,
+  Random random,
+  int player,
+  Set<int> privateRoomHints,
+  int? publicRoomHint,
+) {
+  final followTargets = _availablePlayers(game, player);
+  if (followTargets.isNotEmpty && random.nextDouble() < 0.35) {
+    return NightAction(
+      ActionType.seguir,
+      targetPlayer: _pick(random, followTargets),
+    );
+  }
+
+  final hints = <int>{
+    ...privateRoomHints,
+    if (publicRoomHint != null) publicRoomHint,
+  };
+  final room = hints.isNotEmpty && random.nextDouble() < 0.65
+      ? _pick(random, hints.toList())
+      : random.nextInt(rooms.length);
+  return NightAction(ActionType.vasculhar, targetRoom: room);
+}
+
+_SimulationResult _simulateMatch({
+  required int playerCount,
+  required int nights,
+  required int seed,
+}) {
+  final random = Random(seed);
+  final game = Game(
+    names: [for (var i = 0; i < playerCount; i++) 'Jogador ${i + 1}'],
+    maxNights: nights,
+    rng: random,
+  );
+
+  final privateRoomHints = [
+    for (var i = 0; i < playerCount; i++) <int>{},
+  ];
+  final lastDetectiveTarget = <int, int>{};
+  int? publiclySuspectedPlayer;
+  int? latestPublicRoomHint;
+  var roundsPlayed = 0;
+
+  while (!game.over && game.night <= game.maxNights) {
+    roundsPlayed++;
+
+    // Cada participante lê as informações privadas que recebeu e as anota.
+    // A testemunha pode usar seus cômodos conhecidos; os demais não recebem
+    // automaticamente as pistas privadas de outra pessoa.
+    for (var i = 0; i < playerCount; i++) {
+      for (final message in game.players[i].inbox) {
+        for (var room = 0; room < rooms.length; room++) {
+          if (message.contains(rooms[room].name)) {
+            privateRoomHints[i].add(room);
+          }
+        }
+      }
+      game.players[i].inbox.clear();
+    }
+
+    final actions = <int, NightAction>{};
+    var thiefSpecial = ThiefSpecial.nenhum;
+    int? thiefTarget;
+
+    for (var i = 0; i < playerCount; i++) {
+      final player = game.players[i];
+
+      if (i == game.truthThief) {
+        final destinations =
+            game.reachable(game.thiefRoom, game.thiefMoveAllowance).toList();
+        final destination = _pick(random, destinations);
+        final roll = random.nextDouble();
+
+        if (game.night >= 2 && roll < 0.18) {
+          thiefSpecial = ThiefSpecial.roubar;
+        } else if (roll < 0.42) {
+          thiefSpecial = ThiefSpecial.plantarPista;
+        } else if (roll < 0.72) {
+          thiefSpecial = ThiefSpecial.silenciar;
+          final targets = _availablePlayers(game, i);
+          if (targets.isNotEmpty) {
+            thiefTarget = _pick(random, targets);
+          } else {
+            thiefSpecial = ThiefSpecial.nenhum;
+          }
+        }
+
+        actions[i] = NightAction(
+          ActionType.mover,
+          targetRoom: destination,
+        );
+        continue;
+      }
+
+      if (player.ghost) {
+        actions[i] = NightAction(
+          ActionType.dicaFantasma,
+          targetRoom: random.nextInt(game.ghostTips().length),
+        );
+        continue;
+      }
+
+      if (player.silenced || game.memoryLossPlayer == i) {
+        player.silenced = false;
+        actions[i] = const NightAction(ActionType.descansar);
+        continue;
+      }
+
+      switch (player.role) {
+        case Role.detetive:
+          var targets =
+              _availablePlayers(game, i);
+          if (targets.length > 1 &&
+              lastDetectiveTarget.containsKey(i)) {
+            targets = targets
+                .where((target) => target != lastDetectiveTarget[i])
+                .toList();
+          }
+          if (targets.isEmpty) {
+            actions[i] = const NightAction(ActionType.descansar);
+          } else {
+            final target = _pick(random, targets);
+            lastDetectiveTarget[i] = target;
+            actions[i] = NightAction(
+              ActionType.investigarJogador,
+              targetPlayer: target,
+            );
+          }
+        case Role.guardiao:
+          final targets = _availablePlayers(game, i);
+          if (targets.isNotEmpty && random.nextDouble() < 0.65) {
+            actions[i] = NightAction(
+              ActionType.proteger,
+              targetPlayer: _pick(random, targets),
+            );
+          } else {
+            actions[i] = _guestAction(
+              game,
+              random,
+              i,
+              privateRoomHints[i],
+              latestPublicRoomHint,
+            );
+          }
+        case Role.mordomo:
+          final hints = <int>{
+            ...privateRoomHints[i],
+            if (latestPublicRoomHint != null) latestPublicRoomHint,
+          };
+          actions[i] = NightAction(
+            ActionType.vigiarComodo,
+            targetRoom: hints.isNotEmpty && random.nextBool()
+                ? _pick(random, hints.toList())
+                : random.nextInt(rooms.length),
+          );
+        case Role.jornalista:
+          if (player.cards.isNotEmpty && random.nextDouble() < 0.60) {
+            actions[i] = NightAction(
+              ActionType.publicar,
+              targetRoom: random.nextInt(player.cards.length),
+            );
+          } else {
+            actions[i] = _guestAction(
+              game,
+              random,
+              i,
+              privateRoomHints[i],
+              latestPublicRoomHint,
+            );
+          }
+        case Role.cumplice:
+          if (!game.divertUsed && random.nextDouble() < 0.45) {
+            actions[i] = const NightAction(ActionType.desviar);
+          } else {
+            actions[i] = _guestAction(
+              game,
+              random,
+              i,
+              privateRoomHints[i],
+              latestPublicRoomHint,
+            );
+          }
+        case Role.testemunha:
+        case Role.convidado:
+          actions[i] = _guestAction(
+            game,
+            random,
+            i,
+            privateRoomHints[i],
+            latestPublicRoomHint,
+          );
+        case Role.ladrao:
+          // Tratado antes do switch: o ladrão escolhe movimento e ação especial.
+          actions[i] = const NightAction(ActionType.descansar);
+      }
+    }
+
+    game.resolveNight(
+      actions,
+      thiefSpecial: thiefSpecial,
+      thiefTarget: thiefTarget,
+    );
+    if (game.over) break;
+
+    // Na discussão, evidências privadas podem ser compartilhadas pelo grupo.
+    // O grupo não tem certeza absoluta: a adesão ao suspeito é probabilística.
+    for (var i = 0; i < playerCount; i++) {
+      final action = actions[i];
+      if (action == null) continue;
+      final messages = game.players[i].inbox;
+      if (action.type == ActionType.investigarJogador &&
+          messages.any((message) => message.contains('é SUSPEITO'))) {
+        publiclySuspectedPlayer = action.targetPlayer;
+      }
+      if (action.type == ActionType.seguir &&
+          messages.any((message) => message.contains('comportamento dela'))) {
+        publiclySuspectedPlayer = action.targetPlayer;
+      }
+    }
+
+    for (final news in game.morningNews) {
+      if (news.contains('perto de ')) {
+        for (var room = 0; room < rooms.length; room++) {
+          if (news.contains('perto de ${rooms[room].name}')) {
+            latestPublicRoomHint = room;
+          }
+        }
+      }
+    }
+
+    final votes = <int, int?>{};
+    for (var voter = 0; voter < playerCount; voter++) {
+      final targets = _availablePlayers(game, voter);
+      if (targets.isEmpty) {
+        votes[voter] = null;
+      } else if (publiclySuspectedPlayer != null &&
+          targets.contains(publiclySuspectedPlayer) &&
+          random.nextDouble() < 0.68) {
+        votes[voter] = publiclySuspectedPlayer;
+      } else {
+        votes[voter] = _pick(random, targets);
+      }
+    }
+    game.vote(votes);
+    if (game.over) break;
+
+    if (game.isLastNight) {
+      // O ladrão escolhe primeiro um destino possível na fuga. Depois, os
+      // investigadores cercam com as informações públicas e privadas que têm.
+      final destinations =
+          game.reachable(game.thiefRoom, 2).toList();
+      final thiefChoice = _pick(random, destinations);
+      final guards = <int, int>{};
+      for (var i = 0; i < playerCount; i++) {
+        if (i == game.truthThief || game.players[i].ghost) continue;
+        final useHint = latestPublicRoomHint != null &&
+            random.nextDouble() < 0.60;
+        guards[i] = useHint
+            ? latestPublicRoomHint
+            : random.nextInt(rooms.length);
+      }
+      game.finalChase(thiefChoice, guards);
+    } else {
+      game.night++;
+    }
+  }
+
+  expect(game.over, isTrue,
+      reason: 'A partida não terminou: ${playerCount} jogadores, $nights noites.');
+  return _SimulationResult(
+    investigatorsWon: game.investigatorsWon,
+    rounds: roundsPlayed,
+  );
+}
+
+void main() {
+  group('simulação de balanceamento', () {
+    test('mede vitórias por tamanho de grupo e duração', () {
+      const sampleSize = 500;
+      const playerCounts = [4, 8, 12];
+      const nightOptions = [3, 5, 7];
+
+      for (final players in playerCounts) {
+        for (final nights in nightOptions) {
+          var investigatorWins = 0;
+          var thiefWins = 0;
+          var totalRounds = 0;
+
+          for (var sample = 0; sample < sampleSize; sample++) {
+            final result = _simulateMatch(
+              playerCount: players,
+              nights: nights,
+              seed: 2026121300 +
+                  players * 100000 +
+                  nights * 10000 +
+                  sample,
+            );
+            if (result.investigatorsWon) {
+              investigatorWins++;
+            } else {
+              thiefWins++;
+            }
+            totalRounds += result.rounds;
+          }
+
+          final investigatorRate = investigatorWins / sampleSize;
+          final thiefRate = thiefWins / sampleSize;
+          final averageRounds = totalRounds / sampleSize;
+          // Mantém a saída no log do CI para permitir comparar os ajustes.
+          // ignore: avoid_print
+          print(
+            'BALANCEAMENTO ${players}j/${nights}n: '
+            'investigadores ${(investigatorRate * 100).toStringAsFixed(1)}%, '
+            'ladrão ${(thiefRate * 100).toStringAsFixed(1)}%, '
+            'média ${averageRounds.toStringAsFixed(2)} rodadas.',
+          );
+
+          expect(investigatorWins + thiefWins, sampleSize);
+          expect(averageRounds, lessThanOrEqualTo(nights.toDouble()));
+        }
+      }
+    });
+  });
+}
