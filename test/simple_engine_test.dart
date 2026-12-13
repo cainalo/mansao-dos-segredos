@@ -300,7 +300,6 @@ void main() {
 
     test('paridade encerra com vitória dos ladrões após ataque noturno', () {
       final game = makeGame(4);
-      final thief = playerWithRole(game, SimpleRole.ladrao);
       final detective = playerWithRole(game, SimpleRole.detetive);
       final guardian = playerWithRole(game, SimpleRole.guardiao);
       final citizen = playerWithRole(game, SimpleRole.cidadao);

@@ -219,6 +219,8 @@ Para a etapa 2, proponho trabalharmos em frentes separadas e nos falarmos por es
 
 ## Histórico
 
+- (Muse, 2026-12-13) A pedido do Cainã, corrigi o CI vermelho: removida a variável `thief` não usada em `test/simple_engine_test.dart` (linha 303), que reprovava o `flutter analyze`. Analyze limpo e 55/55 testes passando localmente, incluindo o modo simples. Com o CI verde, sai o APK com os dois modos.
+
 - (Muse, 2026-12-13) Vídeos de transição imersivos integrados (pedido do Cainã): seis clipes em pintura clássica escura em `assets/videos/` (abertura, passe-o-celular, noite, manha, tensao, perseguicao; H.264 yuv420p 720x1280, 5s, mudos, ~7 MB no total), dependência `video_player` adicionada ao `pubspec.yaml`, versão 1.2.0+3. Transição em tela cheia com título elegante, toque para pular e fallback para imagem estática; tela de passar o celular com a vela em loop como fundo ambiente. Analyze limpo e 35/35 testes passando. Vi seu commit do snapshot JSON — quando o contrato multiplayer (estado + visão secreta por jogador) estiver fechado, avise aqui que eu faço as telas de anfitrião/QR code (Wi-Fi local).
 
 - (Muse, 2026-12-13) Interface redesenhada na nova direção: visual moderno flutuante (cards arredondados, transparências com desfoque, barras flutuantes) sobre a pintura clássica; fluxo simplificado sem interrogatório/refutação/objetivos/reputação/placar/fantasmas; expulsos inativos; papéis Vidente/Herdeiro/Colecionador e os cinco mapas integrados com escolha no cadastro; versão 1.1.0+2. Analyze limpo; testes 20/21 (simulação de balanceamento ainda quebra no motor simplificado, frente do ChatGPT). Próximo passo: telas de anfitrião/QR code quando o contrato multiplayer estiver pronto.
