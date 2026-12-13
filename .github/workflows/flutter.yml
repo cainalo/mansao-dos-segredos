@@ -58,11 +58,11 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
           "$AAPT" dump badging "$APK" | grep "package: name='br.com.mansaodossegredos.mansao_dos_segredos'"
           "$APKSIGNER" verify --print-certs "$APK"
-          cp "$APK" Mansao-dos-Segredos.apk
+          cp "$APK" Turmora.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: mansao-dos-segredos-${{ github.run_number }}
-          name: A Mansão dos Segredos (build ${{ github.run_number }})
-          files: Mansao-dos-Segredos.apk
+          tag_name: turmora-${{ github.run_number }}
+          name: Turmora (build ${{ github.run_number }})
+          files: Turmora.apk
