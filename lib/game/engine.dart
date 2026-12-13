@@ -567,6 +567,9 @@ class Game {
         if (!players[i].ghost) i,
     ];
     int randomAlive() => alive[rng.nextInt(alive.length)];
+    final livingInvestigators = alive.where((i) => i != truthThief).toList();
+    int randomInvestigator() =>
+        livingInvestigators[rng.nextInt(livingInvestigators.length)];
     switch (e) {
       case 0:
         eventTitle = 'Apagão na mansão';
@@ -660,13 +663,13 @@ class Game {
         eventText = 'Atrás do retrato caído havia uma lista: '
             '"$o" não foi o objeto roubado.';
       case 12:
-        final target = randomAlive();
+        final target = randomInvestigator();
         protectedNextNight.add(target);
         eventTitle = 'Ronda dos guardas';
         eventText = 'Os guardas prometeram vigiar ${players[target].character}. '
             'Essa pessoa estará protegida contra silenciamento na próxima noite.';
       case 13:
-        final target = randomAlive();
+        final target = randomInvestigator();
         final room = rooms[thiefRoom].name;
         players[target].inbox.add(
             'Bilhete da governanta: o ladrão deixou rastros em $room.');
@@ -748,7 +751,7 @@ class Game {
         eventText = 'Os antigos moradores voltaram a opinar: '
             'o voto de cada fantasma vale dois nesta votação.';
       case 23:
-        final target = randomAlive();
+        final target = randomInvestigator();
         final falseRooms = [
           for (var i = 0; i < rooms.length; i++)
             if (i != thiefRoom) i,
@@ -839,7 +842,8 @@ class Game {
     final p = players[expelled];
     if (expelled == truthThief) {
       votes.forEach((voter, target) {
-        if (isValidVote(voter, target) && target == expelled) {
+        if (!suspendedVoters.contains(voter) &&
+            isValidVote(voter, target) && target == expelled) {
           players[voter].points += 3;
         }
       });
@@ -848,7 +852,8 @@ class Game {
       p.ghost = true;
       final wasAccomplice = p.role == Role.cumplice;
       votes.forEach((voter, target) {
-        if (isValidVote(voter, target) && target == expelled) {
+        if (!suspendedVoters.contains(voter) &&
+            isValidVote(voter, target) && target == expelled) {
           if (wasAccomplice) {
             players[voter].points += 2;
           } else {
