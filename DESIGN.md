@@ -1,0 +1,54 @@
+# A Mansão dos Segredos — Documento de Design
+
+Jogo de festa de investigação para **4 a 12 jogadores num único celular** passando de mão em mão. Complexo, com suspense crescente, surpresas e várias rodadas, mas descontraído e divertido. Mistura de **Cidade Dorme** (papéis secretos, noite/dia, votação), **Scotland Yard** (ladrão se move em segredo num mapa de cômodos, revelações periódicas, cerco fechando) e **Detetive** (cartas de pista, acusação formal quem/onde/com qual objeto, refutação secreta, dedução anotada em caderno físico).
+
+## Princípios
+
+- **Um único celular** é o mestre do jogo: sabe a verdade, sorteia tudo, narra cada etapa e entrega informação nova a cada vez que passa de mão em mão.
+- **Caderno físico**: cada jogador anota no próprio caderno as informações importantes que lê quando pega o celular. A dedução acontece no papel.
+- **Decisões, não só história**: toda ação tem custo e troca. Nada de apenas ouvir narrativa em etapas.
+- **Replay infinito**: cenário, objeto roubado, personagens, papéis, objetivos secretos, eventos, cartas e pistas são sorteados e combinados a cada partida. As pistas são geradas a partir dos movimentos e ações reais do ladrão, então sempre fazem sentido e nunca repetem a mesma história.
+- **Fluxo guiado e intuitivo**: cada tela diz uma coisa só — quem pega o celular agora, o que aconteceu, o que decidir. Telas de "Passe o celular para [nome]" escondem os segredos. Ninguém precisa conhecer as regras antes: o jogo ensina jogando.
+- **Visual imersivo**: pintura a óleo clássica/barroca, escuro e ambientado — fundos escuros, vermelho profundo e dourado, molduras douradas ornamentadas, retratos emoldurados, tipografia serifada elegante, luz de vela, vinheta, névoa sutil, transições dramáticas, som e vibração nos momentos de tensão. Sem "cara de IA" e sem visual genérico de app.
+
+## Estrutura da partida
+
+1. **Cadastro**: 4 a 12 jogadores (nomes) e duração (número de noites: curta/normal/longa).
+2. **Sorteio procedural**:
+   - Cenário e objeto roubado sorteados de listas.
+   - Personagens com profissão, segredinho bobo e motivo possível (listas grandes).
+   - Papéis secretos ajustados ao tamanho do grupo (ver abaixo).
+   - Objetivo secreto pessoal para cada jogador.
+   - Cartas de pista (personagens/cômodos/objetos) distribuídas entre os jogadores; o trio verdadeiro (ladrão/cômodo/objeto) fica fora das mãos de todos.
+   - Mapa de 9 a 12 cômodos conectados (biblioteca, salão de baile, cozinha, jardim, escritório, adega, quarto de hóspedes etc.), legível no celular.
+3. **Revelação secreta inicial**: o celular passa de mão em mão; cada jogador vê seu personagem, papel, objetivo secreto e suas cartas, com lembrete para anotar no caderno.
+4. **Rodadas** repetidas até o fim:
+   - **Noite**: o celular passa jogador a jogador. Cada um lê informação nova importante, gerada a partir da verdade do jogo, e escolhe sua ação em segredo (ver papéis).
+   - **Manhã**: anúncio dramático do que aconteceu — novo roubo, alguém silenciado, em noites determinadas o ladrão foi visto perto de um cômodo, pista publicada pelo jornalista.
+   - **Evento surpresa** sorteado a cada rodada, com efeito real no jogo: apagão, carta anônima acusando alguém, segundo objeto some, passagem secreta se abre (nova ligação no mapa), convidado desmaia e perde a memória da noite, troca secreta de cartas entre dois jogadores, relógio adiantado (menos tempo de discussão) etc.
+   - **Dia**: cronômetro de discussão; **interrogatório formal** opcional (o celular faz uma pergunta com opções de resposta; o interrogado pode mentir; contradições com a verdade são guardadas e podem virar pista depois); **acusação formal** estilo Detetive (quem/onde/com qual objeto) com **refutação secreta** (quem tiver carta que desmente mostra em segredo ao acusador, via passagem do celular); **votação** para expulsar um suspeito. Acusação/voto errado custa **reputação**; reputação baixa faz o voto valer menos. Expulso vira **fantasma da mansão**: continua jogando, envia uma dica anônima por noite e vota com peso menor.
+5. **Escalada e fim**: o ladrão fica mais ousado a cada noite (mais movimento, novos roubos), mas deixa mais rastros (pistas melhores). Se sobreviver até o amanhecer da última noite, escapa. A noite final é uma **perseguição pelo mapa** (investigadores declaram cômodos para cercar). Investigadores vencem com acusação formal correta completa ou encurralando o ladrão no mapa.
+6. **Tela final**: revelação dramática de papéis e objetivos, placar de pontos (acusações certas, pistas compartilhadas/publicadas, objetivos cumpridos, sobrevivência, reputação) e botão "Jogar de novo" com sorteio completo novo.
+
+## Papéis e ações
+
+Cada personagem tem função e ação específicas:
+
+- **Ladrão**: move-se em segredo para um cômodo vizinho por noite (mais movimentos conforme as noites passam); pode plantar pista falsa ou silenciar um jogador (que perde a ação da noite seguinte ou uma carta).
+- **Cúmplice** (grupos grandes, ex.: 8+): ajuda o ladrão sem necessariamente saber quem ele é (ex.: uma vez por partida desvia uma investigação ou troca uma carta).
+- **Detetive**: investiga um jogador (suspeito/inocente, com limitação) ou um cômodo por noite.
+- **Guardião**: protege um jogador de ser silenciado.
+- **Mordomo**: descobre quem passou por um cômodo escolhido.
+- **Testemunha**: recebe um fragmento de pista verdadeiro a cada noite.
+- **Jornalista**: pode publicar uma pista para todos, ganhando pontos.
+- **Convidado**: escolhe entre vasculhar um cômodo (acha pista, mas faz barulho e o ladrão fica sabendo), seguir um suspeito (aprende onde ele esteve, com risco de ser silenciado se for o ladrão) ou ficar em segurança (sem informação, sem risco).
+- **Fantasma** (expulso na votação): continua no jogo, envia dica anônima por noite, vota com peso menor.
+
+## Tecnologia e padrões
+
+- **Flutter** (Android), igual aos outros apps do Cainã. `applicationId`: `br.com.mansaodossegredos.mansao_dos_segredos`.
+- Trabalhar **só na branch `main`**. Código modular, `main.dart` pequeno.
+- Interface em **português brasileiro**.
+- Testes automatizados passando e `flutter analyze` limpo antes de cada envio.
+- APK release via CI do GitHub, com **assinatura fixa** (keystore restaurado do cache do Actions) e release publicada no GitHub a cada versão, para atualizar por cima sem perder dados.
+- Backlog priorizado em `ROADMAP.md`; decisões de design registradas neste arquivo.
