@@ -35,8 +35,10 @@ A ordem dos jogos novos é a que o Cainã escolher.
 
 - [x] Nome geral do aplicativo separado do jogo de mistério: **Turmora**.
 - [x] Símbolo/wordmark de plataforma, ícone adaptativo Android e home de catálogo independentes da arte dos jogos.
-- [x] Página própria de instalação em site/instalar/, preparada para publicar pelo Netlify e baixar a release mais recente sem abrir a página do GitHub.
-- [ ] Publicar o site num endereço HTTPS próprio e definir TURMORA_INSTALL_URL nas variáveis do repositório. O QR de instalação permanece desativado até essa URL existir. O QR de entrada na sala continua local (IP do anfitrião).
+- [x] Página de instalação local `/install`, servida pelo celular anfitrião na mesma rede Wi-Fi.
+- [x] QR de instalação `/install` e QR de entrada `/join` separados; o leitor do app rejeita o caminho de instalação.
+- [x] Workflow em dois builds: gera o APK de bootstrap, embute-o como asset e recompila o APK final para compartilhar pela rede local.
+- [ ] Validar no CI o download HTTP do APK e instalar em outro Android conectado ao mesmo Wi-Fi; verificar que a atualização conserva applicationId e assinatura.
 
 Cada jogo preserva sua própria identidade. Não aplicar a pintura clássica da Mansão à home da Turmora nem forçar a paleta da Turmora dentro das telas narrativas de cada jogo.
 
