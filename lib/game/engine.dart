@@ -10,6 +10,44 @@ import 'models.dart';
 
 enum ThiefSpecial { nenhum, plantarPista, silenciar, roubar }
 
+enum MultiplayerPhase { setup, night, day, chase, ended }
+
+/// Gerador pseudoaleatório determinístico, com estado que pode ser salvo.
+class SerializableRandom implements Random {
+  SerializableRandom(int seed) : _state = seed & 0xffffffff {
+    if (_state == 0) _state = 0x6d2b79f5;
+  }
+
+  SerializableRandom.fromState(int state) : _state = state & 0xffffffff {
+    if (_state == 0) _state = 0x6d2b79f5;
+  }
+
+  int _state;
+  int get state => _state;
+
+  int _next32() {
+    var value = _state;
+    value ^= (value << 13) & 0xffffffff;
+    value ^= value >> 17;
+    value ^= (value << 5) & 0xffffffff;
+    _state = value & 0xffffffff;
+    if (_state == 0) _state = 0x6d2b79f5;
+    return _state;
+  }
+
+  @override
+  int nextInt(int max) {
+    if (max <= 0) throw RangeError.range(max, 1, null, 'max');
+    return _next32() % max;
+  }
+
+  @override
+  double nextDouble() => _next32() / 4294967296.0;
+
+  @override
+  bool nextBool() => (_next32() & 1) == 1;
+}
+
 class AccusationResult {
   AccusationResult({required this.correct, this.refuter, this.card});
   final bool correct;
@@ -38,8 +76,8 @@ class Game {
     required List<String> names,
     required this.maxNights,
     this.mapId = 'mansao',
-    Random? rng,
-  }) : rng = rng ?? Random() {
+    int? seed,
+  }) : rng = SerializableRandom(seed ?? DateTime.now().microsecondsSinceEpoch) {
     if (names.length < 4 || names.length > 12) {
       throw ArgumentError.value(names.length, 'names', 'A partida exige de 4 a 12 jogadores.');
     }
@@ -52,7 +90,7 @@ class Game {
     _setup(names);
   }
 
-  final Random rng;
+  final SerializableRandom rng;
   final int maxNights;
   final String mapId;
   late final ScenarioMapSeed activeMap;
@@ -94,6 +132,10 @@ class Game {
   String endReason = '';
   final List<int> _usedEvents = [];
   final Map<int, int> lastLocation = {};
+  MultiplayerPhase multiplayerPhase = MultiplayerPhase.setup;
+  final Map<String, NightAction> pendingNightActions = {};
+  final Map<String, String?> pendingVotes = {};
+  final Map<String, int> pendingChaseChoices = {};
 
   // ---------- mapa ----------
   static String _key(int a, int b) => a < b ? '$a-$b' : '$b-$a';
@@ -168,6 +210,7 @@ class Game {
     players = [
       for (var i = 0; i < names.length; i++)
         Player(
+          id: 'p$i',
           name: names[i],
           character: chars[i].name,
           female: chars[i].female,
