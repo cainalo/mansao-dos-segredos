@@ -11,7 +11,6 @@ class CidadeDormeAdapter extends GameAdapter {
   final Set<String> _nightSubmitted = {};
   final Set<String> _votesSubmitted = {};
   SimpleGame? _game;
-  String? _hostId;
 
   SimpleGame get game => _game!;
 
@@ -36,7 +35,6 @@ class CidadeDormeAdapter extends GameAdapter {
     _roomBySimple.clear();
     _nightSubmitted.clear();
     _votesSubmitted.clear();
-    _hostId = players.firstWhere((player) => player.isHost).id;
     final names = [for (final player in players) player.name];
     _game = SimpleGame(names: names);
     for (var index = 0; index < players.length; index++) {
@@ -124,7 +122,7 @@ class CidadeDormeAdapter extends GameAdapter {
       'nightSubmittedCount': _nightSubmitted.length,
       'nightActorCount': current.nightActors.length,
       'nightOptions': nightOptions,
-      'canStartVoting': playerId == _hostId && phase == SimplePhase.day,
+      'canStartVoting': phase == SimplePhase.day && ownPlayer.alive,
       'canVote': phase == SimplePhase.voting &&
           ownPlayer.alive && !_votesSubmitted.contains(playerId),
       'hasVoted': _votesSubmitted.contains(playerId),
@@ -138,7 +136,6 @@ class CidadeDormeAdapter extends GameAdapter {
       'lastVoteExpelled': current.lastVoteResult?.expelledPlayerId == null
           ? null
           : _roomBySimple[current.lastVoteResult!.expelledPlayerId!],
-      'isHost': playerId == _hostId,
     };
   }
 
@@ -174,7 +171,9 @@ class CidadeDormeAdapter extends GameAdapter {
         return null;
 
       case 'iniciar_votacao':
-        if (playerId != _hostId) return 'Só o anfitrião pode abrir a votação.';
+        if (!current.playerById(simpleId).alive) {
+          return 'Participantes eliminados não podem abrir a votação.';
+        }
         if (!current.startVoting()) return 'A discussão ainda não pode terminar.';
         _votesSubmitted.clear();
         return null;
