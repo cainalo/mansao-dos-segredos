@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_interpolation_to_compose_strings
 /// Interfaces dos jogos multiplayer, com estado privado apresentado
 /// exclusivamente no aparelho do participante correspondente.
 library;
