@@ -36,8 +36,14 @@ void main() {
     final page = await response
         .transform(const SystemEncoding().decoder)
         .join();
+    expect(page, contains('Turmora'));
     expect(page, contains('ABCD'));
-    expect(page, contains(downloadUrl));
+    expect(page, isNot(contains('github.com')));
+    if (hasInstallPageUrl) {
+      expect(page, contains(installPageUrl));
+    } else {
+      expect(page, contains('Página oficial de instalação'));
+    }
     http.close();
 
     // Convidado com código errado recebe erro e não entra.
