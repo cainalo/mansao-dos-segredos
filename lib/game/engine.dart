@@ -272,8 +272,13 @@ class Game {
     final room = thiefPath[pathIndex];
     final origin = hasMovement ? thiefPath[pathIndex - 1] : room;
     final destination = hasMovement ? thiefPath[pathIndex] : room;
-    final availableFragments =
-        hasMovement ? witnessFragments : witnessFragments.take(20).toList();
+    final availableFragments = hasMovement
+        ? witnessFragments
+        : witnessFragments
+            .where((fragment) =>
+                !fragment.contains('{origem}') &&
+                !fragment.contains('{destino}'))
+            .toList();
 
     return availableFragments[rng.nextInt(availableFragments.length)]
         .replaceAll('{comodo}', rooms[room].name)
