@@ -197,8 +197,9 @@ class Game {
       final p = players[i];
       p.inbox.add(switch (p.role) {
         Role.ladrao =>
-          'Você roubou $stolenObject em ${mapRooms[truthRoom].name}. '
-              'Ninguém pode provar. Sobreviva $maxNights noites.',
+          'O roubo aconteceu $venuePhrase, em ${mapRooms[truthRoom].name}: '
+              '$stolenObject desapareceu. Ninguém pode provar. '
+              'Sobreviva $maxNights noites.',
         Role.cumplice =>
           'Alguém $venuePhrase é o ladrão, mas você não sabe quem. '
               'Ajude-o a escapar sem se revelar.',
