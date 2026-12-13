@@ -227,12 +227,18 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!playing) ...[
-          const TitleText('Sala aberta!', size: 28),
+          const Text(
+            'Sala aberta!',
+            style: TextStyle(
+              color: TurmoraColors.paper,
+              fontSize: 28,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
           const SizedBox(height: 6),
-          BodyText(
+          Text(
             'Mostre os QR codes para os amigos. Código da sala: ${room.code}',
-            muted: true,
-            size: 15,
+            style: const TextStyle(color: TurmoraColors.muted, fontSize: 14, height: 1.4),
           ),
           const SizedBox(height: 16),
           if (hasInstallPageUrl)
