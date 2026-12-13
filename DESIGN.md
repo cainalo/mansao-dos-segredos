@@ -44,6 +44,13 @@ Cada personagem tem função e ação específicas:
 - **Convidado**: escolhe entre vasculhar um cômodo (acha pista, mas faz barulho e o ladrão fica sabendo), seguir um suspeito (aprende onde ele esteve, com risco de ser silenciado se for o ladrão) ou ficar em segurança (sem informação, sem risco).
 - **Fantasma** (expulso na votação): continua no jogo, envia dica anônima por noite, vota com peso menor.
 
+
+## Objetivos secretos
+
+Cada participante recebe um objetivo pessoal além do papel coletivo. O sorteio deve considerar as ações que o papel realmente pode executar: o detetive recebe objetivos de investigação; o guardião, de proteção ou de ações comuns disponíveis a ele; o mordomo, de vigilância; o jornalista, de publicação; testemunhas e convidados, de exploração ou acompanhamento; o ladrão, de roubo adicional ou silenciamento; e o cúmplice, de ajudar o ladrão a escapar.
+
+Objetivos que dependem de uma ação exclusiva de outro papel não podem ser sorteados. O motor registra a execução das ações relevantes e só concede os pontos do objetivo quando a condição correspondente for cumprida. Objetivos universais, como sobreviver sem ser expulso ou manter reputação alta, podem ser sorteados para qualquer papel.
+
 ## Tecnologia e padrões
 
 - **Flutter** (Android), igual aos outros apps do Cainã. `applicationId`: `br.com.mansaodossegredos.mansao_dos_segredos`.
