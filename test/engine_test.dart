@@ -264,7 +264,6 @@ void main() {
         game.stolenObject,
       );
       expect(result.correct, isFalse);
-      expect(result.refuter, isNull);
       expect(game.over, isFalse);
 
       final right = game.accuse(

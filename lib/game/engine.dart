@@ -1129,6 +1129,4 @@ class Game {
     endReason = reason;
   }
 
-  /// O placar individual foi removido: a partida termina com vitória de equipe.
-
 }

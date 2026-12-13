@@ -119,7 +119,7 @@ class Player {
     return player;
   }
 }
-/// Ação escolhida por um jogador durante a noite./// Ação escolhida por um jogador durante a noite.
+/// Ação escolhida por um jogador durante a noite.
 enum ActionType {
   investigarJogador,
   investigarComodo,
@@ -134,7 +134,7 @@ enum ActionType {
   descansar,
 }
 
-class NightAction {class NightAction {
+class NightAction {
   const NightAction(
     this.type, {
     this.targetPlayer,
