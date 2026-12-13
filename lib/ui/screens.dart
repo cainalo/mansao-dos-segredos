@@ -13,6 +13,7 @@ import '../data/content.dart';
 import '../game/engine.dart';
 import '../game/models.dart';
 import 'theme.dart';
+import 'transitions.dart';
 
 enum Phase {
   home,
@@ -117,6 +118,13 @@ class _GameFlowState extends State<GameFlow> {
   int? accuseRoom;
   String? accuseObject;
 
+  // Vídeo de transição em tela cheia (abertura, noite, manhã...)
+  TransitionVideo? _transitionVideo;
+  String _transitionTitle = '';
+  String? _transitionSubtitle;
+  VoidCallback? _afterTransition;
+  int _transitionSeq = 0;
+
   // Perseguição final
   int? chaseChoice;
   final Map<int, int> chaseGuards = {};
@@ -170,6 +178,33 @@ class _GameFlowState extends State<GameFlow> {
     setState(() => phase = p);
   }
 
+  /// Mostra o vídeo de transição e, ao fim (ou ao toque), segue o fluxo.
+  void _showTransition(
+    TransitionVideo video,
+    String title,
+    String? subtitle,
+    VoidCallback then,
+  ) {
+    setState(() {
+      _transitionVideo = video;
+      _transitionTitle = title;
+      _transitionSubtitle = subtitle;
+      _afterTransition = then;
+      _transitionSeq++;
+    });
+  }
+
+  void _goNightIntro() {
+    _showTransition(
+      TransitionVideo.noite,
+      'Noite ${g.night}',
+      g.isLastNight
+          ? 'A última noite. O ladrão tentará escapar.'
+          : 'Todos dormem... menos o ladrão.',
+      () => _go(Phase.nightIntro),
+    );
+  }
+
   void _resetSelection() {
     mode = null;
     selPlayer = null;
@@ -199,32 +234,59 @@ class _GameFlowState extends State<GameFlow> {
     dayBanner = null;
     _resetSelection();
     _buzz(heavy: true);
-    _go(Phase.revealPass);
+    _showTransition(
+      TransitionVideo.abertura,
+      'A Mansão dos Segredos',
+      '${g.scenario}. ${g.stolenObject} desapareceu ${g.venuePhrase}.',
+      () => _go(Phase.revealPass),
+    );
   }
 
   // ---------- estrutura da tela ----------
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: MansaoBackground(
-        cover: phase == Phase.home,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 420),
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.03),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          MansaoBackground(
+            cover: phase == Phase.home,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 420),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.03),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: KeyedSubtree(
+                key: ValueKey('$phase-$turnIndex-${game?.night}'),
+                child: _screen(),
+              ),
             ),
           ),
-          child: KeyedSubtree(
-            key: ValueKey('$phase-$turnIndex-${game?.night}'),
-            child: _screen(),
-          ),
-        ),
+          if (_transitionVideo != null)
+            Positioned.fill(
+              child: VideoTransition(
+                key: ValueKey('transicao-$_transitionSeq'),
+                video: _transitionVideo!,
+                title: _transitionTitle,
+                subtitle: _transitionSubtitle,
+                onDone: () {
+                  final then = _afterTransition;
+                  setState(() {
+                    _transitionVideo = null;
+                    _afterTransition = null;
+                  });
+                  then?.call();
+                },
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -636,57 +698,83 @@ class _GameFlowState extends State<GameFlow> {
 
   // ---------- passagem do celular e revelação ----------
   Widget _pass(String name, String instruction, VoidCallback onConfirm) {
-    return _shell(
-      bottom: PrimaryButton(
-        label: 'Sou $name — mostrar',
-        icon: Icons.visibility,
-        onPressed: () {
-          _buzz();
-          onConfirm();
-        },
-      ),
-      children: [
-        _gap(56),
-        Center(
-          child: Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: MansaoColors.surface.withValues(alpha: 0.66),
-              border: Border.all(
-                color: MansaoColors.gold.withValues(alpha: 0.5),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.5),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.nightlight_round,
-              color: MansaoColors.goldLight,
-              size: 42,
+    // A vela tremulando em loop é o fundo da troca de celular: imersivo,
+    // sem atrasar a passagem e sem mostrar nenhuma informação secreta.
+    return AmbientVideoBackground(
+      video: TransitionVideo.passeCelular,
+      child: Stack(
+        children: [
+          Align(
+            alignment: Alignment.topCenter,
+            child: FloatingTopBar(
+              leading: _phasePill(),
+              trailing: _topTrailing(),
             ),
           ),
-        ),
-        _gap(26),
-        const BodyText('Passe o celular para', muted: true, size: 16),
-        _gap(8),
-        TitleText(name, size: 36),
-        _gap(16),
-        BodyText(instruction, muted: true, size: 15),
-        if (order.length > 1) ...[
-          _gap(18),
-          Center(
-            child: GlassPill(
-              icon: Icons.group,
-              label: '${turnIndex + 1} de ${order.length}',
+          Positioned.fill(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 110, 20, 150),
+              children: [
+                _gap(40),
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: MansaoColors.surface.withValues(alpha: 0.66),
+                      border: Border.all(
+                        color: MansaoColors.gold.withValues(alpha: 0.5),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.5),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.nightlight_round,
+                      color: MansaoColors.goldLight,
+                      size: 42,
+                    ),
+                  ),
+                ),
+                _gap(26),
+                const BodyText('Passe o celular para', muted: true, size: 16),
+                _gap(8),
+                TitleText(name, size: 36),
+                _gap(16),
+                GlassCard(
+                  child: BodyText(instruction, muted: true, size: 15),
+                ),
+                if (order.length > 1) ...[
+                  _gap(18),
+                  Center(
+                    child: GlassPill(
+                      icon: Icons.group,
+                      label: '${turnIndex + 1} de ${order.length}',
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: FloatingActionBar(
+              child: PrimaryButton(
+                label: 'Sou $name — mostrar',
+                icon: Icons.visibility,
+                onPressed: () {
+                  _buzz();
+                  onConfirm();
+                },
+              ),
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 
@@ -755,7 +843,7 @@ class _GameFlowState extends State<GameFlow> {
             turnIndex++;
             _go(Phase.revealPass);
           } else {
-            _go(Phase.nightIntro);
+            _goNightIntro();
           }
         },
       ),
@@ -1193,7 +1281,12 @@ class _GameFlowState extends State<GameFlow> {
                 } else {
                   g.resolveNight(actions);
                   _buzz(heavy: true);
-                  _go(Phase.morning);
+                  _showTransition(
+                    TransitionVideo.manha,
+                    'Manhã do dia ${g.night}',
+                    'O que a noite escondeu, a manhã revela.',
+                    () => _go(Phase.morning),
+                  );
                 }
               },
       ),
@@ -1359,7 +1452,12 @@ class _GameFlowState extends State<GameFlow> {
           order = _activeOrder;
           turnIndex = 0;
           _buzz(heavy: true);
-          _go(Phase.votePass);
+          _showTransition(
+            TransitionVideo.tensao,
+            'A votação',
+            'Quem é o ladrão? Decidam em segredo.',
+            () => _go(Phase.votePass),
+          );
         },
       ),
       children: [
@@ -1690,10 +1788,15 @@ class _GameFlowState extends State<GameFlow> {
             ];
             chaseGuards.clear();
             _buzz(heavy: true);
-            _go(Phase.chasePass);
+            _showTransition(
+              TransitionVideo.perseguicao,
+              'A perseguição final',
+              'Cerquem o ladrão antes que ele escape!',
+              () => _go(Phase.chasePass),
+            );
           } else {
             g.night++;
-            _go(Phase.nightIntro);
+            _goNightIntro();
           }
         },
       ),
