@@ -14,7 +14,6 @@ import '../multiplayer/protocol.dart';
 import '../multiplayer/room.dart';
 import 'complete_frase_screen.dart';
 import 'lobby_screen.dart';
-import 'theme.dart';
 import 'brand.dart';
 
 class HostRoomScreen extends StatefulWidget {
