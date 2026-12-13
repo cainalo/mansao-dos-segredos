@@ -51,6 +51,13 @@ Cada participante recebe um objetivo pessoal além do papel coletivo. O sorteio 
 
 Objetivos que dependem de uma ação exclusiva de outro papel não podem ser sorteados. O motor registra a execução das ações relevantes e só concede os pontos do objetivo quando a condição correspondente for cumprida. Objetivos universais, como sobreviver sem ser expulso ou manter reputação alta, podem ser sorteados para qualquer papel.
 
+
+## Pistas derivadas do trajeto
+
+Fragmentos recebidos pela testemunha devem apontar para cômodos registrados no histórico real de deslocamento do ladrão (`thiefPath`). Quando houver mais de uma posição registrada, o motor pode sortear um trecho percorrido; quando ainda não houve deslocamento, a pista se refere ao cômodo inicial do crime. Assim, textos de pegadas, portas, ruídos e marcas de passagem não devem apontar para locais aleatórios sem relação com a partida. Pistas sobre o objeto podem complementar esse rastro, mas não devem contradizer o inventário sorteado.
+
+Um evento de desmaio impede que a testemunha receba o fragmento daquela noite. A informação não deve ser entregue retroativamente na rodada seguinte.
+
 ## Tecnologia e padrões
 
 - **Flutter** (Android), igual aos outros apps do Cainã. `applicationId`: `br.com.mansaodossegredos.mansao_dos_segredos`.
