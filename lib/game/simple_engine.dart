@@ -152,7 +152,7 @@ class SimpleGame {
     return [
       for (final player in players)
         if (player.alive &&
-            player.id != actorId &&
+            player.id != actor.id &&
             (action != SimpleActionType.attack || !player.role.isThief) &&
             (action != SimpleActionType.protect || player.id != _lastProtectedId))
           player,
