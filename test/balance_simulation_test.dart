@@ -40,7 +40,7 @@ NightAction _guestAction(
 
   final hints = <int>{
     ...privateRoomHints,
-    if (publicRoomHint != null) publicRoomHint,
+    ?publicRoomHint,
   };
   final room = hints.isNotEmpty && random.nextDouble() < 0.65
       ? _pick(random, hints.toList())
@@ -172,7 +172,7 @@ _SimulationResult _simulateMatch({
         case Role.mordomo:
           final hints = <int>{
             ...privateRoomHints[i],
-            if (latestPublicRoomHint != null) latestPublicRoomHint,
+            ?latestPublicRoomHint,
           };
           actions[i] = NightAction(
             ActionType.vigiarComodo,
@@ -293,7 +293,7 @@ _SimulationResult _simulateMatch({
   }
 
   expect(game.over, isTrue,
-      reason: 'A partida não terminou: ${playerCount} jogadores, $nights noites.');
+      reason: 'A partida não terminou: $playerCount jogadores, $nights noites.');
   return _SimulationResult(
     investigatorsWon: game.investigatorsWon,
     rounds: roundsPlayed,
