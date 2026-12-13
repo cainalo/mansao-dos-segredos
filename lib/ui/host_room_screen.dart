@@ -240,27 +240,32 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
             style: const TextStyle(color: TurmoraColors.muted, fontSize: 14, height: 1.4),
           ),
           const SizedBox(height: 16),
-          if (hasInstallPageUrl)
+          if (_hostIp.isEmpty)
+            const _HostAddressNotice()
+          else ...[
+            if (server.hasInstallerApk)
+              _QrCard(
+                title: '1 · Instalar a Turmora',
+                subtitle: 'Escaneie com a câmera. A página e o APK são servidos por este celular, sem internet.',
+                data: installUrl(
+                  host: _hostIp,
+                  code: room.code,
+                  port: server.actualPort,
+                ),
+              )
+            else
+              const _InstallMissingNotice(),
+            const SizedBox(height: 12),
             _QrCard(
-              title: '1 · Instalar a Turmora',
-              subtitle: 'Aponte a câmera para abrir a página oficial de instalação.',
-              data: installPageUrl,
-            )
-          else
-            const _InstallPageNotice(),
-          const SizedBox(height: 12),
-          _QrCard(
-            title: '2 · Entrar na sala',
-            subtitle: _hostIp.isEmpty
-                ? 'IP não detectado: digite o IP do seu celular na tela '
-                      'anterior ou peça para digitarem manualmente.'
-                : 'No app: Entrar na sala → escanear. '
-                      'Manual: IP $_hostIp, código ${room.code}',
-            data: joinUrl(
-              host: _hostIp.isEmpty ? '0.0.0.0' : _hostIp,
-              code: room.code,
+              title: '2 · Entrar na sala',
+              subtitle: 'No app Turmora: “Entrar na sala” → escanear. Manual: IP $_hostIp, código ${room.code}',
+              data: joinUrl(
+                host: _hostIp,
+                code: room.code,
+                port: server.actualPort,
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 18),
           LobbyView(
             lobby: room.lobbyJson(),
@@ -295,40 +300,26 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   }
 }
 
-class _InstallPageNotice extends StatelessWidget {
-  const _InstallPageNotice();
+class _InstallMissingNotice extends StatelessWidget {
+  const _InstallMissingNotice();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: TurmoraColors.surface.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: TurmoraColors.yellow.withValues(alpha: 0.5)),
-      ),
-      child: const Column(
+    return const TurmoraPanel(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.public, color: TurmoraColors.yellow),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Página de instalação',
-                  style: TextStyle(
-                    color: TurmoraColors.paper,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            'Instalação offline indisponível',
+            style: TextStyle(
+              color: TurmoraColors.paper,
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
+            ),
           ),
           SizedBox(height: 8),
           Text(
-            'A página própria de instalação já está preparada. O QR será exibido assim que o endereço público do site for configurado. Nenhum QR de instalação apontará para o GitHub.',
+            'Este build não contém o APK para compartilhar pela rede local. O QR de entrada na sala continua funcionando.',
             style: TextStyle(
               color: TurmoraColors.muted,
               height: 1.4,
@@ -336,6 +327,24 @@ class _InstallPageNotice extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _HostAddressNotice extends StatelessWidget {
+  const _HostAddressNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return const TurmoraPanel(
+      child: Text(
+        'Não foi possível identificar o IP do anfitrião. Feche a sala, informe o IP do celular na tela anterior e abra uma nova sala para gerar os QR codes.',
+        style: TextStyle(
+          color: TurmoraColors.muted,
+          height: 1.4,
+          fontSize: 13,
+        ),
       ),
     );
   }
