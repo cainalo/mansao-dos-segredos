@@ -73,6 +73,10 @@ class Game {
   int interrogationsToday = 0;
   int extraStolen = 0;
   bool divertUsed = false;
+  final Set<int> protectedNextNight = {};
+  bool silenceBlockedNextNight = false;
+  final Set<int> votersSuspendedToday = {};
+  bool ghostVotesEmpoweredToday = false;
   bool over = false;
   bool investigatorsWon = false;
   String endReason = '';
@@ -308,6 +312,8 @@ class Game {
     stormNext = false;
     final fainted = memoryLossPlayer;
     memoryLossPlayer = null;
+    final silenceBlocked = silenceBlockedNextNight;
+    silenceBlockedNextNight = false;
 
     // Localização de cada um nesta noite.
     final location = <int, int>{};
@@ -319,7 +325,8 @@ class Game {
         actions[truthThief]?.targetRoom ?? thiefRoom;
 
     // Guardião protege.
-    final protectedPlayers = <int>{};
+    final protectedPlayers = <int>{...protectedNextNight};
+    protectedNextNight.clear();
     actions.forEach((i, a) {
       if (a.type == ActionType.proteger && a.targetPlayer != null &&
           players[i].role == Role.guardiao) {
@@ -341,7 +348,12 @@ class Game {
     switch (thiefSpecial) {
       case ThiefSpecial.silenciar:
         if (thiefTarget != null && thiefTarget != truthThief) {
-          if (protectedPlayers.contains(thiefTarget)) {
+          if (silenceBlocked) {
+            players[thiefTarget].inbox.add(
+                'O juramento da mansão impediu qualquer silenciamento esta noite.');
+            thief.inbox.add('O juramento da mansão bloqueou sua tentativa de silenciar.');
+            morningNews.add('O juramento da mansão protegeu todos contra o silêncio.');
+          } else if (protectedPlayers.contains(thiefTarget)) {
             players[thiefTarget].inbox.add(
                 'Alguém tentou silenciar você à noite, mas você estava protegido!');
             thief.inbox.add('Sua tentativa de silenciar '
@@ -543,7 +555,7 @@ class Game {
       ];
 
   void _drawEvent() {
-    const total = 12;
+    const total = 24;
     if (_usedEvents.length >= total) _usedEvents.clear();
     int e;
     do {
@@ -647,6 +659,107 @@ class Game {
         eventTitle = 'Retrato caído';
         eventText = 'Atrás do retrato caído havia uma lista: '
             '"$o" não foi o objeto roubado.';
+      case 12:
+        final target = randomAlive();
+        protectedNextNight.add(target);
+        eventTitle = 'Ronda dos guardas';
+        eventText = 'Os guardas prometeram vigiar ${players[target].character}. '
+            'Essa pessoa estará protegida contra silenciamento na próxima noite.';
+      case 13:
+        final target = randomAlive();
+        final room = rooms[thiefRoom].name;
+        players[target].inbox.add(
+            'Bilhete da governanta: o ladrão deixou rastros em $room.');
+        eventTitle = 'Bilhete da governanta';
+        eventText = 'Uma mensagem lacrada foi entregue em '
+            '${players[target].character}.';
+      case 14:
+        final target = randomAlive();
+        players[target].reputation =
+            (players[target].reputation + 1).clamp(0, 5);
+        players[target].points += 1;
+        eventTitle = 'Herança inesperada';
+        eventText = '${players[target].character} recebeu uma pequena herança. '
+            'Sua reputação aumentou.';
+      case 15:
+        final target = randomAlive();
+        players[target].reputation =
+            (players[target].reputation - 1).clamp(0, 5);
+        eventTitle = 'Escândalo na varanda';
+        eventText = 'Um segredo de ${players[target].character} veio à tona. '
+            'Sua reputação caiu.';
+      case 16:
+        silenceBlockedNextNight = true;
+        eventTitle = 'Juramento de silêncio';
+        eventText = 'Todos juraram não silenciar ninguém. '
+            'A habilidade de silêncio do ladrão falhará na próxima noite.';
+      case 17:
+        final room = rooms[thiefRoom].name;
+        morningNews.add('Uma testemunha viu o ladrão perto de $room.');
+        eventTitle = 'Janela iluminada';
+        eventText = 'Uma janela se abriu no momento certo: '
+            'há um relato verdadeiro sobre a localização do ladrão.';
+      case 18:
+        final candidates = [
+          for (var i = 0; i < players.length; i++)
+            if (i != truthThief && !players[i].ghost) i,
+        ];
+        if (candidates.length >= 2) {
+          final first = candidates[rng.nextInt(candidates.length)];
+          final others = candidates.where((i) => i != first).toList();
+          final second = others[rng.nextInt(others.length)];
+          final firstRoom = lastLocation[first] ?? 0;
+          var secondRoom = lastLocation[second] ?? 0;
+          if (firstRoom == secondRoom) {
+            secondRoom = (secondRoom + 1) % rooms.length;
+          }
+          lastLocation[first] = secondRoom;
+          lastLocation[second] = firstRoom;
+          eventTitle = 'Baile de máscaras';
+          eventText = 'Os registros de entrada de ${players[first].character} '
+              'e ${players[second].character} foram trocados.';
+        }
+      case 19:
+        final eligible = alive
+            .where((i) => players[i].cards.isNotEmpty)
+            .toList();
+        if (eligible.isNotEmpty) {
+          final target = eligible[rng.nextInt(eligible.length)];
+          final card = players[target].cards.removeAt(
+              rng.nextInt(players[target].cards.length));
+          publishedCards.add(card.label);
+          eventTitle = 'Diário rasgado';
+          eventText = 'Uma página revelou a carta "${card.label}". '
+              'Ela saiu da mão de ${players[target].character} e agora é pública.';
+        }
+      case 20:
+        final target = randomAlive();
+        votersSuspendedToday.add(target);
+        eventTitle = 'Voto suspenso';
+        eventText = 'Por ordem do delegado, o voto de '
+            '${players[target].character} não contará hoje.';
+      case 21:
+        discussionSeconds = 60;
+        eventTitle = 'Relógio enlouquecido';
+        eventText = 'O relógio disparou: vocês têm apenas 60 segundos para discutir.';
+      case 22:
+        ghostVotesEmpoweredToday = true;
+        eventTitle = 'Conselho dos fantasmas';
+        eventText = 'Os antigos moradores voltaram a opinar: '
+            'o voto de cada fantasma vale dois nesta votação.';
+      case 23:
+        final target = randomAlive();
+        final falseRooms = [
+          for (var i = 0; i < rooms.length; i++)
+            if (i != thiefRoom) i,
+        ];
+        final falseRoom = falseRooms[rng.nextInt(falseRooms.length)];
+        players[target].inbox.add(
+            'Rumor contraditório: alguém ouviu passos em '
+            '${rooms[falseRoom].name}, mas esse rastro não foi confirmado.');
+        eventTitle = 'Rumor contraditório';
+        eventText = 'Um boato sobre passos em ${rooms[falseRoom].name} '
+            'circula em segredo entre os convidados.';
     }
   }
 
@@ -703,10 +816,16 @@ class Game {
         !players[target].ghost;
 
     final counts = <int, int>{};
+    final suspendedVoters = {...votersSuspendedToday};
+    votersSuspendedToday.clear();
+    final ghostsEmpowered = ghostVotesEmpoweredToday;
+    ghostVotesEmpoweredToday = false;
     votes.forEach((voter, target) {
-      if (!isValidVote(voter, target)) return;
+      if (suspendedVoters.contains(voter) || !isValidVote(voter, target)) {
+        return;
+      }
       final weight = players[voter].ghost
-          ? 1
+          ? (ghostsEmpowered ? 2 : 1)
           : players[voter].reputation.clamp(1, 3);
       counts[target!] = (counts[target] ?? 0) + weight;
     });
