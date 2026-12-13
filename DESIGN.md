@@ -285,3 +285,17 @@ resultados e pódio, vídeo ambiente na fase de escrita
 (`assets/images/complete-frase/`). Animações: cards de respostas entram
 em cascata, contagem regressiva pulsante com barra, revelação de votos
 com confetes e pódio com colunas que crescem.
+
+
+## Marca geral da plataforma — Turmora (direção do Cainã, 2026-12-13)
+
+**Turmora** é o nome da plataforma e do aplicativo como um todo. **A Mansão dos Segredos** é apenas um dos jogos do catálogo, não a identidade do aplicativo. A marca Turmora deve aparecer no ícone, nome instalado, tela inicial, navegação geral, página de instalação e infraestrutura compartilhada.
+
+- Símbolo próprio: três participantes reunidos em torno de uma estrela/ideia. Wordmark **TURMORA** e assinatura “Jogos para jogar junto”.
+- Paleta da plataforma: índigo e roxo profundo como base; amarelo, azul, coral e menta como cores de jogo. A linguagem é moderna, social, clara e acolhedora; não usa molduras góticas nem a pintura escura da Mansão como identidade geral.
+- O catálogo Turmora apresenta cada jogo como uma experiência independente. Cada jogo mantém sua própria direção artística: a pintura clássica escura, vermelho e dourado continuam pertencendo a **A Mansão dos Segredos**; **Complete a frase** e os demais títulos preservam suas paletas e ilustrações próprias.
+- O nome público no Android é **Turmora**. O applicationId técnico continua br.com.mansaodossegredos.mansao_dos_segredos para não quebrar atualizações instaladas; não confundir o identificador legado do pacote com o nome da marca.
+- A página de instalação própria está em site/instalar/index.html, publicada como site estático via Netlify (netlify.toml). Ela apresenta a marca Turmora e consulta a release mais recente para oferecer o APK por download direto, sem abrir a página de releases.
+- O QR de instalação deve codificar somente TURMORA_INSTALL_URL, um endereço HTTPS da página Turmora. O build injeta essa configuração via --dart-define. Se o endereço não estiver configurado, o QR de instalação fica oculto e a tela explica a pendência; nunca usar a URL do GitHub como substituto. O QR de entrada na sala continua apontando para o IP local e porta do anfitrião.
+
+**Publicação pendente:** conectar o diretório site/ a um site Netlify e definir a variável de repositório TURMORA_INSTALL_URL com o endereço público final /instalar/. Só então gerar uma release com o QR habilitado. Não inventar ou presumir um domínio que ainda não foi atribuído.
