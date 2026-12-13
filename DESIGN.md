@@ -26,7 +26,7 @@ Jogo de festa de investigação para **4 a 12 jogadores num único celular** pas
    - **Noite**: o celular passa jogador a jogador. Cada um lê informação nova importante, gerada a partir da verdade do jogo, e escolhe sua ação em segredo (ver papéis).
    - **Manhã**: anúncio dramático do que aconteceu — novo roubo, alguém silenciado, em noites determinadas o ladrão foi visto perto de um cômodo, pista publicada pelo jornalista. A mansão dispõe de 24 eventos surpresa diferentes, com consequências mecânicas e narrativas.
    - **Evento surpresa** sorteado a cada rodada, com efeito real no jogo: apagão, carta anônima acusando alguém, segundo objeto some, passagem secreta se abre (nova ligação no mapa), convidado desmaia e perde a memória da noite, troca secreta de cartas entre dois jogadores, relógio adiantado (menos tempo de discussão) etc.
-   - **Dia**: cronômetro de discussão; **interrogatório formal** opcional (o celular faz uma pergunta com opções de resposta; o interrogado pode mentir; contradições com a verdade são guardadas e podem virar pista depois); **acusação formal** estilo Detetive (quem/onde/com qual objeto) com **refutação secreta** (quem tiver carta que desmente mostra em segredo ao acusador, via passagem do celular); **votação** para expulsar um suspeito. Acusação/voto errado custa **reputação**; reputação baixa faz o voto valer menos. Expulso vira **fantasma da mansão**: continua jogando, envia uma dica anônima por noite e vota com peso menor.
+   - **Dia**: cronômetro de discussão; **interrogatório formal** opcional (o celular faz perguntas factuais — localização, passagem pelo trajeto e presença no local do crime — ou perguntas de opinião. Só uma resposta incompatível com um fato verificável gera contradição; “Não me lembro” não conta como mentira. As contradições ficam ocultas até a manhã seguinte: revela-se a mais antiga, no máximo uma por manhã, em ordem de criação); **acusação formal** estilo Detetive (quem/onde/com qual objeto) com **refutação secreta** (quem tiver carta que desmente mostra em segredo ao acusador, via passagem do celular); **votação** para expulsar um suspeito. Acusação/voto errado custa **reputação**; reputação baixa faz o voto valer menos. Expulso vira **fantasma da mansão**: continua jogando, envia uma dica anônima por noite e vota com peso menor.
 5. **Escalada e fim**: o ladrão fica mais ousado a cada noite (mais movimento, novos roubos), mas deixa mais rastros (pistas melhores). Se sobreviver até o amanhecer da última noite, escapa. A noite final é uma **perseguição pelo mapa** (investigadores declaram cômodos para cercar). Investigadores vencem com acusação formal correta completa ou encurralando o ladrão no mapa.
 6. **Tela final**: revelação dramática de papéis e objetivos, placar de pontos (acusações certas, pistas compartilhadas/publicadas, objetivos cumpridos, sobrevivência, reputação) e botão "Jogar de novo" com sorteio completo novo.
 
@@ -82,6 +82,12 @@ Cada participante recebe um objetivo pessoal além do papel coletivo. O sorteio 
 
 Objetivos que dependem de uma ação exclusiva de outro papel não podem ser sorteados. O motor registra a execução das ações relevantes e só concede os pontos do objetivo quando a condição correspondente for cumprida. Objetivos universais, como sobreviver sem ser expulso ou manter reputação alta, podem ser sorteados para qualquer papel.
 
+
+## Interrogatório e contradições
+
+O interrogatório mistura perguntas factuais, calculadas a partir dos registros da partida, e perguntas subjetivas, destinadas à discussão. Perguntas factuais podem verificar o último cômodo ocupado, a presença no local do crime, a passagem por um cômodo do trajeto do ladrão, a co-localização com outro participante e o contato com o objeto roubado. Perguntas subjetivas não têm resposta verdadeira armazenada e nunca criam contradições automaticamente.
+
+Uma resposta diferente da verdade de uma pergunta factual gera uma contradição privada. A opção “Não me lembro” não gera contradição. A mentira não é exposta no mesmo dia: na manhã seguinte, o motor revela a contradição não revelada mais antiga; no máximo uma contradição aparece por manhã. Assim, várias mentiras ficam numa fila de pistas, em ordem de criação.
 
 ## Pistas derivadas do trajeto
 

@@ -28,7 +28,9 @@ class Interrogation {
   Interrogation(this.question, this.options, this.truth);
   final String question;
   final List<String> options;
-  final String? truth; // null = não verificável
+  final String? truth; // null = pergunta subjetiva, sem verdade verificável
+
+  bool get isVerifiable => truth != null;
 }
 
 class Game {
@@ -532,14 +534,18 @@ class Game {
       return;
     }
 
-    // Contradição antiga pode explodir.
-    final hidden = contradictions.where((c) => !c.revealed).toList();
-    if (hidden.isNotEmpty && rng.nextBool()) {
-      final c = hidden.first;
-      c.revealed = true;
+    // Uma contradição só aparece na manhã seguinte ao interrogatório.
+    // Se houver várias, revela-se a mais antiga; no máximo uma por manhã.
+    final pendingContradictions = contradictions
+        .where((c) => !c.revealed && c.createdAtNight < night)
+        .toList();
+    if (pendingContradictions.isNotEmpty) {
+      final contradiction = pendingContradictions.first;
+      contradiction.revealed = true;
       morningNews.add('Contradição! No interrogatório, '
-          '${players[c.player].name} respondeu "${c.answer}", '
-          'mas a verdade era "${c.truth}".');
+          '${players[contradiction.player].name} respondeu '
+          '"${contradiction.answer}", mas a verdade era '
+          '"${contradiction.truth}".');
     }
 
     lastLocation.addAll(location);
@@ -875,24 +881,77 @@ class Game {
   }
 
   Interrogation makeInterrogation(int target) {
-    interrogationsToday++;
-    final kind = rng.nextInt(3);
-    if (kind == 0) {
-      final truth = rooms[lastLocation[target] ?? 0].name;
-      final options = <String>{truth};
-      while (options.length < 4) {
-        options.add(rooms[rng.nextInt(rooms.length)].name);
-      }
-      return Interrogation('Onde você estava na última noite?',
-          options.toList()..shuffle(rng), truth);
-    } else if (kind == 1) {
-      final truth = players[target].role == Role.ladrao ? 'Sim' : 'Não';
-      return Interrogation('Você tocou em $stolenObject?',
-          ['Sim', 'Não', 'Não me lembro'], truth);
+    if (over || target < 0 || target >= players.length) {
+      throw ArgumentError.value(target, 'target', 'Alvo de interrogatório inválido.');
     }
-    final q =
-        interrogationQuestions[rng.nextInt(interrogationQuestions.length)];
-    return Interrogation(q, ['Sim', 'Não', 'Prefiro não dizer'], null);
+    interrogationsToday++;
+    final kind = rng.nextInt(7);
+    final targetRoom = lastLocation[target] ?? 0;
+    const yesNoOptions = ['Sim', 'Não', 'Não me lembro'];
+
+    switch (kind) {
+      case 0:
+        final truth = rooms[targetRoom].name;
+        final options = <String>{truth};
+        while (options.length < 4) {
+          options.add(rooms[rng.nextInt(rooms.length)].name);
+        }
+        return Interrogation(
+          'Onde você estava na última noite?',
+          options.toList()..shuffle(rng),
+          truth,
+        );
+      case 1:
+        final truth = players[target].role == Role.ladrao ? 'Sim' : 'Não';
+        return Interrogation(
+          'Você tocou em $stolenObject?',
+          yesNoOptions,
+          truth,
+        );
+      case 2:
+        final truth = targetRoom == truthRoom ? 'Sim' : 'Não';
+        return Interrogation(
+          'Você esteve no cômodo do crime, ${rooms[truthRoom].name}, na última noite?',
+          yesNoOptions,
+          truth,
+        );
+      case 3:
+        final truth = thiefPath.contains(targetRoom) ? 'Sim' : 'Não';
+        return Interrogation(
+          'Você passou por um cômodo que faz parte do trajeto do ladrão?',
+          yesNoOptions,
+          truth,
+        );
+      case 4:
+        final otherPlayers = [
+          for (var i = 0; i < players.length; i++)
+            if (i != target) i,
+        ];
+        final other = otherPlayers[rng.nextInt(otherPlayers.length)];
+        final otherRoom = lastLocation[other] ?? 0;
+        final truth = targetRoom == otherRoom ? 'Sim' : 'Não';
+        return Interrogation(
+          'Você esteve no mesmo cômodo que ${players[other].name} na última noite?',
+          yesNoOptions,
+          truth,
+        );
+      case 5:
+        final thiefLastRoom = lastLocation[truthThief] ?? thiefRoom;
+        final truth = targetRoom == thiefLastRoom ? 'Sim' : 'Não';
+        return Interrogation(
+          'O ladrão esteve no mesmo cômodo que você na última noite?',
+          yesNoOptions,
+          truth,
+        );
+      default:
+        final question =
+            interrogationQuestions[rng.nextInt(interrogationQuestions.length)];
+        return Interrogation(
+          question,
+          ['Sim', 'Não', 'Prefiro não dizer'],
+          null,
+        );
+    }
   }
 
   /// Registra a resposta; retorna true se foi mentira verificável.
@@ -904,7 +963,13 @@ class Game {
       return false;
     }
     if (q.truth != null && answer != q.truth && answer != 'Não me lembro') {
-      contradictions.add(Contradiction(target, q.question, answer, q.truth!));
+      contradictions.add(Contradiction(
+        target,
+        q.question,
+        answer,
+        q.truth!,
+        createdAtNight: night,
+      ));
       return true;
     }
     return false;

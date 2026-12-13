@@ -125,10 +125,18 @@ class NightAction {
 }
 
 class Contradiction {
-  Contradiction(this.player, this.question, this.answer, this.truth);
+  Contradiction(
+    this.player,
+    this.question,
+    this.answer,
+    this.truth, {
+    required this.createdAtNight,
+  });
+
   final int player;
   final String question;
   final String answer;
   final String truth;
+  final int createdAtNight;
   bool revealed = false;
 }

@@ -369,19 +369,133 @@ void main() {
       expect(result.expelled, isNull);
     });
 
+    test('interrogatório oferece perguntas contextuais e perguntas de opinião', () {
+      final g = makeGame(8, seed: 104);
+      final kinds = <String>{};
+      var subjectiveCount = 0;
+
+      for (var i = 0; i < 140; i++) {
+        final q = g.makeInterrogation(i % g.players.length);
+        if (!q.isVerifiable) {
+          subjectiveCount++;
+          expect(q.options, ['Sim', 'Não', 'Prefiro não dizer']);
+          continue;
+        }
+
+        expect(q.options, contains(q.truth));
+        expect(q.options.toSet().length, q.options.length);
+        if (q.question.startsWith('Onde você estava')) {
+          kinds.add('localização');
+        } else if (q.question.contains('cômodo do crime')) {
+          kinds.add('local do crime');
+        } else if (q.question.contains('trajeto do ladrão')) {
+          kinds.add('trajeto');
+        } else if (q.question.contains('mesmo cômodo que')) {
+          kinds.add('co-localização');
+        } else if (q.question.contains('tocou em')) {
+          kinds.add('objeto');
+        }
+      }
+
+      expect(kinds, containsAll({
+        'localização',
+        'local do crime',
+        'trajeto',
+        'co-localização',
+        'objeto',
+      }));
+      expect(subjectiveCount, greaterThan(0));
+    });
+
     test('interrogatório registra mentira verificável', () {
       final g = makeGame(8);
-      // Força pergunta verificável tentando algumas vezes.
       var lied = false;
-      for (var i = 0; i < 20 && !lied; i++) {
+      for (var i = 0; i < 100 && !lied; i++) {
         final q = g.makeInterrogation(g.truthThief);
-        if (q.truth != null) {
-          final wrong = q.options.firstWhere((o) => o != q.truth);
+        if (q.isVerifiable) {
+          final wrong = q.options.firstWhere(
+            (option) => option != q.truth && option != 'Não me lembro',
+          );
           lied = g.recordAnswer(g.truthThief, q, wrong);
         }
       }
       expect(lied, isTrue);
-      expect(g.contradictions, isNotEmpty);
+      expect(g.contradictions, hasLength(1));
+      expect(g.contradictions.single.createdAtNight, g.night);
+    });
+
+    test('não me lembro e perguntas sem verdade não criam contradições', () {
+      final g = makeGame(8);
+      final unverifiable = Interrogation(
+        'Você acredita que alguém mentiu?',
+        ['Sim', 'Não', 'Prefiro não dizer'],
+        null,
+      );
+      expect(
+        g.recordAnswer(g.truthThief, unverifiable, 'Sim'),
+        isFalse,
+      );
+
+      final remembered = Interrogation(
+        'Você esteve no jardim?',
+        ['Sim', 'Não', 'Não me lembro'],
+        'Sim',
+      );
+      expect(
+        g.recordAnswer(g.truthThief, remembered, 'Não me lembro'),
+        isFalse,
+      );
+      expect(g.contradictions, isEmpty);
+    });
+
+    test('contradições são reveladas da mais antiga, uma por manhã seguinte', () {
+      final g = makeGame(8, seed: 205);
+      final target = g.truthThief;
+      var recorded = 0;
+
+      for (var i = 0; i < 200 && recorded < 2; i++) {
+        final q = g.makeInterrogation(target);
+        if (!q.isVerifiable) continue;
+        final wrong = q.options.firstWhere(
+          (option) => option != q.truth && option != 'Não me lembro',
+        );
+        expect(g.recordAnswer(target, q, wrong), isTrue);
+        recorded++;
+      }
+      expect(g.contradictions, hasLength(2));
+      expect(g.contradictions.every((c) => c.createdAtNight == g.night), isTrue);
+
+      // A contradição ainda não pode vazar na manhã do mesmo dia.
+      g.resolveNight({});
+      expect(g.morningNews.where((n) => n.startsWith('Contradição!')), isEmpty);
+      expect(g.contradictions.every((c) => !c.revealed), isTrue);
+
+      // Na manhã seguinte aparece só a primeira; a outra permanece escondida.
+      g.night++;
+      g.resolveNight({});
+      expect(
+        g.morningNews.where((n) => n.startsWith('Contradição!')).length,
+        1,
+      );
+      expect(g.contradictions.where((c) => c.revealed).length, 1);
+
+      // A segunda é revelada na manhã posterior, em ordem de criação.
+      g.night++;
+      g.resolveNight({});
+      expect(
+        g.morningNews.where((n) => n.startsWith('Contradição!')).length,
+        1,
+      );
+      expect(g.contradictions.every((c) => c.revealed), isTrue);
+    });
+
+    test('interrogatório rejeita alvo inválido', () {
+      final g = makeGame(8);
+      expect(() => g.makeInterrogation(-1), throwsArgumentError);
+      expect(
+        () => g.makeInterrogation(g.players.length),
+        throwsArgumentError,
+      );
     });
   });
 
@@ -419,7 +533,11 @@ void main() {
       expect(motives.length, greaterThanOrEqualTo(44));
       expect(stolenObjects.length, greaterThanOrEqualTo(40));
       expect(scenarios.length, greaterThanOrEqualTo(20));
-      expect(interrogationQuestions.length, greaterThanOrEqualTo(30));
+      expect(interrogationQuestions.length, greaterThanOrEqualTo(50));
+      expect(
+        interrogationQuestions.toSet().length,
+        interrogationQuestions.length,
+      );
       expect(witnessFragments.length, greaterThanOrEqualTo(20));
 
       expect(characters.map((c) => c.name).toSet().length,
