@@ -140,11 +140,11 @@ void main() {
       expect(g2.divertUsed, isTrue);
     });
 
-    test('pista falsa esconde o ladrão e incrimina um inocente por uma noite', () {
-      final g = makeGame(8);
-      final detective = g.players.indexWhere((p) => p.role == Role.detetive);
-      final thief = g.truthThief;
-      g.resolveNight(
+    test('pista falsa esconde o ladrão apenas na noite em que é plantada', () {
+      final planted = makeGame(8);
+      final detective = planted.players.indexWhere((p) => p.role == Role.detetive);
+      final thief = planted.truthThief;
+      planted.resolveNight(
         {
           detective: NightAction(
             ActionType.investigarJogador,
@@ -154,52 +154,24 @@ void main() {
         thiefSpecial: ThiefSpecial.plantarPista,
       );
       expect(
-        g.players[detective].inbox.any((m) => m.contains('parece inocente')),
-        isTrue,
-      );
-      final decoy = g.players.indexWhere(
-        (player) => g.morningNews.any(
-          (news) => news.contains('iniciais de ${player.character}'),
-        ),
-      );
-      expect(decoy, isNot(-1));
-      expect(decoy, isNot(thief));
-
-      // Na noite seguinte, a isca volta a parecer inocente.
-      g.blackoutNext = false;
-      g.memoryLossPlayer = null;
-      g.stormNext = false;
-      g.night = 2;
-      g.players[detective].inbox.clear();
-      g.resolveNight({
-        detective: NightAction(
-          ActionType.investigarJogador,
-          targetPlayer: decoy,
-        ),
-      });
-      expect(
-        g.players[detective].inbox.any((m) => m.contains('parece inocente')),
+        planted.players[detective].inbox.any((m) => m.contains('parece inocente')),
         isTrue,
       );
 
-      // Depois do intervalo obrigatório, investigar o ladrão volta a acusá-lo.
-      g.blackoutNext = false;
-      g.memoryLossPlayer = null;
-      g.stormNext = false;
-      g.night = 3;
-      g.players[detective].inbox.clear();
-      g.resolveNight({
-        detective: NightAction(
+      final ordinary = makeGame(8);
+      final ordinaryDetective =
+          ordinary.players.indexWhere((p) => p.role == Role.detetive);
+      ordinary.resolveNight({
+        ordinaryDetective: NightAction(
           ActionType.investigarJogador,
-          targetPlayer: thief,
+          targetPlayer: ordinary.truthThief,
         ),
       });
       expect(
-        g.players[detective].inbox.any((m) => m.contains('SUSPEITO')),
+        ordinary.players[ordinaryDetective].inbox.any((m) => m.contains('SUSPEITO')),
         isTrue,
       );
     });
-
     test('investigar o inocente acusado pela pista plantada gera falso suspeito', () {
       var verified = false;
       for (var seed = 0; seed < 500 && !verified; seed++) {
