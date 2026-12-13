@@ -95,7 +95,6 @@ class Game {
   bool _scored = false;
   final List<int> _usedEvents = [];
   final Map<int, int> lastLocation = {};
-  final Map<int, int> _lastInvestigated = {};
 
   // ---------- mapa ----------
   static String _key(int a, int b) => a < b ? '$a-$b' : '$b-$a';
@@ -121,14 +120,14 @@ class Game {
     return seen;
   }
 
-  int get thiefMoveAllowance => stormNext ? 1 : (night >= 3 ? 2 : 1);
+  int get thiefMoveAllowance => night >= 3 ? 2 : 1;
   bool get isLastNight => night >= maxNights;
   Player get thief => players[truthThief];
 
   static List<Role> rolesFor(int n) {
     final roles = <Role>[Role.ladrao, Role.detetive];
     if (n >= 4) roles.add(Role.testemunha);
-    if (n >= 5) roles.add(Role.guardiao);
+    // Grupos menores usam convidados comuns em vez de mais um papel ativo.
     if (n >= 6) roles.add(Role.mordomo);
     if (n >= 7) roles.add(Role.jornalista);
     if (n >= 8) roles.add(Role.cumplice);
@@ -138,11 +137,7 @@ class Game {
         ..add(Role.vidente);
     }
     if (n >= 11) roles.add(Role.herdeiro);
-    if (n >= 12) {
-      roles
-        ..add(Role.colecionador)
-        ..add(Role.guardiao);
-    }
+    if (n >= 12) roles.add(Role.colecionador);
     while (roles.length < n) {
       roles.add(Role.convidado);
     }
@@ -223,83 +218,10 @@ class Game {
         '$stolenObject desapareceu durante a festa!');
   }
 
-  Objective _objectiveFor(Role role) {
-    final options = switch (role) {
-      Role.ladrao => const [
-          Objective(ObjectiveType.ladraoRoubar,
-              'Roube pelo menos mais um objeto antes do fim.'),
-          Objective(ObjectiveType.ladraoSilenciar,
-              'Silencie com sucesso pelo menos um convidado.'),
-        ],
-      Role.cumplice => const [
-          Objective(ObjectiveType.cumpliceVencer,
-              'Faça o ladrão escapar sem ser expulso.'),
-        ],
-      Role.vidente => const [
-          Objective(ObjectiveType.videnteEspiar,
-              'Use sua visão para examinar uma carta de outro participante.'),
-        ],
-      Role.herdeiro => const [
-          Objective(ObjectiveType.herdeiroExaminar,
-              'Descubra se um dos objetos do caso é o objeto roubado.'),
-        ],
-      Role.colecionador => const [
-          Objective(ObjectiveType.colecionadorFurtar,
-              'Furte uma carta para enfraquecer a investigação.'),
-        ],
-      Role.detetive => const [
-          Objective(ObjectiveType.sobreviver,
-              'Termine o jogo sem ser expulso na votação.'),
-          Objective(ObjectiveType.reputacaoAlta,
-              'Termine com reputação 4 ou maior.'),
-          Objective(ObjectiveType.investigar,
-              'Conclua pelo menos duas investigações durante a partida.'),
-        ],
-      Role.guardiao => const [
-          Objective(ObjectiveType.sobreviver,
-              'Termine o jogo sem ser expulso na votação.'),
-          Objective(ObjectiveType.reputacaoAlta,
-              'Termine com reputação 4 ou maior.'),
-          Objective(ObjectiveType.proteger,
-              'Proteja alguém em pelo menos duas noites.'),
-          Objective(ObjectiveType.vasculhar,
-              'Vasculhe cômodos em pelo menos 3 noites.'),
-          Objective(ObjectiveType.seguir,
-              'Siga suspeitos em pelo menos 2 noites.'),
-        ],
-      Role.mordomo => const [
-          Objective(ObjectiveType.sobreviver,
-              'Termine o jogo sem ser expulso na votação.'),
-          Objective(ObjectiveType.reputacaoAlta,
-              'Termine com reputação 4 ou maior.'),
-          Objective(ObjectiveType.vigiar,
-              'Vigie cômodos em pelo menos duas noites.'),
-        ],
-      Role.jornalista => const [
-          Objective(ObjectiveType.sobreviver,
-              'Termine o jogo sem ser expulso na votação.'),
-          Objective(ObjectiveType.reputacaoAlta,
-              'Termine com reputação 4 ou maior.'),
-          Objective(ObjectiveType.publicarPista,
-              'Publique uma carta de pista no jornal da manhã.'),
-          Objective(ObjectiveType.vasculhar,
-              'Vasculhe cômodos em pelo menos 3 noites.'),
-          Objective(ObjectiveType.seguir,
-              'Siga suspeitos em pelo menos 2 noites.'),
-        ],
-      Role.testemunha || Role.convidado => const [
-          Objective(ObjectiveType.sobreviver,
-              'Termine o jogo sem ser expulso na votação.'),
-          Objective(ObjectiveType.reputacaoAlta,
-              'Termine com reputação 4 ou maior.'),
-          Objective(ObjectiveType.vasculhar,
-              'Vasculhe cômodos em pelo menos 3 noites.'),
-          Objective(ObjectiveType.seguir,
-              'Siga suspeitos em pelo menos 2 noites.'),
-        ],
-    };
-    return options[rng.nextInt(options.length)];
-  }
+  Objective _objectiveFor(Role role) => const Objective(
+        ObjectiveType.sobreviver,
+        'Ajude sua equipe a vencer a investigação.',
+      );
 
   /// Gera um fragmento ligado ao local do crime ou a um deslocamento real.
   String _fragment() {
@@ -331,6 +253,11 @@ class Game {
 
   // ---------- noite ----------
   /// Resolve a noite com as ações coletadas de cada jogador.
+  // ---------- noite ----------
+  /// Resolve uma rodada com regras deliberadamente simples:
+  /// movimento secreto, uma ação por jogador e pistas imediatas.
+  /// thiefSpecial/thiefTarget permanecem na assinatura durante a migração da UI,
+  /// mas as antigas ações especiais do ladrão foram removidas.
   void resolveNight(
     Map<int, NightAction> submittedActions, {
     ThiefSpecial thiefSpecial = ThiefSpecial.nenhum,
@@ -343,26 +270,11 @@ class Game {
     discussionSeconds = 180;
     accusationsToday = 0;
     interrogationsToday = 0;
-    final blackout = blackoutNext;
-    blackoutNext = false;
-    final storm = stormNext;
-    final moveAllowance = storm ? 1 : (night >= 3 ? 2 : 1);
-    stormNext = false;
-    final fainted = memoryLossPlayer;
-    memoryLossPlayer = null;
-    final silencedPlayers = <int>{};
-    for (var i = 0; i < players.length; i++) {
-      if (players[i].silenced) {
-        silencedPlayers.add(i);
-        players[i].silenced = false;
-      }
-    }
-    final silenceBlocked = silenceBlockedNextNight;
-    silenceBlockedNextNight = false;
 
-    bool validRoomTarget(int? room) =>
+    final actions = <int, NightAction>{};
+    bool validRoom(int? room) =>
         room != null && room >= 0 && room < mapRooms.length;
-    bool validPlayerTarget(int actor, int? target) =>
+    bool validPlayer(int actor, int? target) =>
         target != null &&
         target >= 0 &&
         target < players.length &&
@@ -377,61 +289,45 @@ class Game {
           _ => false,
         };
 
-    // O motor valida a ação, não apenas a interface: papel, estado e alvo.
-    final actions = <int, NightAction>{};
+    // Jogadores expulsos não agem. Toda ação é validada no motor.
     submittedActions.forEach((playerIndex, action) {
       if (playerIndex < 0 ||
           playerIndex >= players.length ||
-          playerIndex == fainted ||
-          silencedPlayers.contains(playerIndex)) {
+          players[playerIndex].ghost) {
         return;
       }
       final player = players[playerIndex];
-      if (player.ghost &&
-          action.type != ActionType.dicaFantasma &&
-          action.type != ActionType.descansar) {
-        return;
-      }
       final allowed = switch (action.type) {
         ActionType.descansar => true,
         ActionType.mover =>
           player.role == Role.ladrao &&
-              validRoomTarget(action.targetRoom) &&
-              reachable(thiefRoom, moveAllowance).contains(action.targetRoom),
+              validRoom(action.targetRoom) &&
+              reachable(thiefRoom, thiefMoveAllowance)
+                  .contains(action.targetRoom),
         ActionType.investigarJogador =>
           player.role == Role.detetive &&
-              validPlayerTarget(playerIndex, action.targetPlayer),
+              validPlayer(playerIndex, action.targetPlayer),
         ActionType.investigarComodo =>
-          player.role == Role.detetive && validRoomTarget(action.targetRoom),
-        ActionType.proteger =>
-          player.role == Role.guardiao &&
-              validPlayerTarget(playerIndex, action.targetPlayer),
+          player.role == Role.detetive && validRoom(action.targetRoom),
         ActionType.vigiarComodo =>
-          player.role == Role.mordomo && validRoomTarget(action.targetRoom),
+          player.role == Role.mordomo && validRoom(action.targetRoom),
         ActionType.publicar =>
           player.role == Role.jornalista &&
               action.targetRoom != null &&
               action.targetRoom! >= 0 &&
               action.targetRoom! < player.cards.length,
-        ActionType.plantarPista || ActionType.silenciar => false,
-        ActionType.desviar =>
-          player.role == Role.cumplice && !player.ghost && !divertUsed,
         ActionType.vasculhar =>
-          canExplore(player.role) && validRoomTarget(action.targetRoom),
+          canExplore(player.role) && validRoom(action.targetRoom),
         ActionType.seguir =>
           canExplore(player.role) &&
-              validPlayerTarget(playerIndex, action.targetPlayer),
-        ActionType.dicaFantasma =>
-          player.ghost &&
-              action.targetRoom != null &&
-              action.targetRoom! >= 0 &&
-              action.targetRoom! < ghostTips().length,
+              validPlayer(playerIndex, action.targetPlayer),
         ActionType.espiarCarta =>
           player.role == Role.vidente &&
               !player.usedVision &&
-              validPlayerTarget(playerIndex, action.targetPlayer) &&
-              players[action.targetPlayer!].cards.any(
-                  (card) => !publishedCards.contains(card.label)),
+              validPlayer(playerIndex, action.targetPlayer) &&
+              players[action.targetPlayer!]
+                  .cards
+                  .any((card) => !publishedCards.contains(card.label)),
         ActionType.examinarObjeto =>
           player.role == Role.herdeiro &&
               !player.usedHeirloom &&
@@ -441,271 +337,160 @@ class Game {
         ActionType.furtarCarta =>
           player.role == Role.colecionador &&
               !player.usedCollection &&
-              validPlayerTarget(playerIndex, action.targetPlayer) &&
-              players[action.targetPlayer!].cards.any(
-                  (card) => !publishedCards.contains(card.label)),
+              validPlayer(playerIndex, action.targetPlayer) &&
+              players[action.targetPlayer!]
+                  .cards
+                  .any((card) => !publishedCards.contains(card.label)),
+        // Silêncio, pista-isca, proteção, desvio e poderes de fantasma
+        // foram retirados para reduzir exceções e efeitos entre rodadas.
+        ActionType.proteger ||
+        ActionType.plantarPista ||
+        ActionType.silenciar ||
+        ActionType.desviar ||
+        ActionType.dicaFantasma => false,
       };
       if (allowed) actions[playerIndex] = action;
     });
-    final thiefCanAct = !players[truthThief].ghost &&
-        fainted != truthThief &&
-        !silencedPlayers.contains(truthThief);
 
-    // Localização de cada um nesta noite.
-    final location = <int, int>{};
-    for (var i = 0; i < players.length; i++) {
-      final action = actions[i];
-      final targetRepresentsLocation = action != null &&
-          action.type != ActionType.publicar &&
-          action.type != ActionType.dicaFantasma &&
-          action.type != ActionType.examinarObjeto;
-      location[i] = targetRepresentsLocation
-          ? action.targetRoom ?? lastLocation[i] ?? 0
-          : lastLocation[i] ?? 0;
+    // O ladrão é o único que altera sua posição. A posição é resolvida antes
+    // das investigações, para que todos recebam informação da mesma rodada.
+    final thiefMove = actions[truthThief];
+    final destination = thiefMove?.type == ActionType.mover
+        ? thiefMove?.targetRoom
+        : null;
+    if (destination != null &&
+        reachable(thiefRoom, thiefMoveAllowance).contains(destination)) {
+      thiefRoom = destination;
+      thiefPath.add(destination);
     }
-    location[truthThief] =
-        actions[truthThief]?.targetRoom ?? thiefRoom;
 
-    // Guardião protege.
-    final protectedPlayers = <int>{...protectedNextNight};
-    protectedNextNight.clear();
-    actions.forEach((i, a) {
-      if (a.type == ActionType.proteger && a.targetPlayer != null &&
-          players[i].role == Role.guardiao) {
-        protectedPlayers.add(a.targetPlayer!);
-        players[i].protections++;
+    final locations = <int, int>{
+      for (var i = 0; i < players.length; i++) i: lastLocation[i] ?? 0,
+    };
+    for (final entry in actions.entries) {
+      final action = entry.value;
+      if (action.targetRoom != null &&
+          action.type != ActionType.publicar) {
+        locations[entry.key] = action.targetRoom!;
       }
-    });
-
-    // Ladrão se move.
-    final dest = actions[truthThief]?.targetRoom;
-    if (dest != null && reachable(thiefRoom, moveAllowance).contains(dest)) {
-      thiefRoom = dest;
-      thiefPath.add(dest);
-      location[truthThief] = dest;
     }
+    locations[truthThief] = thiefRoom;
 
-    // Especial do ladrão.
-    int? plantedDecoy;
-    switch (thiefCanAct ? thiefSpecial : ThiefSpecial.nenhum) {
-      case ThiefSpecial.silenciar:
-        if (thiefTarget != null &&
-            thiefTarget >= 0 &&
-            thiefTarget < players.length &&
-            thiefTarget != truthThief &&
-            !players[thiefTarget].ghost &&
-            thiefTarget != fainted &&
-            !silencedPlayers.contains(thiefTarget)) {
-          if (silenceBlocked) {
-            players[thiefTarget].inbox.add(
-                'O juramento $venuePhrase impediu qualquer silenciamento esta noite.');
-            thief.inbox.add('O juramento $venuePhrase bloqueou sua tentativa de silenciar.');
-            morningNews.add('O juramento $venuePhrase protegeu todos contra o silêncio.');
-          } else if (protectedPlayers.contains(thiefTarget)) {
-            players[thiefTarget].inbox.add(
-                'Alguém tentou silenciar você à noite, mas você estava protegido!');
-            thief.inbox.add('Sua tentativa de silenciar '
-                '${players[thiefTarget].name} foi bloqueada. Havia proteção.');
-            morningNews.add('Houve uma tentativa de silenciar '
-                '${players[thiefTarget].name} durante a noite — sem sucesso!');
-          } else {
-            players[thiefTarget].silenced = true;
-            morningNews.add('${players[thiefTarget].name} foi silenciado '
-                'durante a noite e não poderá agir na próxima!');
-            thief.points += 1;
-            thief.successfulSilences++;
-          }
-        }
-      case ThiefSpecial.plantarPista:
-        final innocents = [
-          for (var i = 0; i < players.length; i++)
-            if (i != truthThief && !players[i].ghost) i,
-        ];
-        if (innocents.isNotEmpty) {
-          final accused = innocents[rng.nextInt(innocents.length)];
-          plantedDecoy = accused;
-          morningNews.add('Uma pista foi encontrada: um lenço com as '
-              'iniciais de ${players[accused].character} perto de '
-              '${mapRooms[rng.nextInt(mapRooms.length)].name}. Será verdade?');
-        }
-      case ThiefSpecial.roubar:
-        extraStolen++;
-        thief.points += 2;
-        morningNews.add('Outro objeto desapareceu durante a noite! '
-            'O ladrão está cada vez mais ousado.');
-      case ThiefSpecial.nenhum:
-        break;
-    }
-
-    // Cúmplice desvia investigação.
-    var diverted = false;
-    actions.forEach((i, a) {
-      if (a.type == ActionType.desviar &&
-          players[i].role == Role.cumplice &&
-          !players[i].ghost &&
-          !divertUsed) {
-        diverted = true;
-        divertUsed = true;
-        players[i].inbox.add('Você desviou as atenções esta noite. '
-            'Se o detetive investigou o ladrão, ele parecerá inocente.');
-      }
-    });
-
-    // Ações individuais e notícias privadas.
     var searchersOnThief = 0;
-    actions.forEach((i, a) {
-      final p = players[i];
-      if (i == fainted) return;
-      switch (a.type) {
+    for (final entry in actions.entries) {
+      final playerIndex = entry.key;
+      final action = entry.value;
+      final player = players[playerIndex];
+      switch (action.type) {
         case ActionType.investigarJogador:
-          final t = a.targetPlayer!;
-          if (blackout) {
-            p.inbox.add('O apagão arruinou sua investigação esta noite.');
-          } else if (_lastInvestigated[i] == t) {
-            p.inbox.add('Você já investigou ${players[t].name} na noite '
-                'passada. Varie o alvo.');
-          } else {
-            _lastInvestigated[i] = t;
-            p.investigations++;
-            final suspect = t == plantedDecoy ||
-                (t == truthThief && !diverted && plantedDecoy == null);
-            p.inbox.add(suspect
-                ? 'Investigação: ${players[t].name} é SUSPEITO. '
-                    'Há algo muito errado com essa pessoa.'
-                : 'Investigação: ${players[t].name} parece inocente.');
-            if (suspect) p.points += 1;
-          }
+          final target = action.targetPlayer!;
+          player.investigations++;
+          final suspect = target == truthThief;
+          player.inbox.add(suspect
+              ? 'Investigação: ${players[target].name} é SUSPEITO. '
+                  'Há algo muito errado com essa pessoa.'
+              : 'Investigação: ${players[target].name} parece inocente.');
         case ActionType.investigarComodo:
-          final r = a.targetRoom!;
-          if (blackout) {
-            p.inbox.add('O apagão arruinou sua investigação esta noite.');
-          } else {
-            p.investigations++;
-            final recent = thiefPath.length >= 2
-                ? thiefPath.sublist(thiefPath.length - 2)
-                : thiefPath;
-            p.inbox.add(recent.contains(r)
-                ? 'Há rastros recentes do ladrão em ${mapRooms[r].name}!'
-                : 'Nenhum rastro recente do ladrão em ${mapRooms[r].name}.');
-          }
+          final room = action.targetRoom!;
+          final recent = thiefPath.length >= 2
+              ? thiefPath.sublist(thiefPath.length - 2)
+              : thiefPath;
+          player.investigations++;
+          player.inbox.add(recent.contains(room)
+              ? 'Há rastros recentes do ladrão em ${mapRooms[room].name}!'
+              : 'Nenhum rastro recente do ladrão em ${mapRooms[room].name}.');
         case ActionType.vigiarComodo:
-          final r = a.targetRoom!;
-          if (p.role == Role.mordomo) p.watchedRooms++;
+          final room = action.targetRoom!;
+          player.watchedRooms++;
           final who = [
             for (var j = 0; j < players.length; j++)
-              if (j != i && location[j] == r) players[j].name,
+              if (j != playerIndex && !players[j].ghost &&
+                  locations[j] == room) players[j].name,
           ];
-          p.inbox.add(who.isEmpty
-              ? 'Ninguém passou por ${mapRooms[r].name} esta noite.'
-              : 'Estiveram em ${mapRooms[r].name} esta noite: ${who.join(', ')}.');
+          player.inbox.add(who.isEmpty
+              ? 'Ninguém passou por ${mapRooms[room].name} esta noite.'
+              : 'Estiveram em ${mapRooms[room].name} esta noite: ${who.join(', ')}.');
         case ActionType.publicar:
-          if (a.targetRoom != null && a.targetRoom! < p.cards.length) {
-            final card = p.cards[a.targetRoom!];
-            publishedCards.add(card.label);
-            p.published = true;
-            p.points += 2;
-            morningNews.add('O jornal da manhã revela: a carta '
-                '"${card.label}" (${card.typeLabel}) está fora do crime!');
-          }
+          final card = player.cards[action.targetRoom!];
+          publishedCards.add(card.label);
+          player.published = true;
+          morningNews.add('O jornal da manhã revela: "${card.label}" '
+              '(${card.typeLabel}) está fora do crime!');
         case ActionType.vasculhar:
-          final r = a.targetRoom!;
-          p.searches++;
-          if (r == thiefRoom) {
+          final room = action.targetRoom!;
+          player.searches++;
+          if (room == thiefRoom) {
             searchersOnThief++;
-            p.inbox.add('Você viu uma sombra fugindo de ${mapRooms[r].name}! '
-                'O ladrão esteve aqui esta noite!');
-            p.points += 2;
-          } else if (r == truthRoom) {
-            p.inbox.add('Em ${mapRooms[r].name} há marcas do crime original: '
-                'o roubo aconteceu aqui!');
-            p.points += 1;
-          } else if (neighbors(r).contains(thiefRoom)) {
-            p.inbox.add('Vasculhando ${mapRooms[r].name}, você ouviu passos '
+            player.inbox.add('Você viu uma sombra fugindo de '
+                '${mapRooms[room].name}! O ladrão esteve aqui esta noite!');
+          } else if (room == truthRoom) {
+            player.inbox.add('Em ${mapRooms[room].name} há marcas do crime '
+                'original: o roubo aconteceu aqui!');
+          } else if (neighbors(room).contains(thiefRoom)) {
+            player.inbox.add('Em ${mapRooms[room].name}, você ouviu passos '
                 'apressados num cômodo vizinho...');
           } else {
-            p.inbox.add('Você vasculhou ${mapRooms[r].name} e só achou poeira '
-                'e segredos antigos.');
+            player.inbox.add('Você vasculhou ${mapRooms[room].name} e só '
+                'achou poeira e segredos antigos.');
           }
-          if (!storm) {
-            thief.inbox.add('${p.name} vasculhou ${mapRooms[r].name} '
-                'fazendo barulho esta noite.');
+        case ActionType.seguir:
+          final target = action.targetPlayer!;
+          player.follows++;
+          player.inbox.add('Você seguiu ${players[target].name}: essa pessoa '
+              'esteve em ${mapRooms[locations[target]!].name} esta noite.');
+          if (target == truthThief) {
+            player.inbox.add('Havia algo muito suspeito no comportamento dela...');
           }
         case ActionType.espiarCarta:
-          if (blackout) {
-            p.inbox.add('O apagão impediu sua visão esta noite.');
-          } else {
-            final target = players[a.targetPlayer!];
-            final hiddenCards = target.cards
-                .where((card) => !publishedCards.contains(card.label))
-                .toList();
-            if (hiddenCards.isNotEmpty) {
-              final card = hiddenCards[rng.nextInt(hiddenCards.length)];
-              p.usedVision = true;
-              p.inbox.add('Sua visão revelou uma carta de ${target.name}: '
-                  '"${card.label}" (${card.typeLabel}).');
-            }
-          }
-        case ActionType.examinarObjeto:
-          if (blackout) {
-            p.inbox.add('O apagão impediu o exame do objeto esta noite.');
-          } else {
-            final object = a.targetObject!;
-            p.usedHeirloom = true;
-            p.inbox.add(object == stolenObject
-                ? 'A análise confirmou: $object é o objeto roubado.'
-                : 'A análise confirmou: $object não é o objeto roubado.');
-          }
-        case ActionType.furtarCarta:
-          final target = players[a.targetPlayer!];
-          final hiddenCards = target.cards
+          final target = players[action.targetPlayer!];
+          final hidden = target.cards
               .where((card) => !publishedCards.contains(card.label))
               .toList();
-          if (hiddenCards.isNotEmpty) {
-            final card = hiddenCards[rng.nextInt(hiddenCards.length)];
+          if (hidden.isNotEmpty) {
+            final card = hidden[rng.nextInt(hidden.length)];
+            player.usedVision = true;
+            player.inbox.add('Sua visão revelou uma carta de ${target.name}: '
+                '"${card.label}" (${card.typeLabel}).');
+          }
+        case ActionType.examinarObjeto:
+          final object = action.targetObject!;
+          player.usedHeirloom = true;
+          player.inbox.add(object == stolenObject
+              ? 'A análise confirmou: $object é o objeto roubado.'
+              : 'A análise confirmou: $object não é o objeto roubado.');
+        case ActionType.furtarCarta:
+          final target = players[action.targetPlayer!];
+          final hidden = target.cards
+              .where((card) => !publishedCards.contains(card.label))
+              .toList();
+          if (hidden.isNotEmpty) {
+            final card = hidden[rng.nextInt(hidden.length)];
             target.cards.remove(card);
-            p.cards.add(card);
-            p.usedCollection = true;
-            p.inbox.add('Você furtou a carta "${card.label}" '
+            player.cards.add(card);
+            player.usedCollection = true;
+            player.inbox.add('Você furtou "${card.label}" '
                 '(${card.typeLabel}) de ${target.name}.');
             target.inbox.add('Uma carta desapareceu de sua mão durante a noite.');
           }
-        case ActionType.seguir:
-          final t = a.targetPlayer!;
-          p.follows++;
-          p.inbox.add('Você seguiu ${players[t].name}: essa pessoa esteve '
-              'em ${mapRooms[location[t]!].name} esta noite.');
-          if (t == truthThief) {
-            p.inbox.add('E havia algo muito suspeito no comportamento dela...');
-            p.points += 1;
-            if (rng.nextBool()) {
-              p.silenced = true;
-              p.inbox.add('Você foi descoberto seguindo! '
-                  'Não poderá agir na próxima noite.');
-            }
-          }
-        case ActionType.dicaFantasma:
-          if (a.targetRoom != null) {
-            morningNews.add('Um sussurro dos corredores diz: '
-                '"${ghostTips()[a.targetRoom!.clamp(0, 2)]}"');
-          }
-        default:
+        case ActionType.mover ||
+              ActionType.descansar ||
+              ActionType.proteger ||
+              ActionType.plantarPista ||
+              ActionType.silenciar ||
+              ActionType.desviar ||
+              ActionType.dicaFantasma:
           break;
       }
-    });
-
-    // Testemunha recebe fragmento apenas se esteve consciente na noite.
-    for (var i = 0; i < players.length; i++) {
-      if (i == fainted ||
-          players[i].role != Role.testemunha ||
-          players[i].ghost) {
-        continue;
-      }
-      players[i].inbox.add(blackout
-          ? 'No apagão, você não viu nada esta noite.'
-          : _fragment());
     }
 
-    // Revelação periódica da posição aproximada (Scotland Yard).
+    // A testemunha recebe uma pista verdadeira automaticamente.
+    for (var i = 0; i < players.length; i++) {
+      if (players[i].role == Role.testemunha && !players[i].ghost) {
+        players[i].inbox.add(_fragment());
+      }
+    }
+
+    // Em duas noites há uma pista pública de proximidade.
     if (night == 2 || night == maxNights - 1) {
       final near = neighbors(thiefRoom);
       final seen = near.isEmpty ? thiefRoom : near[rng.nextInt(near.length)];
@@ -713,268 +498,75 @@ class Game {
           '${mapRooms[seen].name} durante a noite!');
     }
 
-    // Encurralado: dois investigadores vasculhando o cômodo do ladrão.
+    lastLocation.addAll(locations);
     if (searchersOnThief >= 2) {
       _end(true, 'O ladrão foi encurralado em ${mapRooms[thiefRoom].name} '
           'por dois investigadores na mesma noite!');
-      lastLocation.addAll(location);
       publicLog.addAll(morningNews);
       return;
     }
 
-    // Uma contradição só aparece na manhã seguinte ao interrogatório.
-    // Se houver várias, revela-se a mais antiga; no máximo uma por manhã.
-    final pendingContradictions = contradictions
-        .where((c) => !c.revealed && c.createdAtNight < night)
-        .toList();
-    if (pendingContradictions.isNotEmpty) {
-      final contradiction = pendingContradictions.first;
-      contradiction.revealed = true;
-      morningNews.add('Contradição! No interrogatório, '
-          '${players[contradiction.player].name} respondeu '
-          '"${contradiction.answer}", mas a verdade era '
-          '"${contradiction.truth}".');
-    }
-
-    lastLocation.addAll(location);
     _drawEvent();
     publicLog.addAll(morningNews);
     if (eventTitle.isNotEmpty) publicLog.add('$eventTitle — $eventText');
   }
 
-  List<String> ghostTips() => [
-        'O ladrão teme ${mapRooms[truthRoom].name}.',
-        'Nem todo inocente diz a verdade.',
-        'Olhem para quem faz perguntas demais.',
-      ];
+  /// Mantido apenas durante a retirada das telas antigas de fantasma.
+  List<String> ghostTips() => const [];
 
+  /// Um acontecimento por manhã, sempre imediato e sem efeitos pendentes.
   void _drawEvent() {
-    const total = 24;
+    const total = 4;
     if (_usedEvents.length >= total) _usedEvents.clear();
-    int e;
+    int event;
     do {
-      e = rng.nextInt(total);
-    } while (_usedEvents.contains(e));
-    _usedEvents.add(e);
-    final alive = [
-      for (var i = 0; i < players.length; i++)
-        if (!players[i].ghost) i,
-    ];
-    int randomAlive() => alive[rng.nextInt(alive.length)];
-    final livingInvestigators = alive
-        .where((i) =>
-            players[i].role != Role.ladrao &&
-            players[i].role != Role.cumplice &&
-            players[i].role != Role.colecionador)
-        .toList();
-    int? randomInvestigator() => livingInvestigators.isEmpty
-        ? null
-        : livingInvestigators[rng.nextInt(livingInvestigators.length)];
-    switch (e) {
+      event = rng.nextInt(total);
+    } while (_usedEvents.contains(event));
+    _usedEvents.add(event);
+
+    switch (event) {
       case 0:
-        eventTitle = 'Apagão $venuePhrase';
-        eventText = 'As luzes falharam a noite toda. Na próxima noite, '
-            'detetive e testemunha não conseguirão informações.';
-        blackoutNext = true;
-      case 1:
-        final a = randomAlive();
-        eventTitle = 'Carta anônima';
-        eventText = 'Uma carta sem assinatura acusa '
-            '${players[a].character}. Verdade ou armação?';
-      case 2:
-        extraStolen++;
-        thief.points += 2;
-        eventTitle = 'Segundo roubo';
-        eventText = 'Outro objeto de valor desapareceu $venuePhrase!';
-      case 3:
-        // Nova ligação entre cômodos ainda não ligados.
-        final pairs = <List<int>>[
-          for (var i = 0; i < mapRooms.length; i++)
-            for (var j = i + 1; j < mapRooms.length; j++)
-              if (!linked(i, j)) [i, j],
-        ];
-        if (pairs.isNotEmpty) {
-          final p = pairs[rng.nextInt(pairs.length)];
-          _links.add(_key(p[0], p[1]));
-          eventTitle = 'Passagem secreta';
-          eventText = 'Descobriram uma passagem entre '
-              '${mapRooms[p[0]].name} e ${mapRooms[p[1]].name}!';
+        final owners = <int>[];
+        final cards = <ClueCard>[];
+        for (var i = 0; i < players.length; i++) {
+          if (players[i].ghost) continue;
+          for (final card in players[i].cards) {
+            if (!publishedCards.contains(card.label)) {
+              owners.add(i);
+              cards.add(card);
+            }
+          }
         }
-      case 4:
-        memoryLossPlayer = randomAlive();
-        eventTitle = 'Desmaio misterioso';
-        eventText = '${players[memoryLossPlayer!].name} desmaiou e não '
-            'se lembrará de nada na próxima noite.';
-      case 5:
-        final eligible = alive
-            .where((i) => players[i].cards.isNotEmpty)
-            .toList()
-          ..shuffle(rng);
-        if (eligible.length >= 2) {
-          final a = eligible[0];
-          final b = eligible[1];
-          final ca = players[a].cards.removeLast();
-          final cb = players[b].cards.removeLast();
-          players[a].cards.add(cb);
-          players[b].cards.add(ca);
-          players[a].inbox.add('Alguém trocou uma de suas cartas durante '
-              'a noite! Confira suas cartas.');
-          players[b].inbox.add('Alguém trocou uma de suas cartas durante '
-              'a noite! Confira suas cartas.');
-          eventTitle = 'Cartas trocadas';
-          eventText = 'Uma carta mudou de mãos entre dois convidados.';
-        } else {
-          eventTitle = 'Arquivo protegido';
-          eventText = 'A tentativa de trocar cartas falhou: não havia '
-              'dois convidados com cartas disponíveis.';
-        }
-      case 6:
-        discussionSeconds = 90;
-        eventTitle = 'Relógio adiantado';
-        eventText = 'O tempo de discussão de hoje é menor: 90 segundos!';
-      case 7:
-        stormNext = true;
-        eventTitle = 'Tempestade';
-        eventText = 'A tempestade abafa os sons: na próxima noite o ladrão '
-            'se move menos e vasculhar não faz barulho.';
-      case 8:
-        eventTitle = 'Visita inesperada';
-        eventText = 'Um velho amigo da família chegou e contou: '
-            '"${_fragment()}"';
-      case 9:
-        final a = randomAlive();
-        if (players[a].cards.isNotEmpty) {
-          final card = players[a].cards[rng.nextInt(players[a].cards.length)];
+        if (cards.isNotEmpty) {
+          final pick = rng.nextInt(cards.length);
+          final card = cards[pick];
           publishedCards.add(card.label);
           eventTitle = 'Sino da capela';
-          eventText = 'Sob juramento, ${players[a].name} revelou a carta '
-              '"${card.label}": fora do crime!';
-        }
-      case 10:
-        discussionSeconds = 240;
-        eventTitle = 'Vinho derramado';
-        eventText = 'A confusão deu mais tempo para conversar: '
-            '4 minutos de discussão hoje.';
-      case 11:
-        final innocent = objectsInGame.where((o) => o != stolenObject).toList();
-        final o = innocent[rng.nextInt(innocent.length)];
-        publishedCards.add(o);
-        eventTitle = 'Retrato caído';
-        eventText = 'Atrás do retrato caído havia uma lista: '
-            '"$o" não foi o objeto roubado.';
-      case 12:
-        final target = randomInvestigator();
-        eventTitle = 'Ronda dos guardas';
-        if (target == null) {
-          eventText = 'Não havia investigadores ativos para receber a proteção.';
+          eventText = '${players[owners[pick]].character} revelou '
+              '"${card.label}" (${card.typeLabel}): essa carta está fora do crime.';
+          morningNews.add(eventText);
         } else {
-          protectedNextNight.add(target);
-          eventText = 'Os guardas prometeram vigiar ${players[target].character}. '
-              'Essa pessoa estará protegida contra silenciamento na próxima noite.';
+          eventTitle = 'Sino da capela';
+          eventText = 'O sino tocou, mas nenhuma carta oculta restou para revelar.';
         }
-      case 13:
-        final target = randomInvestigator();
-        eventTitle = 'Bilhete da governanta';
-        if (target == null) {
-          eventText = 'Não havia investigadores ativos para receber o bilhete.';
-        } else {
-          final room = mapRooms[thiefRoom].name;
-          players[target].inbox.add(
-              'Bilhete da governanta: o ladrão deixou rastros em $room.');
-          eventText = 'Uma mensagem lacrada foi entregue em '
-              '${players[target].character}.';
-        }
-      case 14:
-        final target = randomAlive();
-        players[target].reputation =
-            (players[target].reputation + 1).clamp(0, 5);
-        players[target].points += 1;
-        eventTitle = 'Herança inesperada';
-        eventText = '${players[target].character} recebeu uma pequena herança. '
-            'Sua reputação aumentou.';
-      case 15:
-        final target = randomAlive();
-        players[target].reputation =
-            (players[target].reputation - 1).clamp(0, 5);
-        eventTitle = 'Escândalo na varanda';
-        eventText = 'Um segredo de ${players[target].character} veio à tona. '
-            'Sua reputação caiu.';
-      case 16:
-        silenceBlockedNextNight = true;
-        eventTitle = 'Juramento de silêncio';
-        eventText = 'Todos juraram não silenciar ninguém. '
-            'A habilidade de silêncio do ladrão falhará na próxima noite.';
-      case 17:
-        final room = mapRooms[thiefRoom].name;
-        morningNews.add('Uma testemunha viu o ladrão perto de $room.');
-        eventTitle = 'Janela iluminada';
-        eventText = 'Uma janela se abriu no momento certo: '
-            'há um relato verdadeiro sobre a localização do ladrão.';
-      case 18:
-        final candidates = [
-          for (var i = 0; i < players.length; i++)
-            if (i != truthThief && !players[i].ghost) i,
-        ];
-        if (candidates.length >= 2) {
-          final first = candidates[rng.nextInt(candidates.length)];
-          final others = candidates.where((i) => i != first).toList();
-          final second = others[rng.nextInt(others.length)];
-          final firstRoom = lastLocation[first] ?? 0;
-          var secondRoom = lastLocation[second] ?? 0;
-          if (firstRoom == secondRoom) {
-            secondRoom = (secondRoom + 1) % mapRooms.length;
-          }
-          lastLocation[first] = secondRoom;
-          lastLocation[second] = firstRoom;
-          eventTitle = 'Baile de máscaras';
-          eventText = 'Os registros de entrada de ${players[first].character} '
-              'e ${players[second].character} foram trocados.';
-        }
-      case 19:
-        final eligible = alive
-            .where((i) => players[i].cards.isNotEmpty)
+      case 1:
+        final innocent = objectsInGame
+            .where((object) => object != stolenObject)
             .toList();
-        if (eligible.isNotEmpty) {
-          final target = eligible[rng.nextInt(eligible.length)];
-          final card = players[target].cards.removeAt(
-              rng.nextInt(players[target].cards.length));
-          publishedCards.add(card.label);
-          eventTitle = 'Diário rasgado';
-          eventText = 'Uma página revelou a carta "${card.label}". '
-              'Ela saiu da mão de ${players[target].character} e agora é pública.';
-        }
-      case 20:
-        final target = randomAlive();
-        votersSuspendedToday.add(target);
-        eventTitle = 'Voto suspenso';
-        eventText = 'Por ordem do delegado, o voto de '
-            '${players[target].character} não contará hoje.';
-      case 21:
-        discussionSeconds = 60;
-        eventTitle = 'Relógio enlouquecido';
-        eventText = 'O relógio disparou: vocês têm apenas 60 segundos para discutir.';
-      case 22:
-        ghostVotesEmpoweredToday = true;
-        eventTitle = 'Conselho dos fantasmas';
-        eventText = 'Os antigos moradores voltaram a opinar: '
-            'o voto de cada fantasma vale dois nesta votação.';
-      case 23:
-        final target = randomInvestigator();
-        eventTitle = 'Rumor contraditório';
-        if (target == null) {
-          eventText = 'Não havia investigadores ativos para receber o rumor.';
-        } else {
-          final falseRooms = [
-            for (var i = 0; i < mapRooms.length; i++)
-              if (i != thiefRoom) i,
-          ];
-          final falseRoom = falseRooms[rng.nextInt(falseRooms.length)];
-          players[target].inbox.add(
-              'Rumor contraditório: alguém ouviu passos em '
-              '${mapRooms[falseRoom].name}, mas esse rastro não foi confirmado.');
-          eventText = 'Um boato sobre passos em ${mapRooms[falseRoom].name} '
-              'circula em segredo entre os convidados.';
-        }
+        final object = innocent[rng.nextInt(innocent.length)];
+        publishedCards.add(object);
+        eventTitle = 'O retrato caído';
+        eventText = 'Uma anotação revelou que "$object" não é o objeto roubado.';
+        morningNews.add(eventText);
+      case 2:
+        eventTitle = 'Janela iluminada';
+        eventText = 'Uma testemunha viu o ladrão perto de '
+            '${mapRooms[thiefRoom].name}.';
+        morningNews.add(eventText);
+      case 3:
+        eventTitle = 'Visita inesperada';
+        eventText = 'Uma visita contou: "${_fragment()}"';
+        morningNews.add(eventText);
     }
   }
 
@@ -982,6 +574,7 @@ class Game {
   AccusationResult accuse(int accuser, int suspect, int room, String object) {
     if (over ||
         accuser < 0 || accuser >= players.length ||
+        players[accuser].ghost ||
         suspect < 0 || suspect >= players.length ||
         room < 0 || room >= mapRooms.length ||
         !objectsInGame.contains(object)) {
@@ -991,39 +584,22 @@ class Game {
     final correct =
         suspect == truthThief && room == truthRoom && object == stolenObject;
     if (correct) {
-      players[accuser].points += 5;
       _end(true, '${players[accuser].name} fez a acusação perfeita: '
           '${players[suspect].character}, em ${mapRooms[room].name}, '
           'roubou $object!');
       return AccusationResult(correct: true);
     }
-    players[accuser].reputation =
-        (players[accuser].reputation - 1).clamp(0, 5);
-    // Quem pode desmentir? Ordem a partir do jogador seguinte ao acusador.
-    final wanted = {
-      players[suspect].character,
-      mapRooms[room].name,
-      object,
-    };
-    for (var k = 1; k < players.length; k++) {
-      final j = (accuser + k) % players.length;
-      for (final card in players[j].cards) {
-        if (wanted.contains(card.label)) {
-          return AccusationResult(correct: false, refuter: j, card: card);
-        }
-      }
-    }
-    players[accuser].points += 1;
-    morningNews.add('Ninguém conseguiu desmentir a acusação de '
-        '${players[accuser].name}... isso é muito suspeito.');
+    morningNews.add('${players[accuser].name} fez uma acusação incorreta. '
+        'A investigação continua.');
     return AccusationResult(correct: false);
   }
 
   VoteResult vote(Map<int, int?> votes) {
     if (over) return VoteResult(tie: true, counts: const {});
-    bool isValidVote(int voter, int? target) =>
+    bool validVote(int voter, int? target) =>
         voter >= 0 &&
         voter < players.length &&
+        !players[voter].ghost &&
         target != null &&
         target >= 0 &&
         target < players.length &&
@@ -1031,152 +607,48 @@ class Game {
         !players[target].ghost;
 
     final counts = <int, int>{};
-    final suspendedVoters = {...votersSuspendedToday};
-    votersSuspendedToday.clear();
-    final ghostsEmpowered = ghostVotesEmpoweredToday;
-    ghostVotesEmpoweredToday = false;
     votes.forEach((voter, target) {
-      if (suspendedVoters.contains(voter) || !isValidVote(voter, target)) {
-        return;
-      }
-      final weight = players[voter].ghost
-          ? (ghostsEmpowered ? 2 : 1)
-          : players[voter].reputation.clamp(1, 3);
-      counts[target!] = (counts[target] ?? 0) + weight;
+      if (!validVote(voter, target)) return;
+      // Uma pessoa ativa, um voto. Nenhuma reputação ou modificador.
+      counts[target!] = (counts[target] ?? 0) + 1;
     });
     if (counts.isEmpty) return VoteResult(tie: true, counts: counts);
+
     final sorted = counts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     if (sorted.length > 1 && sorted[0].value == sorted[1].value) {
       return VoteResult(tie: true, counts: counts);
     }
+
     final expelled = sorted.first.key;
-    final p = players[expelled];
+    final player = players[expelled];
     if (expelled == truthThief) {
-      votes.forEach((voter, target) {
-        if (!suspendedVoters.contains(voter) &&
-            isValidVote(voter, target) && target == expelled) {
-          players[voter].points += 3;
-        }
-      });
-      _end(true, 'A votação expulsou ${p.character} — era o ladrão!');
+      _end(true, 'A votação expulsou ${player.character} — era o ladrão!');
     } else {
-      p.ghost = true;
-      final wasAccomplice = p.role == Role.cumplice;
-      votes.forEach((voter, target) {
-        if (!suspendedVoters.contains(voter) &&
-            isValidVote(voter, target) && target == expelled) {
-          if (wasAccomplice) {
-            players[voter].points += 2;
-          } else {
-            players[voter].reputation =
-                (players[voter].reputation - 1).clamp(0, 5);
-          }
-        }
-      });
-      if (wasAccomplice) {
-        morningNews.add('${p.character} era o cúmplice! '
-            'O ladrão agora está sozinho.');
-      } else {
-        morningNews.add('${p.character} era inocente e agora vaga '
-            'pela mansão como fantasma.');
-      }
+      // "ghost" é mantido como marcador de expulsão para compatibilidade
+      // durante a atualização da UI; o expulso não age nem vota novamente.
+      player.ghost = true;
+      morningNews.add('${player.character} foi expulso, mas o ladrão '
+          'continua entre vocês.');
     }
     return VoteResult(expelled: expelled, tie: false, counts: counts);
   }
 
+  /// Compatibilidade temporária: o interrogatório formal foi removido.
+  /// A discussão entre participantes acontece livremente, sem respostas avaliadas.
   Interrogation makeInterrogation(int target) {
     if (over || target < 0 || target >= players.length) {
-      throw ArgumentError.value(target, 'target', 'Alvo de interrogatório inválido.');
+      throw ArgumentError.value(
+          target, 'target', 'Alvo de discussão inválido.');
     }
-    interrogationsToday++;
-    final kind = rng.nextInt(7);
-    final targetRoom = lastLocation[target] ?? 0;
-    const yesNoOptions = ['Sim', 'Não', 'Não me lembro'];
-
-    switch (kind) {
-      case 0:
-        final truth = mapRooms[targetRoom].name;
-        final options = <String>{truth};
-        while (options.length < 4) {
-          options.add(mapRooms[rng.nextInt(mapRooms.length)].name);
-        }
-        return Interrogation(
-          'Onde você estava na última noite?',
-          options.toList()..shuffle(rng),
-          truth,
-        );
-      case 1:
-        final truth = players[target].role == Role.ladrao ? 'Sim' : 'Não';
-        return Interrogation(
-          'Você tocou em $stolenObject?',
-          yesNoOptions,
-          truth,
-        );
-      case 2:
-        final truth = targetRoom == truthRoom ? 'Sim' : 'Não';
-        return Interrogation(
-          'Você esteve no cômodo do crime, ${mapRooms[truthRoom].name}, na última noite?',
-          yesNoOptions,
-          truth,
-        );
-      case 3:
-        final truth = thiefPath.contains(targetRoom) ? 'Sim' : 'Não';
-        return Interrogation(
-          'Você passou por um cômodo que faz parte do trajeto do ladrão?',
-          yesNoOptions,
-          truth,
-        );
-      case 4:
-        final otherPlayers = [
-          for (var i = 0; i < players.length; i++)
-            if (i != target) i,
-        ];
-        final other = otherPlayers[rng.nextInt(otherPlayers.length)];
-        final otherRoom = lastLocation[other] ?? 0;
-        final truth = targetRoom == otherRoom ? 'Sim' : 'Não';
-        return Interrogation(
-          'Você esteve no mesmo cômodo que ${players[other].name} na última noite?',
-          yesNoOptions,
-          truth,
-        );
-      case 5:
-        final thiefLastRoom = lastLocation[truthThief] ?? thiefRoom;
-        final truth = targetRoom == thiefLastRoom ? 'Sim' : 'Não';
-        return Interrogation(
-          'O ladrão esteve no mesmo cômodo que você na última noite?',
-          yesNoOptions,
-          truth,
-        );
-      default:
-        final question =
-            interrogationQuestions[rng.nextInt(interrogationQuestions.length)];
-        return Interrogation(
-          question,
-          ['Sim', 'Não', 'Prefiro não dizer'],
-          null,
-        );
-    }
+    return Interrogation(
+      'O interrogatório formal foi removido. Conversem livremente.',
+      const ['Discussão livre'],
+      null,
+    );
   }
 
-  /// Registra a resposta; retorna true se foi mentira verificável.
   bool recordAnswer(int target, Interrogation q, String answer) {
-    if (over ||
-        target < 0 ||
-        target >= players.length ||
-        !q.options.contains(answer)) {
-      return false;
-    }
-    if (q.truth != null && answer != q.truth && answer != 'Não me lembro') {
-      contradictions.add(Contradiction(
-        target,
-        q.question,
-        answer,
-        q.truth!,
-        createdAtNight: night,
-      ));
-      return true;
-    }
     return false;
   }
 
@@ -1194,8 +666,7 @@ class Game {
       _end(true, 'Na perseguição final, o ladrão foi cercado em '
           '${mapRooms[thiefChoice].name}!');
     } else {
-      _end(false, 'O ladrão escapou pela noite com $stolenObject'
-          '${extraStolen > 0 ? ' e mais $extraStolen objeto(s)' : ''}!');
+      _end(false, 'O ladrão escapou pela noite com $stolenObject!');
     }
     return caught;
   }
@@ -1208,34 +679,9 @@ class Game {
     _applyScoring();
   }
 
+  /// O placar individual foi removido: a partida termina com vitória de equipe.
   void _applyScoring() {
-    if (_scored) return;
     _scored = true;
-    for (var i = 0; i < players.length; i++) {
-      final p = players[i];
-      final isThiefSide = p.role == Role.ladrao ||
-          p.role == Role.cumplice ||
-          p.role == Role.colecionador;
-      if (investigatorsWon != isThiefSide) p.points += 3;
-      final objectiveDone = switch (p.objective.type) {
-        ObjectiveType.sobreviver || ObjectiveType.naoSerExpulso => !p.ghost,
-        ObjectiveType.reputacaoAlta => p.reputation >= 4,
-        ObjectiveType.vasculhar => p.searches >= 3,
-        ObjectiveType.seguir => p.follows >= 2,
-        ObjectiveType.publicarPista => p.published,
-        ObjectiveType.ladraoRoubar => extraStolen >= 1,
-        ObjectiveType.ladraoSilenciar => p.successfulSilences >= 1,
-        ObjectiveType.cumpliceVencer => !investigatorsWon && !p.ghost,
-        ObjectiveType.investigar => p.investigations >= 2,
-        ObjectiveType.proteger => p.protections >= 2,
-        ObjectiveType.vigiar => p.watchedRooms >= 2,
-        ObjectiveType.videnteEspiar => p.usedVision,
-        ObjectiveType.herdeiroExaminar => p.usedHeirloom,
-        ObjectiveType.colecionadorFurtar => p.usedCollection,
-      };
-      if (objectiveDone) p.points += 2;
-      p.points += p.reputation;
-    }
   }
 
   List<int> ranking() {
