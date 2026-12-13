@@ -119,17 +119,17 @@ _SimulationResult _simulateMatch({
         continue;
       }
 
+      if (player.silenced || game.memoryLossPlayer == i) {
+        player.silenced = false;
+        actions[i] = const NightAction(ActionType.descansar);
+        continue;
+      }
+
       if (player.ghost) {
         actions[i] = NightAction(
           ActionType.dicaFantasma,
           targetRoom: random.nextInt(game.ghostTips().length),
         );
-        continue;
-      }
-
-      if (player.silenced || game.memoryLossPlayer == i) {
-        player.silenced = false;
-        actions[i] = const NightAction(ActionType.descansar);
         continue;
       }
 
@@ -283,7 +283,7 @@ _SimulationResult _simulateMatch({
         final useHint = latestPublicRoomHint != null &&
             random.nextDouble() < 0.60;
         guards[i] = useHint
-            ? latestPublicRoomHint
+            ? latestPublicRoomHint!
             : random.nextInt(rooms.length);
       }
       game.finalChase(thiefChoice, guards);
