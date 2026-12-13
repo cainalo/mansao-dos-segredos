@@ -749,6 +749,7 @@ void main() {
 
         expect(game.mapName, map.name);
         expect(game.venuePhrase, map.venuePhrase);
+        expect(game.scenario, isIn(map.storyContexts));
         expect(game.mapRooms, hasLength(10));
         expect(
           game.mapRooms.map((room) => room.name).toSet().length,

@@ -145,7 +145,8 @@ class Game {
     for (final link in mapLinks) {
       _links.add(_key(link[0], link[1]));
     }
-    scenario = scenarios[rng.nextInt(scenarios.length)];
+    scenario =
+        activeMap.storyContexts[rng.nextInt(activeMap.storyContexts.length)];
     final objs = [...stolenObjects]..shuffle(rng);
     stolenObject = objs.first;
     objectsInGame = objs.take(8).toList()..shuffle(rng);

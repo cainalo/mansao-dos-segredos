@@ -13,7 +13,7 @@ Jogo de festa de investigação para **4 a 12 jogadores num único celular** pas
 
 ## Cenários e mapas
 
-O jogo possui cinco mapas com dez cômodos e conexões próprias: **A Mansão**, **Trem Noturno**, **Navio de Passageiros**, **Teatro Imperial** e **Museu de Antiguidades**. Cada mapa define as coordenadas para desenho, suas ligações, os cômodos elegíveis para o crime e uma locução natural do cenário (por exemplo, “na mansão”, “no trem” ou “no navio”) usada nos textos do motor. A seleção é identificada por `mapId`; o motor expõe `mapName`, `mapRooms` e `mapLinks` para a interface representar o mapa ativo. O padrão inicial permanece na mansão até a interface concluir a integração, evitando desenhar os nomes de um mapa sobre outro.
+O jogo possui cinco mapas com dez cômodos e conexões próprias: **A Mansão**, **Trem Noturno**, **Navio de Passageiros**, **Teatro Imperial** e **Museu de Antiguidades**. Cada mapa define as coordenadas para desenho, suas ligações, os cômodos elegíveis para o crime, uma locução natural do cenário (por exemplo, “na mansão”, “no trem” ou “no navio”) e um catálogo de contextos narrativos próprios. O sorteio do contexto passa a respeitar o mapa escolhido. A seleção é identificada por `mapId`; o motor expõe `mapName`, `mapRooms` e `mapLinks` para a interface representar o mapa ativo. O padrão inicial permanece na mansão até a interface concluir a integração, evitando desenhar os nomes de um mapa sobre outro.
 
 ## Estrutura da partida
 

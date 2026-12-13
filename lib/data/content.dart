@@ -331,6 +331,7 @@ class ScenarioMapSeed {
     required this.id,
     required this.name,
     required this.venuePhrase,
+    required this.storyContexts,
     required this.rooms,
     required this.links,
     required this.crimeRoomCandidates,
@@ -339,6 +340,7 @@ class ScenarioMapSeed {
   final String id;
   final String name;
   final String venuePhrase;
+  final List<String> storyContexts;
   final List<RoomSeed> rooms;
   final List<List<int>> links;
   final List<int> crimeRoomCandidates;
@@ -348,6 +350,7 @@ class ScenarioMapSeed {
 const scenarioMaps = <ScenarioMapSeed>[
   ScenarioMapSeed(
     id: 'mansao',
+        storyContexts: scenarios,
     venuePhrase: 'na mansão',
     name: 'A Mansão',
     rooms: rooms,
@@ -356,6 +359,13 @@ const scenarioMaps = <ScenarioMapSeed>[
   ),
   ScenarioMapSeed(
     id: 'trem-noturno',
+        storyContexts: [
+          'Viagem inaugural do Expresso Imperial',
+          'Jantar noturno entre diplomatas',
+          'Travessia interrompida por uma tempestade',
+          'Despedida antes da última estação',
+          'Transporte reservado de uma joia real',
+        ],
     venuePhrase: 'no trem',
     name: 'Trem Noturno',
     rooms: [
@@ -378,6 +388,13 @@ const scenarioMaps = <ScenarioMapSeed>[
   ),
   ScenarioMapSeed(
     id: 'navio',
+        storyContexts: [
+          'Cruzeiro de inverno em alto-mar',
+          'Recepção de gala a bordo',
+          'Travessia transatlântica sob neblina',
+          'Baile do capitão durante a madrugada',
+          'Jantar de beneficência no oceano',
+        ],
     venuePhrase: 'no navio',
     name: 'Navio de Passageiros',
     rooms: [
@@ -400,6 +417,13 @@ const scenarioMaps = <ScenarioMapSeed>[
   ),
   ScenarioMapSeed(
     id: 'teatro',
+        storyContexts: [
+          'Estreia de uma ópera inédita',
+          'Gala de encerramento da temporada',
+          'Ensaio privado antes da grande estreia',
+          'Leilão de figurinos históricos',
+          'Recepção após uma apresentação real',
+        ],
     venuePhrase: 'no teatro',
     name: 'Teatro Imperial',
     rooms: [
@@ -422,6 +446,13 @@ const scenarioMaps = <ScenarioMapSeed>[
   ),
   ScenarioMapSeed(
     id: 'museu',
+        storyContexts: [
+          'Abertura de uma exposição exclusiva',
+          'Leilão de antiguidades raras',
+          'Visita privada à coleção real',
+          'Noite beneficente entre colecionadores',
+          'Cerimônia de restauração de uma relíquia',
+        ],
     venuePhrase: 'no museu',
     name: 'Museu de Antiguidades',
     rooms: [
