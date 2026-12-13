@@ -1,13 +1,20 @@
-# A Mansão dos Segredos
+# Turmora — jogos para jogar junto
 
-Jogo de festa de investigação para **4 a 12 jogadores num único celular**,
-passando de mão em mão. Uma mistura de **Cidade Dorme** (papéis secretos,
-noite e dia, votação), **Scotland Yard** (o ladrão se move em segredo por um
-mapa de cômodos e o cerco vai fechando) e **Detetive** (cartas de pista,
-acusação quem/onde/com o quê, refutação secreta e anotações no caderno físico).
+**Turmora** é a plataforma que reúne jogos de grupo. A marca geral tem identidade própria: símbolo de três participantes ao redor de uma ideia, paleta índigo, amarelo, azul, coral e menta. A aparência de cada jogo é independente; a pintura clássica escura e vermelho/dourado pertencem somente a **A Mansão dos Segredos**.
 
-Visual imersivo em estilo de pintura a óleo clássica: escuro, vermelho
-profundo e dourado, molduras ornamentadas e retratos emoldurados.
+## Jogos disponíveis
+
+- **Cidade Dorme** — partida rápida em um único celular, com papéis secretos, ações noturnas, discussão e votação.
+- **A Mansão dos Segredos** — investigação com mapa, cartas de pista e dedução; o modo complexo está preparado para partidas em aparelhos separados pela rede Wi-Fi.
+- **Complete a frase** — jogo de humor em grupo, com cada participante usando o próprio celular.
+
+A tela inicial da Turmora é um catálogo de jogos, não uma tela do mistério. Cada título mantém seus próprios cenários, paleta, vídeos e ilustrações.
+
+## Instalação e convite
+
+A página própria de instalação fica em `site/instalar/index.html` e é publicada como site estático pelo Netlify (`netlify.toml`). Ela consulta a release mais recente e inicia o download direto do APK; não encaminha o jogador para a página de releases do GitHub.
+
+O QR de instalação exibido pelo anfitrião usa `TURMORA_INSTALL_URL`, injetada no APK pelo build do GitHub Actions. Depois de publicar o site, configure a variável de repositório **TURMORA_INSTALL_URL** com a URL pública HTTPS da página (por exemplo, o endereço do site Netlify seguido de `/instalar/`) e gere uma nova release. Até lá, o QR de instalação fica oculto; o QR de entrada na sala continua usando o endereço local do anfitrião.
 
 ## Como jogar
 
