@@ -37,6 +37,12 @@ class Game {
     required this.maxNights,
     Random? rng,
   }) : rng = rng ?? Random() {
+    if (names.length < 4 || names.length > 12) {
+      throw ArgumentError.value(names.length, 'names', 'A partida exige de 4 a 12 jogadores.');
+    }
+    if (![3, 5, 7].contains(maxNights)) {
+      throw ArgumentError.value(maxNights, 'maxNights', 'A duração deve ser de 3, 5 ou 7 noites.');
+    }
     _setup(names);
   }
 
@@ -188,26 +194,69 @@ class Game {
   }
 
   Objective _objectiveFor(Role role) {
-    return switch (role) {
-      Role.ladrao => const Objective(ObjectiveType.ladraoRoubar,
-          'Roube pelo menos mais um objeto antes do fim.'),
-      Role.cumplice => const Objective(ObjectiveType.cumpliceVencer,
-          'Faça o ladrão escapar sem ser expulso.'),
-      _ => [
-          const Objective(ObjectiveType.sobreviver,
+    final options = switch (role) {
+      Role.ladrao => const [
+          Objective(ObjectiveType.ladraoRoubar,
+              'Roube pelo menos mais um objeto antes do fim.'),
+          Objective(ObjectiveType.ladraoSilenciar,
+              'Silencie com sucesso pelo menos um convidado.'),
+        ],
+      Role.cumplice => const [
+          Objective(ObjectiveType.cumpliceVencer,
+              'Faça o ladrão escapar sem ser expulso.'),
+        ],
+      Role.detetive => const [
+          Objective(ObjectiveType.sobreviver,
               'Termine o jogo sem ser expulso na votação.'),
-          const Objective(ObjectiveType.reputacaoAlta,
+          Objective(ObjectiveType.reputacaoAlta,
               'Termine com reputação 4 ou maior.'),
-          const Objective(ObjectiveType.vasculhar,
+          Objective(ObjectiveType.investigar,
+              'Conclua pelo menos duas investigações durante a partida.'),
+        ],
+      Role.guardiao => const [
+          Objective(ObjectiveType.sobreviver,
+              'Termine o jogo sem ser expulso na votação.'),
+          Objective(ObjectiveType.reputacaoAlta,
+              'Termine com reputação 4 ou maior.'),
+          Objective(ObjectiveType.proteger,
+              'Proteja alguém em pelo menos duas noites.'),
+          Objective(ObjectiveType.vasculhar,
               'Vasculhe cômodos em pelo menos 3 noites.'),
-          const Objective(ObjectiveType.seguir,
+          Objective(ObjectiveType.seguir,
               'Siga suspeitos em pelo menos 2 noites.'),
-          const Objective(ObjectiveType.publicarPista,
-              'Compartilhe ou publique uma pista para o grupo.'),
-          const Objective(ObjectiveType.naoSerExpulso,
-              'Nunca receba a maioria dos votos.'),
-        ][rng.nextInt(6)],
+        ],
+      Role.mordomo => const [
+          Objective(ObjectiveType.sobreviver,
+              'Termine o jogo sem ser expulso na votação.'),
+          Objective(ObjectiveType.reputacaoAlta,
+              'Termine com reputação 4 ou maior.'),
+          Objective(ObjectiveType.vigiar,
+              'Vigie cômodos em pelo menos duas noites.'),
+        ],
+      Role.jornalista => const [
+          Objective(ObjectiveType.sobreviver,
+              'Termine o jogo sem ser expulso na votação.'),
+          Objective(ObjectiveType.reputacaoAlta,
+              'Termine com reputação 4 ou maior.'),
+          Objective(ObjectiveType.publicarPista,
+              'Publique uma carta de pista no jornal da manhã.'),
+          Objective(ObjectiveType.vasculhar,
+              'Vasculhe cômodos em pelo menos 3 noites.'),
+          Objective(ObjectiveType.seguir,
+              'Siga suspeitos em pelo menos 2 noites.'),
+        ],
+      Role.testemunha || Role.convidado => const [
+          Objective(ObjectiveType.sobreviver,
+              'Termine o jogo sem ser expulso na votação.'),
+          Objective(ObjectiveType.reputacaoAlta,
+              'Termine com reputação 4 ou maior.'),
+          Objective(ObjectiveType.vasculhar,
+              'Vasculhe cômodos em pelo menos 3 noites.'),
+          Objective(ObjectiveType.seguir,
+              'Siga suspeitos em pelo menos 2 noites.'),
+        ],
     };
+    return options[rng.nextInt(options.length)];
   }
 
   String _fragment() => witnessFragments[rng.nextInt(witnessFragments.length)]
@@ -221,6 +270,7 @@ class Game {
     ThiefSpecial thiefSpecial = ThiefSpecial.nenhum,
     int? thiefTarget,
   }) {
+    if (over) return;
     morningNews.clear();
     eventTitle = '';
     eventText = '';
@@ -230,6 +280,7 @@ class Game {
     final blackout = blackoutNext;
     blackoutNext = false;
     final storm = stormNext;
+    final moveAllowance = storm ? 1 : (night >= 3 ? 2 : 1);
     stormNext = false;
     final fainted = memoryLossPlayer;
     memoryLossPlayer = null;
@@ -246,14 +297,16 @@ class Game {
     // Guardião protege.
     final protectedPlayers = <int>{};
     actions.forEach((i, a) {
-      if (a.type == ActionType.proteger && a.targetPlayer != null) {
+      if (a.type == ActionType.proteger && a.targetPlayer != null &&
+          players[i].role == Role.guardiao) {
         protectedPlayers.add(a.targetPlayer!);
+        players[i].protections++;
       }
     });
 
     // Ladrão se move.
     final dest = actions[truthThief]?.targetRoom;
-    if (dest != null && reachable(thiefRoom, thiefMoveAllowance).contains(dest)) {
+    if (dest != null && reachable(thiefRoom, moveAllowance).contains(dest)) {
       thiefRoom = dest;
       thiefPath.add(dest);
       location[truthThief] = dest;
@@ -275,6 +328,7 @@ class Game {
             morningNews.add('${players[thiefTarget].name} foi silenciado '
                 'durante a noite e não poderá agir na próxima!');
             thief.points += 1;
+            thief.successfulSilences++;
           }
         }
       case ThiefSpecial.plantarPista:
@@ -323,6 +377,7 @@ class Game {
                 'passada. Varie o alvo.');
           } else {
             _lastInvestigated[i] = t;
+            p.investigations++;
             final suspect = t == truthThief && !diverted;
             p.inbox.add(suspect
                 ? 'Investigação: ${players[t].name} é SUSPEITO. '
@@ -335,6 +390,7 @@ class Game {
           if (blackout) {
             p.inbox.add('O apagão arruinou sua investigação esta noite.');
           } else {
+            p.investigations++;
             final recent = thiefPath.length >= 2
                 ? thiefPath.sublist(thiefPath.length - 2)
                 : thiefPath;
@@ -344,6 +400,7 @@ class Game {
           }
         case ActionType.vigiarComodo:
           final r = a.targetRoom!;
+          if (p.role == Role.mordomo) p.watchedRooms++;
           final who = [
             for (var j = 0; j < players.length; j++)
               if (j != i && location[j] == r) players[j].name,
@@ -428,6 +485,9 @@ class Game {
     if (searchersOnThief >= 2) {
       _end(true, 'O ladrão foi encurralado em ${rooms[thiefRoom].name} '
           'por dois investigadores na mesma noite!');
+      lastLocation.addAll(location);
+      publicLog.addAll(morningNews);
+      return;
     }
 
     // Contradição antiga pode explodir.
@@ -501,9 +561,13 @@ class Game {
         eventText = '${players[memoryLossPlayer!].name} desmaiou e não '
             'se lembrará de nada na próxima noite.';
       case 5:
-        final a = randomAlive();
-        var b = randomAlive();
-        if (a != b && players[a].cards.isNotEmpty && players[b].cards.isNotEmpty) {
+        final eligible = alive
+            .where((i) => players[i].cards.isNotEmpty)
+            .toList()
+          ..shuffle(rng);
+        if (eligible.length >= 2) {
+          final a = eligible[0];
+          final b = eligible[1];
           final ca = players[a].cards.removeLast();
           final cb = players[b].cards.removeLast();
           players[a].cards.add(cb);
@@ -512,9 +576,13 @@ class Game {
               'a noite! Confira suas cartas.');
           players[b].inbox.add('Alguém trocou uma de suas cartas durante '
               'a noite! Confira suas cartas.');
+          eventTitle = 'Cartas trocadas';
+          eventText = 'Uma carta mudou de mãos entre dois convidados.';
+        } else {
+          eventTitle = 'Arquivo protegido';
+          eventText = 'A tentativa de trocar cartas falhou: não havia '
+              'dois convidados com cartas disponíveis.';
         }
-        eventTitle = 'Cartas trocadas';
-        eventText = 'Alguém mexeu nas cartas de pista de dois convidados.';
       case 6:
         discussionSeconds = 90;
         eventTitle = 'Relógio adiantado';
@@ -554,6 +622,13 @@ class Game {
 
   // ---------- dia ----------
   AccusationResult accuse(int accuser, int suspect, int room, String object) {
+    if (over ||
+        accuser < 0 || accuser >= players.length ||
+        suspect < 0 || suspect >= players.length ||
+        room < 0 || room >= rooms.length ||
+        !objectsInGame.contains(object)) {
+      return AccusationResult(correct: false);
+    }
     accusationsToday++;
     final correct =
         suspect == truthThief && room == truthRoom && object == stolenObject;
@@ -587,9 +662,12 @@ class Game {
   }
 
   VoteResult vote(Map<int, int?> votes) {
+    if (over) return VoteResult(tie: true, counts: const {});
     final counts = <int, int>{};
     votes.forEach((voter, target) {
-      if (target == null || voter == target) return;
+      if (voter < 0 || voter >= players.length ||
+          target == null || target < 0 || target >= players.length ||
+          voter == target || players[target].ghost) return;
       final weight = players[voter].ghost
           ? 1
           : players[voter].reputation.clamp(1, 3);
@@ -655,6 +733,8 @@ class Game {
 
   /// Registra a resposta; retorna true se foi mentira verificável.
   bool recordAnswer(int target, Interrogation q, String answer) {
+    if (over || target < 0 || target >= players.length ||
+        !q.options.contains(answer)) return false;
     if (q.truth != null && answer != q.truth && answer != 'Não me lembro') {
       contradictions.add(Contradiction(target, q.question, answer, q.truth!));
       return true;
@@ -664,8 +744,12 @@ class Game {
 
   // ---------- perseguição final e fim ----------
   bool finalChase(int thiefChoice, Map<int, int> guards) {
+    if (over || thiefChoice < 0 || thiefChoice >= rooms.length) return false;
     thiefRoom = thiefChoice;
-    final caught = guards.values.contains(thiefChoice);
+    final caught = guards.entries.any((entry) =>
+        entry.key >= 0 && entry.key < players.length &&
+        !players[entry.key].ghost &&
+        entry.value == thiefChoice);
     if (caught) {
       _end(true, 'Na perseguição final, o ladrão foi cercado em '
           '${rooms[thiefChoice].name}!');
@@ -698,8 +782,11 @@ class Game {
         ObjectiveType.seguir => p.follows >= 2,
         ObjectiveType.publicarPista => p.published,
         ObjectiveType.ladraoRoubar => extraStolen >= 1,
-        ObjectiveType.ladraoSilenciar => p.points >= 3,
+        ObjectiveType.ladraoSilenciar => p.successfulSilences >= 1,
         ObjectiveType.cumpliceVencer => !investigatorsWon && !p.ghost,
+        ObjectiveType.investigar => p.investigations >= 2,
+        ObjectiveType.proteger => p.protections >= 2,
+        ObjectiveType.vigiar => p.watchedRooms >= 2,
       };
       if (objectiveDone) p.points += 2;
       p.points += p.reputation;
