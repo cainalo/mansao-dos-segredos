@@ -8,5 +8,5 @@ void main() {
   // Retrato e modo imersivo: a mansão toma a tela inteira.
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  runApp(const MansaoApp());
+  runApp(const TurmoraApp());
 }
