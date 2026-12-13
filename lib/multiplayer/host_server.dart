@@ -164,7 +164,7 @@ class HostServer {
       'vnd.android.package-archive',
     );
     request.response.headers.set(
-      HttpHeaders.contentDispositionHeader,
+      'content-disposition',
       'attachment; filename="Turmora.apk"',
     );
     request.response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
