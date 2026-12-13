@@ -39,6 +39,7 @@ class HostServer {
   }
 
   Future<void> stop() async {
+    room.adapter.dispose();
     for (final socket in _sockets.values) {
       await socket.close();
     }
@@ -47,11 +48,23 @@ class HostServer {
     _server = null;
   }
 
+  /// Liga o aviso de mudança por tempo do jogo (fases cronometradas):
+  /// retransmite as visões e o lobby para todos os celulares.
+  void _wireAdapter() {
+    room.adapter.onStateChanged = () {
+      room.syncPhase();
+      _broadcastStates();
+      _broadcastLobby();
+      _notify();
+    };
+  }
+
   // --- Ações locais do anfitrião (ele também é jogador) ---
 
   RoomResult startGame() {
     final result = room.start(room.host.id);
     if (result.ok) {
+      _wireAdapter();
       _broadcast(const ProtocolMessage(MsgType.started, {}));
       _broadcastLobby();
       _broadcastStates();
@@ -159,7 +172,7 @@ class HostServer {
               }),
             );
             _broadcastLobby();
-            if (room.phase == RoomPhase.playing) _sendState(player.id);
+            if (room.phase != RoomPhase.lobby) _sendState(player.id);
             _notify();
           case MsgType.ready:
             if (playerId == null) return _sendNotJoined(socket);
@@ -181,6 +194,7 @@ class HostServer {
               _send(socket, _error(result.errorCode!, result.errorMessage!));
               return;
             }
+            _wireAdapter();
             _broadcast(const ProtocolMessage(MsgType.started, {}));
             _broadcastLobby();
             _broadcastStates();

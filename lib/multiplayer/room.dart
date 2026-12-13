@@ -55,12 +55,19 @@ class RoomResult {
 /// quanto a identidade/fase via [handleAction] e pede a visão serializável
 /// de cada jogador em [viewFor] — é essa visão (e só ela) que viaja para o
 /// celular de cada um, preservando informações secretas.
-abstract interface class GameAdapter {
+///
+/// Jogos com fases cronometradas chamam [onStateChanged] quando o estado
+/// muda sem ação de jogador (virada de fase, contagem regressiva), para a
+/// sala retransmitir as visões a todos.
+abstract class GameAdapter {
   String get gameId;
   String get title;
   int get minPlayers;
   int get maxPlayers;
   bool get isFinished;
+
+  /// Aviso de mudança de estado por tempo (ligado pelo servidor).
+  void Function()? onStateChanged;
 
   void start(List<RoomPlayer> players);
 
@@ -69,12 +76,15 @@ abstract interface class GameAdapter {
 
   /// Aplica uma ação de um jogador. Retorna erro legível ou `null` se ok.
   String? handleAction(String playerId, Map<String, Object?> action);
+
+  /// Libera relógios/recursos quando a sala fecha.
+  void dispose() {}
 }
 
 /// Adaptador de demonstração, só para provar a sincronização da sala:
 /// cada jogador toca para somar pontos e todos veem o placar ao vivo.
 /// Não é um jogo do catálogo.
-class DemoAdapter implements GameAdapter {
+class DemoAdapter extends GameAdapter {
   final Map<String, int> _taps = {};
   final Map<String, String> _names = {};
   String? _lastTapBy;
@@ -278,6 +288,10 @@ class Room {
   }
 
   /// Ação de um jogador durante a partida, roteada ao adaptador.
+  ///
+  /// Com a partida encerrada, ações ainda são aceitas para o adaptador
+  /// poder tratar "jogar de novo" na mesma sala; qualquer outra ação é
+  /// rejeitada pelo próprio jogo.
   RoomResult act(String playerId, Map<String, Object?> action) {
     final player = playerById(playerId);
     if (player == null || !player.connected) {
@@ -286,7 +300,7 @@ class Room {
         'Jogador não está conectado.',
       );
     }
-    if (phase != RoomPhase.playing) {
+    if (phase == RoomPhase.lobby) {
       return const RoomResult.error(
         'fora_da_partida',
         'A partida ainda não começou.',
@@ -294,8 +308,17 @@ class Room {
     }
     final error = adapter.handleAction(playerId, action);
     if (error != null) return RoomResult.error('acao_invalida', error);
-    if (adapter.isFinished) phase = RoomPhase.finished;
+    syncPhase();
     return RoomResult.ok(player);
+  }
+
+  /// Alinha a fase da sala com o jogo (fim por tempo, jogar de novo).
+  void syncPhase() {
+    if (phase == RoomPhase.playing && adapter.isFinished) {
+      phase = RoomPhase.finished;
+    } else if (phase == RoomPhase.finished && !adapter.isFinished) {
+      phase = RoomPhase.playing;
+    }
   }
 
   /// Queda de conexão: o jogador fica na sala para poder reconectar com o

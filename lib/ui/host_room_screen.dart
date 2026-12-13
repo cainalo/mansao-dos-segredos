@@ -12,6 +12,7 @@ import '../multiplayer/host_server.dart';
 import '../multiplayer/local_ip.dart';
 import '../multiplayer/protocol.dart';
 import '../multiplayer/room.dart';
+import 'complete_frase_screen.dart';
 import 'lobby_screen.dart';
 import 'theme.dart';
 
@@ -249,10 +250,16 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
             },
           ),
         ] else
-          DemoGameView(
+          buildRoomGameView(
             view: room.adapter.viewFor(room.host.id),
-            onTap: () {
-              server.hostAct({'kind': 'toque'});
+            isHost: true,
+            onAction: (action) {
+              final result = server.hostAct(action);
+              if (!result.ok && mounted) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(result.errorMessage!)));
+              }
               setState(() {});
             },
           ),

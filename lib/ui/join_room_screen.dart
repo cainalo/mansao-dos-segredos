@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../multiplayer/guest_client.dart';
 import '../multiplayer/protocol.dart';
+import 'complete_frase_screen.dart';
 import 'lobby_screen.dart';
 import 'theme.dart';
 
@@ -111,7 +112,13 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
             _view = message.mapField('view');
           });
         case MsgType.error:
-          setState(() => _error = message.stringField('message'));
+          final text = message.stringField('message');
+          setState(() => _error = text);
+          if (_started && text != null && mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(text)));
+          }
       }
     });
     _connectionSub = client.connection.listen((state) {
@@ -165,9 +172,10 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                         children: [
                           if (_connection == GuestConnection.disconnected)
                             _reconnectCard(client),
-                          DemoGameView(
+                          buildRoomGameView(
                             view: _view!,
-                            onTap: () => client.sendAction({'kind': 'toque'}),
+                            isHost: false,
+                            onAction: client.sendAction,
                           ),
                         ],
                       )
