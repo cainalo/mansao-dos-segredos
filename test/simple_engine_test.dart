@@ -27,7 +27,7 @@ void submitNight(
         ),
       SimpleRole.guardiao => SimpleNightAction(
           SimpleActionType.protect,
-          protectTarget ?? firstGuest(game),
+          protectTarget ?? game.players.firstWhere((p) => p.id != actor.id).id,
         ),
       SimpleRole.detetive => SimpleNightAction(
           SimpleActionType.investigate,
@@ -134,7 +134,7 @@ void main() {
       final game = makeGame(6);
       final thief = playerWithRole(game, SimpleRole.ladrao);
       final detective = playerWithRole(game, SimpleRole.detetive);
-      final attacked = firstGuest(game);
+      final attacked = game.players.firstWhere((p) => p.role != SimpleRole.ladrao && p.role != SimpleRole.guardiao).id;
       submitNight(
         game,
         attackTarget: attacked,
@@ -155,7 +155,7 @@ void main() {
 
     test('Guardião não pode proteger a mesma pessoa em noites consecutivas', () {
       final game = makeGame(6);
-      final protected = firstGuest(game);
+      final protected = game.players.firstWhere((p) => p.role != SimpleRole.ladrao && p.role != SimpleRole.guardiao).id;
       submitNight(game, protectTarget: protected);
       game.resolveNight();
       expect(game.startVoting(), isTrue);
@@ -274,7 +274,7 @@ void main() {
       final hunter = playerWithRole(game, SimpleRole.cacador);
       final thief = playerWithRole(game, SimpleRole.ladrao);
       final guardTarget = game.players.firstWhere(
-        (p) => p.alive && p.id != hunter.id && p.id != thief.id,
+        (p) => p.alive && p.id != hunter.id && p.id != thief.id && p.role != SimpleRole.guardiao,
       );
       submitNight(
         game,
