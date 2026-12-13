@@ -155,7 +155,7 @@ class HostServer {
   <p class="muted">Você foi convidado para uma partida. Jogos para jogar junto.</p>
   <p class="muted">Código da sala</p>
   <div class="code">${room.code}</div>
-  ${installation}
+  $installation
   <ol>
     <li>Abra a Turmora no seu celular.</li>
     <li>Toque em “Entrar na sala” e escaneie o QR do anfitrião.</li>
