@@ -1,10 +1,9 @@
 /// Servidor local do anfitrião: HTTP + WebSocket na rede Wi-Fi.
 ///
-/// O celular do anfitrião escuta na porta [multiplayerPort], serve uma
-/// página simples para quem escaneia o QR code sem ter o app (com link
-/// para a página oficial de instalação Turmora e o código da sala) e coordena a sala como
-/// autoridade: valida entradas e ações e envia a cada jogador só a sua
-/// visão do jogo.
+/// O próprio celular serve a página /install e o APK incluído no aplicativo.
+/// O QR /join permanece separado e conecta o leitor interno diretamente à
+/// sala. A instalação durante a partida não depende de internet ou domínio
+/// público. O anfitrião também coordena a sala como autoridade do jogo.
 library;
 
 import 'dart:async';
