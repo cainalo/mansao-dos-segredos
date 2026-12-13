@@ -434,9 +434,14 @@ void main() {
         99: validVoteGame.truthThief,
       });
       expect(validVote.expelled, validVoteGame.truthThief);
+      final voter = validVoteGame.players[validVoter];
+      final objectiveBonus = switch (voter.objective.type) {
+        ObjectiveType.sobreviver || ObjectiveType.naoSerExpulso => 2,
+        _ => 0,
+      };
       expect(
-        validVoteGame.players[validVoter].points,
-        validVoterPoints + 6,
+        voter.points,
+        validVoterPoints + 3 + 3 + voter.reputation + objectiveBonus,
       );
 
       final thiefRoom = g.thiefRoom;
