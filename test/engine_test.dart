@@ -198,6 +198,54 @@ void main() {
       );
     });
 
+    test('fantasma não pode executar ação do papel que tinha em vida', () {
+      final g = makeGame(8);
+      final detective = g.players.indexWhere((p) => p.role == Role.detetive);
+      g.players[detective].ghost = true;
+      g.resolveNight({
+        detective: NightAction(
+          ActionType.investigarJogador,
+          targetPlayer: g.truthThief,
+        ),
+      });
+      expect(g.players[detective].investigations, 0);
+      expect(
+        g.players[detective].inbox.any((m) => m.startsWith('Investigação:')),
+        isFalse,
+      );
+    });
+
+    test('movimento inválido não altera a posição observada pelo mordomo', () {
+      final g = makeGame(8);
+      final start = g.thiefRoom;
+      final farRooms = g.reachable(start, 2).where(
+        (room) => room != start && !g.neighbors(start).contains(room),
+      );
+      expect(farRooms, isNotEmpty);
+      final invalidDestination = farRooms.first;
+      final butler = g.players.indexWhere((p) => p.role == Role.mordomo);
+      g.players[butler].inbox.clear();
+
+      g.resolveNight({
+        g.truthThief: NightAction(
+          ActionType.mover,
+          targetRoom: invalidDestination,
+        ),
+        butler: NightAction(
+          ActionType.vigiarComodo,
+          targetRoom: invalidDestination,
+        ),
+      });
+
+      expect(g.thiefRoom, start);
+      final report = g.players[butler].inbox.singleWhere(
+        (message) =>
+            message.startsWith('Ninguém passou por ') ||
+            message.startsWith('Estiveram em '),
+      );
+      expect(report, isNot(contains(g.thief.name)));
+    });
+
     test('somente cúmplice vivo pode desviar e o desvio não se repete', () {
       final wrongRole = makeGame(8);
       final detective = wrongRole.players.indexWhere((p) => p.role == Role.detetive);

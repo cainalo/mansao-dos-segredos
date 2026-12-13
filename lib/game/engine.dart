@@ -351,10 +351,17 @@ class Game {
         return;
       }
       final player = players[playerIndex];
+      if (player.ghost &&
+          action.type != ActionType.dicaFantasma &&
+          action.type != ActionType.descansar) {
+        return;
+      }
       final allowed = switch (action.type) {
         ActionType.descansar => true,
         ActionType.mover =>
-          player.role == Role.ladrao && validRoomTarget(action.targetRoom),
+          player.role == Role.ladrao &&
+              validRoomTarget(action.targetRoom) &&
+              reachable(thiefRoom, moveAllowance).contains(action.targetRoom),
         ActionType.investigarJogador =>
           player.role == Role.detetive &&
               validPlayerTarget(playerIndex, action.targetPlayer),
@@ -386,14 +393,20 @@ class Game {
       };
       if (allowed) actions[playerIndex] = action;
     });
-    final thiefCanAct =
-        fainted != truthThief && !silencedPlayers.contains(truthThief);
+    final thiefCanAct = !players[truthThief].ghost &&
+        fainted != truthThief &&
+        !silencedPlayers.contains(truthThief);
 
     // Localização de cada um nesta noite.
     final location = <int, int>{};
     for (var i = 0; i < players.length; i++) {
-      final a = actions[i];
-      location[i] = a?.targetRoom ?? lastLocation[i] ?? 0;
+      final action = actions[i];
+      final targetRepresentsLocation = action != null &&
+          action.type != ActionType.publicar &&
+          action.type != ActionType.dicaFantasma;
+      location[i] = targetRepresentsLocation
+          ? action.targetRoom ?? lastLocation[i] ?? 0
+          : lastLocation[i] ?? 0;
     }
     location[truthThief] =
         actions[truthThief]?.targetRoom ?? thiefRoom;

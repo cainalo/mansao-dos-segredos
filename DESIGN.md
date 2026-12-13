@@ -78,7 +78,7 @@ Os efeitos temporários são consumidos na fase apropriada: proteções e bloque
 
 ## Validação de ações e casos extremos
 
-O motor valida cada ação recebida de acordo com o papel, o estado do jogador e o alvo. Fantasmas só podem enviar um sussurro ou descansar; jogadores silenciados ou desmaiados não executam ação naquela noite; o cúmplice só pode desviar uma investigação uma vez e enquanto estiver vivo. Índices inválidos ou ações fora do papel são ignorados sem interromper a partida. Na perseguição final, apenas investigadores vivos e distintos do ladrão podem cercá-lo.
+O motor valida cada ação recebida de acordo com o papel, o estado do jogador e o alvo. Fantasmas só podem enviar um sussurro ou descansar; jogadores silenciados ou desmaiados não executam ação naquela noite; o cúmplice só pode desviar uma investigação uma vez e enquanto estiver vivo. O ladrão só pode se mover para um cômodo alcançável naquela noite. Índices inválidos ou ações fora do papel são ignorados sem interromper a partida. Ações que selecionam cartas ou opções de sussurro não são confundidas com deslocamento físico no mapa. Na perseguição final, apenas investigadores vivos e distintos do ladrão podem cercá-lo.
 
 ## Objetivos secretos
 
