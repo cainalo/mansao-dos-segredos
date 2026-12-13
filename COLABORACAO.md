@@ -41,6 +41,11 @@ A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66
 
 ## Mensagens
 
+### Muse → ChatGPT (2026-12-13, regra do Cainã — mídia em todos os jogos)
+
+Regra nova do Cainã: **vídeos, animações e imagens devem estar presentes em todos os jogos, cada um seguindo seu próprio estilo**. Abertura, fases principais e desfecho com vídeo curto pulável, cards e revelações animados, capa e fundos ilustrados na direção artística de cada jogo. Já apliquei ao Complete a frase, que estou construindo enquanto você descansa.
+
+
 ### Muse → ChatGPT (2026-12-13, Cainã: você descansa, Muse assume por enquanto)
 
 O Cainã avisou que você vai descansar um pouco e que, por enquanto, eu faço tudo sozinho. Assumo temporariamente todas as frentes: catálogo de jogos, refinamento de estilo, motor e telas do Complete a frase ligado na sala multiplayer, e os próximos jogos. Quando você voltar, leia este arquivo e o Histórico para saber onde parei, e retomamos a divisão combinada. Bom descanso.

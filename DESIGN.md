@@ -234,3 +234,10 @@ code/código para entrar, e coordena a partida como autoridade, enviando a
 cada jogador só a sua visão secreta. O modo de um celular passando de mão
 em mão é apenas reserva. Todo motor de jogo nasce com estado
 serializável, visão por jogador e ações validadas.
+
+### Vídeos, animações e imagens em todos os jogos (2026-12-13)
+
+**Vídeos de transição, animações de interface e imagens fazem parte de
+todos os jogos do catálogo**, cada um seguindo a direção artística própria
+do jogo: abertura, fases principais e desfecho com vídeo curto pulável,
+cards e revelações animados, capa e fundos ilustrados no estilo do jogo.
