@@ -246,7 +246,7 @@ class CidadeDormeView extends StatelessWidget {
               const Padding(
                 padding: EdgeInsets.only(top: 9),
                 child: Text(
-                  'O anfitrião decidirá quando a discussão terminar.',
+                  'Quando a discussão terminar, qualquer participante vivo pode abrir a votação.',
                   style: TextStyle(color: TurmoraColors.muted, fontSize: 12),
                 ),
               ),
