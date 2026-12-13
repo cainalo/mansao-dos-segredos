@@ -39,6 +39,27 @@ void main() {
   });
 
   group('QR code de entrada', () {
+    test('QR de instalação e QR de entrada têm destinos separados', () {
+      final installation = installUrl(
+        host: '192.168.0.10',
+        code: 'abcd',
+      );
+      final joining = joinUrl(
+        host: '192.168.0.10',
+        code: 'abcd',
+      );
+
+      expect(Uri.parse(installation).path, '/install');
+      expect(Uri.parse(installation).queryParameters['code'], 'ABCD');
+      expect(Uri.parse(joining).path, '/join');
+      expect(Uri.parse(joining).queryParameters['code'], 'ABCD');
+      expect(parseJoinTarget(installation), isNull);
+      expect(
+        parseJoinTarget(joining),
+        const JoinTarget(host: '192.168.0.10', port: 8765, code: 'ABCD'),
+      );
+    });
+
     test('URL HTTP do anfitrião ida e volta', () {
       final url = joinUrl(host: '192.168.0.10', code: 'abcd');
       expect(url, 'http://192.168.0.10:8765/join?code=ABCD');
