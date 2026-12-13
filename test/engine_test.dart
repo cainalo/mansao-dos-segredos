@@ -140,11 +140,10 @@ void main() {
       expect(g2.divertUsed, isTrue);
     });
 
-    test('pista falsa esconde o ladrão e incrimina o inocente por uma noite', () {
+    test('pista falsa esconde o ladrão e incrimina um inocente por uma noite', () {
       final g = makeGame(8);
       final detective = g.players.indexWhere((p) => p.role == Role.detetive);
       final thief = g.truthThief;
-
       g.resolveNight(
         {
           detective: NightAction(
@@ -158,7 +157,6 @@ void main() {
         g.players[detective].inbox.any((m) => m.contains('parece inocente')),
         isTrue,
       );
-
       final decoy = g.players.indexWhere(
         (player) => g.morningNews.any(
           (news) => news.contains('iniciais de ${player.character}'),
@@ -167,8 +165,7 @@ void main() {
       expect(decoy, isNot(-1));
       expect(decoy, isNot(thief));
 
-      // Eventos sorteados na primeira manhã não interferem no teste da rodada
-      // seguinte; a pista falsa dura exatamente uma noite.
+      // Na noite seguinte, a isca volta a parecer inocente.
       g.blackoutNext = false;
       g.memoryLossPlayer = null;
       g.stormNext = false;
@@ -181,10 +178,11 @@ void main() {
         ),
       });
       expect(
-        g.players[detective].inbox.any((m) => m.contains('SUSPEITO')),
+        g.players[detective].inbox.any((m) => m.contains('parece inocente')),
         isTrue,
       );
 
+      // Depois do intervalo obrigatório, investigar o ladrão volta a acusá-lo.
       g.blackoutNext = false;
       g.memoryLossPlayer = null;
       g.stormNext = false;
@@ -202,6 +200,38 @@ void main() {
       );
     });
 
+    test('investigar o inocente acusado pela pista plantada gera falso suspeito', () {
+      var verified = false;
+      for (var seed = 0; seed < 500 && !verified; seed++) {
+        final g = makeGame(8, seed: seed);
+        final detective = g.players.indexWhere((p) => p.role == Role.detetive);
+        final possibleDecoys = [
+          for (var i = 0; i < g.players.length; i++)
+            if (i != g.truthThief && i != detective) i,
+        ];
+        final target = possibleDecoys.first;
+        g.resolveNight(
+          {
+            detective: NightAction(
+              ActionType.investigarJogador,
+              targetPlayer: target,
+            ),
+          },
+          thiefSpecial: ThiefSpecial.plantarPista,
+        );
+        final wasPlanted = g.morningNews.any(
+          (news) => news.contains('iniciais de ${g.players[target].character}'),
+        );
+        if (wasPlanted) {
+          expect(
+            g.players[detective].inbox.any((m) => m.contains('SUSPEITO')),
+            isTrue,
+          );
+          verified = true;
+        }
+      }
+      expect(verified, isTrue);
+    });
     test('evento surpresa é sorteado a cada manhã', () {
       final g = makeGame(6);
       g.resolveNight({});
@@ -282,15 +312,26 @@ void main() {
 
     test('proteção, suspensão e voto dos fantasmas são aplicados', () {
       final protected = makeGame(8);
-      protected.protectedNextNight.add(1);
-      protected.resolveNight({}, thiefSpecial: ThiefSpecial.silenciar, thiefTarget: 1);
-      expect(protected.players[1].silenced, isFalse);
+      final protectedTarget = (protected.truthThief + 1) % protected.players.length;
+      protected.protectedNextNight.add(protectedTarget);
+      protected.resolveNight(
+        {},
+        thiefSpecial: ThiefSpecial.silenciar,
+        thiefTarget: protectedTarget,
+      );
+      expect(protected.players[protectedTarget].silenced, isFalse);
       expect(protected.protectedNextNight, isEmpty);
 
       final protectedAll = makeGame(8);
+      final protectedAllTarget =
+          (protectedAll.truthThief + 1) % protectedAll.players.length;
       protectedAll.silenceBlockedNextNight = true;
-      protectedAll.resolveNight({}, thiefSpecial: ThiefSpecial.silenciar, thiefTarget: 1);
-      expect(protectedAll.players[1].silenced, isFalse);
+      protectedAll.resolveNight(
+        {},
+        thiefSpecial: ThiefSpecial.silenciar,
+        thiefTarget: protectedAllTarget,
+      );
+      expect(protectedAll.players[protectedAllTarget].silenced, isFalse);
       expect(protectedAll.silenceBlockedNextNight, isFalse);
 
       final voting = makeGame(8);
