@@ -44,7 +44,6 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
   String? _hunterId;
   bool _hunterReturnsToMorning = true;
   SimpleVoteResult? _voteResult;
-  bool _busy = false;
 
   SimpleGame get game => _game!;
 
@@ -484,7 +483,7 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
       ),
       children: [
         _gap(65),
-        const TitleText('NOITE ${1}', size: 26),
+        TitleText('NOITE ${game.night}', size: 26),
         _gap(20),
         GlassCard(
           child: Column(
