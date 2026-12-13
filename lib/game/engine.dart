@@ -56,7 +56,7 @@ class Game {
   final int maxNights;
   final String mapId;
   late final ScenarioMapSeed activeMap;
-  List<RoomSeed> get mapRooms => activeMap.mapRooms;
+  List<RoomSeed> get mapRooms => activeMap.rooms;
   List<List<int>> get mapLinks => activeMap.links;
   String get mapName => activeMap.name;
   late final List<Player> players;
