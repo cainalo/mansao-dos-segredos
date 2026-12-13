@@ -47,6 +47,9 @@ Cada personagem tem função e ação específicas:
 - **Jornalista**: pode publicar uma pista para todos, ganhando pontos.
 - **Convidado**: escolhe entre vasculhar um cômodo (acha pista, mas faz barulho e o ladrão fica sabendo), seguir um suspeito (aprende onde ele esteve, com risco de ser silenciado se for o ladrão) ou ficar em segurança (sem informação, sem risco).
 - **Fantasma** (expulso na votação): continua no jogo, envia dica anônima por noite, vota com peso menor.
+- **Vidente** (a partir de 10 jogadores): uma vez por partida, escolhe um participante vivo e vê em segredo uma carta aleatória da mão dele. A carta não muda de dono.
+- **Herdeiro** (a partir de 11 jogadores): uma vez por partida, escolhe um dos oito objetos do caso e descobre em segredo se ele é o objeto roubado.
+- **Colecionador** (a partir de 12 jogadores): aliado do ladrão sem saber quem ele é. Uma vez por partida, furta uma carta aleatória da mão de um participante vivo e a incorpora à sua própria mão. O alvo recebe aviso de que perdeu uma carta.
 
 ## Catálogo de eventos surpresa
 
