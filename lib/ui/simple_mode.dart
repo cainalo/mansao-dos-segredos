@@ -106,6 +106,8 @@ class CidadeBackground extends StatelessWidget {
 }
 
 class _CidadeStarsPainter extends CustomPainter {
+  const _CidadeStarsPainter();
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = CidadeColors.paper.withValues(alpha: 0.28);
