@@ -538,15 +538,39 @@ void main() {
         interrogationQuestions.toSet().length,
         interrogationQuestions.length,
       );
-      expect(witnessFragments.length, greaterThanOrEqualTo(20));
+      expect(witnessFragments.length, greaterThanOrEqualTo(24));
 
       expect(characters.map((c) => c.name).toSet().length,
           characters.length);
+      expect(witnessFragments.toSet().length, witnessFragments.length);
+      expect(
+        witnessFragments.every((fragment) =>
+            fragment.contains('{comodo}') ||
+            fragment.contains('{objeto}') ||
+            fragment.contains('{origem}') ||
+            fragment.contains('{destino}')),
+        isTrue,
+      );
       expect(professions.toSet().length, professions.length);
       expect(secrets.toSet().length, secrets.length);
       expect(motives.toSet().length, motives.length);
       expect(stolenObjects.toSet().length, stolenObjects.length);
       expect(scenarios.toSet().length, scenarios.length);
+    });
+
+    test('sorteios de 4, 8 e 12 jogadores não repetem elementos dos catálogos', () {
+      for (final count in [4, 8, 12]) {
+        for (var seed = 0; seed < 80; seed++) {
+          final g = makeGame(count, seed: seed);
+          expect(g.players.map((p) => p.character).toSet().length, count);
+          expect(g.players.map((p) => p.profession).toSet().length, count);
+          expect(g.players.map((p) => p.secret).toSet().length, count);
+          expect(g.players.map((p) => p.motive).toSet().length, count);
+          expect(g.objectsInGame, hasLength(8));
+          expect(g.objectsInGame.toSet().length, 8);
+          expect(g.objectsInGame, contains(g.stolenObject));
+        }
+      }
     });
 
     test('perguntas aleatórias combinam com respostas de sim ou não', () {
