@@ -667,7 +667,9 @@ class Game {
     votes.forEach((voter, target) {
       if (voter < 0 || voter >= players.length ||
           target == null || target < 0 || target >= players.length ||
-          voter == target || players[target].ghost) return;
+          voter == target || players[target].ghost) {
+        return;
+      }
       final weight = players[voter].ghost
           ? 1
           : players[voter].reputation.clamp(1, 3);
@@ -733,8 +735,12 @@ class Game {
 
   /// Registra a resposta; retorna true se foi mentira verificável.
   bool recordAnswer(int target, Interrogation q, String answer) {
-    if (over || target < 0 || target >= players.length ||
-        !q.options.contains(answer)) return false;
+    if (over ||
+        target < 0 ||
+        target >= players.length ||
+        !q.options.contains(answer)) {
+      return false;
+    }
     if (q.truth != null && answer != q.truth && answer != 'Não me lembro') {
       contradictions.add(Contradiction(target, q.question, answer, q.truth!));
       return true;
