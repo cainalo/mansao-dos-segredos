@@ -132,7 +132,6 @@ void main() {
 
     test('Guardião bloqueia o ataque e o Detetive recebe resultado privado', () {
       final game = makeGame(6);
-      final thief = playerWithRole(game, SimpleRole.ladrao);
       final detective = playerWithRole(game, SimpleRole.detetive);
       final attacked = game.players.firstWhere((p) => p.role != SimpleRole.ladrao && p.role != SimpleRole.guardiao).id;
       submitNight(
