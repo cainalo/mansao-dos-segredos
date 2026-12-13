@@ -23,7 +23,7 @@ class HostServer {
 
   final Room room;
   final int port;
-  Uint8List? _installerApk;
+  final Uint8List? _installerApk;
 
   bool get hasInstallerApk => _installerApk?.isNotEmpty ?? false;
 
