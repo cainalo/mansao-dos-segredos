@@ -37,6 +37,7 @@ class Game {
   Game({
     required List<String> names,
     required this.maxNights,
+    this.mapId = 'mansao',
     Random? rng,
   }) : rng = rng ?? Random() {
     if (names.length < 4 || names.length > 12) {
@@ -45,11 +46,19 @@ class Game {
     if (![3, 5, 7].contains(maxNights)) {
       throw ArgumentError.value(maxNights, 'maxNights', 'A duração deve ser de 3, 5 ou 7 noites.');
     }
+    if (!scenarioMaps.any((map) => map.id == mapId)) {
+      throw ArgumentError.value(mapId, 'mapId', 'Mapa de cenário inexistente.');
+    }
     _setup(names);
   }
 
   final Random rng;
   final int maxNights;
+  final String mapId;
+  late final ScenarioMapSeed activeMap;
+  List<RoomSeed> get mapRooms => activeMap.mapRooms;
+  List<List<int>> get mapLinks => activeMap.links;
+  String get mapName => activeMap.name;
   late final List<Player> players;
   late final String scenario;
   late final String stolenObject;
@@ -91,7 +100,7 @@ class Game {
   static String _key(int a, int b) => a < b ? '$a-$b' : '$b-$a';
   bool linked(int a, int b) => _links.contains(_key(a, b));
   List<int> neighbors(int room) => [
-        for (var i = 0; i < rooms.length; i++)
+        for (var i = 0; i < mapRooms.length; i++)
           if (linked(room, i)) i,
       ];
 
@@ -131,14 +140,16 @@ class Game {
   }
 
   void _setup(List<String> names) {
-    for (final l in roomLinks) {
-      _links.add(_key(l[0], l[1]));
+    activeMap = scenarioMaps.firstWhere((map) => map.id == mapId);
+    for (final link in mapLinks) {
+      _links.add(_key(link[0], link[1]));
     }
     scenario = scenarios[rng.nextInt(scenarios.length)];
     final objs = [...stolenObjects]..shuffle(rng);
     stolenObject = objs.first;
     objectsInGame = objs.take(8).toList()..shuffle(rng);
-    truthRoom = 1 + rng.nextInt(7); // nem hall, nem jardim, nem adega isolada
+    final crimeRooms = activeMap.crimeRoomCandidates;
+    truthRoom = crimeRooms[rng.nextInt(crimeRooms.length)];
     thiefRoom = truthRoom;
     thiefPath.add(thiefRoom);
 
@@ -163,7 +174,7 @@ class Game {
         ),
     ];
     for (var i = 0; i < players.length; i++) {
-      lastLocation[i] = rng.nextInt(rooms.length);
+      lastLocation[i] = rng.nextInt(mapRooms.length);
     }
 
     // Cartas de pista: trio verdadeiro fora das mãos dos jogadores.
@@ -171,8 +182,8 @@ class Game {
       for (var i = 0; i < players.length; i++)
         if (i != truthThief)
           ClueCard(CardType.personagem, players[i].character),
-      for (var r = 0; r < rooms.length; r++)
-        if (r != truthRoom) ClueCard(CardType.comodo, rooms[r].name),
+      for (var r = 0; r < mapRooms.length; r++)
+        if (r != truthRoom) ClueCard(CardType.comodo, mapRooms[r].name),
       for (final o in objectsInGame)
         if (o != stolenObject) ClueCard(CardType.objeto, o),
     ]..shuffle(rng);
@@ -184,7 +195,7 @@ class Game {
       final p = players[i];
       p.inbox.add(switch (p.role) {
         Role.ladrao =>
-          'Você roubou $stolenObject em ${rooms[truthRoom].name}. '
+          'Você roubou $stolenObject em ${mapRooms[truthRoom].name}. '
               'Ninguém pode provar. Sobreviva $maxNights noites.',
         Role.cumplice =>
           'Alguém nesta mansão é o ladrão, mas você não sabe quem. '
@@ -196,7 +207,8 @@ class Game {
             'NÃO faz parte do trio do crime.',
       });
     }
-    publicLog.add('$scenario. $stolenObject desapareceu durante a festa!');
+    publicLog.add('$scenario em $mapName. '
+        '$stolenObject desapareceu durante a festa!');
   }
 
   Objective _objectiveFor(Role role) {
@@ -287,9 +299,9 @@ class Game {
             .toList();
 
     return availableFragments[rng.nextInt(availableFragments.length)]
-        .replaceAll('{comodo}', rooms[room].name)
-        .replaceAll('{origem}', rooms[origin].name)
-        .replaceAll('{destino}', rooms[destination].name)
+        .replaceAll('{comodo}', mapRooms[room].name)
+        .replaceAll('{origem}', mapRooms[origin].name)
+        .replaceAll('{destino}', mapRooms[destination].name)
         .replaceAll('{objeto}', stolenObject);
   }
 
@@ -325,7 +337,7 @@ class Game {
     silenceBlockedNextNight = false;
 
     bool validRoomTarget(int? room) =>
-        room != null && room >= 0 && room < rooms.length;
+        room != null && room >= 0 && room < mapRooms.length;
     bool validPlayerTarget(int actor, int? target) =>
         target != null &&
         target >= 0 &&
@@ -471,7 +483,7 @@ class Game {
           plantedDecoy = accused;
           morningNews.add('Uma pista foi encontrada: um lenço com as '
               'iniciais de ${players[accused].character} perto de '
-              '${rooms[rng.nextInt(rooms.length)].name}. Será verdade?');
+              '${mapRooms[rng.nextInt(mapRooms.length)].name}. Será verdade?');
         }
       case ThiefSpecial.roubar:
         extraStolen++;
@@ -530,8 +542,8 @@ class Game {
                 ? thiefPath.sublist(thiefPath.length - 2)
                 : thiefPath;
             p.inbox.add(recent.contains(r)
-                ? 'Há rastros recentes do ladrão em ${rooms[r].name}!'
-                : 'Nenhum rastro recente do ladrão em ${rooms[r].name}.');
+                ? 'Há rastros recentes do ladrão em ${mapRooms[r].name}!'
+                : 'Nenhum rastro recente do ladrão em ${mapRooms[r].name}.');
           }
         case ActionType.vigiarComodo:
           final r = a.targetRoom!;
@@ -541,8 +553,8 @@ class Game {
               if (j != i && location[j] == r) players[j].name,
           ];
           p.inbox.add(who.isEmpty
-              ? 'Ninguém passou por ${rooms[r].name} esta noite.'
-              : 'Estiveram em ${rooms[r].name} esta noite: ${who.join(', ')}.');
+              ? 'Ninguém passou por ${mapRooms[r].name} esta noite.'
+              : 'Estiveram em ${mapRooms[r].name} esta noite: ${who.join(', ')}.');
         case ActionType.publicar:
           if (a.targetRoom != null && a.targetRoom! < p.cards.length) {
             final card = p.cards[a.targetRoom!];
@@ -557,29 +569,29 @@ class Game {
           p.searches++;
           if (r == thiefRoom) {
             searchersOnThief++;
-            p.inbox.add('Você viu uma sombra fugindo de ${rooms[r].name}! '
+            p.inbox.add('Você viu uma sombra fugindo de ${mapRooms[r].name}! '
                 'O ladrão esteve aqui esta noite!');
             p.points += 2;
           } else if (r == truthRoom) {
-            p.inbox.add('Em ${rooms[r].name} há marcas do crime original: '
+            p.inbox.add('Em ${mapRooms[r].name} há marcas do crime original: '
                 'o roubo aconteceu aqui!');
             p.points += 1;
           } else if (neighbors(r).contains(thiefRoom)) {
-            p.inbox.add('Vasculhando ${rooms[r].name}, você ouviu passos '
+            p.inbox.add('Vasculhando ${mapRooms[r].name}, você ouviu passos '
                 'apressados num cômodo vizinho...');
           } else {
-            p.inbox.add('Você vasculhou ${rooms[r].name} e só achou poeira '
+            p.inbox.add('Você vasculhou ${mapRooms[r].name} e só achou poeira '
                 'e segredos antigos.');
           }
           if (!storm) {
-            thief.inbox.add('${p.name} vasculhou ${rooms[r].name} '
+            thief.inbox.add('${p.name} vasculhou ${mapRooms[r].name} '
                 'fazendo barulho esta noite.');
           }
         case ActionType.seguir:
           final t = a.targetPlayer!;
           p.follows++;
           p.inbox.add('Você seguiu ${players[t].name}: essa pessoa esteve '
-              'em ${rooms[location[t]!].name} esta noite.');
+              'em ${mapRooms[location[t]!].name} esta noite.');
           if (t == truthThief) {
             p.inbox.add('E havia algo muito suspeito no comportamento dela...');
             p.points += 1;
@@ -616,12 +628,12 @@ class Game {
       final near = neighbors(thiefRoom);
       final seen = near.isEmpty ? thiefRoom : near[rng.nextInt(near.length)];
       morningNews.add('Uma criada jura ter visto o ladrão perto de '
-          '${rooms[seen].name} durante a noite!');
+          '${mapRooms[seen].name} durante a noite!');
     }
 
     // Encurralado: dois investigadores vasculhando o cômodo do ladrão.
     if (searchersOnThief >= 2) {
-      _end(true, 'O ladrão foi encurralado em ${rooms[thiefRoom].name} '
+      _end(true, 'O ladrão foi encurralado em ${mapRooms[thiefRoom].name} '
           'por dois investigadores na mesma noite!');
       lastLocation.addAll(location);
       publicLog.addAll(morningNews);
@@ -649,7 +661,7 @@ class Game {
   }
 
   List<String> ghostTips() => [
-        'O ladrão teme ${rooms[truthRoom].name}.',
+        'O ladrão teme ${mapRooms[truthRoom].name}.',
         'Nem todo inocente diz a verdade.',
         'Olhem para quem faz perguntas demais.',
       ];
@@ -694,8 +706,8 @@ class Game {
       case 3:
         // Nova ligação entre cômodos ainda não ligados.
         final pairs = <List<int>>[
-          for (var i = 0; i < rooms.length; i++)
-            for (var j = i + 1; j < rooms.length; j++)
+          for (var i = 0; i < mapRooms.length; i++)
+            for (var j = i + 1; j < mapRooms.length; j++)
               if (!linked(i, j)) [i, j],
         ];
         if (pairs.isNotEmpty) {
@@ -703,7 +715,7 @@ class Game {
           _links.add(_key(p[0], p[1]));
           eventTitle = 'Passagem secreta';
           eventText = 'Descobriram uma passagem entre '
-              '${rooms[p[0]].name} e ${rooms[p[1]].name}!';
+              '${mapRooms[p[0]].name} e ${mapRooms[p[1]].name}!';
         }
       case 4:
         memoryLossPlayer = randomAlive();
@@ -783,7 +795,7 @@ class Game {
         if (target == null) {
           eventText = 'Não havia investigadores ativos para receber o bilhete.';
         } else {
-          final room = rooms[thiefRoom].name;
+          final room = mapRooms[thiefRoom].name;
           players[target].inbox.add(
               'Bilhete da governanta: o ladrão deixou rastros em $room.');
           eventText = 'Uma mensagem lacrada foi entregue em '
@@ -810,7 +822,7 @@ class Game {
         eventText = 'Todos juraram não silenciar ninguém. '
             'A habilidade de silêncio do ladrão falhará na próxima noite.';
       case 17:
-        final room = rooms[thiefRoom].name;
+        final room = mapRooms[thiefRoom].name;
         morningNews.add('Uma testemunha viu o ladrão perto de $room.');
         eventTitle = 'Janela iluminada';
         eventText = 'Uma janela se abriu no momento certo: '
@@ -827,7 +839,7 @@ class Game {
           final firstRoom = lastLocation[first] ?? 0;
           var secondRoom = lastLocation[second] ?? 0;
           if (firstRoom == secondRoom) {
-            secondRoom = (secondRoom + 1) % rooms.length;
+            secondRoom = (secondRoom + 1) % mapRooms.length;
           }
           lastLocation[first] = secondRoom;
           lastLocation[second] = firstRoom;
@@ -870,14 +882,14 @@ class Game {
           eventText = 'Não havia investigadores ativos para receber o rumor.';
         } else {
           final falseRooms = [
-            for (var i = 0; i < rooms.length; i++)
+            for (var i = 0; i < mapRooms.length; i++)
               if (i != thiefRoom) i,
           ];
           final falseRoom = falseRooms[rng.nextInt(falseRooms.length)];
           players[target].inbox.add(
               'Rumor contraditório: alguém ouviu passos em '
-              '${rooms[falseRoom].name}, mas esse rastro não foi confirmado.');
-          eventText = 'Um boato sobre passos em ${rooms[falseRoom].name} '
+              '${mapRooms[falseRoom].name}, mas esse rastro não foi confirmado.');
+          eventText = 'Um boato sobre passos em ${mapRooms[falseRoom].name} '
               'circula em segredo entre os convidados.';
         }
     }
@@ -888,7 +900,7 @@ class Game {
     if (over ||
         accuser < 0 || accuser >= players.length ||
         suspect < 0 || suspect >= players.length ||
-        room < 0 || room >= rooms.length ||
+        room < 0 || room >= mapRooms.length ||
         !objectsInGame.contains(object)) {
       return AccusationResult(correct: false);
     }
@@ -898,7 +910,7 @@ class Game {
     if (correct) {
       players[accuser].points += 5;
       _end(true, '${players[accuser].name} fez a acusação perfeita: '
-          '${players[suspect].character}, em ${rooms[room].name}, '
+          '${players[suspect].character}, em ${mapRooms[room].name}, '
           'roubou $object!');
       return AccusationResult(correct: true);
     }
@@ -907,7 +919,7 @@ class Game {
     // Quem pode desmentir? Ordem a partir do jogador seguinte ao acusador.
     final wanted = {
       players[suspect].character,
-      rooms[room].name,
+      mapRooms[room].name,
       object,
     };
     for (var k = 1; k < players.length; k++) {
@@ -1001,10 +1013,10 @@ class Game {
 
     switch (kind) {
       case 0:
-        final truth = rooms[targetRoom].name;
+        final truth = mapRooms[targetRoom].name;
         final options = <String>{truth};
         while (options.length < 4) {
-          options.add(rooms[rng.nextInt(rooms.length)].name);
+          options.add(mapRooms[rng.nextInt(mapRooms.length)].name);
         }
         return Interrogation(
           'Onde você estava na última noite?',
@@ -1021,7 +1033,7 @@ class Game {
       case 2:
         final truth = targetRoom == truthRoom ? 'Sim' : 'Não';
         return Interrogation(
-          'Você esteve no cômodo do crime, ${rooms[truthRoom].name}, na última noite?',
+          'Você esteve no cômodo do crime, ${mapRooms[truthRoom].name}, na última noite?',
           yesNoOptions,
           truth,
         );
@@ -1087,7 +1099,7 @@ class Game {
 
   // ---------- perseguição final e fim ----------
   bool finalChase(int thiefChoice, Map<int, int> guards) {
-    if (over || thiefChoice < 0 || thiefChoice >= rooms.length) return false;
+    if (over || thiefChoice < 0 || thiefChoice >= mapRooms.length) return false;
     thiefRoom = thiefChoice;
     final caught = guards.entries.any((entry) =>
         entry.key >= 0 &&
@@ -1097,7 +1109,7 @@ class Game {
         entry.value == thiefChoice);
     if (caught) {
       _end(true, 'Na perseguição final, o ladrão foi cercado em '
-          '${rooms[thiefChoice].name}!');
+          '${mapRooms[thiefChoice].name}!');
     } else {
       _end(false, 'O ladrão escapou pela noite com $stolenObject'
           '${extraStolen > 0 ? ' e mais $extraStolen objeto(s)' : ''}!');

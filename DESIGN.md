@@ -11,6 +11,10 @@ Jogo de festa de investigação para **4 a 12 jogadores num único celular** pas
 - **Fluxo guiado e intuitivo**: cada tela diz uma coisa só — quem pega o celular agora, o que aconteceu, o que decidir. Telas de "Passe o celular para [nome]" escondem os segredos. Ninguém precisa conhecer as regras antes: o jogo ensina jogando.
 - **Visual imersivo**: pintura a óleo clássica/barroca, escuro e ambientado — fundos escuros, vermelho profundo e dourado, molduras douradas ornamentadas, retratos emoldurados, tipografia serifada elegante, luz de vela, vinheta, névoa sutil, transições dramáticas, som e vibração nos momentos de tensão. Sem "cara de IA" e sem visual genérico de app.
 
+## Cenários e mapas
+
+O jogo possui cinco mapas com dez cômodos e conexões próprias: **A Mansão**, **Trem Noturno**, **Navio de Passageiros**, **Teatro Imperial** e **Museu de Antiguidades**. Cada mapa define as coordenadas para desenho, suas ligações e os cômodos elegíveis para o crime. A seleção é identificada por `mapId`; o motor expõe `mapName`, `mapRooms` e `mapLinks` para a interface representar o mapa ativo. O padrão inicial permanece na mansão até a interface concluir a integração, evitando desenhar os nomes de um mapa sobre outro.
+
 ## Estrutura da partida
 
 1. **Cadastro**: 4 a 12 jogadores (nomes) e duração (número de noites: curta/normal/longa).

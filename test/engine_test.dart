@@ -736,6 +736,51 @@ void main() {
       expect(scenarios.toSet().length, scenarios.length);
     });
 
+    test('mapas de cenário têm dez cômodos próprios e conexões completas', () {
+      expect(scenarioMaps.map((map) => map.id).toSet().length,
+          scenarioMaps.length);
+      for (final map in scenarioMaps) {
+        final game = Game(
+          names: [for (var i = 0; i < 8; i++) 'Jogador ${i + 1}'],
+          maxNights: 5,
+          rng: Random(73),
+          mapId: map.id,
+        );
+
+        expect(game.mapName, map.name);
+        expect(game.mapRooms, hasLength(10));
+        expect(
+          game.mapRooms.map((room) => room.name).toSet().length,
+          game.mapRooms.length,
+        );
+        expect(game.mapLinks, isNotEmpty);
+        expect(game.reachable(0, game.mapRooms.length).length,
+            game.mapRooms.length);
+        expect(map.crimeRoomCandidates, contains(game.truthRoom));
+        expect(
+          game.mapLinks.every((link) =>
+              link.length == 2 &&
+              link[0] >= 0 &&
+              link[1] >= 0 &&
+              link[0] < game.mapRooms.length &&
+              link[1] < game.mapRooms.length &&
+              link[0] != link[1]),
+          isTrue,
+        );
+      }
+    });
+
+    test('mapa inexistente é rejeitado', () {
+      expect(
+        () => Game(
+          names: [for (var i = 0; i < 4; i++) 'Jogador ${i + 1}'],
+          maxNights: 5,
+          mapId: 'lua',
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('sorteios de 4, 8 e 12 jogadores não repetem elementos dos catálogos', () {
       for (final count in [4, 8, 12]) {
         for (var seed = 0; seed < 80; seed++) {

@@ -325,6 +325,118 @@ const roomLinks = <List<int>>[
   [6, 7],
 ];
 
+/// Mapa completo de um cenário: cômodos, conexões e locais possíveis do crime.
+class ScenarioMapSeed {
+  const ScenarioMapSeed({
+    required this.id,
+    required this.name,
+    required this.rooms,
+    required this.links,
+    required this.crimeRoomCandidates,
+  });
+
+  final String id;
+  final String name;
+  final List<RoomSeed> rooms;
+  final List<List<int>> links;
+  final List<int> crimeRoomCandidates;
+}
+
+/// Mapas jogáveis com dez cômodos e topologia própria por cenário.
+const scenarioMaps = <ScenarioMapSeed>[
+  ScenarioMapSeed(
+    id: 'mansao',
+    name: 'A Mansão',
+    rooms: rooms,
+    links: roomLinks,
+    crimeRoomCandidates: [1, 2, 3, 4, 5, 6, 7],
+  ),
+  ScenarioMapSeed(
+    id: 'trem-noturno',
+    name: 'Trem Noturno',
+    rooms: [
+      RoomSeed('Plataforma Central', 0.50, 0.92),
+      RoomSeed('Vestíbulo do Expresso', 0.50, 0.76),
+      RoomSeed('Carro-restaurante', 0.22, 0.62),
+      RoomSeed('Carro-biblioteca', 0.78, 0.62),
+      RoomSeed('Cabine Presidencial', 0.22, 0.40),
+      RoomSeed('Bagageiro', 0.78, 0.40),
+      RoomSeed('Cozinha do Trem', 0.22, 0.19),
+      RoomSeed('Carro de Observação', 0.78, 0.19),
+      RoomSeed('Locomotiva', 0.50, 0.04),
+      RoomSeed('Passarela entre Carros', 0.50, 0.43),
+    ],
+    links: [
+      [0, 1], [1, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 5],
+      [4, 6], [5, 7], [6, 8], [7, 8], [4, 9], [5, 9], [9, 1],
+    ],
+    crimeRoomCandidates: [2, 3, 4, 5, 6, 7, 9],
+  ),
+  ScenarioMapSeed(
+    id: 'navio',
+    name: 'Navio de Passageiros',
+    rooms: [
+      RoomSeed('Convés Principal', 0.50, 0.92),
+      RoomSeed('Salão Nobre', 0.50, 0.74),
+      RoomSeed('Refeitório', 0.22, 0.56),
+      RoomSeed('Biblioteca Náutica', 0.78, 0.56),
+      RoomSeed('Cabine do Capitão', 0.22, 0.38),
+      RoomSeed('Enfermaria', 0.78, 0.38),
+      RoomSeed('Porão de Carga', 0.22, 0.18),
+      RoomSeed('Sala de Máquinas', 0.50, 0.18),
+      RoomSeed('Ponte de Comando', 0.78, 0.18),
+      RoomSeed('Convés da Popa', 0.50, 0.04),
+    ],
+    links: [
+      [0, 1], [1, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 5],
+      [4, 6], [5, 8], [6, 7], [7, 8], [7, 9], [4, 9], [5, 9],
+    ],
+    crimeRoomCandidates: [2, 3, 4, 5, 6, 7, 8],
+  ),
+  ScenarioMapSeed(
+    id: 'teatro',
+    name: 'Teatro Imperial',
+    rooms: [
+      RoomSeed('Foyer Principal', 0.50, 0.92),
+      RoomSeed('Plateia', 0.50, 0.72),
+      RoomSeed('Palco', 0.50, 0.52),
+      RoomSeed('Bastidores', 0.22, 0.52),
+      RoomSeed('Camarim da Prima-dona', 0.22, 0.30),
+      RoomSeed('Sala de Figurinos', 0.22, 0.10),
+      RoomSeed('Fosso da Orquestra', 0.78, 0.52),
+      RoomSeed('Depósito de Cenários', 0.78, 0.30),
+      RoomSeed('Escritório do Diretor', 0.78, 0.10),
+      RoomSeed('Entrada de Carga', 0.50, 0.04),
+    ],
+    links: [
+      [0, 1], [1, 2], [2, 3], [2, 6], [3, 4], [4, 5], [6, 7],
+      [7, 8], [8, 9], [3, 9], [1, 6], [4, 8],
+    ],
+    crimeRoomCandidates: [2, 3, 4, 5, 6, 7, 8],
+  ),
+  ScenarioMapSeed(
+    id: 'museu',
+    name: 'Museu de Antiguidades',
+    rooms: [
+      RoomSeed('Hall do Museu', 0.50, 0.92),
+      RoomSeed('Galeria Central', 0.50, 0.72),
+      RoomSeed('Galeria Egípcia', 0.22, 0.56),
+      RoomSeed('Galeria de Pinturas', 0.78, 0.56),
+      RoomSeed('Arquivo Histórico', 0.22, 0.36),
+      RoomSeed('Laboratório de Restauro', 0.78, 0.36),
+      RoomSeed('Salão das Esculturas', 0.22, 0.15),
+      RoomSeed('Sala de Segurança', 0.78, 0.15),
+      RoomSeed('Gabinete do Curador', 0.50, 0.34),
+      RoomSeed('Reserva Técnica', 0.50, 0.04),
+    ],
+    links: [
+      [0, 1], [1, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 5],
+      [4, 6], [5, 7], [4, 8], [5, 8], [6, 9], [7, 9], [8, 9],
+    ],
+    crimeRoomCandidates: [2, 3, 4, 5, 6, 7, 8],
+  ),
+];
+
 const interrogationQuestions = <String>[
   'Você conhecia o proprietário antes desta noite?',
   'Você entrou na biblioteca depois do jantar?',
