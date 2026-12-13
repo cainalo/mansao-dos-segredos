@@ -259,16 +259,23 @@ class Game {
     return options[rng.nextInt(options.length)];
   }
 
-  /// Gera um fragmento associado a um cômodo que o ladrão realmente percorreu.
+  /// Gera um fragmento ligado ao local do crime ou a um deslocamento real.
   String _fragment() {
-    final pathIndex = rng.nextInt(thiefPath.length);
+    final movements = [
+      for (var i = 1; i < thiefPath.length; i++)
+        if (thiefPath[i - 1] != thiefPath[i]) i,
+    ];
+    final hasMovement = movements.isNotEmpty;
+    final pathIndex = hasMovement
+        ? movements[rng.nextInt(movements.length)]
+        : 0;
     final room = thiefPath[pathIndex];
-    final origin = pathIndex > 0 ? thiefPath[pathIndex - 1] : room;
-    final destination = pathIndex + 1 < thiefPath.length
-        ? thiefPath[pathIndex + 1]
-        : room;
+    final origin = hasMovement ? thiefPath[pathIndex - 1] : room;
+    final destination = hasMovement ? thiefPath[pathIndex] : room;
+    final availableFragments =
+        hasMovement ? witnessFragments : witnessFragments.take(20).toList();
 
-    return witnessFragments[rng.nextInt(witnessFragments.length)]
+    return availableFragments[rng.nextInt(availableFragments.length)]
         .replaceAll('{comodo}', rooms[room].name)
         .replaceAll('{origem}', rooms[origin].name)
         .replaceAll('{destino}', rooms[destination].name)
