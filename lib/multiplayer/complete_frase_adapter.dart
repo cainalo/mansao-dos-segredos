@@ -1,4 +1,4 @@
-/// Adaptador do **Complete a frase** para a sala multiplayer.
+/// Adaptador do **Última palavra da frase** para a sala multiplayer.
 ///
 /// Liga o motor puro ([CompleteFraseGame]) ao contrato [GameAdapter]:
 /// o anfitrião é a autoridade, um relógio interno avança as fases por
@@ -28,7 +28,7 @@ class CompleteFraseAdapter extends GameAdapter {
   String get gameId => 'complete-a-frase';
 
   @override
-  String get title => 'Complete a frase';
+  String get title => 'Última palavra da frase';
 
   @override
   int get minPlayers => CompleteFraseGame.minPlayers;
