@@ -1,0 +1,64 @@
+name: Flutter CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Assinatura fixa: restaura a keystore de debug do cache para todas as
+      # releases terem a mesma assinatura e atualizarem por cima sem conflito.
+      - name: Restore signing keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: mansao-dos-segredos-android-signing-v1
+
+      - name: Dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Verify applicationId and signature
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -1)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          "$AAPT" dump badging "$APK" | grep "package: name='br.com.mansaodossegredos.mansao_dos_segredos'"
+          "$APKSIGNER" verify --print-certs "$APK"
+          cp "$APK" Mansao-dos-Segredos.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mansao-dos-segredos-${{ github.run_number }}
+          name: A Mansão dos Segredos (build ${{ github.run_number }})
+          files: Mansao-dos-Segredos.apk
