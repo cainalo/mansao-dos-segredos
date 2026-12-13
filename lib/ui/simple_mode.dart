@@ -5,7 +5,465 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/simple_engine.dart';
-import 'theme.dart';
+import 'brand.dart';
+
+
+abstract final class CidadeColors {
+  static const background = Color(0xFF09182D);
+  static const backgroundLight = Color(0xFF142B4A);
+  static const surface = Color(0xFF173150);
+  static const surfaceLight = Color(0xFF224364);
+  static const paper = Color(0xFFF3F6FA);
+  static const muted = Color(0xFFB9C9DB);
+  static const moon = Color(0xFFF5D27A);
+  static const blue = Color(0xFF62B9FF);
+  static const coral = Color(0xFFFF7890);
+  static const mint = Color(0xFF70E0C0);
+  static const border = Color(0x55FFFFFF);
+}
+
+ThemeData cidadeTheme() {
+  final base = ThemeData.dark(useMaterial3: true);
+  return base.copyWith(
+    scaffoldBackgroundColor: CidadeColors.background,
+    colorScheme: base.colorScheme.copyWith(
+      primary: CidadeColors.moon,
+      secondary: CidadeColors.blue,
+      surface: CidadeColors.surface,
+      onSurface: CidadeColors.paper,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: CidadeColors.surface.withValues(alpha: 0.92),
+      hintStyle: const TextStyle(color: CidadeColors.muted),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: CidadeColors.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: CidadeColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: CidadeColors.moon, width: 1.6),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: CidadeColors.surfaceLight,
+      contentTextStyle: const TextStyle(color: CidadeColors.paper),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+  );
+}
+
+class CidadeBackground extends StatelessWidget {
+  const CidadeBackground({super.key, required this.child, this.cover = false});
+  final Widget child;
+  final bool cover;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                CidadeColors.backgroundLight,
+                CidadeColors.background,
+                const Color(0xFF07111F),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          top: cover ? -90 : -130,
+          right: cover ? -50 : -100,
+          child: Container(
+            width: 290,
+            height: 290,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  CidadeColors.moon.withValues(alpha: cover ? 0.2 : 0.12),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+        const Positioned.fill(child: CustomPaint(painter: _CidadeStarsPainter())),
+        child,
+      ],
+    );
+  }
+}
+
+class _CidadeStarsPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = CidadeColors.paper.withValues(alpha: 0.28);
+    const stars = [
+      Offset(0.10, 0.12), Offset(0.23, 0.22), Offset(0.40, 0.09),
+      Offset(0.68, 0.16), Offset(0.86, 0.28), Offset(0.17, 0.49),
+      Offset(0.78, 0.53), Offset(0.55, 0.41), Offset(0.91, 0.69),
+      Offset(0.28, 0.78), Offset(0.62, 0.86), Offset(0.08, 0.91),
+    ];
+    for (var i = 0; i < stars.length; i++) {
+      canvas.drawCircle(
+        Offset(stars[i].dx * size.width, stars[i].dy * size.height),
+        i % 3 == 0 ? 1.8 : 1.1,
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class CidadePanel extends StatelessWidget {
+  const CidadePanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(19),
+    this.radius = 23,
+    this.tint,
+    this.borderAlpha = 0.35,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final double radius;
+  final Color? tint;
+  final double borderAlpha;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(radius);
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: (tint ?? CidadeColors.surface).withValues(alpha: 0.9),
+        borderRadius: borderRadius,
+        border: Border.all(
+          color: CidadeColors.paper.withValues(alpha: borderAlpha),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.24),
+            blurRadius: 22,
+            offset: const Offset(0, 9),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class CidadePill extends StatelessWidget {
+  const CidadePill({
+    super.key,
+    required this.label,
+    this.icon,
+    this.accent = false,
+  });
+
+  final String label;
+  final IconData? icon;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = accent ? CidadeColors.moon : CidadeColors.muted;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+      decoration: BoxDecoration(
+        color: (accent ? CidadeColors.moon : CidadeColors.surface)
+            .withValues(alpha: accent ? 0.14 : 0.88),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CidadeCidadePrimaryButton extends StatelessWidget {
+  const CidadeCidadePrimaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: onPressed == null ? 0.45 : 1,
+      child: Material(
+        color: CidadeColors.moon,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(18),
+          child: SizedBox(
+            height: 56,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, color: CidadeColors.background, size: 19),
+                  const SizedBox(width: 9),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: CidadeColors.background,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CidadeSecondaryButton extends StatelessWidget {
+  const CidadeSecondaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: CidadeColors.surfaceLight.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          height: 53,
+          padding: const EdgeInsets.symmetric(horizontal: 17),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: CidadeColors.border),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, color: CidadeColors.paper, size: 17),
+                const SizedBox(width: 8),
+              ],
+              Text(
+                label,
+                style: const TextStyle(
+                  color: CidadeColors.paper,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CidadeCidadeOptionTile extends StatelessWidget {
+  const CidadeCidadeOptionTile({
+    super.key,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.icon,
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: CidadeColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: CidadeColors.border),
+            ),
+            child: Row(
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, color: CidadeColors.blue, size: 21),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          color: CidadeColors.paper,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle!,
+                          style: const TextStyle(
+                            color: CidadeColors.muted,
+                            fontSize: 12.5,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right, color: CidadeColors.moon),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CidadeTitle extends StatelessWidget {
+  const CidadeTitle(this.text, {super.key, this.size = 29});
+  final String text;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: CidadeColors.moon,
+          fontSize: size,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 0.5,
+          height: 1.1,
+        ),
+      );
+}
+
+class CidadeText extends StatelessWidget {
+  const CidadeText(
+    this.text, {
+    super.key,
+    this.size = 15,
+    this.muted = false,
+    this.align = TextAlign.center,
+  });
+
+  final String text;
+  final double size;
+  final bool muted;
+  final TextAlign align;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        textAlign: align,
+        style: TextStyle(
+          color: muted ? CidadeColors.muted : CidadeColors.paper,
+          fontSize: size,
+          height: 1.45,
+        ),
+      );
+}
+
+class CidadeCidadeSectionLabel extends StatelessWidget {
+  const CidadeCidadeSectionLabel(this.text, {super.key, this.icon});
+  final String text;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 17, color: CidadeColors.moon),
+          const SizedBox(width: 8),
+        ],
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: CidadeColors.moon,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 enum _SimpleScreen {
   setup,
@@ -80,7 +538,7 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: MansaoColors.deepRed,
+        backgroundColor: CidadeColors.surfaceLight,
       ),
     );
   }
@@ -251,7 +709,7 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        MansaoBackground(
+        CidadeBackground(
           cover: cover,
           child: const SizedBox.expand(),
         ),
@@ -266,24 +724,44 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
         ),
         Align(
           alignment: Alignment.topCenter,
-          child: FloatingTopBar(
-            leading: const GlassPill(
-              icon: Icons.nights_stay,
-              label: 'Cidade Dorme',
-              accent: true,
-            ),
-            trailing: _game == null
-                ? const GlassPill(label: '4–12 pessoas')
-                : GlassPill(
-                    icon: Icons.dark_mode,
-                    label: 'Noite ${game.night}',
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Row(
+                children: [
+                  const CidadePill(
+                    icon: Icons.nightlight_round,
+                    label: 'CIDADE DORME',
+                    accent: true,
                   ),
+                  const Spacer(),
+                  if (_game == null)
+                    const CidadePill(label: '4–12 pessoas')
+                  else
+                    CidadePill(
+                      icon: Icons.dark_mode,
+                      label: 'Noite ${game.night}',
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
         if (bottom != null)
           Align(
             alignment: Alignment.bottomCenter,
-            child: FloatingActionBar(child: bottom),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                child: CidadePanel(
+                  radius: 25,
+                  padding: const EdgeInsets.all(10),
+                  child: bottom,
+                ),
+              ),
+            ),
           ),
       ],
     );
@@ -298,13 +776,13 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          PrimaryButton(
+          CidadePrimaryButton(
             label: filled >= 4 ? 'Distribuir papéis' : 'Adicione mais participantes',
             icon: Icons.auto_awesome,
             onPressed: filled >= 4 ? _start : null,
           ),
           _gap(8),
-          GhostButton(
+          CidadeSecondaryButton(
             label: 'Voltar ao início',
             icon: Icons.arrow_back,
             onPressed: () => Navigator.of(context).pop(),
@@ -313,14 +791,14 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
       ),
       children: [
         _gap(38),
-        const TitleText('A CIDADE ADORMECE', size: 29),
+        const CidadeTitle('A CIDADE ADORMECE', size: 29),
         _gap(10),
-        const BodyText(
+        const CidadeText(
           'Uma partida rápida de blefe, alianças e dedução. Cada pessoa recebe um papel secreto; à noite, alguns agem. De dia, todos discutem e votam.',
           size: 15,
         ),
         _gap(22),
-        const SectionLabel('Quem vai jogar?', icon: Icons.groups),
+        const CidadeSectionLabel('Quem vai jogar?', icon: Icons.groups),
         _gap(10),
         for (var i = 0; i < _nameControllers.length; i++)
           Padding(
@@ -333,7 +811,7 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
                     textCapitalization: TextCapitalization.words,
                     style: const TextStyle(
                       fontFamily: 'serif',
-                      color: MansaoColors.ivory,
+                      color: CidadeColors.paper,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Participante ${i + 1}',
@@ -348,14 +826,14 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
                     ),
                     icon: const Icon(
                       Icons.remove_circle_outline,
-                      color: MansaoColors.muted,
+                      color: CidadeColors.muted,
                     ),
                   ),
               ],
             ),
           ),
         if (_nameControllers.length < 12)
-          GhostButton(
+          CidadeSecondaryButton(
             label: 'Adicionar participante',
             icon: Icons.person_add_alt_1,
             onPressed: () => setState(
@@ -363,13 +841,13 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
             ),
           ),
         _gap(20),
-        const GlassCard(
+        const CidadePanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SectionLabel('Papéis desta versão', icon: Icons.theater_comedy),
+              CidadeSectionLabel('Papéis desta versão', icon: Icons.theater_comedy),
               SizedBox(height: 10),
-              BodyText(
+              CidadeText(
                 'Ladrões · Detetive · Guardião · Vidente · Caçador · Cidadãos',
                 align: TextAlign.left,
                 size: 14,
@@ -384,25 +862,25 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
   Widget _revealPassScreen() {
     final player = game.players[_revealIndex];
     return _page(
-      bottom: PrimaryButton(
+      bottom: CidadePrimaryButton(
         label: 'Ver meu papel secreto',
         icon: Icons.visibility,
         onPressed: () => setState(() => _screen = _SimpleScreen.reveal),
       ),
       children: [
         _gap(64),
-        const TitleText('PASSE O CELULAR', size: 29),
+        const CidadeTitle('PASSE O CELULAR', size: 29),
         _gap(12),
-        const BodyText('Somente esta pessoa deve olhar para a tela.'),
+        const CidadeText('Somente esta pessoa deve olhar para a tela.'),
         _gap(26),
-        GlassCard(
+        CidadePanel(
           child: Column(
             children: [
-              const Icon(Icons.person_pin, size: 38, color: MansaoColors.goldLight),
+              const Icon(Icons.person_pin, size: 38, color: CidadeColors.moon),
               _gap(10),
-              TitleText(player.name, size: 26),
+              CidadeTitle(player.name, size: 26),
               _gap(8),
-              const BodyText('Sua identidade será revelada na próxima tela.', size: 14),
+              const CidadeText('Sua identidade será revelada na próxima tela.', size: 14),
             ],
           ),
         ),
@@ -415,7 +893,7 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
     final private = game.privateViewFor(player.id);
     final allies = (private['allies'] as List).cast<String>();
     return _page(
-      bottom: PrimaryButton(
+      bottom: CidadePrimaryButton(
         label: _revealIndex + 1 < game.players.length
             ? 'Esconder e passar o celular'
             : 'Todos conhecem seus papéis',
@@ -424,10 +902,10 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
       ),
       children: [
         _gap(32),
-        const TitleText('SEU PAPEL', size: 28),
+        const CidadeTitle('SEU PAPEL', size: 28),
         _gap(18),
-        GlassCard(
-          tint: player.role.isThief ? MansaoColors.deepRed : null,
+        CidadePanel(
+          tint: player.role.isThief ? CidadeColors.coral : null,
           child: Column(
             children: [
               Icon(
@@ -440,17 +918,17 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
                   SimpleRole.cidadao => Icons.person,
                 },
                 size: 42,
-                color: MansaoColors.goldLight,
+                color: CidadeColors.moon,
               ),
               _gap(12),
-              TitleText(player.role.label.toUpperCase(), size: 27),
+              CidadeTitle(player.role.label.toUpperCase(), size: 27),
               _gap(12),
-              BodyText(player.role.description, size: 15),
+              CidadeText(player.role.description, size: 15),
               if (player.role.isThief) ...[
                 _gap(16),
-                const SectionLabel('Seus aliados', icon: Icons.group),
+                const CidadeSectionLabel('Seus aliados', icon: Icons.group),
                 _gap(8),
-                BodyText(
+                CidadeText(
                   allies.map(game.playerById).map((ally) => ally.name).join(' · '),
                   size: 15,
                 ),
@@ -459,7 +937,7 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
           ),
         ),
         _gap(14),
-        BodyText(
+        CidadeText(
           'Participante ${_revealIndex + 1} de ${game.players.length}',
           muted: true,
           size: 13,
@@ -476,27 +954,27 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
         ? 'Todos os ladrões podem abrir os olhos e escolher uma vítima em conjunto.'
         : 'Apenas esta pessoa deve olhar para a tela e realizar sua ação.';
     return _page(
-      bottom: PrimaryButton(
+      bottom: CidadePrimaryButton(
         label: 'Acordar',
         icon: Icons.visibility,
         onPressed: () => setState(() => _screen = _SimpleScreen.nightAction),
       ),
       children: [
         _gap(65),
-        TitleText('NOITE ${game.night}', size: 26),
+        CidadeTitle('NOITE ${game.night}', size: 26),
         _gap(20),
-        GlassCard(
+        CidadePanel(
           child: Column(
             children: [
               Icon(
                 collective ? Icons.masks : Icons.nightlight_round,
                 size: 44,
-                color: MansaoColors.goldLight,
+                color: CidadeColors.moon,
               ),
               _gap(12),
-              TitleText(name, size: 28),
+              CidadeTitle(name, size: 28),
               _gap(12),
-              BodyText(description),
+              CidadeText(description),
             ],
           ),
         ),
@@ -510,18 +988,18 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
     return _page(
       children: [
         _gap(24),
-        TitleText(_actionTitle, size: 28),
+        CidadeTitle(_actionTitle, size: 28),
         _gap(8),
-        BodyText(_actionDescription, size: 14),
+        CidadeText(_actionDescription, size: 14),
         _gap(20),
         if (actor.role.isThief)
-          GlassCard(
+          CidadePanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionLabel('O grupo dos ladrões', icon: Icons.masks),
+                const CidadeSectionLabel('O grupo dos ladrões', icon: Icons.masks),
                 _gap(8),
-                BodyText(
+                CidadeText(
                   game.players
                       .where((player) => player.alive && player.role.isThief)
                       .map((player) => player.name)
@@ -533,14 +1011,14 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
             ),
           ),
         for (final target in targets)
-          OptionTile(
+          CidadeOptionTile(
             title: target.name,
             subtitle: 'Escolher esta pessoa',
             icon: Icons.person_outline,
             onTap: () => _submitNightChoice(target),
           ),
         if (targets.isEmpty)
-          const BodyText('Não há alvos válidos para esta ação.', muted: true),
+          const CidadeText('Não há alvos válidos para esta ação.', muted: true),
       ],
     );
   }
@@ -549,35 +1027,35 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
     final result = game.lastNightResult;
     final latest = game.publicLog.isEmpty ? '' : game.publicLog.last;
     return _page(
-      bottom: PrimaryButton(
+      bottom: CidadePrimaryButton(
         label: 'Começar a discussão',
         icon: Icons.forum,
         onPressed: () => setState(() => _screen = _SimpleScreen.day),
       ),
       children: [
         _gap(34),
-        const TitleText('O DIA AMANHECE', size: 29),
+        const CidadeTitle('O DIA AMANHECE', size: 29),
         _gap(14),
-        GlassCard(
+        CidadePanel(
           child: Column(
             children: [
               Icon(
                 result?.protected == true ? Icons.shield : Icons.wb_sunny,
                 size: 42,
-                color: MansaoColors.goldLight,
+                color: CidadeColors.moon,
               ),
               _gap(12),
-              BodyText(result?.message ?? latest, size: 16),
+              CidadeText(result?.message ?? latest, size: 16),
             ],
           ),
         ),
         _gap(18),
-        const SectionLabel('Quem permanece na partida', icon: Icons.groups),
+        const CidadeSectionLabel('Quem permanece na partida', icon: Icons.groups),
         _gap(10),
         for (final player in game.players)
           Padding(
             padding: const EdgeInsets.only(bottom: 7),
-            child: GlassPill(
+            child: CidadePill(
               icon: player.alive ? Icons.person : Icons.person_off,
               label: player.alive
                   ? player.name
@@ -590,26 +1068,26 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
 
   Widget _dayScreen() {
     return _page(
-      bottom: PrimaryButton(
+      bottom: CidadePrimaryButton(
         label: 'Iniciar votação',
         icon: Icons.how_to_vote,
         onPressed: _beginVoting,
       ),
       children: [
         _gap(48),
-        const TitleText('A DISCUSSÃO', size: 29),
+        const CidadeTitle('A DISCUSSÃO', size: 29),
         _gap(14),
-        const BodyText(
+        const CidadeText(
           'Conversem, comparem as informações que receberam e decidam em quem não confiam. Os papéis dos participantes vivos continuam secretos.',
           size: 16,
         ),
         _gap(20),
-        const GlassCard(
+        const CidadePanel(
           child: Column(
             children: [
-              SectionLabel('Objetivo do dia', icon: Icons.gavel),
+              CidadeSectionLabel('Objetivo do dia', icon: Icons.gavel),
               SizedBox(height: 9),
-              BodyText(
+              CidadeText(
                 'Encontrem os ladrões e eliminem-nos pela votação. Cada pessoa viva tem um voto.',
                 align: TextAlign.left,
                 size: 15,
@@ -618,12 +1096,12 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
           ),
         ),
         _gap(16),
-        const SectionLabel('Participantes vivos', icon: Icons.groups),
+        const CidadeSectionLabel('Participantes vivos', icon: Icons.groups),
         _gap(8),
         for (final player in game.players.where((player) => player.alive))
           Padding(
             padding: const EdgeInsets.only(bottom: 7),
-            child: GlassPill(icon: Icons.person, label: player.name),
+            child: CidadePill(icon: Icons.person, label: player.name),
           ),
       ],
     );
@@ -632,25 +1110,25 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
   Widget _votePassScreen() {
     final voter = _voters[_voterIndex];
     return _page(
-      bottom: PrimaryButton(
+      bottom: CidadePrimaryButton(
         label: 'Votar em segredo',
         icon: Icons.lock,
         onPressed: () => setState(() => _screen = _SimpleScreen.vote),
       ),
       children: [
         _gap(60),
-        const TitleText('PASSE PARA VOTAR', size: 28),
+        const CidadeTitle('PASSE PARA VOTAR', size: 28),
         _gap(20),
-        GlassCard(
+        CidadePanel(
           child: Column(
             children: [
-              const Icon(Icons.how_to_vote, size: 40, color: MansaoColors.goldLight),
+              const Icon(Icons.how_to_vote, size: 40, color: CidadeColors.moon),
               _gap(10),
-              TitleText(voter.name, size: 27),
+              CidadeTitle(voter.name, size: 27),
               _gap(8),
-              const BodyText('Escolha uma pessoa ou abstenha-se. O voto é secreto.'),
+              const CidadeText('Escolha uma pessoa ou abstenha-se. O voto é secreto.'),
               _gap(10),
-              BodyText(
+              CidadeText(
                 'Voto ${_voterIndex + 1} de ${_voters.length}',
                 muted: true,
                 size: 13,
@@ -670,19 +1148,19 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
     return _page(
       children: [
         _gap(18),
-        TitleText('${voter.name}, escolha um suspeito', size: 25),
+        CidadeTitle('${voter.name}, escolha um suspeito', size: 25),
         _gap(8),
-        const BodyText('Uma pessoa por voto. A pessoa mais votada é eliminada; empate não elimina ninguém.', size: 14),
+        const CidadeText('Uma pessoa por voto. A pessoa mais votada é eliminada; empate não elimina ninguém.', size: 14),
         _gap(18),
         for (final target in targets)
-          OptionTile(
+          CidadeOptionTile(
             title: target.name,
             subtitle: 'Votar para eliminar',
             icon: Icons.person_remove_alt_1,
             onTap: () => _submitVote(target.id),
           ),
         _gap(8),
-        GhostButton(
+        CidadeSecondaryButton(
           label: 'Abster-se',
           icon: Icons.do_not_disturb_on,
           onPressed: () => _submitVote(null),
@@ -697,30 +1175,30 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
         ? null
         : game.playerById(result!.expelledPlayerId!);
     return _page(
-      bottom: PrimaryButton(
+      bottom: CidadePrimaryButton(
         label: 'A próxima noite começa',
         icon: Icons.nightlight_round,
         onPressed: _beginNight,
       ),
       children: [
         _gap(38),
-        const TitleText('RESULTADO DA VOTAÇÃO', size: 27),
+        const CidadeTitle('RESULTADO DA VOTAÇÃO', size: 27),
         _gap(16),
-        GlassCard(
+        CidadePanel(
           child: Column(
             children: [
               Icon(
                 expelled == null ? Icons.how_to_vote : Icons.person_off,
                 size: 42,
-                color: MansaoColors.goldLight,
+                color: CidadeColors.moon,
               ),
               _gap(10),
-              TitleText(
+              CidadeTitle(
                 expelled == null ? 'Ninguém foi eliminado' : expelled.name,
                 size: 25,
               ),
               _gap(8),
-              BodyText(
+              CidadeText(
                 expelled == null
                     ? result?.counts.isEmpty == true
                         ? 'Ninguém votou. A cidade terá outra noite.'
@@ -732,18 +1210,18 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
           ),
         ),
         _gap(18),
-        const SectionLabel('Contagem de votos', icon: Icons.poll),
+        const CidadeSectionLabel('Contagem de votos', icon: Icons.poll),
         _gap(8),
         for (final entry in result?.counts.entries ?? const <MapEntry<String, int>>[])
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: GlassPill(
+            child: CidadePill(
               label: '${game.playerById(entry.key).name}: ${entry.value}',
             ),
           ),
         if (game.over) ...[
           _gap(18),
-          BodyText(game.endReason, size: 15),
+          CidadeText(game.endReason, size: 15),
         ],
       ],
     );
@@ -755,16 +1233,16 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
     return _page(
       children: [
         _gap(30),
-        const TitleText('ÚLTIMO ATO', size: 29),
+        const CidadeTitle('ÚLTIMO ATO', size: 29),
         _gap(16),
-        GlassCard(
+        CidadePanel(
           child: Column(
             children: [
-              const Icon(Icons.gps_fixed, size: 44, color: MansaoColors.goldLight),
+              const Icon(Icons.gps_fixed, size: 44, color: CidadeColors.moon),
               _gap(10),
-              TitleText(hunter.name, size: 25),
+              CidadeTitle(hunter.name, size: 25),
               _gap(8),
-              const BodyText(
+              const CidadeText(
                 'O Caçador foi eliminado, mas ainda pode levar uma pessoa consigo.',
               ),
             ],
@@ -772,13 +1250,13 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
         ),
         _gap(18),
         for (final target in targets)
-          OptionTile(
+          CidadeOptionTile(
             title: target.name,
             subtitle: 'Escolher como último alvo',
             icon: Icons.gps_fixed,
             onTap: () => _submitHunterShot(target.id),
           ),
-        GhostButton(
+        CidadeSecondaryButton(
           label: 'Não levar ninguém',
           icon: Icons.close,
           onPressed: () => _submitHunterShot(null),
@@ -791,7 +1269,7 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
     final guestsWon = game.winner == SimpleWinner.guests;
     return _page(
       cover: true,
-      bottom: PrimaryButton(
+      bottom: CidadePrimaryButton(
         label: 'Voltar ao início',
         icon: Icons.home,
         onPressed: () => Navigator.of(context).pop(),
@@ -801,20 +1279,20 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
         Icon(
           guestsWon ? Icons.shield : Icons.masks,
           size: 58,
-          color: MansaoColors.goldLight,
+          color: CidadeColors.moon,
         ),
         _gap(16),
-        TitleText(
+        CidadeTitle(
           guestsWon ? 'A CIDADE ESTÁ SALVA' : 'OS LADRÕES VENCERAM',
           size: 27,
         ),
         _gap(16),
-        GlassCard(
+        CidadePanel(
           child: Column(
             children: [
-              BodyText(game.endReason, size: 16),
+              CidadeText(game.endReason, size: 16),
               _gap(16),
-              const SectionLabel('Papéis revelados', icon: Icons.theater_comedy),
+              const CidadeSectionLabel('Papéis revelados', icon: Icons.theater_comedy),
               _gap(10),
               for (final player in game.players)
                 Padding(
@@ -824,12 +1302,12 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
                       Expanded(
                         child: Text(
                           player.name,
-                          style: const TextStyle(color: MansaoColors.ivory),
+                          style: const TextStyle(color: CidadeColors.paper),
                         ),
                       ),
                       Text(
                         player.role.label,
-                        style: const TextStyle(color: MansaoColors.goldLight),
+                        style: const TextStyle(color: CidadeColors.moon),
                       ),
                     ],
                   ),
@@ -858,7 +1336,7 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
       _SimpleScreen.ended => _endedScreen(),
     };
     return Scaffold(
-      backgroundColor: MansaoColors.background,
+      backgroundColor: CidadeColors.background,
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 320),
         child: KeyedSubtree(
@@ -866,6 +1344,6 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
           child: page,
         ),
       ),
-    );
+    ));
   }
 }
