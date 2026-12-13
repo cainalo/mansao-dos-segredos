@@ -204,7 +204,8 @@ class TurmoraMarkPainter extends CustomPainter {
     final shadow = Paint()..color = Colors.black.withValues(alpha: 0.24);
 
     void person(double x, double y, Color color, {double s = 1}) {
-      final head = Rect.fromCircle(center: Offset(x, y), radius: 7.2 * s);
+      final headCenter = Offset(x, y);
+      final headRadius = 7.2 * s;
       final body = RRect.fromRectAndRadius(
         Rect.fromLTWH(x - 18 * s, y + 10 * s, 36 * s, 24 * s),
         Radius.circular(12 * s),
@@ -217,8 +218,8 @@ class TurmoraMarkPainter extends CustomPainter {
         ),
         shadow,
       );
-      canvas.drawCircle(head.shift(const Offset(0, 2)), 7.2 * s, shadow);
-      canvas.drawCircle(head, paint);
+      canvas.drawCircle(headCenter.translate(0, 2), headRadius, shadow);
+      canvas.drawCircle(headCenter, headRadius, paint);
       canvas.drawRRect(body, paint);
     }
 
