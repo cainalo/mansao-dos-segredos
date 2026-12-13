@@ -126,3 +126,32 @@ Depois de testar a primeira versão, o Cainã definiu três mudanças de rumo:
 1. **Simplificar**: o jogo ficou complexo demais. Fluxo mais direto, uma decisão por tela, menos sistemas simultâneos para aprender; profundidade concentrada nos grupos grandes. Expansão de conteúdo pausada até a base ficar simples e divertida.
 2. **Visual moderno**: cards e botões com cantos bem arredondados, elementos flutuantes sobre o conteúdo, transparências e desfoque, barras flutuantes — mantendo a identidade de pintura a óleo clássica escura, vermelho profundo e dourado.
 3. **Multiplayer cada um no seu celular**: o celular do anfitrião gera um QR code para os amigos baixarem o jogo e entrarem na partida. O modo de um único celular passando de mão em mão continua existindo.
+
+
+## Simplificação aprovada pelo Cainã (2026-12-13)
+
+A experiência passa a ter um ciclo curto e previsível: **informação secreta → decisão noturna → notícia da manhã → discussão e voto → próxima noite**. A dedução continua centrada nas cartas, no trajeto secreto do ladrão, nas pistas e na acusação. A partida termina pela identificação do ladrão, pelo cerco na perseguição ou pela fuga ao fim das noites.
+
+### Cortes e fusões registrados
+
+1. **Interrogatório formal e contradições — removidos.** A etapa de perguntas e respostas, a geração de verdades factuais, a fila de mentiras e a revelação atrasada de uma contradição foram retiradas. A conversa presencial durante a discussão continua livre, sem sistema de interrogatório dentro do app.
+2. **Objetivos secretos individuais e pontuação paralela — removidos.** Não haverá um segundo conjunto de missões individuais nem cálculo de objetivos no fim. A condição de vitória coletiva e a revelação dos papéis encerram a partida.
+3. **Reputação e voto ponderado — removidos.** Todo participante ativo tem exatamente um voto. Não há ajuste de peso por reputação, nem bônus/penalidades de pontuação.
+4. **Fantasma como papel ativo — removido.** Quem for expulso deixa de agir e votar; não recebe ação noturna, sussurro nem voto especial.
+5. **Refutação secreta da acusação — removida.** A acusação passa a ser uma decisão direta: se o trio estiver correto, os investigadores vencem; se estiver errado, o jogo continua. Não há etapa de passagem do aparelho para mostrar uma carta ao acusador.
+6. **Habilidades especiais do ladrão — removidas.** O ladrão mantém o movimento secreto no mapa como sua decisão central. Silenciamento, pista falsa com alvo-isca e roubo adicional deixam de ser ações distintas. Com isso também saem proteção contra silenciamento, desvio por silêncio, desmaio, bloqueios temporários e estados correlatos.
+7. **Eventos de efeito encadeado — fundidos.** O catálogo de 24 eventos com alterações de mapa, troca/retirada de cartas, relógios, reputação, suspensões, proteções e condições para a noite seguinte deixa de existir. Será substituído por poucos acontecimentos imediatos e transparentes, limitados a acrescentar uma pista pública ou divulgar uma informação verdadeira. Não haverá efeitos que precisem ser lembrados várias fases depois.
+8. **Configuração de duração — simplificada.** A partida padrão passa a ter cinco noites; durações alternativas ficam fora do fluxo principal enquanto a base é validada.
+
+### Elementos preservados
+
+- 4 a 12 participantes e modo de um único aparelho.
+- Cinco mapas existentes, sem criar novos cenários.
+- Sorteio secreto do ladrão, local e objeto; cartas distribuídas e trio verdadeiro fora das mãos.
+- Deslocamento noturno secreto do ladrão e histórico de trajeto.
+- Informações privadas por papel e pistas públicas de manhã.
+- Investigação, exploração e habilidades já existentes ficam congeladas nesta etapa, salvo remoção de dependência direta dos sistemas cortados.
+- Acusação direta, votação simples e perseguição final como formas de encerrar a investigação.
+- No multiplayer local, o anfitrião mantém o estado autoritativo; cada aparelho recebe somente a visão pública e as informações privadas do próprio jogador.
+
+A simplificação não autoriza expansão de conteúdo. Não criar papéis, cenários, eventos ou catálogos novos nesta etapa.
