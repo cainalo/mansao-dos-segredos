@@ -192,3 +192,5 @@ Depois de testar a 1.2.0, o Cainã definiu que o app terá **dois modos**:
 O refinamento de estilo visual fica com o ChatGPT, mantendo pintura
 clássica escura, vermelho profundo e dourado, elementos flutuantes, cantos
 arredondados e transparências.
+
+Além do round-trip integral, testes de reconexão restauram fases incompletas: votos recebidos parcialmente e escolhas parciais de perseguição. Após reconstruir `Game.fromJson()`, o anfitrião recebe as decisões restantes e resolve a fase uma única vez, sem perder ou duplicar envios.

@@ -181,6 +181,54 @@ void main() {
     });
   });
 
+  group('retomada de decisões por fase', () {
+    test('restaura votos recebidos parcialmente e conclui a votação', () {
+      final game = makeGame(players: 6, nights: 3);
+      game.multiplayerPhase = MultiplayerPhase.day;
+      final active = game.players.where((p) => !p.ghost).toList();
+      final target = active.firstWhere((p) => p.id != game.thief.id);
+      final voters = active.where((p) => p.id != target.id).take(2).toList();
+      for (final voter in voters) {
+        expect(game.submitVote(voter.id, target.id), isNull);
+      }
+      final restored = Game.fromJson(
+        Map<String, dynamic>.from(jsonDecode(jsonEncode(game.toJson())) as Map),
+      );
+      expect(restored.pendingVotes, hasLength(2));
+      for (final player in restored.players.where((p) =>
+          !p.ghost && !restored.pendingVotes.containsKey(p.id))) {
+        expect(restored.submitVote(
+          player.id,
+          player.id == target.id ? null : target.id,
+        ), isNull);
+      }
+      final result = restored.resolveSubmittedVotes();
+      expect(result, isNotNull);
+      expect(result!.expelled, target == restored.thief ? restored.truthThief :
+          restored.players.indexWhere((p) => p.id == target.id));
+      expect(restored.multiplayerPhase, MultiplayerPhase.night);
+      expect(restored.night, 2);
+    });
+
+    test('restaura escolhas parciais da perseguição final', () {
+      final game = makeGame(players: 6, nights: 3);
+      game.multiplayerPhase = MultiplayerPhase.chase;
+      final active = game.players.where((p) => !p.ghost).toList();
+      final first = active.first;
+      expect(game.submitChaseChoice(first.id, 1), isNull);
+      final restored = Game.fromJson(
+        Map<String, dynamic>.from(jsonDecode(jsonEncode(game.toJson())) as Map),
+      );
+      expect(restored.pendingChaseChoices, hasLength(1));
+      for (final player in restored.players.where((p) =>
+          !p.ghost && !restored.pendingChaseChoices.containsKey(p.id))) {
+        expect(restored.submitChaseChoice(player.id, 1), isNull);
+      }
+      expect(restored.resolveSubmittedChase(), isTrue);
+      expect(restored.over, isTrue);
+      expect(restored.multiplayerPhase, MultiplayerPhase.ended);
+    });
+  });
   group('acusações autenticadas', () {
     test('jogador ativo pode acusar uma vez e estado persiste', () {
       final game = makeGame(players: 6);
