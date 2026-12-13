@@ -568,8 +568,9 @@ class Game {
     ];
     int randomAlive() => alive[rng.nextInt(alive.length)];
     final livingInvestigators = alive.where((i) => i != truthThief).toList();
-    int randomInvestigator() =>
-        livingInvestigators[rng.nextInt(livingInvestigators.length)];
+    int randomInvestigator() => livingInvestigators.isNotEmpty
+        ? livingInvestigators[rng.nextInt(livingInvestigators.length)]
+        : randomAlive();
     switch (e) {
       case 0:
         eventTitle = 'Apagão na mansão';
