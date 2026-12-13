@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mansao_dos_segredos/data/content.dart';
 import 'package:mansao_dos_segredos/game/engine.dart';
 import 'package:mansao_dos_segredos/game/models.dart';
 

@@ -92,7 +92,6 @@ class Game {
   bool over = false;
   bool investigatorsWon = false;
   String endReason = '';
-  bool _scored = false;
   final List<int> _usedEvents = [];
   final Map<int, int> lastLocation = {};
 
@@ -680,9 +679,7 @@ class Game {
   }
 
   /// O placar individual foi removido: a partida termina com vitória de equipe.
-  void _applyScoring() {
-    _scored = true;
-  }
+  void _applyScoring() {}
 
   List<int> ranking() {
     final idx = [for (var i = 0; i < players.length; i++) i];
