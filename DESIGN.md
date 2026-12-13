@@ -44,6 +44,37 @@ Cada personagem tem função e ação específicas:
 - **Convidado**: escolhe entre vasculhar um cômodo (acha pista, mas faz barulho e o ladrão fica sabendo), seguir um suspeito (aprende onde ele esteve, com risco de ser silenciado se for o ladrão) ou ficar em segurança (sem informação, sem risco).
 - **Fantasma** (expulso na votação): continua no jogo, envia dica anônima por noite, vota com peso menor.
 
+## Catálogo de eventos surpresa
+
+O sorteio escolhe um dos 24 eventos sem repetição até que todo o catálogo tenha sido percorrido. Cada evento altera o estado do jogo ou entrega informação com efeito na dedução:
+
+1. **Apagão na mansão** — prejudica a próxima investigação do detetive e o fragmento da testemunha.
+2. **Carta anônima** — acusa publicamente um personagem, sem confirmar se o boato é verdadeiro.
+3. **Segundo roubo** — acrescenta um objeto roubado e pontos ao ladrão.
+4. **Passagem secreta** — abre uma nova ligação entre dois cômodos.
+5. **Desmaio misterioso** — um participante perde as informações da próxima noite.
+6. **Cartas trocadas** — dois jogadores trocam uma carta em segredo.
+7. **Relógio adiantado** — reduz a discussão para 90 segundos.
+8. **Tempestade** — limita o movimento do ladrão e impede que vasculhar faça barulho na próxima noite.
+9. **Visita inesperada** — divulga um fragmento verdadeiro do trajeto.
+10. **Sino da capela** — revela publicamente uma carta inocente da mão de um jogador.
+11. **Vinho derramado** — amplia a discussão para quatro minutos.
+12. **Retrato caído** — revela que um objeto não é o objeto roubado.
+13. **Ronda dos guardas** — protege um investigador contra silenciamento na próxima noite.
+14. **Bilhete da governanta** — entrega a um investigador uma pista privada sobre o cômodo atual do ladrão.
+15. **Herança inesperada** — aumenta a reputação e a pontuação de um participante.
+16. **Escândalo na varanda** — reduz a reputação de um participante.
+17. **Juramento de silêncio** — impede o ladrão de silenciar alguém na próxima noite.
+18. **Janela iluminada** — publica um relato verdadeiro sobre o cômodo em que o ladrão passou.
+19. **Baile de máscaras** — troca os últimos registros de localização de dois inocentes, criando álibis confusos.
+20. **Diário rasgado** — retira uma carta da mão de um jogador e a torna pública.
+21. **Voto suspenso** — anula o voto de um participante naquela votação.
+22. **Relógio enlouquecido** — reduz a discussão para 60 segundos.
+23. **Conselho dos fantasmas** — dobra o peso dos votos dos fantasmas naquela votação.
+24. **Rumor contraditório** — entrega em segredo um falso rastro de cômodo a um investigador.
+
+Os efeitos temporários são consumidos na fase apropriada: proteções e bloqueios na noite seguinte; suspensão e reforço de votos na votação do mesmo dia. Cartas reveladas deixam de permanecer na mão do jogador.
+
 
 ## Objetivos secretos
 
