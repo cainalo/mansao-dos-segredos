@@ -118,3 +118,11 @@ Um evento de desmaio impede que a testemunha receba o fragmento daquela noite. A
 - Testes automatizados passando e `flutter analyze` limpo antes de cada envio.
 - APK release via CI do GitHub, com **assinatura fixa** (keystore restaurado do cache do Actions) e release publicada no GitHub a cada versão, para atualizar por cima sem perder dados.
 - Backlog priorizado em `ROADMAP.md`; decisões de design registradas neste arquivo.
+
+## Nova direção do Cainã (2026-12-13)
+
+Depois de testar a primeira versão, o Cainã definiu três mudanças de rumo:
+
+1. **Simplificar**: o jogo ficou complexo demais. Fluxo mais direto, uma decisão por tela, menos sistemas simultâneos para aprender; profundidade concentrada nos grupos grandes. Expansão de conteúdo pausada até a base ficar simples e divertida.
+2. **Visual moderno**: cards e botões com cantos bem arredondados, elementos flutuantes sobre o conteúdo, transparências e desfoque, barras flutuantes — mantendo a identidade de pintura a óleo clássica escura, vermelho profundo e dourado.
+3. **Multiplayer cada um no seu celular**: o celular do anfitrião gera um QR code para os amigos baixarem o jogo e entrarem na partida. O modo de um único celular passando de mão em mão continua existindo.
