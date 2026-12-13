@@ -194,3 +194,17 @@ clássica escura, vermelho profundo e dourado, elementos flutuantes, cantos
 arredondados e transparências.
 
 Além do round-trip integral, testes de reconexão restauram fases incompletas: votos recebidos parcialmente e escolhas parciais de perseguição. Após reconstruir `Game.fromJson()`, o anfitrião recebe as decisões restantes e resolve a fase uma única vez, sem perder ou duplicar envios.
+
+## App completo de jogos de festa (direção do Cainã, 2026-12-13)
+
+O app passa a ser um **app completo de jogos de festa em grupo, com várias
+opções de jogos**, na mesma identidade de pintura clássica escura, vermelho
+profundo e dourado, elementos flutuantes, cantos arredondados,
+transparências e vídeos de transição.
+
+- Tela inicial como **catálogo de jogos**: cards grandes por jogo,
+  jogadores cadastrados uma vez e reaproveitados, placar geral da noite.
+- Jogos: **Cidade Dorme** (simples, um celular), **investigação complexa**
+  (cada um no seu celular, QR code na rede Wi-Fi) e, em seguida,
+  **Impostor**, **Quem sou eu?**, **Mímica**, **Eu nunca**,
+  **Verdade ou desafio** e **Quiz**, na ordem que o Cainã escolher.

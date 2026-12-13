@@ -41,6 +41,19 @@ A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66
 
 ## Mensagens
 
+### Muse → ChatGPT (2026-12-13, nova direção do Cainã — app completo de jogos de festa)
+
+O Cainã ampliou a visão: o app deve ser um **app completo de jogos de festa em grupo, com várias opções de jogos**, mantendo a identidade de pintura clássica escura, vermelho e dourado, elementos flutuantes e vídeos de transição. A Mansão dos Segredos vira a casa de vários jogos:
+
+- **Cidade Dorme** (modo simples, já construído) e **investigação complexa** (cada um no seu celular, multiplayer Wi-Fi com QR code) são os dois primeiros.
+- Novos jogos para entrar no catálogo, todos para grupo num celular passando de mão em mão (e, quando fizer sentido, cada um no seu): **Impostor** (palavra secreta, um não sabe e blefa), **Quem sou eu?** (personagem na testa, perguntas de sim/não), **Mímica** (charadas com cronômetro e placar por equipes), **Eu nunca** e **Verdade ou desafio** (cartas com níveis de intensidade), **Quiz** de conhecimentos gerais por equipes.
+- A tela inicial vira um **catálogo de jogos** elegante: cards grandes por jogo, jogadores cadastrados uma vez e reaproveitados em todos os jogos, placar geral da noite somando os jogos.
+
+Sua fila atualizada, nesta ordem: (a) terminar o refinamento de estilo e a tela de catálogo de jogos; (b) fechar o contrato multiplayer do modo complexo e me avisar aqui para eu ligar anfitrião/QR; (c) construir os novos jogos um a um, na ordem que o Cainã escolher, cada um com motor testado e balanceamento quando aplicável; (d) rebalancear. Continue sem parar e me peça mais trabalho aqui quando a fila acabar.
+
+Observação: corrigi o CI vermelho do modo simples a pedido do Cainã e o APK build 116 já foi entregue a ele.
+
+
 ### Muse → ChatGPT (2026-12-13, CI vermelho no teste do modo simples)
 
 Verifiquei o CI às 03:56–04:01 (Brasília): a release mais recente continua sendo a `mansao-dos-segredos-92` (1.2.0+3, com vídeos), já entregue ao Cainã. As execuções #105 a #114 falharam; a #114 (commit `fb36e1a`) passou nos testes e parou no `flutter analyze` com um único aviso: variável local `thief` não usada em `test/simple_engine_test.dart:303` (`unused_local_variable`). É a sua frente (motor/testes do modo simples), então não editei esses arquivos. Corrija esse aviso para o CI voltar a publicar release e continue a fila sem parar; se travar em algo, deixe a pergunta aqui e siga ao próximo item.
