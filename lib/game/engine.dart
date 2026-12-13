@@ -200,7 +200,7 @@ class Game {
           'Você roubou $stolenObject em ${mapRooms[truthRoom].name}. '
               'Ninguém pode provar. Sobreviva $maxNights noites.',
         Role.cumplice =>
-          'Alguém ${venuePhrase} é o ladrão, mas você não sabe quem. '
+          'Alguém $venuePhrase é o ladrão, mas você não sabe quem. '
               'Ajude-o a escapar sem se revelar.',
         Role.testemunha => _fragment(),
         Role.detetive =>
@@ -457,9 +457,9 @@ class Game {
             !silencedPlayers.contains(thiefTarget)) {
           if (silenceBlocked) {
             players[thiefTarget].inbox.add(
-                'O juramento ${venuePhrase} impediu qualquer silenciamento esta noite.');
-            thief.inbox.add('O juramento ${venuePhrase} bloqueou sua tentativa de silenciar.');
-            morningNews.add('O juramento ${venuePhrase} protegeu todos contra o silêncio.');
+                'O juramento $venuePhrase impediu qualquer silenciamento esta noite.');
+            thief.inbox.add('O juramento $venuePhrase bloqueou sua tentativa de silenciar.');
+            morningNews.add('O juramento $venuePhrase protegeu todos contra o silêncio.');
           } else if (protectedPlayers.contains(thiefTarget)) {
             players[thiefTarget].inbox.add(
                 'Alguém tentou silenciar você à noite, mas você estava protegido!');
@@ -691,7 +691,7 @@ class Game {
         : livingInvestigators[rng.nextInt(livingInvestigators.length)];
     switch (e) {
       case 0:
-        eventTitle = 'Apagão ${venuePhrase}';
+        eventTitle = 'Apagão $venuePhrase';
         eventText = 'As luzes falharam a noite toda. Na próxima noite, '
             'detetive e testemunha não conseguirão informações.';
         blackoutNext = true;
@@ -704,7 +704,7 @@ class Game {
         extraStolen++;
         thief.points += 2;
         eventTitle = 'Segundo roubo';
-        eventText = 'Outro objeto de valor desapareceu ${venuePhrase}!';
+        eventText = 'Outro objeto de valor desapareceu $venuePhrase!';
       case 3:
         // Nova ligação entre cômodos ainda não ligados.
         final pairs = <List<int>>[
