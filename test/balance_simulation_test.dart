@@ -9,10 +9,12 @@ class _SimulationResult {
   const _SimulationResult({
     required this.investigatorsWon,
     required this.rounds,
+    required this.ending,
   });
 
   final bool investigatorsWon;
   final int rounds;
+  final String ending;
 }
 
 int _pick(Random random, List<int> values) =>
@@ -52,6 +54,8 @@ _SimulationResult _simulateMatch({
   required int playerCount,
   required int nights,
   required int seed,
+  required double suspectVoteProbability,
+  required double detectivePlayerProbability,
 }) {
   final random = Random(seed);
   final game = Game(
@@ -105,7 +109,15 @@ _SimulationResult _simulateMatch({
         } else if (roll < 0.72) {
           thiefSpecial = ThiefSpecial.silenciar;
           final targets = _availablePlayers(game, i);
-          if (targets.isNotEmpty) {
+          final activeDetectives = targets
+              .where((target) =>
+                  game.players[target].role == Role.detetive &&
+                  !game.players[target].silenced &&
+                  game.memoryLossPlayer != target)
+              .toList();
+          if (activeDetectives.isNotEmpty) {
+            thiefTarget = _pick(random, activeDetectives);
+          } else if (targets.isNotEmpty) {
             thiefTarget = _pick(random, targets);
           } else {
             thiefSpecial = ThiefSpecial.nenhum;
@@ -135,8 +147,7 @@ _SimulationResult _simulateMatch({
 
       switch (player.role) {
         case Role.detetive:
-          var targets =
-              _availablePlayers(game, i);
+          var targets = _availablePlayers(game, i);
           if (targets.length > 1 &&
               lastDetectiveTarget.containsKey(i)) {
             targets = targets
@@ -145,12 +156,24 @@ _SimulationResult _simulateMatch({
           }
           if (targets.isEmpty) {
             actions[i] = const NightAction(ActionType.descansar);
-          } else {
+          } else if (random.nextDouble() < detectivePlayerProbability) {
             final target = _pick(random, targets);
             lastDetectiveTarget[i] = target;
             actions[i] = NightAction(
               ActionType.investigarJogador,
               targetPlayer: target,
+            );
+          } else {
+            final hintedRooms = <int>{
+              ...privateRoomHints[i],
+              ?latestPublicRoomHint,
+            };
+            final room = hintedRooms.isNotEmpty && random.nextDouble() < 0.65
+                ? _pick(random, hintedRooms.toList())
+                : random.nextInt(rooms.length);
+            actions[i] = NightAction(
+              ActionType.investigarComodo,
+              targetRoom: room,
             );
           }
         case Role.guardiao:
@@ -262,7 +285,7 @@ _SimulationResult _simulateMatch({
         votes[voter] = null;
       } else if (publiclySuspectedPlayer != null &&
           targets.contains(publiclySuspectedPlayer) &&
-          random.nextDouble() < 0.68) {
+          random.nextDouble() < suspectVoteProbability) {
         votes[voter] = publiclySuspectedPlayer;
       } else {
         votes[voter] = _pick(random, targets);
@@ -294,56 +317,92 @@ _SimulationResult _simulateMatch({
 
   expect(game.over, isTrue,
       reason: 'A partida não terminou: $playerCount jogadores, $nights noites.');
+  final ending = game.endReason.contains('votação expulsou')
+      ? 'votação'
+      : game.endReason.contains('encurralado')
+          ? 'cerco'
+          : game.endReason.contains('acusação perfeita')
+              ? 'acusação'
+              : game.endReason.contains('perseguição final')
+                  ? 'perseguição'
+                  : 'fuga';
   return _SimulationResult(
     investigatorsWon: game.investigatorsWon,
     rounds: roundsPlayed,
+    ending: ending,
   );
 }
 
 void main() {
   group('simulação de balanceamento', () {
-    test('mede vitórias por tamanho de grupo e duração', () {
-      const sampleSize = 500;
+    test('mede vitórias por grupo, duração e estilo de mesa', () {
+      const sampleSize = 250;
       const playerCounts = [4, 8, 12];
       const nightOptions = [3, 5, 7];
+      const scenarios = [
+        (
+          label: 'mesa casual',
+          suspectVoteProbability: 0.35,
+          detectivePlayerProbability: 0.65,
+        ),
+        (
+          label: 'mesa coordenada',
+          suspectVoteProbability: 0.68,
+          detectivePlayerProbability: 0.90,
+        ),
+      ];
 
-      for (final players in playerCounts) {
-        for (final nights in nightOptions) {
-          var investigatorWins = 0;
-          var thiefWins = 0;
-          var totalRounds = 0;
+      for (final scenario in scenarios) {
+        for (final players in playerCounts) {
+          for (final nights in nightOptions) {
+            var investigatorWins = 0;
+            var thiefWins = 0;
+            var totalRounds = 0;
+            final endings = <String, int>{};
 
-          for (var sample = 0; sample < sampleSize; sample++) {
-            final result = _simulateMatch(
-              playerCount: players,
-              nights: nights,
-              seed: 2026121300 +
-                  players * 100000 +
-                  nights * 10000 +
-                  sample,
-            );
-            if (result.investigatorsWon) {
-              investigatorWins++;
-            } else {
-              thiefWins++;
+            for (var sample = 0; sample < sampleSize; sample++) {
+              final result = _simulateMatch(
+                playerCount: players,
+                nights: nights,
+                seed: 2026121300 +
+                    players * 100000 +
+                    nights * 10000 +
+                    sample +
+                    (scenario.label == 'mesa casual' ? 0 : 5000000),
+                suspectVoteProbability: scenario.suspectVoteProbability,
+                detectivePlayerProbability:
+                    scenario.detectivePlayerProbability,
+              );
+              if (result.investigatorsWon) {
+                investigatorWins++;
+              } else {
+                thiefWins++;
+              }
+              totalRounds += result.rounds;
+              endings[result.ending] = (endings[result.ending] ?? 0) + 1;
             }
-            totalRounds += result.rounds;
+
+            final investigatorRate = investigatorWins / sampleSize;
+            final thiefRate = thiefWins / sampleSize;
+            final averageRounds = totalRounds / sampleSize;
+            final endingSummary = endings.entries
+                .map((entry) => '${entry.key}: ${entry.value}')
+                .join(', ');
+            // Mantém a saída no log do CI para comparar os perfis.
+            // ignore: avoid_print
+            print(
+              'BALANCEAMENTO ${scenario.label}, ${players}j/${nights}n: '
+              'investigadores '
+              '${(investigatorRate * 100).toStringAsFixed(1)}%, '
+              'ladrão ${(thiefRate * 100).toStringAsFixed(1)}%, '
+              'média ${averageRounds.toStringAsFixed(2)} rodadas; '
+              'finais: $endingSummary.',
+            );
+
+            expect(investigatorWins + thiefWins, sampleSize);
+            expect(averageRounds, greaterThan(0));
+            expect(averageRounds, lessThanOrEqualTo(nights.toDouble()));
           }
-
-          final investigatorRate = investigatorWins / sampleSize;
-          final thiefRate = thiefWins / sampleSize;
-          final averageRounds = totalRounds / sampleSize;
-          // Mantém a saída no log do CI para permitir comparar os ajustes.
-          // ignore: avoid_print
-          print(
-            'BALANCEAMENTO ${players}j/${nights}n: '
-            'investigadores ${(investigatorRate * 100).toStringAsFixed(1)}%, '
-            'ladrão ${(thiefRate * 100).toStringAsFixed(1)}%, '
-            'média ${averageRounds.toStringAsFixed(2)} rodadas.',
-          );
-
-          expect(investigatorWins + thiefWins, sampleSize);
-          expect(averageRounds, lessThanOrEqualTo(nights.toDouble()));
         }
       }
     });
