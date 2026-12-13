@@ -237,7 +237,7 @@ class InfiltradoAdapter extends GameAdapter {
     }
 
     final remaining = _alive.values.where((alive) => alive).length;
-    if (remaining <= 3) {
+    if (remaining <= 2) {
       _finish('infiltrado', 'O infiltrado chegou ao fim da rodada sem ser descoberto e venceu!');
     } else {
       _round++;
