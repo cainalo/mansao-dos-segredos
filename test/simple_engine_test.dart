@@ -207,7 +207,14 @@ void main() {
     test('votação exige maioria absoluta; empate ou abstenções não eliminam', () {
       final game = makeGame(4);
       final thief = playerWithRole(game, SimpleRole.ladrao);
-      submitNight(game, protectTarget: thief.id);
+      final guardedTarget = game.players.firstWhere(
+        (p) => p.role != SimpleRole.ladrao && p.role != SimpleRole.guardiao,
+      );
+      submitNight(
+        game,
+        attackTarget: guardedTarget.id,
+        protectTarget: guardedTarget.id,
+      );
       game.resolveNight();
       expect(game.startVoting(), isTrue);
       var submitted = 0;
@@ -246,23 +253,26 @@ void main() {
     test('paridade encerra com vitória dos ladrões após ataque noturno', () {
       final game = makeGame(4);
       final thief = playerWithRole(game, SimpleRole.ladrao);
-      final victims = game.players.where((p) => p.role != SimpleRole.ladrao).toList();
+      final detective = playerWithRole(game, SimpleRole.detetive);
+      final guardian = playerWithRole(game, SimpleRole.guardiao);
+      final citizen = playerWithRole(game, SimpleRole.cidadao);
+      // A primeira vítima é o Guardião; ele protege o Detetive antes de sair.
       submitNight(
         game,
-        attackTarget: victims.first.id,
-        protectTarget: thief.id,
+        attackTarget: guardian.id,
+        protectTarget: detective.id,
       );
       game.resolveNight();
       expect(game.phase, SimplePhase.day);
+      expect(guardian.alive, isFalse);
       expect(game.startVoting(), isTrue);
       submitAllVotes(game, null);
       game.resolveVote();
-      // Depois da votação sem maioria, restam três jogadores; uma nova noite
-      // termina quando o ataque reduz o grupo à paridade.
+      // Sem Guardião na segunda noite, o ladrão elimina o último cidadão.
       submitNight(
         game,
-        attackTarget: victims.last.id,
-        protectTarget: thief.id,
+        attackTarget: citizen.id,
+        protectTarget: detective.id,
       );
       game.resolveNight();
       expect(game.phase, SimplePhase.ended);
@@ -295,7 +305,14 @@ void main() {
     test('cada participante ativo vota no máximo uma vez e alvo inválido é rejeitado', () {
       final game = makeGame(4);
       final thief = playerWithRole(game, SimpleRole.ladrao);
-      submitNight(game, protectTarget: thief.id);
+      final guardedTarget = game.players.firstWhere(
+        (p) => p.role != SimpleRole.ladrao && p.role != SimpleRole.guardiao,
+      );
+      submitNight(
+        game,
+        attackTarget: guardedTarget.id,
+        protectTarget: guardedTarget.id,
+      );
       game.resolveNight();
       game.startVoting();
       final voter = game.players.firstWhere((p) => p.id != thief.id);
