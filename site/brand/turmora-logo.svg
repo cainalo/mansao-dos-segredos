@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="140" viewBox="0 0 680 140" role="img" aria-labelledby="title desc">
+<title id="title">Turmora</title>
+<desc id="desc">Três participantes reunidos em torno de uma estrela, com a assinatura Jogos para jogar junto.</desc>
+<g transform="translate(10 10)">
+  <rect width="120" height="120" rx="32" fill="#211744"/>
+  <circle cx="60" cy="27" r="9" fill="#ffc83d"/>
+  <rect x="37" y="41" width="46" height="28" rx="14" fill="#ffc83d"/>
+  <circle cx="32" cy="75" r="8" fill="#3196ff"/>
+  <rect x="10" y="86" width="45" height="25" rx="13" fill="#3196ff"/>
+  <circle cx="88" cy="75" r="8" fill="#ff586f"/>
+  <rect x="65" y="86" width="45" height="25" rx="13" fill="#ff586f"/>
+  <path d="M60 52l5 11 11 4-11 5-5 11-5-11-11-5 11-4z" fill="#fff8eb"/>
+  <path d="M17 27l6 8-8 2m96-10-6 8 8 2" fill="none" stroke="#53d6b0" stroke-width="4" stroke-linecap="round"/>
+</g>
+<text x="154" y="74" fill="#211744" font-family="Inter,Arial,sans-serif" font-size="57" font-weight="900" letter-spacing="9">TURMORA</text>
+<text x="158" y="108" fill="#51466f" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="800" letter-spacing="4">JOGOS PARA JOGAR JUNTO</text>
+</svg>
