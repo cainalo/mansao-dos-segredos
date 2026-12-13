@@ -356,7 +356,7 @@ const interrogationQuestions = <String>[
   'Você notou alguma fechadura danificada nesta noite?',
   'Você viu o proprietário depois do início do jantar?',
   'Você acredita que o ladrão ainda está dentro da mansão?',
-];;
+];
 
 /// Fragmentos verdadeiros que a testemunha pode receber; {comodo} e
 /// {objeto} são substituídos pela verdade do jogo.
