@@ -34,7 +34,7 @@ Jogo de festa de investigação para **4 a 12 jogadores num único celular** pas
 
 Cada personagem tem função e ação específicas:
 
-- **Ladrão**: move-se em segredo para um cômodo vizinho por noite (mais movimentos conforme as noites passam); pode plantar pista falsa ou silenciar um jogador (que perde a ação da noite seguinte ou uma carta).
+- **Ladrão**: move-se em segredo para um cômodo vizinho por noite (mais movimentos conforme as noites passam); pode plantar pista falsa ou silenciar um jogador (que perde a ação da noite seguinte ou uma carta). Ao plantar uma pista falsa, escolhe-se um inocente como isca: naquela noite, o detetive vê o ladrão como inocente e a isca como suspeita. O engano termina após essa investigação noturna.
 - **Cúmplice** (grupos grandes, ex.: 8+): ajuda o ladrão sem necessariamente saber quem ele é (ex.: uma vez por partida desvia uma investigação ou troca uma carta).
 - **Detetive**: investiga um jogador (suspeito/inocente, com limitação) ou um cômodo por noite.
 - **Guardião**: protege um jogador de ser silenciado.
