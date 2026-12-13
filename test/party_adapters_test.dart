@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_interpolation_to_compose_strings
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mansao_dos_segredos/multiplayer/cidade_dorme_adapter.dart';
 import 'package:mansao_dos_segredos/multiplayer/party_adapters.dart';
