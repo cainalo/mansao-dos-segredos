@@ -40,6 +40,16 @@ class ClueCard {
   final CardType type;
   final String label;
 
+  Map<String, dynamic> toJson() => {
+        'type': type.name,
+        'label': label,
+      };
+
+  factory ClueCard.fromJson(Map<String, dynamic> json) => ClueCard(
+        CardType.values.byName(json['type'] as String),
+        json['label'] as String,
+      );
+
   String get typeLabel => switch (type) {
         CardType.personagem => 'Personagem',
         CardType.comodo => 'Cômodo',
@@ -73,6 +83,7 @@ class Objective {
 
 class Player {
   Player({
+    required this.id,
     required this.name,
     required this.character,
     required this.female,
@@ -83,6 +94,7 @@ class Player {
     required this.objective,
   });
 
+  final String id; // identificador estável na partida
   final String name; // nome real do jogador
   final String character; // personagem na história
   final bool female;
@@ -109,7 +121,77 @@ class Player {
   bool usedHeirloom = false;
   bool usedCollection = false;
 
-  String get display => '$name (${character.split(' ').take(2).join(' ')})';
+  String get display => '$name (\${character.split(' ').take(2).join(' ')})';
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'character': character,
+        'female': female,
+        'profession': profession,
+        'secret': secret,
+        'motive': motive,
+        'role': role.name,
+        'objectiveType': objective.type.name,
+        'objectiveText': objective.text,
+        'cards': cards.map((card) => card.toJson()).toList(),
+        'inbox': List<String>.from(inbox),
+        'reputation': reputation,
+        'points': points,
+        'ghost': ghost,
+        'silenced': silenced,
+        'searches': searches,
+        'follows': follows,
+        'published': published,
+        'investigations': investigations,
+        'protections': protections,
+        'watchedRooms': watchedRooms,
+        'successfulSilences': successfulSilences,
+        'usedVision': usedVision,
+        'usedHeirloom': usedHeirloom,
+        'usedCollection': usedCollection,
+      };
+
+  factory Player.fromJson(Map<String, dynamic> json) {
+    final player = Player(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      character: json['character'] as String,
+      female: json['female'] as bool? ?? false,
+      profession: json['profession'] as String? ?? '',
+      secret: json['secret'] as String? ?? '',
+      motive: json['motive'] as String? ?? '',
+      role: Role.values.byName(json['role'] as String),
+      objective: Objective(
+        ObjectiveType.values.byName(
+          json['objectiveType'] as String? ?? 'sobreviver',
+        ),
+        json['objectiveText'] as String? ?? '',
+      ),
+    );
+    player.cards.addAll(
+      (json['cards'] as List? ?? const []).map((item) =>
+          ClueCard.fromJson(Map<String, dynamic>.from(item as Map))),
+    );
+    player.inbox.addAll(
+      (json['inbox'] as List? ?? const []).cast<String>(),
+    );
+    player.reputation = json['reputation'] as int? ?? 3;
+    player.points = json['points'] as int? ?? 0;
+    player.ghost = json['ghost'] as bool? ?? false;
+    player.silenced = json['silenced'] as bool? ?? false;
+    player.searches = json['searches'] as int? ?? 0;
+    player.follows = json['follows'] as int? ?? 0;
+    player.published = json['published'] as bool? ?? false;
+    player.investigations = json['investigations'] as int? ?? 0;
+    player.protections = json['protections'] as int? ?? 0;
+    player.watchedRooms = json['watchedRooms'] as int? ?? 0;
+    player.successfulSilences = json['successfulSilences'] as int? ?? 0;
+    player.usedVision = json['usedVision'] as bool? ?? false;
+    player.usedHeirloom = json['usedHeirloom'] as bool? ?? false;
+    player.usedCollection = json['usedCollection'] as bool? ?? false;
+    return player;
+  }
 }
 
 /// Ação escolhida por um jogador durante a noite.
@@ -143,6 +225,20 @@ class NightAction {
   final int? targetPlayer;
   final int? targetRoom;
   final String? targetObject;
+
+  Map<String, dynamic> toJson() => {
+        'type': type.name,
+        'targetPlayer': targetPlayer,
+        'targetRoom': targetRoom,
+        'targetObject': targetObject,
+      };
+
+  factory NightAction.fromJson(Map<String, dynamic> json) => NightAction(
+        ActionType.values.byName(json['type'] as String),
+        targetPlayer: (json['targetPlayer'] as num?)?.toInt(),
+        targetRoom: (json['targetRoom'] as num?)?.toInt(),
+        targetObject: json['targetObject'] as String?,
+      );
 }
 
 class Contradiction {
