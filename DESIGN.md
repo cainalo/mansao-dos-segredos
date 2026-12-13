@@ -76,6 +76,10 @@ O sorteio escolhe um dos 24 eventos sem repetição até que todo o catálogo te
 Os efeitos temporários são consumidos na fase apropriada: proteções e bloqueios na noite seguinte; suspensão e reforço de votos na votação do mesmo dia. Cartas reveladas deixam de permanecer na mão do jogador.
 
 
+## Validação de ações e casos extremos
+
+O motor valida cada ação recebida de acordo com o papel, o estado do jogador e o alvo. Fantasmas só podem enviar um sussurro ou descansar; jogadores silenciados ou desmaiados não executam ação naquela noite; o cúmplice só pode desviar uma investigação uma vez e enquanto estiver vivo. Índices inválidos ou ações fora do papel são ignorados sem interromper a partida. Na perseguição final, apenas investigadores vivos e distintos do ladrão podem cercá-lo.
+
 ## Objetivos secretos
 
 Cada participante recebe um objetivo pessoal além do papel coletivo. O sorteio deve considerar as ações que o papel realmente pode executar: o detetive recebe objetivos de investigação; o guardião, de proteção ou de ações comuns disponíveis a ele; o mordomo, de vigilância; o jornalista, de publicação; testemunhas e convidados, de exploração ou acompanhamento; o ladrão, de roubo adicional ou silenciamento; e o cúmplice, de ajudar o ladrão a escapar.

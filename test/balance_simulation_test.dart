@@ -332,6 +332,11 @@ _SimulationResult _simulateMatch({
 
   expect(game.over, isTrue,
       reason: 'A partida não terminou: $playerCount jogadores, $nights noites.');
+  expect(
+    game.endReason,
+    isNotEmpty,
+    reason: 'A partida terminou sem registrar o motivo do desfecho.',
+  );
   final ending = game.endReason.contains('votação expulsou')
       ? 'votação'
       : game.endReason.contains('encurralado')

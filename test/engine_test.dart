@@ -140,6 +140,103 @@ void main() {
       expect(g2.divertUsed, isTrue);
     });
 
+    test('motor rejeita ações incompatíveis, fantasmas e alvos inválidos', () {
+      final g = makeGame(8);
+      final detective = g.players.indexWhere((p) => p.role == Role.detetive);
+      final accomplice = g.players.indexWhere((p) => p.role == Role.cumplice);
+      final guest = g.players.indexWhere((p) => p.role == Role.convidado);
+      g.players[detective].silenced = true;
+      g.players[accomplice].ghost = true;
+
+      expect(
+        () => g.resolveNight(
+          {
+            -1: const NightAction(ActionType.desviar),
+            g.players.length: const NightAction(
+              ActionType.vasculhar,
+              targetRoom: 99,
+            ),
+            detective: NightAction(
+              ActionType.investigarJogador,
+              targetPlayer: 99,
+            ),
+            accomplice: const NightAction(ActionType.desviar),
+            guest: const NightAction(ActionType.vigiarComodo, targetRoom: 0),
+            (g.truthThief + 1) % g.players.length:
+                const NightAction(ActionType.vasculhar),
+          },
+          thiefSpecial: ThiefSpecial.silenciar,
+          thiefTarget: 999,
+        ),
+        returnsNormally,
+      );
+
+      expect(g.divertUsed, isFalse);
+      expect(g.players[detective].silenced, isFalse);
+      expect(g.players[detective].investigations, 0);
+      expect(
+        g.players[detective].inbox.any((m) => m.contains('SUSPEITO')),
+        isFalse,
+      );
+      expect(g.players[guest].inbox, isEmpty);
+    });
+
+    test('somente cúmplice vivo pode desviar e o desvio não se repete', () {
+      final wrongRole = makeGame(8);
+      final detective = wrongRole.players.indexWhere((p) => p.role == Role.detetive);
+      final guest = wrongRole.players.indexWhere((p) => p.role == Role.convidado);
+      wrongRole.resolveNight({
+        detective: NightAction(
+          ActionType.investigarJogador,
+          targetPlayer: wrongRole.truthThief,
+        ),
+        guest: const NightAction(ActionType.desviar),
+      });
+      expect(wrongRole.divertUsed, isFalse);
+      expect(
+        wrongRole.players[detective].inbox.any((m) => m.contains('SUSPEITO')),
+        isTrue,
+      );
+
+      final ghostAccomplice = makeGame(8);
+      final detective2 = ghostAccomplice.players.indexWhere(
+        (p) => p.role == Role.detetive,
+      );
+      final accomplice = ghostAccomplice.players.indexWhere(
+        (p) => p.role == Role.cumplice,
+      );
+      ghostAccomplice.players[accomplice].ghost = true;
+      ghostAccomplice.resolveNight({
+        detective2: NightAction(
+          ActionType.investigarJogador,
+          targetPlayer: ghostAccomplice.truthThief,
+        ),
+        accomplice: const NightAction(ActionType.desviar),
+      });
+      expect(ghostAccomplice.divertUsed, isFalse);
+      expect(
+        ghostAccomplice.players[detective2].inbox.any((m) => m.contains('SUSPEITO')),
+        isTrue,
+      );
+
+      final used = makeGame(8);
+      final detective3 = used.players.indexWhere((p) => p.role == Role.detetive);
+      final accomplice3 = used.players.indexWhere((p) => p.role == Role.cumplice);
+      used.divertUsed = true;
+      used.resolveNight({
+        detective3: NightAction(
+          ActionType.investigarJogador,
+          targetPlayer: used.truthThief,
+        ),
+        accomplice3: const NightAction(ActionType.desviar),
+      });
+      expect(used.divertUsed, isTrue);
+      expect(
+        used.players[detective3].inbox.any((m) => m.contains('SUSPEITO')),
+        isTrue,
+      );
+    });
+
     test('pista falsa esconde o ladrão apenas na noite em que é plantada', () {
       final planted = makeGame(8);
       final detective = planted.players.indexWhere((p) => p.role == Role.detetive);
@@ -513,6 +610,15 @@ void main() {
       expect(g2.investigatorsWon, isFalse);
     });
 
+    test('a perseguição final não aceita o ladrão como próprio guarda', () {
+      final g = makeGame(8);
+      expect(
+        g.finalChase(g.thiefRoom, {g.truthThief: g.thiefRoom}),
+        isFalse,
+      );
+      expect(g.investigatorsWon, isFalse);
+    });
+
     test('placar final ordena jogadores por pontos', () {
       final g = makeGame(8);
       g.finalChase(g.thiefRoom, {0: g.thiefRoom});
@@ -742,6 +848,21 @@ void main() {
           if (i != g.truthThief) g.players[i].ghost = true;
         }
         expect(() => g.resolveNight({}), returnsNormally);
+        if (g.eventTitle == 'Ronda dos guardas') {
+          expect(g.protectedNextNight, isEmpty);
+        } else if (g.eventTitle == 'Bilhete da governanta') {
+          expect(
+            g.players[g.truthThief].inbox.any(
+                (m) => m.startsWith('Bilhete da governanta:')),
+            isFalse,
+          );
+        } else if (g.eventTitle == 'Rumor contraditório') {
+          expect(
+            g.players[g.truthThief].inbox.any(
+                (m) => m.startsWith('Rumor contraditório:')),
+            isFalse,
+          );
+        }
         if (targetedEvents.contains(g.eventTitle)) {
           discovered.add(g.eventTitle);
         }

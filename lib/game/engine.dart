@@ -296,7 +296,7 @@ class Game {
   // ---------- noite ----------
   /// Resolve a noite com as ações coletadas de cada jogador.
   void resolveNight(
-    Map<int, NightAction> actions, {
+    Map<int, NightAction> submittedActions, {
     ThiefSpecial thiefSpecial = ThiefSpecial.nenhum,
     int? thiefTarget,
   }) {
@@ -314,8 +314,80 @@ class Game {
     stormNext = false;
     final fainted = memoryLossPlayer;
     memoryLossPlayer = null;
+    final silencedPlayers = <int>{};
+    for (var i = 0; i < players.length; i++) {
+      if (players[i].silenced) {
+        silencedPlayers.add(i);
+        players[i].silenced = false;
+      }
+    }
     final silenceBlocked = silenceBlockedNextNight;
     silenceBlockedNextNight = false;
+
+    bool validRoomTarget(int? room) =>
+        room != null && room >= 0 && room < rooms.length;
+    bool validPlayerTarget(int actor, int? target) =>
+        target != null &&
+        target >= 0 &&
+        target < players.length &&
+        target != actor &&
+        !players[target].ghost;
+    bool canExplore(Role role) => switch (role) {
+          Role.guardiao ||
+          Role.jornalista ||
+          Role.cumplice ||
+          Role.testemunha ||
+          Role.convidado => true,
+          _ => false,
+        };
+
+    // O motor valida a ação, não apenas a interface: papel, estado e alvo.
+    final actions = <int, NightAction>{};
+    submittedActions.forEach((playerIndex, action) {
+      if (playerIndex < 0 ||
+          playerIndex >= players.length ||
+          playerIndex == fainted ||
+          silencedPlayers.contains(playerIndex)) {
+        return;
+      }
+      final player = players[playerIndex];
+      final allowed = switch (action.type) {
+        ActionType.descansar => true,
+        ActionType.mover =>
+          player.role == Role.ladrao && validRoomTarget(action.targetRoom),
+        ActionType.investigarJogador =>
+          player.role == Role.detetive &&
+              validPlayerTarget(playerIndex, action.targetPlayer),
+        ActionType.investigarComodo =>
+          player.role == Role.detetive && validRoomTarget(action.targetRoom),
+        ActionType.proteger =>
+          player.role == Role.guardiao &&
+              validPlayerTarget(playerIndex, action.targetPlayer),
+        ActionType.vigiarComodo =>
+          player.role == Role.mordomo && validRoomTarget(action.targetRoom),
+        ActionType.publicar =>
+          player.role == Role.jornalista &&
+              action.targetRoom != null &&
+              action.targetRoom! >= 0 &&
+              action.targetRoom! < player.cards.length,
+        ActionType.plantarPista || ActionType.silenciar => false,
+        ActionType.desviar =>
+          player.role == Role.cumplice && !player.ghost && !divertUsed,
+        ActionType.vasculhar =>
+          canExplore(player.role) && validRoomTarget(action.targetRoom),
+        ActionType.seguir =>
+          canExplore(player.role) &&
+              validPlayerTarget(playerIndex, action.targetPlayer),
+        ActionType.dicaFantasma =>
+          player.ghost &&
+              action.targetRoom != null &&
+              action.targetRoom! >= 0 &&
+              action.targetRoom! < ghostTips().length,
+      };
+      if (allowed) actions[playerIndex] = action;
+    });
+    final thiefCanAct =
+        fainted != truthThief && !silencedPlayers.contains(truthThief);
 
     // Localização de cada um nesta noite.
     final location = <int, int>{};
@@ -347,9 +419,15 @@ class Game {
 
     // Especial do ladrão.
     int? plantedDecoy;
-    switch (thiefSpecial) {
+    switch (thiefCanAct ? thiefSpecial : ThiefSpecial.nenhum) {
       case ThiefSpecial.silenciar:
-        if (thiefTarget != null && thiefTarget != truthThief) {
+        if (thiefTarget != null &&
+            thiefTarget >= 0 &&
+            thiefTarget < players.length &&
+            thiefTarget != truthThief &&
+            !players[thiefTarget].ghost &&
+            thiefTarget != fainted &&
+            !silencedPlayers.contains(thiefTarget)) {
           if (silenceBlocked) {
             players[thiefTarget].inbox.add(
                 'O juramento da mansão impediu qualquer silenciamento esta noite.');
@@ -394,7 +472,10 @@ class Game {
     // Cúmplice desvia investigação.
     var diverted = false;
     actions.forEach((i, a) {
-      if (a.type == ActionType.desviar && !divertUsed) {
+      if (a.type == ActionType.desviar &&
+          players[i].role == Role.cumplice &&
+          !players[i].ghost &&
+          !divertUsed) {
         diverted = true;
         divertUsed = true;
         players[i].inbox.add('Você desviou as atenções esta noite. '
@@ -574,9 +655,9 @@ class Game {
     ];
     int randomAlive() => alive[rng.nextInt(alive.length)];
     final livingInvestigators = alive.where((i) => i != truthThief).toList();
-    int randomInvestigator() => livingInvestigators.isNotEmpty
-        ? livingInvestigators[rng.nextInt(livingInvestigators.length)]
-        : randomAlive();
+    int? randomInvestigator() => livingInvestigators.isEmpty
+        ? null
+        : livingInvestigators[rng.nextInt(livingInvestigators.length)];
     switch (e) {
       case 0:
         eventTitle = 'Apagão na mansão';
@@ -671,18 +752,26 @@ class Game {
             '"$o" não foi o objeto roubado.';
       case 12:
         final target = randomInvestigator();
-        protectedNextNight.add(target);
         eventTitle = 'Ronda dos guardas';
-        eventText = 'Os guardas prometeram vigiar ${players[target].character}. '
-            'Essa pessoa estará protegida contra silenciamento na próxima noite.';
+        if (target == null) {
+          eventText = 'Não havia investigadores ativos para receber a proteção.';
+        } else {
+          protectedNextNight.add(target);
+          eventText = 'Os guardas prometeram vigiar ${players[target].character}. '
+              'Essa pessoa estará protegida contra silenciamento na próxima noite.';
+        }
       case 13:
         final target = randomInvestigator();
-        final room = rooms[thiefRoom].name;
-        players[target].inbox.add(
-            'Bilhete da governanta: o ladrão deixou rastros em $room.');
         eventTitle = 'Bilhete da governanta';
-        eventText = 'Uma mensagem lacrada foi entregue em '
-            '${players[target].character}.';
+        if (target == null) {
+          eventText = 'Não havia investigadores ativos para receber o bilhete.';
+        } else {
+          final room = rooms[thiefRoom].name;
+          players[target].inbox.add(
+              'Bilhete da governanta: o ladrão deixou rastros em $room.');
+          eventText = 'Uma mensagem lacrada foi entregue em '
+              '${players[target].character}.';
+        }
       case 14:
         final target = randomAlive();
         players[target].reputation =
@@ -759,17 +848,21 @@ class Game {
             'o voto de cada fantasma vale dois nesta votação.';
       case 23:
         final target = randomInvestigator();
-        final falseRooms = [
-          for (var i = 0; i < rooms.length; i++)
-            if (i != thiefRoom) i,
-        ];
-        final falseRoom = falseRooms[rng.nextInt(falseRooms.length)];
-        players[target].inbox.add(
-            'Rumor contraditório: alguém ouviu passos em '
-            '${rooms[falseRoom].name}, mas esse rastro não foi confirmado.');
         eventTitle = 'Rumor contraditório';
-        eventText = 'Um boato sobre passos em ${rooms[falseRoom].name} '
-            'circula em segredo entre os convidados.';
+        if (target == null) {
+          eventText = 'Não havia investigadores ativos para receber o rumor.';
+        } else {
+          final falseRooms = [
+            for (var i = 0; i < rooms.length; i++)
+              if (i != thiefRoom) i,
+          ];
+          final falseRoom = falseRooms[rng.nextInt(falseRooms.length)];
+          players[target].inbox.add(
+              'Rumor contraditório: alguém ouviu passos em '
+              '${rooms[falseRoom].name}, mas esse rastro não foi confirmado.');
+          eventText = 'Um boato sobre passos em ${rooms[falseRoom].name} '
+              'circula em segredo entre os convidados.';
+        }
     }
   }
 
@@ -980,7 +1073,9 @@ class Game {
     if (over || thiefChoice < 0 || thiefChoice >= rooms.length) return false;
     thiefRoom = thiefChoice;
     final caught = guards.entries.any((entry) =>
-        entry.key >= 0 && entry.key < players.length &&
+        entry.key >= 0 &&
+        entry.key < players.length &&
+        entry.key != truthThief &&
         !players[entry.key].ghost &&
         entry.value == thiefChoice);
     if (caught) {
