@@ -10,8 +10,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show rootBundle;
-
 import 'protocol.dart';
 import 'room.dart';
 
@@ -29,16 +27,6 @@ class HostServer {
 
   bool get hasInstallerApk => _installerApk?.isNotEmpty ?? false;
 
-  Future<Uint8List?> _loadBundledInstaller() async {
-    try {
-      final data = await rootBundle.load('assets/installer/Turmora.apk');
-      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-    } catch (_) {
-      // Builds de desenvolvimento podem não carregar o APK de instalação.
-      return null;
-    }
-  }
-
   HttpServer? _server;
   final Map<String, WebSocket> _sockets = {};
   final _changes = StreamController<void>.broadcast();
@@ -53,7 +41,6 @@ class HostServer {
 
   Future<void> start() async {
     if (_server != null) return;
-    _installerApk ??= await _loadBundledInstaller();
     final server = await HttpServer.bind(InternetAddress.anyIPv4, port);
     _server = server;
     server.listen(_handleRequest);
