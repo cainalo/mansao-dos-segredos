@@ -35,6 +35,49 @@ void main() {
         expect(publicPlayers.every((item) => !item.containsKey('role')), isTrue);
       }
     });
+    test('qualquer participante vivo pode abrir a votação', () {
+      final adapter = CidadeDormeAdapter();
+      final players = samplePlayers(4);
+      adapter.start(players);
+
+      for (final player in players) {
+        final view = adapter.viewFor(player.id);
+        if (view['nightActor'] != true) continue;
+        final options = (view['nightOptions'] as List)
+            .whereType<Map>()
+            .map((item) => item.map((key, value) => MapEntry(key.toString(), value)))
+            .toList();
+        expect(options, isNotEmpty);
+        final option = options.first;
+        expect(
+          adapter.handleAction(player.id, {
+            'kind': 'acao_noite',
+            'action': option['action'],
+            'targetId': option['targetId'],
+          }),
+          isNull,
+        );
+      }
+
+      final public = Map<String, Object?>.from(
+        adapter.viewFor('p2')['public'] as Map,
+      );
+      expect(public['phase'], 'day');
+      final alive = (public['players'] as List)
+          .whereType<Map>()
+          .where((player) => player['alive'] == true)
+          .toList();
+      final nonHost = alive.firstWhere((player) => player['id'] != 'p1');
+
+      expect(
+        adapter.handleAction(
+          nonHost['id'] as String,
+          {'kind': 'iniciar_votacao'},
+        ),
+        isNull,
+      );
+      expect(adapter.viewFor('p2')['phase'], 'voting');
+    });
   });
 
   group('Infiltrado', () {
@@ -50,7 +93,7 @@ void main() {
       final groupWord = adapter.viewFor(groupPlayer.id)['word'] as String;
 
       expect(adapter.viewFor(spy.id).containsKey('groupWord'), isFalse);
-      expect(adapter.viewFor(groupPlayer.id)['word'], isNot(groupWord == ''));
+      expect(adapter.viewFor(groupPlayer.id)['word'], isNotEmpty);
       expect(adapter.viewFor(spy.id)['word'], isNot(groupWord));
 
       for (final player in players) {
