@@ -385,4 +385,4 @@ const witnessFragments = <String>[
   'A porta entre {origem} e {destino} foi usada durante a madrugada.',
   'Um som de passos veio do caminho entre {origem} e {destino}.',
   'O pó acumulado foi interrompido no trajeto de {origem} a {destino}.',
-];;
+];
