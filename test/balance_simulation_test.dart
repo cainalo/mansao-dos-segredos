@@ -259,9 +259,17 @@ _SimulationResult _simulateMatch({
       final action = actions[i];
       if (action == null) continue;
       final messages = game.players[i].inbox;
-      if (action.type == ActionType.investigarJogador &&
-          messages.any((message) => message.contains('é SUSPEITO'))) {
-        publiclySuspectedPlayer = action.targetPlayer;
+      if (action.type == ActionType.investigarJogador) {
+        final foundSuspicion =
+            messages.any((message) => message.contains('é SUSPEITO'));
+        final foundInnocence =
+            messages.any((message) => message.contains('parece inocente'));
+        if (foundSuspicion) {
+          publiclySuspectedPlayer = action.targetPlayer;
+        } else if (foundInnocence &&
+            publiclySuspectedPlayer == action.targetPlayer) {
+          publiclySuspectedPlayer = null;
+        }
       }
       if (action.type == ActionType.seguir &&
           messages.any((message) => message.contains('comportamento dela'))) {
