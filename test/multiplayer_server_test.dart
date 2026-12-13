@@ -19,6 +19,28 @@ Future<ProtocolMessage> nextOfType(
 }
 
 void main() {
+  test('sem APK embutido, download local informa indisponibilidade', () async {
+    final server = HostServer(
+      room: Room(code: 'WXYZ', hostName: 'Anfitrião'),
+      port: 0,
+    );
+    await server.start();
+    addTearDown(server.stop);
+    expect(server.hasInstallerApk, isFalse);
+
+    final http = HttpClient();
+    final request = await http.get(
+      '127.0.0.1',
+      server.actualPort,
+      '/download',
+    );
+    final response = await request.close();
+    final message = await response.transform(const SystemEncoding().decoder).join();
+    expect(response.statusCode, HttpStatus.serviceUnavailable);
+    expect(message, contains('pacote de instalação offline'));
+    http.close();
+  });
+
   test('anfitrião e convidado sincronizam lobby, início e ações', () async {
     final room = Room(code: 'ABCD', hostName: 'Anfitrião');
     final server = HostServer(
