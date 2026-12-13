@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/simple_engine.dart';
-import 'brand.dart';
 
 
 abstract final class CidadeColors {
@@ -216,8 +215,8 @@ class CidadePill extends StatelessWidget {
   }
 }
 
-class CidadeCidadePrimaryButton extends StatelessWidget {
-  const CidadeCidadePrimaryButton({
+class CidadePrimaryButton extends StatelessWidget {
+  const CidadePrimaryButton({
     super.key,
     required this.label,
     required this.onPressed,
@@ -318,8 +317,8 @@ class CidadeSecondaryButton extends StatelessWidget {
   }
 }
 
-class CidadeCidadeOptionTile extends StatelessWidget {
-  const CidadeCidadeOptionTile({
+class CidadeOptionTile extends StatelessWidget {
+  const CidadeOptionTile({
     super.key,
     required this.title,
     required this.onTap,
@@ -436,8 +435,8 @@ class CidadeText extends StatelessWidget {
       );
 }
 
-class CidadeCidadeSectionLabel extends StatelessWidget {
-  const CidadeCidadeSectionLabel(this.text, {super.key, this.icon});
+class CidadeSectionLabel extends StatelessWidget {
+  const CidadeSectionLabel(this.text, {super.key, this.icon});
   final String text;
   final IconData? icon;
 
@@ -1335,15 +1334,18 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
       _SimpleScreen.hunterReaction => _hunterReactionScreen(),
       _SimpleScreen.ended => _endedScreen(),
     };
-    return Scaffold(
-      backgroundColor: CidadeColors.background,
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 320),
-        child: KeyedSubtree(
-          key: ValueKey(_screen),
-          child: page,
+    return Theme(
+      data: cidadeTheme(),
+      child: Scaffold(
+        backgroundColor: CidadeColors.background,
+        body: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 320),
+          child: KeyedSubtree(
+            key: ValueKey(_screen),
+            child: page,
+          ),
         ),
       ),
-    ));
+    );
   }
 }
