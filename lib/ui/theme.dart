@@ -1,18 +1,29 @@
-/// Tema visual: pintura a óleo clássica, escuro, vermelho profundo e dourado.
+/// Tema visual: pintura a óleo clássica escura com linguagem moderna —
+/// cards de cantos bem arredondados, superfícies translúcidas com desfoque,
+/// elementos flutuantes sobre o conteúdo, vermelho profundo e dourado.
 library;
+
+import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
 class MansaoColors {
   static const background = Color(0xFF120A08);
-  static const surface = Color(0xFF1E120C);
-  static const surfaceLight = Color(0xFF2B1A10);
+  static const surface = Color(0xFF241610);
+  static const surfaceLight = Color(0xFF33200F);
   static const deepRed = Color(0xFF6E1423);
-  static const crimson = Color(0xFF8B1A1A);
+  static const crimson = Color(0xFF9B1B30);
   static const gold = Color(0xFFC9A227);
-  static const goldLight = Color(0xFFD4AF37);
-  static const ivory = Color(0xFFF3E9D2);
-  static const muted = Color(0xFFB8A888);
+  static const goldLight = Color(0xFFE3C565);
+  static const ivory = Color(0xFFF6EDD8);
+  static const muted = Color(0xFFC4B294);
+}
+
+/// Raios generosos em toda a interface.
+class MansaoRadius {
+  static const card = 28.0;
+  static const tile = 22.0;
+  static const pill = 999.0;
 }
 
 ThemeData mansaoTheme() {
@@ -31,57 +42,33 @@ ThemeData mansaoTheme() {
       bodyColor: MansaoColors.ivory,
       displayColor: MansaoColors.ivory,
     ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      centerTitle: true,
-      titleTextStyle: TextStyle(
-        fontFamily: serif,
-        fontSize: 20,
-        letterSpacing: 2,
-        color: MansaoColors.goldLight,
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: MansaoColors.deepRed,
-        foregroundColor: MansaoColors.ivory,
-        side: const BorderSide(color: MansaoColors.gold, width: 1),
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-        textStyle: const TextStyle(
-          fontFamily: serif,
-          fontSize: 17,
-          letterSpacing: 1,
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: MansaoColors.goldLight,
-        side: const BorderSide(color: MansaoColors.gold),
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-        textStyle: const TextStyle(fontFamily: serif, fontSize: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-      ),
-    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: MansaoColors.surface,
+      fillColor: MansaoColors.surface.withValues(alpha: 0.72),
       hintStyle: const TextStyle(color: MansaoColors.muted, fontFamily: serif),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(4),
-        borderSide: const BorderSide(color: MansaoColors.gold),
+        borderRadius: BorderRadius.circular(MansaoRadius.tile),
+        borderSide: BorderSide(
+          color: MansaoColors.gold.withValues(alpha: 0.35),
+        ),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(MansaoRadius.tile),
+        borderSide: BorderSide(
+          color: MansaoColors.gold.withValues(alpha: 0.35),
+        ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(4),
-        borderSide: const BorderSide(color: MansaoColors.goldLight, width: 2),
+        borderRadius: BorderRadius.circular(MansaoRadius.tile),
+        borderSide: const BorderSide(color: MansaoColors.goldLight, width: 1.6),
       ),
     ),
   );
 }
 
-/// Fundo ambientado: imagem da mansão escurecida + vinheta de luz de vela.
+/// Fundo ambientado: pintura da mansão escurecida + vinheta de luz de vela.
+/// O conteúdo rola por cima; barras flutuantes ficam nas bordas.
 class MansaoBackground extends StatelessWidget {
   const MansaoBackground({super.key, required this.child, this.cover = false});
   final Widget child;
@@ -95,57 +82,537 @@ class MansaoBackground extends StatelessWidget {
         Image.asset(
           'assets/images/capa.webp',
           fit: BoxFit.cover,
-          opacity: AlwaysStoppedAnimation(cover ? 0.85 : 0.35),
+          opacity: AlwaysStoppedAnimation(cover ? 0.9 : 0.42),
         ),
         DecoratedBox(
           decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(0, -0.2),
-              radius: 1.1,
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
               colors: [
-                Colors.transparent,
-                MansaoColors.background.withValues(alpha: cover ? 0.55 : 0.88),
+                MansaoColors.background.withValues(alpha: cover ? 0.25 : 0.55),
+                MansaoColors.background.withValues(alpha: cover ? 0.72 : 0.9),
               ],
             ),
           ),
         ),
-        SafeArea(child: child),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(0, -0.25),
+              radius: 1.15,
+              colors: [
+                Colors.transparent,
+                MansaoColors.background.withValues(alpha: 0.55),
+              ],
+            ),
+          ),
+        ),
+        child,
       ],
     );
   }
 }
 
-/// Moldura dourada ornamentada, como quadro clássico.
-class GoldFrame extends StatelessWidget {
-  const GoldFrame({super.key, required this.child, this.padding = 16});
+/// Superfície de vidro escuro: translúcida, com desfoque do fundo,
+/// cantos bem arredondados, borda dourada fina e sombra suave.
+class GlassCard extends StatelessWidget {
+  const GlassCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    this.radius = MansaoRadius.card,
+    this.tint,
+    this.borderAlpha = 0.32,
+  });
+
   final Widget child;
-  final double padding;
+  final EdgeInsets padding;
+  final double radius;
+  final Color? tint;
+  final double borderAlpha;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(padding),
+    final borderRadius = BorderRadius.circular(radius);
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: MansaoColors.surface.withValues(alpha: 0.92),
-        border: Border.all(color: MansaoColors.gold, width: 2),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: borderRadius,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.7),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: 0.45),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            padding: padding,
+            decoration: BoxDecoration(
+              color: (tint ?? MansaoColors.surface).withValues(alpha: 0.62),
+              borderRadius: borderRadius,
+              border: Border.all(
+                color: MansaoColors.gold.withValues(alpha: borderAlpha),
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pílula de vidro para informações curtas (fase, mapa, papel).
+class GlassPill extends StatelessWidget {
+  const GlassPill({
+    super.key,
+    required this.label,
+    this.icon,
+    this.accent = false,
+  });
+
+  final String label;
+  final IconData? icon;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(MansaoRadius.pill),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: (accent ? MansaoColors.deepRed : MansaoColors.surface)
+                .withValues(alpha: 0.66),
+            borderRadius: BorderRadius.circular(MansaoRadius.pill),
+            border: Border.all(
+              color: MansaoColors.gold.withValues(alpha: accent ? 0.7 : 0.35),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 15, color: MansaoColors.goldLight),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'serif',
+                    fontSize: 13.5,
+                    letterSpacing: 0.6,
+                    color: MansaoColors.ivory,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Barra superior flutuante: flutua sobre o conteúdo, sem ocupar uma faixa
+/// fixa da tela. À esquerda, a marca ou a fase; à direita, ações/contexto.
+class FloatingTopBar extends StatelessWidget {
+  const FloatingTopBar({super.key, required this.leading, this.trailing});
+
+  final Widget leading;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        child: Row(
+          children: [
+            Flexible(child: leading),
+            const Spacer(),
+            ?trailing,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Barra de ação inferior flutuante e arredondada: a decisão principal da
+/// tela mora aqui, sempre ao alcance do polegar.
+class FloatingActionBar extends StatelessWidget {
+  const FloatingActionBar({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        child: GlassCard(
+          radius: 32,
+          padding: const EdgeInsets.all(10),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Botão principal em pílula: vermelho profundo com borda dourada.
+class PrimaryButton extends StatelessWidget {
+  const PrimaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [MansaoColors.crimson, MansaoColors.deepRed],
+          ),
+          borderRadius: BorderRadius.circular(MansaoRadius.pill),
+          border: Border.all(color: MansaoColors.gold.withValues(alpha: 0.8)),
+          boxShadow: [
+            BoxShadow(
+              color: MansaoColors.deepRed.withValues(alpha: 0.55),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(MansaoRadius.pill),
+            onTap: onPressed,
+            child: Container(
+              height: 58,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 20, color: MansaoColors.goldLight),
+                    const SizedBox(width: 10),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 17.5,
+                        letterSpacing: 0.8,
+                        color: MansaoColors.ivory,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Botão secundário de vidro em pílula.
+class GhostButton extends StatelessWidget {
+  const GhostButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(MansaoRadius.pill),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Material(
+          color: MansaoColors.surface.withValues(alpha: 0.55),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(MansaoRadius.pill),
+            onTap: onPressed,
+            child: Container(
+              height: 54,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(MansaoRadius.pill),
+                border: Border.all(
+                  color: MansaoColors.gold.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 19, color: MansaoColors.goldLight),
+                    const SizedBox(width: 9),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 16.5,
+                        letterSpacing: 0.6,
+                        color: MansaoColors.goldLight,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opção grande e tocável, com estado selecionado claro.
+class OptionTile extends StatelessWidget {
+  const OptionTile({
+    super.key,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.icon,
+    this.selected = false,
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(MansaoRadius.tile);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: Material(
+              color: (selected ? MansaoColors.deepRed : MansaoColors.surface)
+                  .withValues(alpha: selected ? 0.78 : 0.6),
+              child: InkWell(
+                borderRadius: borderRadius,
+                onTap: onTap,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 15,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: borderRadius,
+                    border: Border.all(
+                      color: MansaoColors.gold.withValues(
+                        alpha: selected ? 0.95 : 0.3,
+                      ),
+                      width: selected ? 1.8 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      if (icon != null) ...[
+                        Icon(icon, size: 21, color: MansaoColors.goldLight),
+                        const SizedBox(width: 13),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: const TextStyle(
+                                fontFamily: 'serif',
+                                fontSize: 16.5,
+                                color: MansaoColors.ivory,
+                              ),
+                            ),
+                            if (subtitle != null) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                subtitle!,
+                                style: const TextStyle(
+                                  fontFamily: 'serif',
+                                  fontSize: 13.5,
+                                  height: 1.35,
+                                  color: MansaoColors.muted,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Icon(
+                        selected ? Icons.check_circle : Icons.circle_outlined,
+                        size: 22,
+                        color: selected
+                            ? MansaoColors.goldLight
+                            : MansaoColors.gold.withValues(alpha: 0.45),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pílula de escolha para modos, duração e mapas.
+class ChoicePill extends StatelessWidget {
+  const ChoicePill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: (selected ? MansaoColors.deepRed : MansaoColors.surface)
+          .withValues(alpha: selected ? 0.85 : 0.6),
+      borderRadius: BorderRadius.circular(MansaoRadius.pill),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(MansaoRadius.pill),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(MansaoRadius.pill),
+            border: Border.all(
+              color: MansaoColors.gold.withValues(
+                alpha: selected ? 0.95 : 0.35,
+              ),
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 16, color: MansaoColors.goldLight),
+                const SizedBox(width: 7),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'serif',
+                  fontSize: 15,
+                  color: selected ? MansaoColors.ivory : MansaoColors.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Retrato emoldurado do personagem, com cantos arredondados.
+class Portrait extends StatelessWidget {
+  const Portrait({super.key, required this.female, this.height = 240});
+  final bool female;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(MansaoRadius.card);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.65),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
       child: Container(
-        padding: const EdgeInsets.all(2),
+        height: height,
         decoration: BoxDecoration(
-          border: Border.all(
-            color: MansaoColors.gold.withValues(alpha: 0.45),
-          ),
-          borderRadius: BorderRadius.circular(2),
+          borderRadius: borderRadius,
+          border: Border.all(color: MansaoColors.gold, width: 2),
         ),
-        child: Padding(padding: const EdgeInsets.all(8), child: child),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(MansaoRadius.card - 2),
+          child: Image.asset(
+            female
+                ? 'assets/images/retrato-dama.webp'
+                : 'assets/images/retrato-cavalheiro.webp',
+            fit: BoxFit.cover,
+            width: double.infinity,
+          ),
+        ),
       ),
     );
   }
@@ -164,25 +631,33 @@ class TitleText extends StatelessWidget {
       style: TextStyle(
         fontFamily: 'serif',
         fontSize: size,
-        letterSpacing: 2,
+        height: 1.12,
+        letterSpacing: 1.6,
         color: MansaoColors.goldLight,
-        shadows: const [Shadow(color: Colors.black, blurRadius: 8)],
+        shadows: const [Shadow(color: Colors.black, blurRadius: 10)],
       ),
     );
   }
 }
 
 class BodyText extends StatelessWidget {
-  const BodyText(this.text, {super.key, this.size = 16, this.muted = false});
+  const BodyText(
+    this.text, {
+    super.key,
+    this.size = 16,
+    this.muted = false,
+    this.align = TextAlign.center,
+  });
   final String text;
   final double size;
   final bool muted;
+  final TextAlign align;
 
   @override
   Widget build(BuildContext context) {
     return Text(
       text,
-      textAlign: TextAlign.center,
+      textAlign: align,
       style: TextStyle(
         fontFamily: 'serif',
         fontSize: size,
@@ -193,33 +668,32 @@ class BodyText extends StatelessWidget {
   }
 }
 
-/// Retrato emoldurado do personagem.
-class Portrait extends StatelessWidget {
-  const Portrait({super.key, required this.female, this.height = 220});
-  final bool female;
-  final double height;
+/// Rótulo de seção curto e direto: diz o que fazer agora.
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.text, {super.key, this.icon});
+  final String text;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: height,
-      decoration: BoxDecoration(
-        border: Border.all(color: MansaoColors.gold, width: 3),
-        borderRadius: BorderRadius.circular(4),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.8), blurRadius: 16),
+    return Row(
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 17, color: MansaoColors.goldLight),
+          const SizedBox(width: 8),
         ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(2),
-        child: Image.asset(
-          female
-              ? 'assets/images/retrato-dama.webp'
-              : 'assets/images/retrato-cavalheiro.webp',
-          fit: BoxFit.cover,
-          width: double.infinity,
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontFamily: 'serif',
+              fontSize: 15.5,
+              letterSpacing: 0.8,
+              color: MansaoColors.goldLight,
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 }

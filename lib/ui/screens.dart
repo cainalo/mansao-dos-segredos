@@ -1,5 +1,6 @@
-/// Fluxo completo do jogo num único celular: o aparelho narra cada etapa,
-/// passa de mão em mão e protege os segredos entre jogadores.
+/// Fluxo do jogo num único celular, simplificado: uma decisão por tela,
+/// sempre claro quem pega o aparelho, o que aconteceu e o que fazer agora.
+/// Visual moderno flutuante sobre a pintura clássica escura.
 library;
 
 import 'dart:async';
@@ -24,13 +25,7 @@ enum Phase {
   nightTurn,
   morning,
   day,
-  interrogateSetup,
-  interrogatePass,
-  interrogateAnswer,
-  accuseSetup,
-  refutePass,
-  refuteShow,
-  refuteBackPass,
+  accuse,
   votePass,
   vote,
   voteResult,
@@ -39,6 +34,25 @@ enum Phase {
   chaseGuardPass,
   chaseGuard,
   end,
+}
+
+/// Modos de ação da noite apresentados na interface.
+enum _Mode {
+  mover('Mover em segredo', Icons.directions_walk),
+  investigarJogador('Investigar jogador', Icons.person_search),
+  investigarComodo('Investigar cômodo', Icons.search),
+  vigiar('Vigiar cômodo', Icons.visibility),
+  publicar('Publicar carta', Icons.newspaper),
+  vasculhar('Vasculhar cômodo', Icons.travel_explore),
+  seguir('Seguir suspeito', Icons.remove_red_eye),
+  espiar('Espiar uma carta', Icons.auto_awesome),
+  examinar('Examinar objeto', Icons.diamond),
+  furtar('Furtar uma carta', Icons.back_hand),
+  descansar('Descansar', Icons.bedtime);
+
+  const _Mode(this.label, this.icon);
+  final String label;
+  final IconData icon;
 }
 
 class MansaoApp extends StatelessWidget {
@@ -72,35 +86,42 @@ class _GameFlowState extends State<GameFlow> {
     for (var i = 0; i < 6; i++) TextEditingController(),
   ];
   int maxNights = 5;
+  String mapId = 'mansao';
 
-  // Passagem do celular / turnos
-  int current = 0;
+  // Ordem de passagem do celular
+  List<int> order = [];
+  int turnIndex = 0;
+  int get current => order[turnIndex];
+
+  // Noite e votação
   final Map<int, NightAction> actions = {};
-  ThiefSpecial thiefSpecial = ThiefSpecial.nenhum;
-  int? thiefTarget;
-  int? thiefDest;
   final Map<int, int?> votes = {};
   VoteResult? voteResult;
+
+  // Seleção atual da tela de decisão
+  _Mode? mode;
+  int? selPlayer;
+  int? selRoom;
+  int? selCard;
+  String? selObject;
 
   // Dia
   Timer? timer;
   int secondsLeft = 180;
   bool timerRunning = false;
+  String? dayBanner;
 
-  // Interrogatório e acusação
-  int interrogator = 0;
-  int interrogated = 1;
-  Interrogation? interrogation;
+  // Acusação
   int accuser = 0;
   int? accuseSuspect;
   int? accuseRoom;
   String? accuseObject;
-  AccusationResult? accusationResult;
 
   // Perseguição final
-  int? chaseThiefChoice;
+  int? chaseChoice;
   final Map<int, int> chaseGuards = {};
-  List<int> chaseOrder = [];
+
+  Game get g => game!;
 
   @override
   void initState() {
@@ -149,7 +170,18 @@ class _GameFlowState extends State<GameFlow> {
     setState(() => phase = p);
   }
 
-  Game get g => game!;
+  void _resetSelection() {
+    mode = null;
+    selPlayer = null;
+    selRoom = null;
+    selCard = null;
+    selObject = null;
+  }
+
+  List<int> get _activeOrder => [
+    for (var i = 0; i < g.players.length; i++)
+      if (!g.players[i].ghost) i,
+  ];
 
   void _startGame() {
     final names = nameControllers
@@ -158,25 +190,38 @@ class _GameFlowState extends State<GameFlow> {
         .toList();
     if (names.length < 4) return;
     _saveNames(names);
-    game = Game(names: names, maxNights: maxNights);
-    current = 0;
+    game = Game(names: names, maxNights: maxNights, mapId: mapId);
+    order = [for (var i = 0; i < names.length; i++) i];
+    turnIndex = 0;
     actions.clear();
     votes.clear();
     chaseGuards.clear();
+    dayBanner = null;
+    _resetSelection();
     _buzz(heavy: true);
     _go(Phase.revealPass);
   }
 
-  // ---------- construção geral ----------
+  // ---------- estrutura da tela ----------
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: MansaoBackground(
         cover: phase == Phase.home,
         child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 450),
+          duration: const Duration(milliseconds: 420),
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.03),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
           child: KeyedSubtree(
-            key: ValueKey('$phase-$current-${gOrNull?.night}'),
+            key: ValueKey('$phase-$turnIndex-${game?.night}'),
             child: _screen(),
           ),
         ),
@@ -184,646 +229,1097 @@ class _GameFlowState extends State<GameFlow> {
     );
   }
 
-  Game? get gOrNull => game;
+  /// Tela padrão: conteúdo rolável com barra superior flutuante e,
+  /// quando há decisão principal, barra de ação flutuante embaixo.
+  Widget _shell({
+    required List<Widget> children,
+    Widget? bottom,
+    bool topBar = true,
+  }) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              topBar ? 92 : 28,
+              20,
+              bottom == null ? 36 : 150,
+            ),
+            children: children,
+          ),
+        ),
+        if (topBar)
+          Align(
+            alignment: Alignment.topCenter,
+            child: FloatingTopBar(
+              leading: _phasePill(),
+              trailing: _topTrailing(),
+            ),
+          ),
+        if (bottom != null)
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: FloatingActionBar(child: bottom),
+          ),
+      ],
+    );
+  }
+
+  Widget _phasePill() {
+    final (icon, label) = switch (phase) {
+      Phase.home => (Icons.castle, 'A Mansão dos Segredos'),
+      Phase.howto => (Icons.menu_book, 'Como jogar'),
+      Phase.setup => (Icons.group, 'Nova partida'),
+      Phase.revealPass ||
+      Phase.reveal => (Icons.theater_comedy, 'Os convidados'),
+      Phase.nightIntro || Phase.nightPass || Phase.nightTurn => (
+        Icons.nightlight_round,
+        'Noite ${g.night} de ${g.maxNights}',
+      ),
+      Phase.morning => (Icons.wb_sunny, 'Manhã do dia ${g.night}'),
+      Phase.day ||
+      Phase.accuse => (Icons.light_mode, 'Dia ${g.night} de ${g.maxNights}'),
+      Phase.votePass ||
+      Phase.vote ||
+      Phase.voteResult => (Icons.how_to_vote, 'Votação'),
+      Phase.chasePass ||
+      Phase.chaseThief ||
+      Phase.chaseGuardPass ||
+      Phase.chaseGuard => (Icons.directions_run, 'Perseguição final'),
+      Phase.end => (Icons.emoji_events, 'Desfecho'),
+    };
+    return GlassPill(icon: icon, label: label, accent: true);
+  }
+
+  Widget? _topTrailing() {
+    if (phase == Phase.home) {
+      return _iconPill(
+        vibration ? Icons.vibration : Icons.phone_android,
+        () => setState(() => vibration = !vibration),
+      );
+    }
+    if (game != null && phase != Phase.setup && phase != Phase.howto) {
+      return GlassPill(icon: Icons.map, label: g.mapName);
+    }
+    return null;
+  }
+
+  Widget _iconPill(IconData icon, VoidCallback onTap) {
+    return Material(
+      color: MansaoColors.surface.withValues(alpha: 0.66),
+      shape: const CircleBorder(
+        side: BorderSide(color: MansaoColors.gold, width: 0.8),
+      ),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () {
+          _buzz();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Icon(icon, size: 19, color: MansaoColors.goldLight),
+        ),
+      ),
+    );
+  }
+
+  Widget _gap([double h = 16]) => SizedBox(height: h);
 
   Widget _screen() {
     return switch (phase) {
       Phase.home => _home(),
       Phase.howto => _howto(),
       Phase.setup => _setup(),
-      Phase.revealPass => _pass(g.players[current].name,
-          'Você vai conhecer seu personagem em segredo.', () => _go(Phase.reveal)),
+      Phase.revealPass => _pass(
+        g.players[current].name,
+        'Você vai conhecer seu personagem e seu papel secreto.',
+        () => _go(Phase.reveal),
+      ),
       Phase.reveal => _reveal(),
       Phase.nightIntro => _nightIntro(),
-      Phase.nightPass => _pass(g.players[current].name,
-          'A noite ${g.night} continua. Só você deve ver a próxima tela.',
-          () => _go(Phase.nightTurn)),
+      Phase.nightPass => _pass(
+        g.players[current].name,
+        'Suas notícias e sua ação da noite ${g.night}. '
+        'Só você deve ver a próxima tela.',
+        () {
+          _prepareNightTurn();
+          _go(Phase.nightTurn);
+        },
+      ),
       Phase.nightTurn => _nightTurn(),
       Phase.morning => _morning(),
       Phase.day => _day(),
-      Phase.interrogateSetup => _interrogateSetup(),
-      Phase.interrogatePass => _pass(g.players[interrogated].name,
-          'Você será interrogado. Responda como quiser — até mentindo.',
-          () => _go(Phase.interrogateAnswer)),
-      Phase.interrogateAnswer => _interrogateAnswer(),
-      Phase.accuseSetup => _accuseSetup(),
-      Phase.refutePass => _pass(g.players[accusationResult!.refuter!].name,
-          'Você pode desmentir a acusação. Mostre sua carta em segredo.',
-          () => _go(Phase.refuteShow)),
-      Phase.refuteShow => _refuteShow(),
-      Phase.refuteBackPass => _pass(g.players[accuser].name,
-          'Veja a carta que desmente sua acusação. Anote no caderno!',
-          () => _go(Phase.day)),
-      Phase.votePass => _pass(g.players[current].name,
-          'Leia suas notícias privadas e vote em segredo.',
-          () => _go(Phase.vote)),
+      Phase.accuse => _accuse(),
+      Phase.votePass => _pass(
+        g.players[current].name,
+        'Leia suas notícias privadas e vote em segredo.',
+        () {
+          _resetSelection();
+          _go(Phase.vote);
+        },
+      ),
       Phase.vote => _vote(),
       Phase.voteResult => _voteResultScreen(),
-      Phase.chasePass => _pass(g.thief.name,
-          'A última noite chegou. Fuja sem ser cercado.',
-          () => _go(Phase.chaseThief)),
+      Phase.chasePass => _pass(
+        g.thief.name,
+        'A última noite chegou. Fuja sem ser cercado.',
+        () {
+          _resetSelection();
+          selRoom = g.thiefRoom;
+          _go(Phase.chaseThief);
+        },
+      ),
       Phase.chaseThief => _chaseThief(),
-      Phase.chaseGuardPass => _pass(g.players[chaseOrder[current]].name,
-          'Escolha um cômodo para cercar o ladrão.',
-          () => _go(Phase.chaseGuard)),
+      Phase.chaseGuardPass => _pass(
+        g.players[current].name,
+        'Escolha um cômodo para cercar o ladrão.',
+        () {
+          _resetSelection();
+          _go(Phase.chaseGuard);
+        },
+      ),
       Phase.chaseGuard => _chaseGuard(),
       Phase.end => _end(),
     };
   }
 
-  Widget _scroll(List<Widget> children) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-      children: children,
+  // ---------- telas iniciais ----------
+  Widget _home() {
+    return _shell(
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PrimaryButton(
+            label: 'Jogar',
+            icon: Icons.nightlight_round,
+            onPressed: () => _go(Phase.setup),
+          ),
+          _gap(10),
+          GhostButton(
+            label: 'Como jogar',
+            icon: Icons.menu_book,
+            onPressed: () => _go(Phase.howto),
+          ),
+        ],
+      ),
+      children: [
+        _gap(64),
+        const TitleText('A MANSÃO', size: 44),
+        const TitleText('DOS SEGREDOS', size: 44),
+        _gap(16),
+        const BodyText(
+          'Um objeto desapareceu durante a festa.\n'
+          'Um dos convidados é o ladrão.',
+          size: 17,
+        ),
+        _gap(14),
+        Center(
+          child: GlassPill(
+            icon: Icons.group,
+            label: '4 a 12 pessoas · um único celular',
+          ),
+        ),
+        _gap(10),
+        const BodyText(
+          'Peguem seus cadernos. A noite vai ser longa.',
+          muted: true,
+          size: 14,
+        ),
+      ],
     );
   }
 
-  Widget _gap([double h = 16]) => SizedBox(height: h);
-
-  Widget _option(String label, VoidCallback onTap, {String? sub}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: OutlinedButton(
-        onPressed: () {
-          _buzz();
-          onTap();
-        },
+  Widget _howto() {
+    Widget card(IconData icon, String title, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GlassCard(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, textAlign: TextAlign.center),
-            if (sub != null)
-              Text(sub,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 13, color: MansaoColors.muted)),
+            SectionLabel(title, icon: icon),
+            _gap(8),
+            BodyText(text, size: 15, align: TextAlign.left),
           ],
         ),
       ),
     );
-  }
-
-  // ---------- telas iniciais ----------
-  Widget _home() {
-    return _scroll([
-      _gap(40),
-      const TitleText('A MANSÃO', size: 40),
-      const TitleText('DOS SEGREDOS', size: 40),
-      _gap(12),
-      const BodyText(
-          'Um jogo de investigação para 4 a 12 pessoas\nnum único celular.',
-          muted: true),
-      _gap(36),
-      FilledButton(
-          onPressed: () => _go(Phase.setup),
-          child: const Text('Nova partida')),
-      _gap(12),
-      OutlinedButton(
-          onPressed: () => _go(Phase.howto),
-          child: const Text('Como jogar')),
-      _gap(12),
-      OutlinedButton(
-        onPressed: () => setState(() => vibration = !vibration),
-        child: Text('Vibração: ${vibration ? 'ligada' : 'desligada'}'),
+    return _shell(
+      bottom: PrimaryButton(
+        label: 'Entendi, vamos jogar',
+        icon: Icons.nightlight_round,
+        onPressed: () => _go(Phase.setup),
       ),
-      _gap(24),
-      const BodyText('Peguem seus cadernos. A noite vai ser longa.',
-          muted: true, size: 14),
-    ]);
-  }
-
-  Widget _howto() {
-    const text = '''
-Durante uma festa na mansão, um objeto valioso desapareceu. Um dos convidados é o ladrão.
-
-O celular passa de mão em mão. A cada vez que você pegá-lo, lerá informações novas e secretas: anote tudo no seu caderno físico.
-
-À NOITE, cada jogador age em segredo conforme seu papel: o detetive investiga, o guardião protege, o mordomo vigia cômodos, a testemunha recebe fragmentos, o jornalista publica pistas e o ladrão se move escondido pelo mapa da mansão.
-
-DE MANHÃ, o jogo anuncia o que aconteceu e sorteia um evento surpresa: apagão, carta anônima, passagem secreta...
-
-DE DIA, discutam, interroguem uns aos outros (mentir é permitido, mas contradições podem explodir depois), façam uma acusação formal no estilo Detetive — quem, onde e com qual objeto — e votem para expulsar um suspeito. Quem é expulso vira fantasma e continua jogando.
-
-Os investigadores vencem acusando o trio exato, expulsando o ladrão na votação, encurralando-o no mapa ou cercado-o na perseguição final. O ladrão vence escapando na última noite.
-
-Cada partida é sorteada do zero: cenário, objeto, personagens, papéis, objetivos, cartas e eventos. Nunca é a mesma história duas vezes.''';
-    return _scroll([
-      const TitleText('Como jogar', size: 28),
-      _gap(),
-      const GoldFrame(child: BodyText(text, size: 15)),
-      _gap(20),
-      FilledButton(
-          onPressed: () => _go(Phase.home), child: const Text('Voltar')),
-    ]);
+      children: [
+        const TitleText('Como jogar', size: 30),
+        _gap(8),
+        const BodyText(
+          'O celular passa de mão em mão e guia tudo. '
+          'Cada vez que pegá-lo, você lê algo novo: anote no caderno.',
+          muted: true,
+          size: 15,
+        ),
+        _gap(20),
+        card(
+          Icons.diamond,
+          'O crime',
+          'Um objeto valioso sumiu. Suas cartas mostram quem, onde e o quê '
+              'NÃO fazem parte do crime. O trio que sobrar é a verdade.',
+        ),
+        card(
+          Icons.nightlight_round,
+          'À noite',
+          'Cada um age em segredo conforme seu papel: o detetive investiga, '
+              'o mordomo vigia, a testemunha recebe pistas e o ladrão se '
+              'move escondido pelo mapa.',
+        ),
+        card(
+          Icons.wb_sunny,
+          'De manhã',
+          'O jogo conta o que aconteceu e revela uma pista pública. '
+              'Suas notícias privadas esperam na sua vez de pegar o celular.',
+        ),
+        card(
+          Icons.light_mode,
+          'De dia',
+          'Discutam livremente, façam uma acusação formal — quem, onde e '
+              'qual objeto — e votem para expulsar um suspeito.',
+        ),
+        card(
+          Icons.emoji_events,
+          'Como vencer',
+          'Investigadores vencem com a acusação perfeita, expulsando o '
+              'ladrão na votação, encurralando-o no mapa ou cercado-o na '
+              'perseguição final. O ladrão vence escapando na última noite.',
+        ),
+        const BodyText(
+          'Cada partida é sorteada do zero: cenário, objeto, personagens, '
+          'papéis e cartas. Nunca é a mesma história duas vezes.',
+          muted: true,
+          size: 14,
+        ),
+      ],
+    );
   }
 
   Widget _setup() {
-    final filled =
-        nameControllers.where((c) => c.text.trim().isNotEmpty).length;
-    return _scroll([
-      const TitleText('Os convidados', size: 28),
-      _gap(8),
-      const BodyText('De 4 a 12 jogadores. Escrevam os nomes reais.',
-          muted: true),
-      _gap(20),
-      for (var i = 0; i < nameControllers.length; i++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: nameControllers[i],
-                  textCapitalization: TextCapitalization.words,
-                  decoration:
-                      InputDecoration(hintText: 'Jogador ${i + 1}'),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              if (nameControllers.length > 4)
-                IconButton(
-                  icon: const Icon(Icons.remove_circle_outline,
-                      color: MansaoColors.muted),
-                  onPressed: () =>
-                      setState(() => nameControllers.removeAt(i).dispose()),
-                ),
-            ],
-          ),
-        ),
-      if (nameControllers.length < 12)
-        OutlinedButton(
-          onPressed: () =>
-              setState(() => nameControllers.add(TextEditingController())),
-          child: const Text('Adicionar jogador'),
-        ),
-      _gap(20),
-      const BodyText('Duração da investigação'),
-      _gap(8),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+    final filled = nameControllers
+        .where((c) => c.text.trim().isNotEmpty)
+        .length;
+    final roles = filled >= 4 ? Game.rolesFor(filled) : const <Role>[];
+    return _shell(
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (final (label, nights) in [
-            ('Curta · 3 noites', 3),
-            ('Normal · 5', 5),
-            ('Longa · 7', 7),
-          ])
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: ChoiceChip(
-                label: Text(label),
-                selected: maxNights == nights,
-                selectedColor: MansaoColors.deepRed,
-                onSelected: (_) => setState(() => maxNights = nights),
-              ),
-            ),
+          PrimaryButton(
+            label: filled >= 4
+                ? 'Começar a noite'
+                : 'Faltam ${4 - filled} jogador(es)',
+            icon: Icons.nightlight_round,
+            onPressed: filled >= 4 ? _startGame : null,
+          ),
+          _gap(10),
+          GhostButton(label: 'Voltar', onPressed: () => _go(Phase.home)),
         ],
       ),
-      _gap(28),
-      FilledButton(
-        onPressed: filled >= 4 ? _startGame : null,
-        child: Text(filled >= 4
-            ? 'Começar a noite'
-            : 'Faltam ${4 - filled} jogador(es)'),
-      ),
-      _gap(10),
-      OutlinedButton(
-          onPressed: () => _go(Phase.home), child: const Text('Voltar')),
-    ]);
+      children: [
+        const TitleText('Os convidados', size: 30),
+        _gap(8),
+        const BodyText(
+          'De 4 a 12 jogadores. Escrevam os nomes reais.',
+          muted: true,
+          size: 15,
+        ),
+        _gap(20),
+        for (var i = 0; i < nameControllers.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: nameControllers[i],
+                    textCapitalization: TextCapitalization.words,
+                    style: const TextStyle(
+                      fontFamily: 'serif',
+                      color: MansaoColors.ivory,
+                    ),
+                    decoration: InputDecoration(hintText: 'Jogador ${i + 1}'),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                if (nameControllers.length > 4)
+                  IconButton(
+                    icon: const Icon(
+                      Icons.remove_circle_outline,
+                      color: MansaoColors.muted,
+                    ),
+                    onPressed: () =>
+                        setState(() => nameControllers.removeAt(i).dispose()),
+                  ),
+              ],
+            ),
+          ),
+        if (nameControllers.length < 12)
+          GhostButton(
+            label: 'Adicionar jogador',
+            icon: Icons.person_add,
+            onPressed: () =>
+                setState(() => nameControllers.add(TextEditingController())),
+          ),
+        _gap(24),
+        const SectionLabel('Onde acontece o crime?', icon: Icons.map),
+        _gap(12),
+        for (final map in scenarioMaps)
+          OptionTile(
+            title: map.name,
+            subtitle: 'O roubo acontece ${map.venuePhrase}',
+            icon: switch (map.id) {
+              'trem-noturno' => Icons.train,
+              'navio' => Icons.directions_boat,
+              'teatro' => Icons.theater_comedy,
+              'museu' => Icons.museum,
+              _ => Icons.castle,
+            },
+            selected: mapId == map.id,
+            onTap: () {
+              _buzz();
+              setState(() => mapId = map.id);
+            },
+          ),
+        _gap(14),
+        const SectionLabel('Duração da investigação', icon: Icons.schedule),
+        _gap(12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (label, nights) in [
+              ('Curta · 3 noites', 3),
+              ('Normal · 5 noites', 5),
+              ('Longa · 7 noites', 7),
+            ])
+              ChoicePill(
+                label: label,
+                selected: maxNights == nights,
+                onTap: () {
+                  _buzz();
+                  setState(() => maxNights = nights);
+                },
+              ),
+          ],
+        ),
+        if (roles.isNotEmpty) ...[
+          _gap(24),
+          SectionLabel(
+            'Papéis com $filled jogadores',
+            icon: Icons.theater_comedy,
+          ),
+          _gap(12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final role in roles) GlassPill(label: role.label)],
+          ),
+          _gap(8),
+          const BodyText(
+            'Os papéis são sorteados em segredo. Grupos maiores ganham '
+            'papéis especiais.',
+            muted: true,
+            size: 13.5,
+          ),
+        ],
+      ],
+    );
   }
 
-  // ---------- passagem e revelação ----------
+  // ---------- passagem do celular e revelação ----------
   Widget _pass(String name, String instruction, VoidCallback onConfirm) {
-    return _scroll([
-      _gap(60),
-      const Icon(Icons.nightlight_round,
-          color: MansaoColors.gold, size: 44),
-      _gap(20),
-      const BodyText('Passe o celular para', muted: true),
-      _gap(6),
-      TitleText(name, size: 34),
-      _gap(16),
-      BodyText(instruction, muted: true),
-      _gap(36),
-      FilledButton(
+    return _shell(
+      bottom: PrimaryButton(
+        label: 'Sou $name — mostrar',
+        icon: Icons.visibility,
         onPressed: () {
           _buzz();
           onConfirm();
         },
-        child: Text('Sou $name, mostrar'),
       ),
-    ]);
+      children: [
+        _gap(56),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: MansaoColors.surface.withValues(alpha: 0.66),
+              border: Border.all(
+                color: MansaoColors.gold.withValues(alpha: 0.5),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.5),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.nightlight_round,
+              color: MansaoColors.goldLight,
+              size: 42,
+            ),
+          ),
+        ),
+        _gap(26),
+        const BodyText('Passe o celular para', muted: true, size: 16),
+        _gap(8),
+        TitleText(name, size: 36),
+        _gap(16),
+        BodyText(instruction, muted: true, size: 15),
+        if (order.length > 1) ...[
+          _gap(18),
+          Center(
+            child: GlassPill(
+              icon: Icons.group,
+              label: '${turnIndex + 1} de ${order.length}',
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Descrição curta e atual de cada papel (as regras simplificadas).
+  String _roleHint(Role role) => switch (role) {
+    Role.ladrao =>
+      'Você roubou o objeto. Mova-se em segredo pelo mapa e sobreviva '
+          'até a última noite — ou escape na perseguição final.',
+    Role.cumplice =>
+      'Você ajuda o ladrão sem saber quem ele é. Aja como um convidado '
+          'comum e desvie as suspeitas.',
+    Role.detetive =>
+      'A cada noite, investigue um jogador ou um cômodo e descubra '
+          'onde o ladrão anda.',
+    Role.guardiao =>
+      'Vasculhe cômodos e siga suspeitos para proteger a investigação.',
+    Role.mordomo =>
+      'Você conhece o local como ninguém. A cada noite, vigie um '
+          'cômodo e saiba quem esteve lá.',
+    Role.testemunha =>
+      'Você viu algo na noite do roubo. A cada noite recebe uma pista '
+          'verdadeira: decida com quem compartilhar.',
+    Role.jornalista =>
+      'A cada noite, publique uma carta no jornal da manhã para todos '
+          'verem — ou investigue por conta própria.',
+    Role.vidente =>
+      'Uma vez por partida, veja em segredo uma carta da mão de alguém.',
+    Role.herdeiro =>
+      'Uma vez por partida, examine um objeto e descubra se ele é o '
+          'objeto roubado.',
+    Role.colecionador =>
+      'Você ajuda o ladrão sem saber quem ele é. Uma vez por partida, '
+          'furte uma carta da mão de alguém.',
+    Role.convidado =>
+      'Vasculhe cômodos e siga suspeitos. Suas cartas e anotações '
+          'valem ouro.',
+  };
+
+  IconData _cardIcon(CardType type) => switch (type) {
+    CardType.personagem => Icons.person,
+    CardType.comodo => Icons.door_front_door,
+    CardType.objeto => Icons.diamond,
+  };
+
+  Widget _clueChips(List<ClueCard> cards) {
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final c in cards)
+          GlassPill(icon: _cardIcon(c.type), label: c.label),
+      ],
+    );
   }
 
   Widget _reveal() {
     final p = g.players[current];
-    return _scroll([
-      Portrait(female: p.female, height: 240),
-      _gap(14),
-      TitleText(p.character, size: 26),
-      BodyText('${p.name} · ${p.profession}', muted: true),
-      _gap(16),
-      GoldFrame(
-        child: Column(
-          children: [
-            BodyText('Seu papel secreto: ${p.role.label}', size: 18),
-            _gap(6),
-            BodyText(p.role.description, size: 14, muted: true),
-            _gap(12),
-            BodyText('Segredinho: você ${p.secret}.', size: 14),
-            BodyText('Motivo possível: você ${p.motive}.', size: 14),
-            _gap(12),
-            BodyText('Objetivo secreto: ${p.objective.text}', size: 14),
-          ],
-        ),
-      ),
-      _gap(16),
-      const BodyText('Suas cartas de pista (fora do crime):'),
-      _gap(8),
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final c in p.cards)
-            Chip(
-              label: Text('${c.label} · ${c.typeLabel}'),
-              backgroundColor: MansaoColors.surfaceLight,
-              side: const BorderSide(color: MansaoColors.gold),
-            ),
-        ],
-      ),
-      _gap(16),
-      const BodyText('Anote tudo no seu caderno físico!',
-          muted: true, size: 14),
-      _gap(20),
-      FilledButton(
+    return _shell(
+      bottom: PrimaryButton(
+        label: 'Entendi, esconder',
+        icon: Icons.visibility_off,
         onPressed: () {
           _buzz();
-          if (current + 1 < g.players.length) {
-            current++;
+          if (turnIndex + 1 < order.length) {
+            turnIndex++;
             _go(Phase.revealPass);
           } else {
-            current = 0;
             _go(Phase.nightIntro);
           }
         },
-        child: const Text('Entendi, esconder'),
       ),
-    ]);
+      children: [
+        Portrait(female: p.female, height: 250),
+        _gap(18),
+        TitleText(p.character, size: 27),
+        _gap(6),
+        BodyText('${p.name} · ${p.profession}', muted: true, size: 15),
+        _gap(18),
+        GlassCard(
+          tint: MansaoColors.deepRed,
+          borderAlpha: 0.55,
+          child: Column(
+            children: [
+              GlassPill(
+                icon: Icons.theater_comedy,
+                label: 'Seu papel secreto: ${p.role.label}',
+                accent: true,
+              ),
+              _gap(12),
+              BodyText(_roleHint(p.role), size: 15.5),
+            ],
+          ),
+        ),
+        _gap(12),
+        GlassCard(
+          child: Column(
+            children: [
+              BodyText('Segredinho: você ${p.secret}.', size: 14.5),
+              _gap(6),
+              BodyText(
+                'Motivo possível: você ${p.motive}.',
+                size: 14.5,
+                muted: true,
+              ),
+            ],
+          ),
+        ),
+        _gap(20),
+        const SectionLabel('Suas cartas — fora do crime', icon: Icons.style),
+        _gap(6),
+        const BodyText(
+          'Quem, onde e o quê estiver nas suas cartas NÃO é a verdade.',
+          muted: true,
+          size: 13.5,
+        ),
+        _gap(12),
+        _clueChips(p.cards),
+        _gap(18),
+        const Center(
+          child: GlassPill(
+            icon: Icons.edit_note,
+            label: 'Anote tudo no seu caderno físico!',
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _nightIntro() {
-    return _scroll([
-      _gap(30),
-      TitleText('Noite ${g.night}', size: 34),
-      _gap(10),
-      BodyText(
-          g.night == 1
-              ? '${g.scenario}. ${g.stolenObject} desapareceu. '
-                  'A mansão dorme... mas o ladrão está acordado.'
-              : 'A mansão volta a dormir. O ladrão fica mais ousado — '
-                  'e deixa mais rastros.',
-          muted: true),
-      _gap(20),
-      GoldFrame(child: _map(highlight: const {}, onTap: null)),
-      _gap(10),
-      const BodyText('Mapa da mansão', muted: true, size: 13),
-      _gap(24),
-      FilledButton(
+    return _shell(
+      bottom: PrimaryButton(
+        label: 'Todos de olhos fechados. Começar',
+        icon: Icons.nightlight_round,
         onPressed: () {
           actions.clear();
-          thiefSpecial = ThiefSpecial.nenhum;
-          thiefTarget = null;
-          thiefDest = null;
-          current = 0;
+          order = _activeOrder;
+          turnIndex = 0;
           _buzz(heavy: true);
           _go(Phase.nightPass);
         },
-        child: const Text('Todos de olhos fechados. Começar'),
       ),
-    ]);
+      children: [
+        _gap(10),
+        TitleText('Noite ${g.night}', size: 36),
+        _gap(12),
+        BodyText(
+          g.night == 1
+              ? '${g.scenario}. ${g.stolenObject} desapareceu '
+                    '${g.venuePhrase}. Todos dormem... menos o ladrão.'
+              : g.isLastNight
+              ? 'A última noite. Se o ladrão sobreviver ao dia, '
+                    'ele tentará escapar na perseguição final.'
+              : 'A noite cai de novo ${g.venuePhrase}. O ladrão fica '
+                    'mais ousado — e deixa mais rastros.',
+          muted: true,
+          size: 15.5,
+        ),
+        _gap(22),
+        SectionLabel('Mapa: ${g.mapName}', icon: Icons.map),
+        _gap(12),
+        _mapCard(highlight: null),
+        _gap(14),
+        const BodyText(
+          'O celular vai passar por cada jogador. '
+          'Só quem estiver com ele pode olhar a tela.',
+          muted: true,
+          size: 14,
+        ),
+      ],
+    );
   }
 
   // ---------- mapa ----------
-  Widget _map({required Set<int> highlight, void Function(int)? onTap, int? selected, int? thiefAt}) {
-    return AspectRatio(
-      aspectRatio: 0.92,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final w = constraints.maxWidth;
-          final h = constraints.maxHeight;
-          Offset pos(int i) =>
-              Offset(rooms[i].x * w, rooms[i].y * h);
-          return Stack(
-            children: [
-              CustomPaint(
-                size: Size(w, h),
-                painter: _MapPainter(g, pos),
-              ),
-              for (var i = 0; i < rooms.length; i++)
-                Positioned(
-                  left: pos(i).dx - 52,
-                  top: pos(i).dy - 17,
-                  width: 104,
-                  child: GestureDetector(
-                    onTap: onTap == null ? null : () => onTap(i),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 6, horizontal: 4),
-                      decoration: BoxDecoration(
-                        color: selected == i
-                            ? MansaoColors.deepRed
-                            : highlight.contains(i)
-                                ? MansaoColors.surfaceLight
-                                : MansaoColors.surface
-                                    .withValues(alpha: 0.85),
-                        border: Border.all(
-                          color: selected == i || highlight.contains(i)
-                              ? MansaoColors.goldLight
-                              : MansaoColors.gold.withValues(alpha: 0.5),
-                          width: selected == i ? 2 : 1,
-                        ),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        '${thiefAt == i ? '◆ ' : ''}${rooms[i].name}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontFamily: 'serif',
-                            fontSize: 11,
-                            color: MansaoColors.ivory),
-                      ),
+  /// Mapa do cenário ativo. [highlight] nulo = todos os cômodos tocáveis;
+  /// conjunto vazio = só leitura.
+  Widget _mapCard({
+    required Set<int>? highlight,
+    int? selected,
+    int? thiefAt,
+    void Function(int)? onTap,
+  }) {
+    return GlassCard(
+      padding: const EdgeInsets.all(12),
+      child: AspectRatio(
+        aspectRatio: 0.95,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final w = constraints.maxWidth;
+            final h = constraints.maxHeight;
+            Offset pos(int i) =>
+                Offset(g.mapRooms[i].x * w, g.mapRooms[i].y * h);
+            return Stack(
+              children: [
+                CustomPaint(size: Size(w, h), painter: _MapPainter(g, pos)),
+                for (var i = 0; i < g.mapRooms.length; i++)
+                  Positioned(
+                    left: pos(i).dx - 54,
+                    top: pos(i).dy - 18,
+                    width: 108,
+                    child: _roomPill(
+                      i,
+                      tappable:
+                          onTap != null &&
+                          (highlight == null || highlight.contains(i)),
+                      highlighted: highlight == null || highlight.contains(i),
+                      selected: selected == i,
+                      thiefHere: thiefAt == i,
+                      onTap: onTap == null ? null : () => onTap(i),
                     ),
                   ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _roomPill(
+    int i, {
+    required bool tappable,
+    required bool highlighted,
+    required bool selected,
+    required bool thiefHere,
+    VoidCallback? onTap,
+  }) {
+    final borderRadius = BorderRadius.circular(16);
+    return Opacity(
+      opacity: highlighted ? 1 : 0.45,
+      child: Material(
+        color:
+            (selected
+                    ? MansaoColors.deepRed
+                    : highlighted
+                    ? MansaoColors.surfaceLight
+                    : MansaoColors.surface)
+                .withValues(alpha: selected ? 0.92 : 0.85),
+        borderRadius: borderRadius,
+        child: InkWell(
+          borderRadius: borderRadius,
+          onTap: tappable ? onTap : null,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 5),
+            decoration: BoxDecoration(
+              borderRadius: borderRadius,
+              border: Border.all(
+                color: MansaoColors.gold.withValues(
+                  alpha: selected
+                      ? 1
+                      : highlighted
+                      ? 0.75
+                      : 0.35,
                 ),
-            ],
-          );
-        },
+                width: selected ? 1.8 : 1,
+              ),
+            ),
+            child: Text(
+              '${thiefHere ? '◆ ' : ''}${g.mapRooms[i].name}',
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              style: TextStyle(
+                fontFamily: 'serif',
+                fontSize: 11,
+                height: 1.15,
+                color: selected
+                    ? MansaoColors.ivory
+                    : MansaoColors.ivory.withValues(alpha: 0.92),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
 
   // ---------- noite ----------
-  Widget _nightTurn() {
+  List<_Mode> _modesFor(Player p) => switch (p.role) {
+    Role.ladrao => const [_Mode.mover],
+    Role.detetive => const [
+      _Mode.investigarJogador,
+      _Mode.investigarComodo,
+      _Mode.descansar,
+    ],
+    Role.mordomo => const [_Mode.vigiar, _Mode.descansar],
+    Role.jornalista => [
+      if (p.cards.any((c) => !g.publishedCards.contains(c.label)))
+        _Mode.publicar,
+      _Mode.vasculhar,
+      _Mode.seguir,
+      _Mode.descansar,
+    ],
+    Role.vidente => [if (!p.usedVision) _Mode.espiar, _Mode.descansar],
+    Role.herdeiro => [if (!p.usedHeirloom) _Mode.examinar, _Mode.descansar],
+    Role.colecionador => [if (!p.usedCollection) _Mode.furtar, _Mode.descansar],
+    Role.cumplice ||
+    Role.testemunha ||
+    Role.guardiao ||
+    Role.convidado => const [_Mode.vasculhar, _Mode.seguir, _Mode.descansar],
+  };
+
+  void _prepareNightTurn() {
+    _resetSelection();
     final p = g.players[current];
-    final inbox = List<String>.from(p.inbox);
-    final fainted = g.memoryLossPlayer == current;
-    final silenced = p.silenced;
-
-    void finish(NightAction action) {
-      actions[current] = action;
-      p.inbox.clear();
-      if (silenced) p.silenced = false;
-      _buzz();
-      if (current + 1 < g.players.length) {
-        current++;
-        _go(Phase.nightPass);
-      } else {
-        g.resolveNight(actions,
-            thiefSpecial: thiefSpecial, thiefTarget: thiefTarget);
-        current = 0;
-        _buzz(heavy: true);
-        _go(Phase.morning);
-      }
-    }
-
-    final children = <Widget>[
-      TitleText(p.name, size: 26),
-      BodyText('${p.character} · ${p.role.label}${p.ghost ? ' · fantasma' : ''}',
-          muted: true, size: 14),
-      _gap(14),
-    ];
-
-    if (inbox.isNotEmpty && !fainted) {
-      children.add(GoldFrame(
-        child: Column(
-          children: [
-            const BodyText('Suas notícias secretas', size: 15),
-            _gap(6),
-            for (final m in inbox) BodyText('• $m', size: 14),
-            _gap(6),
-            const BodyText('Anote no caderno!', muted: true, size: 12),
-          ],
-        ),
-      ));
-      children.add(_gap(16));
-    }
-
-    if (fainted) {
-      children.addAll([
-        const BodyText(
-            'Você desmaiou e não se lembra de nada desta noite.'),
-        _gap(20),
-        FilledButton(
-            onPressed: () => finish(const NightAction(ActionType.descansar)),
-            child: const Text('Continuar')),
-      ]);
-      return _scroll(children);
-    }
-    if (silenced) {
-      children.addAll([
-        const BodyText(
-            'Você foi silenciado e não pode agir esta noite. Descanse.'),
-        _gap(20),
-        FilledButton(
-            onPressed: () => finish(const NightAction(ActionType.descansar)),
-            child: const Text('Continuar')),
-      ]);
-      return _scroll(children);
-    }
-
-    if (p.ghost) {
-      children.add(const BodyText(
-          'Como fantasma, envie um sussurro anônimo para a mansão:'));
-      children.add(_gap(12));
-      final tips = g.ghostTips();
-      for (var i = 0; i < tips.length; i++) {
-        children.add(_option('"${tips[i]}"',
-            () => finish(NightAction(ActionType.dicaFantasma, targetRoom: i))));
-      }
-      children.add(_option('Ficar em silêncio',
-          () => finish(const NightAction(ActionType.descansar))));
-      return _scroll(children);
-    }
-
-    switch (p.role) {
-      case Role.ladrao:
-        children.addAll(_thiefTurn(finish));
-      case Role.detetive:
-        children.add(const BodyText('Investigar um jogador:'));
-        children.add(_gap(8));
-        for (var i = 0; i < g.players.length; i++) {
-          if (i == current || g.players[i].ghost) continue;
-          children.add(_option(g.players[i].display,
-              () => finish(NightAction(ActionType.investigarJogador,
-                  targetPlayer: i))));
-        }
-        children.add(const BodyText('Ou investigar um cômodo:'));
-        children.add(_gap(8));
-        children.add(GoldFrame(
-            child: _map(
-                highlight: {for (var i = 0; i < rooms.length; i++) i},
-                onTap: (r) => finish(
-                    NightAction(ActionType.investigarComodo, targetRoom: r)))));
-      case Role.guardiao:
-        children.add(const BodyText('Proteger quem esta noite?'));
-        children.add(_gap(8));
-        for (var i = 0; i < g.players.length; i++) {
-          if (i == current || g.players[i].ghost) continue;
-          children.add(_option(g.players[i].display,
-              () => finish(
-                  NightAction(ActionType.proteger, targetPlayer: i))));
-        }
-        children.addAll(_guestActions(finish));
-      case Role.mordomo:
-        children.add(const BodyText(
-            'Vigiar qual cômodo? Você saberá quem esteve lá.'));
-        children.add(_gap(8));
-        children.add(GoldFrame(
-            child: _map(
-                highlight: {for (var i = 0; i < rooms.length; i++) i},
-                onTap: (r) => finish(
-                    NightAction(ActionType.vigiarComodo, targetRoom: r)))));
-      case Role.jornalista:
-        children.add(const BodyText(
-            'Publicar uma carta no jornal da manhã (+2 pontos):'));
-        children.add(_gap(8));
-        for (var i = 0; i < p.cards.length; i++) {
-          children.add(_option(
-              '${p.cards[i].label} · ${p.cards[i].typeLabel}',
-              () => finish(
-                  NightAction(ActionType.publicar, targetRoom: i))));
-        }
-        children.addAll(_guestActions(finish));
-      case Role.cumplice:
-        if (!g.divertUsed) {
-          children.add(_option(
-            'Desviar a investigação (uma vez por partida)',
-            () => finish(const NightAction(ActionType.desviar)),
-            sub: 'Se o detetive investigar o ladrão, ele parecerá inocente',
-          ));
-        }
-        children.addAll(_guestActions(finish));
-      case Role.testemunha:
-      case Role.convidado:
-        children.addAll(_guestActions(finish));
-    }
-    return _scroll(children);
+    mode = _modesFor(p).first;
+    if (p.role == Role.ladrao) selRoom = g.thiefRoom;
   }
 
-  List<Widget> _guestActions(void Function(NightAction) finish) {
-    return [
-      const BodyText('Vasculhar um cômodo (faz barulho!):'),
-      _gap(8),
-      GoldFrame(
-          child: _map(
-              highlight: {for (var i = 0; i < rooms.length; i++) i},
-              onTap: (r) =>
-                  finish(NightAction(ActionType.vasculhar, targetRoom: r)))),
-      _gap(14),
-      const BodyText('Seguir um suspeito:'),
-      _gap(8),
-      for (var i = 0; i < g.players.length; i++)
-        if (i != current && !g.players[i].ghost)
-          _option(g.players[i].display,
-              () => finish(NightAction(ActionType.seguir, targetPlayer: i))),
-      _option('Ficar em segurança e descansar',
-          () => finish(const NightAction(ActionType.descansar)),
-          sub: 'Sem informação, sem risco'),
-    ];
+  String _modeHint(_Mode m, Player p) => switch (m) {
+    _Mode.mover =>
+      'Você está em ${g.mapRooms[g.thiefRoom].name}. '
+          'Pode se mover até ${g.thiefMoveAllowance} cômodo(s).',
+    _Mode.investigarJogador =>
+      'Descubra se a pessoa é suspeita ou parece inocente.',
+    _Mode.investigarComodo =>
+      'Descubra se há rastros recentes do ladrão no cômodo.',
+    _Mode.vigiar => 'Você saberá quem esteve no cômodo esta noite.',
+    _Mode.publicar =>
+      'A carta sai no jornal da manhã: todos saberão que ela está '
+          'fora do crime.',
+    _Mode.vasculhar =>
+      'Se o ladrão estiver lá, você verá a sombra dele fugindo.',
+    _Mode.seguir => 'Descubra em qual cômodo a pessoa esteve.',
+    _Mode.espiar => 'Uma vez por partida: veja uma carta da mão de alguém.',
+    _Mode.examinar => 'Uma vez por partida: descubra se o objeto é o roubado.',
+    _Mode.furtar => 'Uma vez por partida: roube uma carta da mão de alguém.',
+    _Mode.descansar => 'Sem informação nova, sem risco.',
+  };
+
+  NightAction? _nightAction() {
+    return switch (mode) {
+      _Mode.mover =>
+        selRoom == null
+            ? null
+            : NightAction(ActionType.mover, targetRoom: selRoom),
+      _Mode.investigarJogador =>
+        selPlayer == null
+            ? null
+            : NightAction(
+                ActionType.investigarJogador,
+                targetPlayer: selPlayer,
+              ),
+      _Mode.investigarComodo =>
+        selRoom == null
+            ? null
+            : NightAction(ActionType.investigarComodo, targetRoom: selRoom),
+      _Mode.vigiar =>
+        selRoom == null
+            ? null
+            : NightAction(ActionType.vigiarComodo, targetRoom: selRoom),
+      _Mode.publicar =>
+        selCard == null
+            ? null
+            : NightAction(ActionType.publicar, targetRoom: selCard),
+      _Mode.vasculhar =>
+        selRoom == null
+            ? null
+            : NightAction(ActionType.vasculhar, targetRoom: selRoom),
+      _Mode.seguir =>
+        selPlayer == null
+            ? null
+            : NightAction(ActionType.seguir, targetPlayer: selPlayer),
+      _Mode.espiar =>
+        selPlayer == null
+            ? null
+            : NightAction(ActionType.espiarCarta, targetPlayer: selPlayer),
+      _Mode.examinar =>
+        selObject == null
+            ? null
+            : NightAction(ActionType.examinarObjeto, targetObject: selObject),
+      _Mode.furtar =>
+        selPlayer == null
+            ? null
+            : NightAction(ActionType.furtarCarta, targetPlayer: selPlayer),
+      _Mode.descansar => const NightAction(ActionType.descansar),
+      null => null,
+    };
   }
 
-  List<Widget> _thiefTurn(void Function(NightAction) finish) {
-    final reach = g.reachable(g.thiefRoom, g.thiefMoveAllowance);
-    return [
-      BodyText(
-          'Você está em ${rooms[g.thiefRoom].name}. '
-          'Mova-se em segredo (até ${g.thiefMoveAllowance} cômodo(s)):'),
-      _gap(8),
-      GoldFrame(
-        child: _map(
-          highlight: reach,
-          selected: thiefDest,
-          thiefAt: g.thiefRoom,
-          onTap: (r) {
-            if (reach.contains(r)) setState(() => thiefDest = r);
-          },
+  Widget _playerPicker({required bool Function(int) include}) {
+    return Column(
+      children: [
+        for (var i = 0; i < g.players.length; i++)
+          if (include(i))
+            OptionTile(
+              title: g.players[i].name,
+              subtitle: g.players[i].character,
+              icon: Icons.person,
+              selected: selPlayer == i,
+              onTap: () {
+                _buzz();
+                setState(() => selPlayer = i);
+              },
+            ),
+      ],
+    );
+  }
+
+  Widget _nightPicker(Player p) {
+    return switch (mode) {
+      _Mode.mover => _mapCard(
+        highlight: g.reachable(g.thiefRoom, g.thiefMoveAllowance),
+        selected: selRoom,
+        thiefAt: g.thiefRoom,
+        onTap: (r) {
+          _buzz();
+          setState(() => selRoom = r);
+        },
+      ),
+      _Mode.investigarComodo || _Mode.vigiar || _Mode.vasculhar => _mapCard(
+        highlight: null,
+        selected: selRoom,
+        onTap: (r) {
+          _buzz();
+          setState(() => selRoom = r);
+        },
+      ),
+      _Mode.investigarJogador || _Mode.seguir || _Mode.espiar || _Mode.furtar =>
+        _playerPicker(include: (i) => i != current && !g.players[i].ghost),
+      _Mode.publicar => Column(
+        children: [
+          for (var i = 0; i < p.cards.length; i++)
+            if (!g.publishedCards.contains(p.cards[i].label))
+              OptionTile(
+                title: p.cards[i].label,
+                subtitle: p.cards[i].typeLabel,
+                icon: _cardIcon(p.cards[i].type),
+                selected: selCard == i,
+                onTap: () {
+                  _buzz();
+                  setState(() => selCard = i);
+                },
+              ),
+        ],
+      ),
+      _Mode.examinar => Column(
+        children: [
+          for (final object in g.objectsInGame)
+            if (!g.publishedCards.contains(object))
+              OptionTile(
+                title: object,
+                icon: Icons.diamond,
+                selected: selObject == object,
+                onTap: () {
+                  _buzz();
+                  setState(() => selObject = object);
+                },
+              ),
+        ],
+      ),
+      _Mode.descansar || null => const GlassCard(
+        child: BodyText(
+          'Você dorme em segurança e acorda sem novidades.',
+          size: 15,
+          muted: true,
         ),
       ),
-      _gap(16),
-      const BodyText('E além disso, esta noite você pode:'),
-      _gap(8),
-      _option('Nada, só me esconder', () {
-        thiefSpecial = ThiefSpecial.nenhum;
-        finish(NightAction(ActionType.mover,
-            targetRoom: thiefDest ?? g.thiefRoom));
-      }),
-      _option('Plantar uma pista falsa', () {
-        thiefSpecial = ThiefSpecial.plantarPista;
-        finish(NightAction(ActionType.mover,
-            targetRoom: thiefDest ?? g.thiefRoom));
-      }, sub: 'Uma pista incriminará um inocente'),
-      if (g.night >= 2)
-        _option('Roubar outro objeto (+2 pontos)', () {
-          thiefSpecial = ThiefSpecial.roubar;
-          finish(NightAction(ActionType.mover,
-              targetRoom: thiefDest ?? g.thiefRoom));
-        }),
-      const BodyText('Silenciar um jogador:'),
-      _gap(8),
-      for (var i = 0; i < g.players.length; i++)
-        if (i != current && !g.players[i].ghost)
-          _option(g.players[i].display, () {
-            thiefSpecial = ThiefSpecial.silenciar;
-            thiefTarget = i;
-            finish(NightAction(ActionType.mover,
-                targetRoom: thiefDest ?? g.thiefRoom));
-          }, sub: 'Ele não age na próxima noite'),
-    ];
+    };
+  }
+
+  Widget _inboxCard(Player p) {
+    return GlassCard(
+      tint: MansaoColors.deepRed,
+      borderAlpha: 0.5,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionLabel('Suas notícias secretas', icon: Icons.mail),
+          _gap(10),
+          for (final m in p.inbox) ...[
+            BodyText('• $m', size: 15, align: TextAlign.left),
+            _gap(6),
+          ],
+          const BodyText(
+            'Anote no caderno antes de passar o celular.',
+            size: 13,
+            muted: true,
+            align: TextAlign.left,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _nightTurn() {
+    final p = g.players[current];
+    final modes = _modesFor(p);
+    final action = _nightAction();
+    return _shell(
+      bottom: PrimaryButton(
+        label: turnIndex + 1 < order.length
+            ? 'Confirmar e passar o celular'
+            : 'Confirmar — amanhecer',
+        icon: Icons.check,
+        onPressed: action == null
+            ? null
+            : () {
+                actions[current] = action;
+                p.inbox.clear();
+                _buzz();
+                if (turnIndex + 1 < order.length) {
+                  turnIndex++;
+                  _go(Phase.nightPass);
+                } else {
+                  g.resolveNight(actions);
+                  _buzz(heavy: true);
+                  _go(Phase.morning);
+                }
+              },
+      ),
+      children: [
+        TitleText(p.name, size: 29),
+        _gap(8),
+        Center(
+          child: GlassPill(
+            icon: Icons.theater_comedy,
+            label: '${p.character} · ${p.role.label}',
+          ),
+        ),
+        if (p.inbox.isNotEmpty) ...[_gap(18), _inboxCard(p)],
+        _gap(22),
+        const SectionLabel(
+          'Sua ação desta noite',
+          icon: Icons.nightlight_round,
+        ),
+        if (modes.length > 1) ...[
+          _gap(12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in modes)
+                ChoicePill(
+                  label: m.label,
+                  icon: m.icon,
+                  selected: mode == m,
+                  onTap: () {
+                    _buzz();
+                    setState(() {
+                      mode = m;
+                      selPlayer = null;
+                      selRoom = null;
+                      selCard = null;
+                      selObject = null;
+                    });
+                  },
+                ),
+            ],
+          ),
+        ],
+        _gap(12),
+        BodyText(_modeHint(mode ?? modes.first, p), muted: true, size: 14.5),
+        _gap(14),
+        _nightPicker(p),
+        _gap(16),
+        const SectionLabel('Suas cartas', icon: Icons.style),
+        _gap(10),
+        _clueChips(p.cards),
+      ],
+    );
   }
 
   // ---------- manhã e dia ----------
   Widget _morning() {
-    return _scroll([
-      _gap(20),
-      TitleText('Manhã do dia ${g.night}', size: 30),
-      _gap(16),
-      GoldFrame(
-        child: Column(
-          children: [
-            if (g.morningNews.isEmpty)
-              const BodyText('Uma noite estranhamente silenciosa...'),
-            for (final n in g.morningNews) ...[
-              BodyText(n, size: 15),
-              _gap(8),
-            ],
-          ],
-        ),
-      ),
-      if (g.eventTitle.isNotEmpty) ...[
-        _gap(16),
-        GoldFrame(
-          child: Column(
-            children: [
-              BodyText('⚜ ${g.eventTitle}', size: 18),
-              _gap(6),
-              BodyText(g.eventText, size: 14, muted: true),
-            ],
-          ),
-        ),
-      ],
-      _gap(24),
-      FilledButton(
+    return _shell(
+      bottom: PrimaryButton(
+        label: g.over ? 'Ver o desfecho' : 'Começar o dia',
+        icon: g.over ? Icons.emoji_events : Icons.light_mode,
         onPressed: () {
           if (g.over) {
             _go(Phase.end);
           } else {
             secondsLeft = g.discussionSeconds;
+            dayBanner = null;
             _go(Phase.day);
           }
         },
-        child: Text(g.over ? 'Ver o desfecho' : 'Começar o dia'),
       ),
-    ]);
+      children: [
+        _gap(8),
+        TitleText('Manhã do dia ${g.night}', size: 32),
+        _gap(20),
+        if (g.morningNews.isEmpty)
+          const GlassCard(
+            child: BodyText(
+              'Uma noite estranhamente silenciosa...',
+              size: 15.5,
+            ),
+          )
+        else
+          for (final n in g.morningNews)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: GlassCard(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.campaign,
+                      size: 20,
+                      color: MansaoColors.goldLight,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: BodyText(n, size: 15.5, align: TextAlign.left),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        if (g.eventTitle.isNotEmpty) ...[
+          _gap(6),
+          GlassCard(
+            tint: MansaoColors.deepRed,
+            borderAlpha: 0.55,
+            child: Column(
+              children: [
+                SectionLabel(g.eventTitle, icon: Icons.auto_awesome),
+                _gap(8),
+                BodyText(g.eventText, size: 15, align: TextAlign.left),
+              ],
+            ),
+          ),
+        ],
+        _gap(16),
+        const BodyText(
+          'Conversem sobre o que descobriram. '
+          'As notícias privadas de cada um chegam na votação.',
+          muted: true,
+          size: 14,
+        ),
+      ],
+    );
   }
 
   void _toggleTimer() {
@@ -854,252 +1350,303 @@ Cada partida é sorteada do zero: cenário, objeto, personagens, papéis, objeti
   Widget _day() {
     final mm = (secondsLeft ~/ 60).toString().padLeft(2, '0');
     final ss = (secondsLeft % 60).toString().padLeft(2, '0');
-    return _scroll([
-      TitleText('Dia ${g.night} de ${g.maxNights}', size: 28),
-      _gap(6),
-      BodyText(
-          g.isLastNight
-              ? 'Último dia! Ao anoitecer, o ladrão tentará escapar.'
-              : 'Discutam, interroguem, acusem. Depois, votem.',
-          muted: true),
-      _gap(18),
-      GoldFrame(
-        child: Column(
-          children: [
-            Text('$mm:$ss',
-                style: TextStyle(
-                    fontFamily: 'serif',
-                    fontSize: 44,
-                    color: secondsLeft <= 10
-                        ? MansaoColors.crimson
-                        : MansaoColors.goldLight)),
-            _gap(8),
-            OutlinedButton(
-              onPressed: _toggleTimer,
-              child: Text(timerRunning ? 'Pausar discussão' : 'Iniciar discussão'),
-            ),
-          ],
-        ),
-      ),
-      _gap(18),
-      GoldFrame(
-        child: Column(
-          children: [
-            const BodyText('Convidados', size: 15),
-            _gap(6),
-            for (final p in g.players)
-              BodyText(
-                  '${p.ghost ? '👻 ' : ''}${p.display} · reputação ${p.reputation}',
-                  size: 13,
-                  muted: p.ghost),
-            if (g.publishedCards.isNotEmpty) ...[
-              _gap(8),
-              BodyText(
-                  'Cartas reveladas: ${g.publishedCards.join(', ')}',
-                  size: 12,
-                  muted: true),
-            ],
-          ],
-        ),
-      ),
-      _gap(18),
-      if (g.interrogationsToday < 2)
-        _option('Interrogar um convidado', () => _go(Phase.interrogateSetup),
-            sub: 'Ele pode mentir. Contradições podem explodir depois'),
-      if (g.accusationsToday < 1)
-        _option('Acusação formal (quem, onde, com o quê)',
-            () => _go(Phase.accuseSetup),
-            sub: 'Uma por dia. Errar custa reputação'),
-      _gap(6),
-      FilledButton(
+    return _shell(
+      bottom: PrimaryButton(
+        label: 'Encerrar o dia e votar',
+        icon: Icons.how_to_vote,
         onPressed: () {
           votes.clear();
-          current = 0;
+          order = _activeOrder;
+          turnIndex = 0;
           _buzz(heavy: true);
           _go(Phase.votePass);
         },
-        child: const Text('Encerrar o dia e votar'),
       ),
-    ]);
-  }
-
-  Widget _picker(String title, List<String> labels, int selected,
-      void Function(int) onPick) {
-    return Column(
       children: [
-        BodyText(title),
+        TitleText('Dia ${g.night} de ${g.maxNights}', size: 30),
         _gap(8),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var i = 0; i < labels.length; i++)
-              ChoiceChip(
-                label: Text(labels[i]),
-                selected: selected == i,
-                selectedColor: MansaoColors.deepRed,
-                onSelected: (_) => setState(() => onPick(i)),
+        BodyText(
+          g.isLastNight
+              ? 'Último dia! Ao anoitecer, o ladrão tentará escapar.'
+              : 'Discutam, acusem se tiverem certeza e depois votem.',
+          muted: true,
+          size: 15,
+        ),
+        if (dayBanner != null) ...[
+          _gap(16),
+          GlassCard(
+            tint: MansaoColors.deepRed,
+            borderAlpha: 0.55,
+            child: BodyText(dayBanner!, size: 15),
+          ),
+        ],
+        _gap(20),
+        GlassCard(
+          child: Column(
+            children: [
+              Text(
+                '$mm:$ss',
+                style: TextStyle(
+                  fontFamily: 'serif',
+                  fontSize: 46,
+                  color: secondsLeft <= 10
+                      ? MansaoColors.crimson
+                      : MansaoColors.goldLight,
+                ),
               ),
-          ],
+              _gap(10),
+              GhostButton(
+                label: timerRunning ? 'Pausar discussão' : 'Iniciar discussão',
+                icon: timerRunning ? Icons.pause : Icons.play_arrow,
+                onPressed: _toggleTimer,
+              ),
+            ],
+          ),
         ),
         _gap(16),
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionLabel('Convidados', icon: Icons.group),
+              _gap(12),
+              for (final p in g.players)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        p.ghost ? Icons.person_off : Icons.person,
+                        size: 18,
+                        color: p.ghost
+                            ? MansaoColors.muted
+                            : MansaoColors.goldLight,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: BodyText(
+                          p.display,
+                          size: 15,
+                          muted: p.ghost,
+                          align: TextAlign.left,
+                        ),
+                      ),
+                      if (p.ghost) const GlassPill(label: 'expulso'),
+                    ],
+                  ),
+                ),
+              if (g.publishedCards.isNotEmpty) ...[
+                _gap(8),
+                const SectionLabel(
+                  'Cartas reveladas — fora do crime',
+                  icon: Icons.style,
+                ),
+                _gap(10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final label in g.publishedCards)
+                      GlassPill(label: label),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        _gap(18),
+        if (g.accusationsToday < 1)
+          OptionTile(
+            title: 'Acusação formal',
+            subtitle:
+                'Quem roubou, onde e qual objeto. Acertar os três vence '
+                'na hora. Uma por dia.',
+            icon: Icons.gavel,
+            onTap: () {
+              _buzz();
+              accuser = _activeOrder.first;
+              accuseSuspect = null;
+              accuseRoom = null;
+              accuseObject = null;
+              _go(Phase.accuse);
+            },
+          )
+        else
+          const GlassCard(
+            child: BodyText(
+              'A acusação de hoje já foi feita. '
+              'Resta discutir e votar.',
+              size: 14.5,
+              muted: true,
+            ),
+          ),
       ],
     );
   }
 
-  Widget _interrogateSetup() {
-    final names = [for (final p in g.players) p.name];
-    return _scroll([
-      const TitleText('Interrogatório', size: 28),
-      _gap(18),
-      _picker('Quem interroga?', names, interrogator, (i) => interrogator = i),
-      _picker('Quem será interrogado?', names, interrogated,
-          (i) => interrogated = i),
-      FilledButton(
-        onPressed: interrogator == interrogated
-            ? null
-            : () {
-                interrogation = g.makeInterrogation(interrogated);
-                _go(Phase.interrogatePass);
-              },
-        child: const Text('Começar interrogatório'),
+  Widget _accuse() {
+    final ready =
+        accuseSuspect != null && accuseRoom != null && accuseObject != null;
+    Widget picker(
+      String title,
+      IconData icon,
+      List<String> labels,
+      int selected,
+      void Function(int) onPick,
+    ) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(title, icon: icon),
+          _gap(10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                ChoicePill(
+                  label: labels[i],
+                  selected: selected == i,
+                  onTap: () {
+                    _buzz();
+                    setState(() => onPick(i));
+                  },
+                ),
+            ],
+          ),
+          _gap(20),
+        ],
+      );
+    }
+
+    return _shell(
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PrimaryButton(
+            label: 'Fazer a acusação',
+            icon: Icons.gavel,
+            onPressed: ready
+                ? () {
+                    final result = g.accuse(
+                      accuser,
+                      accuseSuspect!,
+                      accuseRoom!,
+                      accuseObject!,
+                    );
+                    _buzz(heavy: true);
+                    if (g.over || result.correct) {
+                      _go(Phase.end);
+                    } else {
+                      dayBanner =
+                          'Acusação incorreta de ${g.players[accuser].name}. '
+                          'A investigação continua.';
+                      _go(Phase.day);
+                    }
+                  }
+                : null,
+          ),
+          _gap(10),
+          GhostButton(label: 'Voltar', onPressed: () => _go(Phase.day)),
+        ],
       ),
-      _gap(10),
-      OutlinedButton(
-          onPressed: () => _go(Phase.day), child: const Text('Voltar')),
-    ]);
-  }
-
-  Widget _interrogateAnswer() {
-    final q = interrogation!;
-    return _scroll([
-      _gap(30),
-      TitleText(g.players[interrogated].name, size: 26),
-      _gap(14),
-      GoldFrame(child: BodyText(q.question, size: 18)),
-      _gap(20),
-      for (final option in q.options)
-        _option(option, () {
-          g.recordAnswer(interrogated, q, option);
-          _buzz();
-          _go(Phase.day);
-        }),
-      const BodyText('Responda como quiser. O jogo guarda tudo...',
-          muted: true, size: 13),
-    ]);
-  }
-
-  Widget _accuseSetup() {
-    final names = [for (final p in g.players) p.name];
-    return _scroll([
-      const TitleText('Acusação formal', size: 28),
-      _gap(8),
-      const BodyText(
-          'Quem roubou, em qual cômodo e qual objeto? '
-          'Se acertar os três, os investigadores vencem na hora.',
-          muted: true),
-      _gap(18),
-      _picker('Quem acusa?', names, accuser, (i) => accuser = i),
-      _picker('Quem roubou?', [for (final p in g.players) p.character],
-          accuseSuspect ?? -1, (i) => accuseSuspect = i),
-      _picker('Em qual cômodo?', [for (final r in rooms) r.name],
-          accuseRoom ?? -1, (i) => accuseRoom = i),
-      _picker('Qual objeto?', g.objectsInGame,
-          accuseObject == null ? -1 : g.objectsInGame.indexOf(accuseObject!),
-          (i) => accuseObject = g.objectsInGame[i]),
-      FilledButton(
-        onPressed: (accuseSuspect == null ||
-                accuseRoom == null ||
-                accuseObject == null)
-            ? null
-            : () {
-                accusationResult = g.accuse(
-                    accuser, accuseSuspect!, accuseRoom!, accuseObject!);
-                _buzz(heavy: true);
-                if (g.over) {
-                  _go(Phase.end);
-                } else if (accusationResult!.refuter != null) {
-                  _go(Phase.refutePass);
-                } else {
-                  _go(Phase.day);
-                }
-              },
-        child: const Text('Fazer a acusação'),
-      ),
-      _gap(10),
-      OutlinedButton(
-          onPressed: () => _go(Phase.day), child: const Text('Voltar')),
-    ]);
-  }
-
-  Widget _refuteShow() {
-    final card = accusationResult!.card!;
-    return _scroll([
-      _gap(40),
-      TitleText(g.players[accusationResult!.refuter!].name, size: 26),
-      _gap(16),
-      GoldFrame(
-        child: Column(
-          children: [
-            const BodyText('Mostre esta carta só para quem acusou:'),
-            _gap(10),
-            BodyText('${card.label}\n(${card.typeLabel})', size: 20),
-          ],
+      children: [
+        const TitleText('Acusação formal', size: 30),
+        _gap(10),
+        const BodyText(
+          'Acertar quem, onde e qual objeto vence na hora.',
+          muted: true,
+          size: 15,
         ),
-      ),
-      _gap(24),
-      FilledButton(
-          onPressed: () => _go(Phase.refuteBackPass),
-          child: const Text('Pronto, esconder')),
-    ]);
+        _gap(24),
+        picker(
+          'Quem acusa?',
+          Icons.person,
+          [for (final p in g.players) p.name],
+          accuser,
+          (i) => accuser = i,
+        ),
+        picker(
+          'Quem roubou?',
+          Icons.theater_comedy,
+          [for (final p in g.players) p.character],
+          accuseSuspect ?? -1,
+          (i) => accuseSuspect = i,
+        ),
+        picker(
+          'Em qual cômodo?',
+          Icons.door_front_door,
+          [for (final r in g.mapRooms) r.name],
+          accuseRoom ?? -1,
+          (i) => accuseRoom = i,
+        ),
+        picker(
+          'Qual objeto?',
+          Icons.diamond,
+          g.objectsInGame,
+          accuseObject == null ? -1 : g.objectsInGame.indexOf(accuseObject!),
+          (i) => accuseObject = g.objectsInGame[i],
+        ),
+      ],
+    );
   }
 
   // ---------- votação ----------
   Widget _vote() {
     final p = g.players[current];
-    final inbox = List<String>.from(p.inbox);
-    void cast(int? target) {
-      votes[current] = target;
-      p.inbox.clear();
-      _buzz();
-      if (current + 1 < g.players.length) {
-        current++;
-        _go(Phase.votePass);
-      } else {
-        voteResult = g.vote(votes);
-        _buzz(heavy: true);
-        _go(Phase.voteResult);
-      }
-    }
-
-    return _scroll([
-      TitleText(p.name, size: 26),
-      BodyText('${p.character} · reputação ${p.reputation}'
-          '${p.ghost ? ' · fantasma' : ''}',
-          muted: true, size: 14),
-      _gap(14),
-      if (inbox.isNotEmpty) ...[
-        GoldFrame(
-          child: Column(
-            children: [
-              const BodyText('Suas notícias secretas', size: 15),
-              _gap(6),
-              for (final m in inbox) BodyText('• $m', size: 14),
-              _gap(6),
-              const BodyText('Anote no caderno!', muted: true, size: 12),
-            ],
+    return _shell(
+      bottom: PrimaryButton(
+        label: turnIndex + 1 < order.length
+            ? 'Confirmar voto e passar'
+            : 'Confirmar voto — resultado',
+        icon: Icons.how_to_vote,
+        onPressed: () {
+          votes[current] = selPlayer;
+          p.inbox.clear();
+          _buzz();
+          if (turnIndex + 1 < order.length) {
+            turnIndex++;
+            _go(Phase.votePass);
+          } else {
+            voteResult = g.vote(votes);
+            _buzz(heavy: true);
+            _go(Phase.voteResult);
+          }
+        },
+      ),
+      children: [
+        TitleText(p.name, size: 29),
+        _gap(8),
+        Center(
+          child: GlassPill(
+            icon: Icons.theater_comedy,
+            label: '${p.character} · ${p.role.label}',
           ),
         ),
-        _gap(16),
+        if (p.inbox.isNotEmpty) ...[_gap(18), _inboxCard(p)],
+        _gap(22),
+        const SectionLabel(
+          'Em quem você vota para expulsar?',
+          icon: Icons.how_to_vote,
+        ),
+        _gap(14),
+        _playerPicker(include: (i) => i != current && !g.players[i].ghost),
+        OptionTile(
+          title: 'Abster-me',
+          subtitle: 'Não votar em ninguém hoje',
+          icon: Icons.remove_circle_outline,
+          selected: selPlayer == null,
+          onTap: () {
+            _buzz();
+            setState(() => selPlayer = null);
+          },
+        ),
+        _gap(10),
+        const SectionLabel('Suas cartas', icon: Icons.style),
+        _gap(10),
+        _clueChips(p.cards),
       ],
-      const BodyText('Em quem você vota para expulsar?'),
-      _gap(10),
-      for (var i = 0; i < g.players.length; i++)
-        if (i != current && !g.players[i].ghost)
-          _option(g.players[i].display, () => cast(i)),
-      _option('Abster-me', () => cast(null)),
-    ]);
+    );
   }
 
   Widget _voteResultScreen() {
@@ -1108,28 +1655,38 @@ Cada partida é sorteada do zero: cenário, objeto, personagens, papéis, objeti
     if (g.over) {
       text = g.endReason;
     } else if (r.tie || r.expelled == null) {
-      text = 'Empate! Ninguém é expulso hoje. O ladrão sorri nas sombras...';
+      text =
+          'Empate! Ninguém é expulso hoje. '
+          'O ladrão sorri nas sombras...';
     } else {
       final p = g.players[r.expelled!];
       text = p.role == Role.cumplice
-          ? '${p.character} foi expulso — era o CÚMPLICE! O ladrão está sozinho.'
+          ? '${p.character} foi expulso — era o CÚMPLICE! '
+                'O ladrão está sozinho agora.'
           : '${p.character} foi expulso, mas era inocente. '
-              'Agora vaga pela mansão como fantasma.';
+                'O ladrão continua entre vocês.';
     }
-    return _scroll([
-      _gap(30),
-      const TitleText('Resultado da votação', size: 28),
-      _gap(18),
-      GoldFrame(child: BodyText(text, size: 16)),
-      _gap(24),
-      FilledButton(
+    final tally = r.counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return _shell(
+      bottom: PrimaryButton(
+        label: g.over
+            ? 'Ver o desfecho'
+            : g.isLastNight
+            ? 'A perseguição final'
+            : 'Cai a noite ${g.night + 1}',
+        icon: g.over
+            ? Icons.emoji_events
+            : g.isLastNight
+            ? Icons.directions_run
+            : Icons.nightlight_round,
         onPressed: () {
           if (g.over) {
             _go(Phase.end);
           } else if (g.isLastNight) {
-            chaseOrder = [
-              for (var i = 0; i < g.players.length; i++)
-                if (i != g.truthThief && !g.players[i].ghost) i,
+            order = [
+              for (final i in _activeOrder)
+                if (i != g.truthThief) i,
             ];
             chaseGuards.clear();
             _buzz(heavy: true);
@@ -1139,137 +1696,211 @@ Cada partida é sorteada do zero: cenário, objeto, personagens, papéis, objeti
             _go(Phase.nightIntro);
           }
         },
-        child: Text(g.over
-            ? 'Ver o desfecho'
-            : g.isLastNight
-                ? 'A perseguição final'
-                : 'Cai a noite ${g.night + 1}'),
       ),
-    ]);
+      children: [
+        _gap(16),
+        const TitleText('Resultado da votação', size: 29),
+        _gap(20),
+        GlassCard(
+          tint: MansaoColors.deepRed,
+          borderAlpha: 0.55,
+          child: BodyText(text, size: 16.5),
+        ),
+        if (tally.isNotEmpty) ...[
+          _gap(16),
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionLabel('Votos', icon: Icons.how_to_vote),
+                _gap(12),
+                for (final e in tally)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: BodyText(
+                            g.players[e.key].display,
+                            size: 15,
+                            align: TextAlign.left,
+                          ),
+                        ),
+                        GlassPill(
+                          label: '${e.value} voto${e.value == 1 ? '' : 's'}',
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   // ---------- perseguição final ----------
   Widget _chaseThief() {
-    final reach = g.reachable(g.thiefRoom, 2);
-    return _scroll([
-      const TitleText('Fuja!', size: 30),
-      _gap(10),
-      BodyText(
-          'Você está em ${rooms[g.thiefRoom].name}. Escolha para onde '
-          'fugir (até 2 cômodos). Se um investigador cercar esse cômodo, '
-          'você é pego.',
-          muted: true),
-      _gap(16),
-      GoldFrame(
-        child: _map(
-          highlight: reach,
-          selected: chaseThiefChoice,
-          thiefAt: g.thiefRoom,
-          onTap: (r) {
-            if (reach.contains(r)) setState(() => chaseThiefChoice = r);
-          },
-        ),
-      ),
-      _gap(20),
-      FilledButton(
-        onPressed: chaseThiefChoice == null
+    return _shell(
+      bottom: PrimaryButton(
+        label: 'Fugir para lá',
+        icon: Icons.directions_run,
+        onPressed: selRoom == null
             ? null
             : () {
-                current = 0;
+                chaseChoice = selRoom;
+                turnIndex = 0;
                 _buzz(heavy: true);
                 _go(Phase.chaseGuardPass);
               },
-        child: const Text('Fugir para lá'),
       ),
-    ]);
+      children: [
+        const TitleText('Fuja!', size: 34),
+        _gap(12),
+        BodyText(
+          'Você está em ${g.mapRooms[g.thiefRoom].name}. '
+          'Escolha para onde fugir (até 2 cômodos). '
+          'Se um investigador cercar esse cômodo, você é pego.',
+          muted: true,
+          size: 15,
+        ),
+        _gap(20),
+        _mapCard(
+          highlight: g.reachable(g.thiefRoom, 2),
+          selected: selRoom,
+          thiefAt: g.thiefRoom,
+          onTap: (r) {
+            _buzz();
+            setState(() => selRoom = r);
+          },
+        ),
+      ],
+    );
   }
 
   Widget _chaseGuard() {
-    final idx = chaseOrder[current];
-    return _scroll([
-      TitleText(g.players[idx].name, size: 26),
-      _gap(10),
-      const BodyText('Cerque um cômodo. Se o ladrão fugir para lá, '
-          'ele é pego!'),
-      _gap(16),
-      GoldFrame(
-        child: _map(
-          highlight: {for (var i = 0; i < rooms.length; i++) i},
+    final idx = current;
+    return _shell(
+      bottom: PrimaryButton(
+        label: turnIndex + 1 < order.length
+            ? 'Cercar e passar o celular'
+            : 'Cercar — revelar o destino',
+        icon: Icons.shield,
+        onPressed: selRoom == null
+            ? null
+            : () {
+                chaseGuards[idx] = selRoom!;
+                _buzz();
+                if (turnIndex + 1 < order.length) {
+                  turnIndex++;
+                  _go(Phase.chaseGuardPass);
+                } else {
+                  g.finalChase(chaseChoice!, chaseGuards);
+                  _buzz(heavy: true);
+                  _go(Phase.end);
+                }
+              },
+      ),
+      children: [
+        TitleText(g.players[idx].name, size: 29),
+        _gap(12),
+        const BodyText(
+          'Cerque um cômodo. Se o ladrão fugir para lá, ele é pego!',
+          size: 15.5,
+        ),
+        _gap(20),
+        _mapCard(
+          highlight: null,
+          selected: selRoom,
           onTap: (r) {
-            chaseGuards[idx] = r;
             _buzz();
-            if (current + 1 < chaseOrder.length) {
-              current++;
-              _go(Phase.chaseGuardPass);
-            } else {
-              g.finalChase(chaseThiefChoice!, chaseGuards);
-              _buzz(heavy: true);
-              _go(Phase.end);
-            }
+            setState(() => selRoom = r);
           },
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   // ---------- fim ----------
   Widget _end() {
-    return _scroll([
-      _gap(16),
-      TitleText(
+    return _shell(
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PrimaryButton(
+            label: 'Jogar de novo (novo sorteio)',
+            icon: Icons.refresh,
+            onPressed: _startGame,
+          ),
+          _gap(10),
+          GhostButton(
+            label: 'Início',
+            icon: Icons.castle,
+            onPressed: () => _go(Phase.home),
+          ),
+        ],
+      ),
+      children: [
+        _gap(10),
+        Center(
+          child: Icon(
+            g.investigatorsWon ? Icons.emoji_events : Icons.nightlight_round,
+            size: 52,
+            color: MansaoColors.goldLight,
+          ),
+        ),
+        _gap(16),
+        TitleText(
           g.investigatorsWon ? 'O ladrão foi pego!' : 'O ladrão escapou!',
-          size: 32),
-      _gap(14),
-      GoldFrame(child: BodyText(g.endReason, size: 16)),
-      _gap(20),
-      const BodyText('A verdade revelada'),
-      _gap(8),
-      GoldFrame(
-        child: Column(
-          children: [
-            for (final p in g.players)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: BodyText(
-                    '${p.display} — ${p.role.label}'
-                    '${p.ghost ? ' (fantasma)' : ''}',
-                    size: 14),
-              ),
-            _gap(8),
-            BodyText(
+          size: 32,
+        ),
+        _gap(18),
+        GlassCard(
+          tint: MansaoColors.deepRed,
+          borderAlpha: 0.55,
+          child: BodyText(g.endReason, size: 16),
+        ),
+        _gap(20),
+        const SectionLabel('A verdade revelada', icon: Icons.theater_comedy),
+        _gap(12),
+        GlassCard(
+          child: Column(
+            children: [
+              for (final p in g.players)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: BodyText(
+                          p.display,
+                          size: 15,
+                          muted: p.ghost,
+                          align: TextAlign.left,
+                        ),
+                      ),
+                      GlassPill(
+                        label: p.ghost
+                            ? '${p.role.label} · expulso'
+                            : p.role.label,
+                        accent: p.role == Role.ladrao,
+                      ),
+                    ],
+                  ),
+                ),
+              _gap(4),
+              BodyText(
                 'O roubo: ${g.thief.character}, em '
-                '${rooms[g.truthRoom].name}, levou ${g.stolenObject}.',
-                size: 13,
-                muted: true),
-          ],
-        ),
-      ),
-      _gap(20),
-      const BodyText('Placar final'),
-      _gap(8),
-      GoldFrame(
-        child: Column(
-          children: [
-            for (final (pos, i) in g.ranking().indexed)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: BodyText(
-                    '${pos + 1}º ${g.players[i].name} — '
-                    '${g.players[i].points} pontos',
-                    size: 15),
+                '${g.mapRooms[g.truthRoom].name}, levou ${g.stolenObject}.',
+                size: 14,
+                muted: true,
               ),
-          ],
+            ],
+          ),
         ),
-      ),
-      _gap(24),
-      FilledButton(
-        onPressed: _startGame,
-        child: const Text('Jogar de novo (novo sorteio)'),
-      ),
-      _gap(10),
-      OutlinedButton(
-          onPressed: () => _go(Phase.home), child: const Text('Início')),
-    ]);
+      ],
+    );
   }
 }
 
@@ -1281,12 +1912,10 @@ class _MapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = MansaoColors.gold.withValues(alpha: 0.45)
-      ..strokeWidth = 1.5;
-    for (var i = 0; i < rooms.length; i++) {
-      for (final j in game.neighbors(i)) {
-        if (j > i) canvas.drawLine(pos(i), pos(j), paint);
-      }
+      ..color = MansaoColors.gold.withValues(alpha: 0.4)
+      ..strokeWidth = 1.6;
+    for (final link in game.mapLinks) {
+      canvas.drawLine(pos(link[0]), pos(link[1]), paint);
     }
   }
 
