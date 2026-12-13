@@ -45,6 +45,23 @@ void main() {
     });
   });
 
+  group('não vazamento da solução', () {
+    test('abertura e pistas públicas não revelam o nome do objeto roubado', () {
+      var sawPublicVisit = false;
+      for (var seed = 0; seed < 100; seed++) {
+        final game = makeGame(seed: seed);
+        expect(jsonEncode(game.publicView()), isNot(contains(game.stolenObject)));
+        game.resolveNight({});
+        final viewJson = jsonEncode(game.publicView());
+        expect(viewJson, isNot(contains(game.stolenObject)));
+        if (game.eventTitle == 'Visita inesperada') {
+          sawPublicVisit = true;
+          expect(game.eventText, isNot(contains(game.stolenObject)));
+        }
+      }
+      expect(sawPublicVisit, isTrue);
+    });
+  });
   group('projeções de informação', () {
     test('visão pública não inclui solução, papéis ou cartas privadas', () {
       final game = makeGame(players: 8);
