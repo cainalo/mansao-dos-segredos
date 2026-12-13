@@ -1,4 +1,4 @@
-# Roadmap — A Mansão dos Segredos
+# Roadmap — Turmora
 
 Direção atual do Cainã (2026-12-13): **app completo de jogos de festa em
 grupo, com várias opções de jogos divertidos e competitivos**, sem jogos
@@ -9,8 +9,8 @@ catálogo de jogos, jogadores reaproveitados e placar geral da noite.
 ## Jogos
 
 1. **Cidade Dorme** — modo simples, um celular, papéis e ações variadas.
-   Arte: pintura clássica escura. (Construído; estilo em refinamento.)
-2. **Investigação complexa** — mapa, cartas, acusação e perseguição, cada
+   Arte: céu noturno azul-marinho, luz de lua e acentos celestes. (Motor e estilo próprios construídos.)
+2. **A Mansão dos Segredos — investigação complexa** — mapa, cartas, acusação e perseguição, cada
    um no seu celular com QR code na rede Wi-Fi. Arte: pintura clássica
    escura. (Motor pronto; anfitrião/QR com o Muse.)
 3. **Stop** — adedonha com letra e categorias contra o tempo.
@@ -49,8 +49,7 @@ Cada jogo preserva sua própria identidade. Não aplicar a pintura clássica da 
    vídeos/animações/imagens no seu estilo, todos cada um no seu celular
    via QR code.
 
-ChatGPT descansando um pouco (2026-12-13): por enquanto o Muse faz
-tudo sozinho.
+ChatGPT e Muse trabalham em frentes coordenadas; a marca geral é Turmora e cada jogo preserva a própria direção artística.
 4. **Som ambiente e tensão**; mais retratos; fonte serifada embutida;
    ícone do app.
 5. **Balanceamento com testes reais** em todos os jogos, 4 a 12 jogadores.
