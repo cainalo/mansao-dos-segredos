@@ -11,18 +11,20 @@ class MansaoColors {
   static const background = Color(0xFF120A08);
   static const surface = Color(0xFF241610);
   static const surfaceLight = Color(0xFF33200F);
+  static const glass = Color(0xB8241610);
   static const deepRed = Color(0xFF6E1423);
   static const crimson = Color(0xFF9B1B30);
   static const gold = Color(0xFFC9A227);
   static const goldLight = Color(0xFFE3C565);
   static const ivory = Color(0xFFF6EDD8);
   static const muted = Color(0xFFC4B294);
+  static const divider = Color(0x4DC9A227);
 }
 
 /// Raios generosos em toda a interface.
 class MansaoRadius {
-  static const card = 28.0;
-  static const tile = 22.0;
+  static const card = 30.0;
+  static const tile = 23.0;
   static const pill = 999.0;
 }
 
@@ -31,11 +33,45 @@ ThemeData mansaoTheme() {
   final base = ThemeData.dark(useMaterial3: true);
   return base.copyWith(
     scaffoldBackgroundColor: MansaoColors.background,
+    dividerColor: MansaoColors.divider,
+    iconTheme: const IconThemeData(color: MansaoColors.ivory),
     colorScheme: base.colorScheme.copyWith(
       primary: MansaoColors.gold,
       secondary: MansaoColors.crimson,
       surface: MansaoColors.surface,
       onSurface: MansaoColors.ivory,
+    ),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: MansaoColors.goldLight,
+      selectionColor: MansaoColors.crimson.withValues(alpha: 0.38),
+      selectionHandleColor: MansaoColors.gold,
+    ),
+    dividerTheme: const DividerThemeData(
+      color: MansaoColors.divider,
+      thickness: 1,
+      space: 24,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: MansaoColors.deepRed,
+      elevation: 16,
+      contentTextStyle: const TextStyle(
+        fontFamily: serif,
+        color: MansaoColors.ivory,
+        fontSize: 14.5,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MansaoRadius.tile),
+        side: BorderSide(
+          color: MansaoColors.gold.withValues(alpha: 0.55),
+        ),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: MansaoColors.goldLight,
+        textStyle: const TextStyle(fontFamily: serif, letterSpacing: 0.4),
+      ),
     ),
     textTheme: base.textTheme.apply(
       fontFamily: serif,
@@ -44,9 +80,9 @@ ThemeData mansaoTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: MansaoColors.surface.withValues(alpha: 0.72),
+      fillColor: MansaoColors.glass,
       hintStyle: const TextStyle(color: MansaoColors.muted, fontFamily: serif),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 17),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(MansaoRadius.tile),
         borderSide: BorderSide(
