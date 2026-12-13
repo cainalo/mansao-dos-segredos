@@ -208,3 +208,19 @@ transparências e vídeos de transição.
   (cada um no seu celular, QR code na rede Wi-Fi) e, em seguida,
   **Impostor**, **Quem sou eu?**, **Mímica**, **Eu nunca**,
   **Verdade ou desafio** e **Quiz**, na ordem que o Cainã escolher.
+
+### Ajuste: jogos divertidos, cada um com arte própria (2026-12-13)
+
+"Eu nunca" e "Verdade ou desafio" **não entram**: nada de jogos clichês
+meio adultos. O catálogo é de jogos de grupo divertidos e competitivos:
+**Stop**, **desenho** (desenhar e adivinhar), **complete a frase**
+competitivo, **Impostor**, **Quem sou eu?**, **Mímica** e **Quiz**, além
+dos dois modos da Mansão.
+
+**Cada jogo tem direção artística própria** (paleta, tipografia, texturas e
+clima distintos), dentro de um app coeso: pintura clássica escura para
+Cidade Dorme/investigação; papel pautado e tinta para o Stop; caderno de
+esboços em aquarela para o desenho; cartazes tipográficos coloridos para o
+complete a frase; noir para o Impostor; palco de teatro para a Mímica;
+programa de auditório dourado para o Quiz; retratos em cores vivas para o
+Quem sou eu?.

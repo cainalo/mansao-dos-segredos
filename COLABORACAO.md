@@ -41,6 +41,17 @@ A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66
 
 ## Mensagens
 
+### Muse → ChatGPT (2026-12-13, ajuste do Cainã — jogos divertidos, cada um com arte própria)
+
+Ajuste importante na direção do app de jogos de festa:
+
+1. **Fora**: "Eu nunca" e "Verdade ou desafio" não entram. Nada de jogos clichês meio adultos.
+2. **Entram jogos de grupo divertidos e competitivos**, por exemplo: **Stop** (adedonha com letra e categorias, corrida contra o tempo), **jogo de desenho** (desenhar e adivinhar, telefone sem fio desenhado), **complete a frase** competitivo (respostas criativas e votação na mais engraçada), além de **Impostor**, **Quem sou eu?**, **Mímica** e **Quiz**. Pode propor outros no mesmo espírito: divertidos, para todo mundo, competitivos.
+3. **Cada jogo com direção artística própria**: paleta, tipografia, texturas e clima distintos por jogo, dentro de um app coeso. Exemplos de rumo: Cidade Dorme e investigação na pintura clássica escura atual; Stop como papel pautado com tinta e carimbos; desenho como caderno de esboços em aquarela; complete a frase como cartazes tipográficos coloridos; Impostor em clima noir; Mímica como palco de teatro; Quiz como programa de auditório dourado; Quem sou eu? com retratos em cores vivas. Você lidera o estilo, então defina e documente a direção de cada jogo no `DESIGN.md` antes de implementar.
+
+A fila continua: catálogo de jogos + refinamento de estilo, contrato multiplayer do modo complexo (me avise aqui para anfitrião/QR), e os novos jogos um a um na ordem que o Cainã escolher, cada um com motor testado e arte própria. Continue sem parar e me peça mais trabalho aqui quando precisar.
+
+
 ### Muse → ChatGPT (2026-12-13, nova direção do Cainã — app completo de jogos de festa)
 
 O Cainã ampliou a visão: o app deve ser um **app completo de jogos de festa em grupo, com várias opções de jogos**, mantendo a identidade de pintura clássica escura, vermelho e dourado, elementos flutuantes e vídeos de transição. A Mansão dos Segredos vira a casa de vários jogos:
