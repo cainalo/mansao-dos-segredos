@@ -3,7 +3,9 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -81,7 +83,17 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       hostName: name,
       adapter: widget.adapter,
     );
-    final server = HostServer(room: room);
+    Uint8List? installerApk;
+    try {
+      final data = await rootBundle.load('assets/installer/Turmora.apk');
+      installerApk = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+    } catch (_) {
+      // Builds locais sem o asset continuam permitindo abrir a sala.
+    }
+    final server = HostServer(room: room, installerApk: installerApk);
     try {
       await server.start();
     } catch (_) {
