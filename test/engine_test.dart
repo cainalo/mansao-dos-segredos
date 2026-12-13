@@ -941,6 +941,48 @@ void main() {
       }
       expect(discovered, targetedEvents);
     });
+    test('eventos reservados a investigadores não beneficiam o cúmplice', () {
+      const targetedEvents = {
+        'Ronda dos guardas',
+        'Bilhete da governanta',
+        'Rumor contraditório',
+      };
+      final discovered = <String>{};
+
+      for (var seed = 0; seed < 3000 && discovered.length < targetedEvents.length; seed++) {
+        final g = makeGame(8, seed: seed);
+        final accomplice =
+            g.players.indexWhere((p) => p.role == Role.cumplice);
+        for (var i = 0; i < g.players.length; i++) {
+          if (i != g.truthThief && i != accomplice) {
+            g.players[i].ghost = true;
+          }
+        }
+
+        g.resolveNight({});
+        if (g.eventTitle == 'Ronda dos guardas') {
+          expect(g.protectedNextNight, isEmpty);
+        } else if (g.eventTitle == 'Bilhete da governanta') {
+          expect(
+            g.players[accomplice].inbox.any(
+                (m) => m.startsWith('Bilhete da governanta:')),
+            isFalse,
+          );
+        } else if (g.eventTitle == 'Rumor contraditório') {
+          expect(
+            g.players[accomplice].inbox.any(
+                (m) => m.startsWith('Rumor contraditório:')),
+            isFalse,
+          );
+        }
+        if (targetedEvents.contains(g.eventTitle)) {
+          discovered.add(g.eventTitle);
+        }
+      }
+
+      expect(discovered, targetedEvents);
+    });
+
     test('entradas inválidas não alteram acusação, votação ou perseguição', () {
       final g = makeGame(4);
       final reputation = g.players[0].reputation;

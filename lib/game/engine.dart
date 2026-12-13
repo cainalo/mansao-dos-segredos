@@ -667,7 +667,11 @@ class Game {
         if (!players[i].ghost) i,
     ];
     int randomAlive() => alive[rng.nextInt(alive.length)];
-    final livingInvestigators = alive.where((i) => i != truthThief).toList();
+    final livingInvestigators = alive
+        .where((i) =>
+            players[i].role != Role.ladrao &&
+            players[i].role != Role.cumplice)
+        .toList();
     int? randomInvestigator() => livingInvestigators.isEmpty
         ? null
         : livingInvestigators[rng.nextInt(livingInvestigators.length)];
