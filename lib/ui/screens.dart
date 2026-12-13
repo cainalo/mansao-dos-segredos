@@ -12,6 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/content.dart';
 import '../game/engine.dart';
 import '../game/models.dart';
+import 'complete_frase_screen.dart';
+import 'join_room_screen.dart';
 import 'theme.dart';
 import 'transitions.dart';
 import 'simple_mode.dart';
@@ -485,9 +487,39 @@ class _GameFlowState extends State<GameFlow> {
             _go(Phase.setup);
           },
         ),
+        _gap(8),
+        OptionTile(
+          title: 'Complete a frase',
+          subtitle:
+              'Criar sala com QR code · cada um no seu celular · '
+              'respostas engraçadas',
+          icon: Icons.format_quote,
+          onTap: () {
+            _buzz();
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CompleteFraseSetupScreen(),
+              ),
+            );
+          },
+        ),
+        _gap(8),
+        OptionTile(
+          title: 'Entrar na sala',
+          subtitle: 'Escanear o QR code do anfitrião e jogar junto',
+          icon: Icons.qr_code_scanner,
+          onTap: () {
+            _buzz();
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const JoinRoomScreen(),
+              ),
+            );
+          },
+        ),
         _gap(22),
         const BodyText(
-          'Duas formas de jogar. Uma mesma mansão cheia de segredos.',
+          'Jogos para a turma toda, numa mesma mansão cheia de segredos.',
           muted: true,
           size: 14,
         ),
