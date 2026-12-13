@@ -14,6 +14,7 @@ import '../game/engine.dart';
 import '../game/models.dart';
 import 'theme.dart';
 import 'transitions.dart';
+import 'simple_mode.dart';
 
 enum Phase {
   home,
@@ -450,42 +451,42 @@ class _GameFlowState extends State<GameFlow> {
   // ---------- telas iniciais ----------
   Widget _home() {
     return _shell(
-      bottom: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PrimaryButton(
-            label: 'Jogar',
-            icon: Icons.nightlight_round,
-            onPressed: () => _go(Phase.setup),
-          ),
-          _gap(10),
-          GhostButton(
-            label: 'Como jogar',
-            icon: Icons.menu_book,
-            onPressed: () => _go(Phase.howto),
-          ),
-        ],
+      bottom: GhostButton(
+        label: 'Como jogar',
+        icon: Icons.menu_book,
+        onPressed: () => _go(Phase.howto),
       ),
       children: [
-        _gap(64),
-        const TitleText('A MANSÃO', size: 44),
-        const TitleText('DOS SEGREDOS', size: 44),
-        _gap(16),
-        const BodyText(
-          'Um objeto desapareceu durante a festa.\n'
-          'Um dos convidados é o ladrão.',
-          size: 17,
+        _gap(52),
+        const TitleText('A MANSÃO', size: 42),
+        const TitleText('DOS SEGREDOS', size: 42),
+        _gap(26),
+        OptionTile(
+          title: 'Cidade Dorme',
+          subtitle: 'Partida rápida · papéis secretos · um celular',
+          icon: Icons.nightlight_round,
+          onTap: () {
+            _buzz();
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SimpleModeScreen(),
+              ),
+            );
+          },
         ),
-        _gap(14),
-        Center(
-          child: GlassPill(
-            icon: Icons.group,
-            label: '4 a 12 pessoas · um único celular',
-          ),
+        _gap(8),
+        OptionTile(
+          title: 'Investigação',
+          subtitle: 'Mapas · cartas de pista · acusação e perseguição',
+          icon: Icons.search,
+          onTap: () {
+            _buzz();
+            _go(Phase.setup);
+          },
         ),
-        _gap(10),
+        _gap(22),
         const BodyText(
-          'Peguem seus cadernos. A noite vai ser longa.',
+          'Duas formas de jogar. Uma mesma mansão cheia de segredos.',
           muted: true,
           size: 14,
         ),
