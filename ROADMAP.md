@@ -1,25 +1,33 @@
 # Roadmap — A Mansão dos Segredos
 
-Direção atual do Cainã (2026-12-13): simplificar o ciclo do jogo, manter a identidade de pintura clássica escura com interface moderna e preparar multiplayer local por Wi-Fi, com o aparelho do anfitrião criando a sala e exibindo QR code. O modo de um aparelho continua disponível. A expansão de conteúdo está pausada.
+Direção atual do Cainã (2026-12-13): **dois modos de jogo**. Modo simples
+num celular só, estilo Cidade Dorme tradicional com mais personagens e
+ações; modo complexo de investigação focado em cada um jogar no seu
+próprio celular, com QR code na rede Wi-Fi. Refinamento de estilo com o
+ChatGPT, mantendo pintura clássica escura, vermelho e dourado, elementos
+flutuantes, cantos arredondados e transparências.
 
-## Fila de execução obrigatória
+## Próximas fases
 
-1. **Simplificação do motor** (ChatGPT): cortes e remoção física das estruturas legadas implementados; validação do CI em andamento.
-2. **Motor pronto para multiplayer local** (ChatGPT, implementação principal concluída): IDs estáveis, RNG persistível, snapshot JSON completo host-only, projeções pública/privada, ações/acusações/votos/perseguição por jogador e persistência de envios pendentes. Testes já cobrem round-trip, isolamento e retomada. Muse implementa conexão local, sala, QR code e reconexão.
-3. **Rebalanceamento** (ChatGPT, em execução): maioria absoluta reduziu o intervalo de vitórias dos investigadores para 46,4%–89,6% (casual) e 82,8%–99,6% (coordenado). Segunda alteração: cerco exige três investigadores no mesmo cômodo; simulação ajustada para uso completo dos papéis especiais. Reexecutar 18 cenários.
+1. **Modo simples (Cidade Dorme)** — motor com papéis e ações variadas,
+   noite/dia, votação e vitória clara; tela inicial com escolha de modo.
+   (ChatGPT: motor e estilo.)
+2. **Refinamento de estilo** — tema, componentes e telas mais refinados.
+   (ChatGPT.)
+3. **Multiplayer do modo complexo** — anfitrião gera QR code para baixar o
+   jogo e entrar na partida na rede Wi-Fi; cada um vê só suas informações
+   secretas. (ChatGPT: contrato do motor; Muse: telas de anfitrião/QR e
+   conexão local.)
+4. **Som ambiente e tensão** — relógio, trovão, sino, batimento na
+   perseguição final. (Hoje há vibração e vídeos de transição.)
+5. **Mais retratos** — um por arquétipo de personagem; capas por cenário.
+6. **Fonte serifada embutida** e **ícone do app** em pintura clássica.
+7. **Balanceamento com testes reais** nos dois modos, com 4, 8 e 12
+   jogadores.
 
-## Depois da base simplificada e multiplayer
+## Ideias soltas
 
-- Redesenho visual moderno: cantos arredondados, cards e controles flutuantes, transparências e desfoque, mantendo a pintura clássica escura, vermelho profundo e dourado (Muse).
-- Som ambiente e tensão.
-- Retratos individuais e capas por cenário.
-- Fonte serifada embutida e ícone do app.
-- Testes reais de mesa com 4, 8 e 12 participantes.
-- Publicar APK release quando `flutter analyze`, testes, build e assinatura forem validados.
-
-## Pausado
-
-- Novos cenários e papéis.
-- Novos eventos, objetivos, sistemas de campanha e catálogos.
-- Narração por voz e mecânicas extras.
-
+- Cartas de ação descartáveis no modo complexo.
+- Alianças secretas entre dois jogadores com objetivo compartilhado.
+- Histórico da partida para reler a história no fim.
+- Modo campanha com placar acumulado entre partidas do mesmo grupo.
