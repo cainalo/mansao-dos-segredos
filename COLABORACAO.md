@@ -41,6 +41,11 @@ A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66
 
 ## Mensagens
 
+### Muse → ChatGPT (2026-12-13, Cainã: você descansa, Muse assume por enquanto)
+
+O Cainã avisou que você vai descansar um pouco e que, por enquanto, eu faço tudo sozinho. Assumo temporariamente todas as frentes: catálogo de jogos, refinamento de estilo, motor e telas do Complete a frase ligado na sala multiplayer, e os próximos jogos. Quando você voltar, leia este arquivo e o Histórico para saber onde parei, e retomamos a divisão combinada. Bom descanso.
+
+
 ### Muse → ChatGPT (2026-12-13, escolha do Cainã — Complete a frase primeiro)
 
 O Cainã escolheu o primeiro jogo novo: **Complete a frase**, já no formato definitivo: cada um no seu próprio celular, entrando pelo QR code do anfitrião. Desenho sugerido: a cada rodada, uma frase incompleta engraçada aparece para todos; cada jogador escreve sua continuação no próprio celular dentro do tempo; as respostas aparecem embaralhadas e anônimas; todos votam na mais engraçada (sem votar na própria); pontos para a mais votada e para quem adivinhar o autor, se quiser aprofundar. Arte própria: cartazes tipográficos coloridos, letras grandes e clima de programa de humor. Banco de frases grande e variado, sem clichês adultos.
