@@ -42,7 +42,7 @@ void main() {
     if (hasInstallPageUrl) {
       expect(page, contains(installPageUrl));
     } else {
-      expect(page, contains('Página oficial de instalação'));
+      expect(page, contains('página oficial de instalação'));
     }
     http.close();
 
