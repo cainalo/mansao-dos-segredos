@@ -279,6 +279,237 @@ class Game {
         ],
       };
 
+  /// Dados que todos os participantes podem conhecer durante a partida.
+  /// Nunca inclui papéis secretos, cartas nas mãos ou a solução do caso.
+  Map<String, dynamic> publicView() => {
+        'mapId': mapId,
+        'mapName': mapName,
+        'rooms': mapRooms.map((room) => room.name).toList(),
+        'links': mapLinks.map((link) => List<int>.from(link)).toList(),
+        'scenario': scenario,
+        'night': night,
+        'maxNights': maxNights,
+        'phase': multiplayerPhase.name,
+        'players': [
+          for (final player in players)
+            {
+              'id': player.id,
+              'name': player.name,
+              'character': player.character,
+              'active': !player.ghost,
+            },
+        ],
+        'publishedCards': publishedCards.toList()..sort(),
+        'eventTitle': eventTitle,
+        'eventText': eventText,
+        'morningNews': List<String>.from(morningNews),
+        'publicLog': List<String>.from(publicLog),
+        'over': over,
+        if (over) 'investigatorsWon': investigatorsWon,
+        if (over) 'endReason': endReason,
+        if (over) 'solution': {
+          'thiefId': thief.id,
+          'room': mapRooms[truthRoom].name,
+          'object': stolenObject,
+          'roles': {for (final player in players) player.id: player.role.name},
+        },
+      };
+
+  /// Visão privada de um só participante. Não inclui caixas postais alheias.
+  Map<String, dynamic> privateViewFor(String playerId) {
+    final matches = players.where((player) => player.id == playerId);
+    if (matches.isEmpty) {
+      throw ArgumentError.value(playerId, 'playerId', 'Jogador inexistente.');
+    }
+    final player = matches.first;
+    return {
+      'public': publicView(),
+      'playerId': player.id,
+      'private': {
+        'role': player.role.name,
+        'character': player.character,
+        'profession': player.profession,
+        'secret': player.secret,
+        'motive': player.motive,
+        'cards': player.cards.map((card) => card.toJson()).toList(),
+        'inbox': List<String>.from(player.inbox),
+        'abilities': {
+          'usedVision': player.usedVision,
+          'usedHeirloom': player.usedHeirloom,
+          'usedCollection': player.usedCollection,
+        },
+      },
+    };
+  }
+
+  bool startMultiplayer() {
+    if (over || multiplayerPhase != MultiplayerPhase.setup) return false;
+    multiplayerPhase = MultiplayerPhase.night;
+    pendingNightActions.clear();
+    pendingVotes.clear();
+    pendingChaseChoices.clear();
+    return true;
+  }
+
+  bool _isNightActionAllowed(int index, NightAction action) {
+    if (index < 0 || index >= players.length || players[index].ghost) {
+      return false;
+    }
+    final player = players[index];
+    bool validRoom(int? room) =>
+        room != null && room >= 0 && room < mapRooms.length;
+    bool validTarget(int? target) =>
+        target != null && target >= 0 && target < players.length &&
+        target != index && !players[target].ghost;
+    bool canExplore(Role role) => switch (role) {
+          Role.jornalista || Role.cumplice || Role.testemunha || Role.convidado => true,
+          _ => false,
+        };
+    return switch (action.type) {
+      ActionType.descansar => true,
+      ActionType.mover => player.role == Role.ladrao &&
+          validRoom(action.targetRoom) &&
+          reachable(thiefRoom, thiefMoveAllowance).contains(action.targetRoom),
+      ActionType.investigarJogador => player.role == Role.detetive && validTarget(action.targetPlayer),
+      ActionType.investigarComodo => player.role == Role.detetive && validRoom(action.targetRoom),
+      ActionType.vigiarComodo => player.role == Role.mordomo && validRoom(action.targetRoom),
+      ActionType.publicar => player.role == Role.jornalista &&
+          action.targetRoom != null && action.targetRoom! >= 0 &&
+          action.targetRoom! < player.cards.length,
+      ActionType.vasculhar => canExplore(player.role) && validRoom(action.targetRoom),
+      ActionType.seguir => canExplore(player.role) && validTarget(action.targetPlayer),
+      ActionType.espiarCarta => player.role == Role.vidente && !player.usedVision &&
+          validTarget(action.targetPlayer) &&
+          players[action.targetPlayer!].cards.any((card) => !publishedCards.contains(card.label)),
+      ActionType.examinarObjeto => player.role == Role.herdeiro && !player.usedHeirloom &&
+          action.targetObject != null && objectsInGame.contains(action.targetObject) &&
+          !publishedCards.contains(action.targetObject),
+      ActionType.furtarCarta => player.role == Role.colecionador && !player.usedCollection &&
+          validTarget(action.targetPlayer) &&
+          players[action.targetPlayer!].cards.any((card) => !publishedCards.contains(card.label)),
+      ActionType.proteger || ActionType.plantarPista || ActionType.silenciar ||
+      ActionType.desviar || ActionType.dicaFantasma => false,
+    };
+  }
+
+  /// A conexão é autenticada no anfitrião: o cliente não escolhe quem é.
+  /// Alvos de jogador são resolvidos por ID estável, não pelo nome exibido.
+  String? submitPlayerAction(
+    String playerId, {
+    required ActionType type,
+    String? targetPlayerId,
+    int? targetRoom,
+    String? targetObject,
+  }) {
+    if (multiplayerPhase != MultiplayerPhase.night) {
+      return 'A fase noturna não está aberta.';
+    }
+    final index = players.indexWhere((player) => player.id == playerId);
+    if (index < 0) return 'Participante não encontrado nesta partida.';
+    if (players[index].ghost) return 'Participante expulso não pode agir.';
+    if (pendingNightActions.containsKey(playerId)) {
+      return 'Este participante já enviou a ação desta noite.';
+    }
+    int? targetIndex;
+    if (targetPlayerId != null) {
+      targetIndex = players.indexWhere((player) => player.id == targetPlayerId);
+      if (targetIndex < 0) return 'Alvo não encontrado nesta partida.';
+    }
+    final action = NightAction(type,
+        targetPlayer: targetIndex, targetRoom: targetRoom, targetObject: targetObject);
+    if (!_isNightActionAllowed(index, action)) {
+      return 'Ação incompatível com seu papel, fase ou alvo.';
+    }
+    pendingNightActions[playerId] = action;
+    return null;
+  }
+
+  bool resolveSubmittedNight() {
+    if (multiplayerPhase != MultiplayerPhase.night || over) return false;
+    final active = players.where((player) => !player.ghost);
+    if (active.any((player) => !pendingNightActions.containsKey(player.id))) {
+      return false;
+    }
+    final actions = <int, NightAction>{};
+    for (var i = 0; i < players.length; i++) {
+      final action = pendingNightActions[players[i].id];
+      if (action != null) actions[i] = action;
+    }
+    resolveNight(actions);
+    pendingNightActions.clear();
+    multiplayerPhase = over ? MultiplayerPhase.ended : MultiplayerPhase.day;
+    return true;
+  }
+
+  String? submitVote(String playerId, String? targetPlayerId) {
+    if (multiplayerPhase != MultiplayerPhase.day) return 'A votação não está aberta.';
+    final voter = players.indexWhere((player) => player.id == playerId);
+    if (voter < 0) return 'Participante não encontrado nesta partida.';
+    if (players[voter].ghost) return 'Participante expulso não pode votar.';
+    if (pendingVotes.containsKey(playerId)) return 'Este participante já votou.';
+    if (targetPlayerId != null) {
+      final target = players.indexWhere((player) => player.id == targetPlayerId);
+      if (target < 0 || target == voter || players[target].ghost) {
+        return 'Alvo de voto inválido.';
+      }
+    }
+    pendingVotes[playerId] = targetPlayerId;
+    return null;
+  }
+
+  VoteResult? resolveSubmittedVotes() {
+    if (multiplayerPhase != MultiplayerPhase.day || over) return null;
+    final active = players.where((player) => !player.ghost);
+    if (active.any((player) => !pendingVotes.containsKey(player.id))) return null;
+    final votes = <int, int?>{};
+    for (var i = 0; i < players.length; i++) {
+      final voterId = players[i].id;
+      if (!pendingVotes.containsKey(voterId)) continue;
+      final targetId = pendingVotes[voterId];
+      votes[i] = targetId == null ? null : players.indexWhere((p) => p.id == targetId);
+    }
+    pendingVotes.clear();
+    final result = vote(votes);
+    if (over) {
+      multiplayerPhase = MultiplayerPhase.ended;
+    } else if (isLastNight) {
+      multiplayerPhase = MultiplayerPhase.chase;
+    } else {
+      night++;
+      multiplayerPhase = MultiplayerPhase.night;
+    }
+    return result;
+  }
+
+  String? submitChaseChoice(String playerId, int room) {
+    if (multiplayerPhase != MultiplayerPhase.chase) return 'A perseguição final não está aberta.';
+    final index = players.indexWhere((player) => player.id == playerId);
+    if (index < 0) return 'Participante não encontrado nesta partida.';
+    if (players[index].ghost) return 'Participante expulso não pode participar.';
+    if (room < 0 || room >= mapRooms.length) return 'Cômodo inválido.';
+    if (pendingChaseChoices.containsKey(playerId)) return 'Você já escolheu um cômodo.';
+    pendingChaseChoices[playerId] = room;
+    return null;
+  }
+
+  bool resolveSubmittedChase() {
+    if (multiplayerPhase != MultiplayerPhase.chase || over) return false;
+    final active = players.where((player) => !player.ghost);
+    if (active.any((player) => !pendingChaseChoices.containsKey(player.id))) return false;
+    final thiefChoice = pendingChaseChoices[thief.id];
+    if (thiefChoice == null) return false;
+    final guards = <int, int>{
+      for (var i = 0; i < players.length; i++)
+        if (i != truthThief && !players[i].ghost && pendingChaseChoices.containsKey(players[i].id))
+          i: pendingChaseChoices[players[i].id]!,
+    };
+    finalChase(thiefChoice, guards);
+    pendingChaseChoices.clear();
+    multiplayerPhase = MultiplayerPhase.ended;
+    return true;
+  }
+
+  // ---------- mapa ----------
   // ---------- mapa ----------
   static String _key(int a, int b) => a < b ? '$a-$b' : '$b-$a';
   bool linked(int a, int b) => _links.contains(_key(a, b));
