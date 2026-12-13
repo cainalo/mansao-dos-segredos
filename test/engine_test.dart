@@ -237,4 +237,155 @@ void main() {
       }
     });
   });
+
+  group('conteúdo procedural e equilíbrio', () {
+    test('catálogos têm variedade e entradas únicas', () {
+      expect(characters.length, greaterThanOrEqualTo(60));
+      expect(professions.length, greaterThanOrEqualTo(50));
+      expect(secrets.length, greaterThanOrEqualTo(50));
+      expect(motives.length, greaterThanOrEqualTo(44));
+      expect(stolenObjects.length, greaterThanOrEqualTo(40));
+      expect(scenarios.length, greaterThanOrEqualTo(20));
+      expect(interrogationQuestions.length, greaterThanOrEqualTo(30));
+      expect(witnessFragments.length, greaterThanOrEqualTo(20));
+
+      expect(characters.map((c) => c.name).toSet().length,
+          characters.length);
+      expect(professions.toSet().length, professions.length);
+      expect(secrets.toSet().length, secrets.length);
+      expect(motives.toSet().length, motives.length);
+      expect(stolenObjects.toSet().length, stolenObjects.length);
+      expect(scenarios.toSet().length, scenarios.length);
+    });
+
+    test('perguntas aleatórias combinam com respostas de sim ou não', () {
+      expect(
+        interrogationQuestions.every((q) => q.startsWith('Você ')),
+        isTrue,
+      );
+      for (var seed = 0; seed < 40; seed++) {
+        final g = makeGame(8, seed: seed);
+        final target = seed % g.players.length;
+        final q = g.makeInterrogation(target);
+        if (q.truth == null) {
+          expect(q.options, ['Sim', 'Não', 'Prefiro não dizer']);
+        }
+      }
+    });
+
+    test('objetivos secretos correspondem a ações disponíveis para o papel',
+        () {
+      for (var n = 4; n <= 12; n++) {
+        for (var seed = 0; seed < 100; seed++) {
+          final g = makeGame(n, seed: seed);
+          for (final p in g.players) {
+            final compatible = switch (p.objective.type) {
+              ObjectiveType.ladraoRoubar ||
+              ObjectiveType.ladraoSilenciar =>
+                p.role == Role.ladrao,
+              ObjectiveType.cumpliceVencer => p.role == Role.cumplice,
+              ObjectiveType.investigar => p.role == Role.detetive,
+              ObjectiveType.proteger => p.role == Role.guardiao,
+              ObjectiveType.vigiar => p.role == Role.mordomo,
+              ObjectiveType.publicarPista => p.role == Role.jornalista,
+              ObjectiveType.vasculhar ||
+              ObjectiveType.seguir =>
+                p.role == Role.guardiao ||
+                    p.role == Role.jornalista ||
+                    p.role == Role.cumplice ||
+                    p.role == Role.testemunha ||
+                    p.role == Role.convidado,
+              ObjectiveType.sobreviver ||
+              ObjectiveType.reputacaoAlta => true,
+              ObjectiveType.naoSerExpulso => false,
+            };
+            expect(compatible, isTrue,
+                reason: '${p.role} recebeu ${p.objective.type}');
+          }
+        }
+      }
+    });
+  });
+
+  group('casos extremos do motor', () {
+    test('recusa grupos e durações fora das regras', () {
+      expect(
+        () => Game(names: ['A', 'B', 'C'], maxNights: 5),
+        throwsArgumentError,
+      );
+      expect(
+        () => Game(
+          names: [for (var i = 0; i < 13; i++) 'Jogador $i'],
+          maxNights: 5,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => Game(
+          names: [for (var i = 0; i < 4; i++) 'Jogador $i'],
+          maxNights: 4,
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('tempestade realmente limita o ladrão a um cômodo', () {
+      final g = makeGame(8);
+      g.night = 3;
+      g.stormNext = true;
+      final start = g.thiefRoom;
+      final twoStepsAway = g
+          .reachable(start, 2)
+          .where((room) => room != start && !g.neighbors(start).contains(room));
+      expect(twoStepsAway, isNotEmpty);
+
+      g.resolveNight({
+        g.truthThief: NightAction(
+          ActionType.mover,
+          targetRoom: twoStepsAway.first,
+        ),
+      });
+
+      expect(g.thiefRoom, start);
+      expect(g.thiefPath, [start]);
+      expect(g.stormNext, isFalse);
+    });
+
+    test('encurralar encerra a noite sem sortear outro evento', () {
+      final g = makeGame(8);
+      final searchers = [
+        for (var i = 0; i < g.players.length; i++)
+          if (i != g.truthThief) i,
+      ].take(2);
+      g.resolveNight({
+        for (final i in searchers)
+          i: NightAction(
+            ActionType.vasculhar,
+            targetRoom: g.thiefRoom,
+          ),
+      });
+
+      expect(g.over, isTrue);
+      expect(g.investigatorsWon, isTrue);
+      expect(g.eventTitle, isEmpty);
+    });
+
+    test('entradas inválidas não alteram acusação, votação ou perseguição', () {
+      final g = makeGame(4);
+      final reputation = g.players[0].reputation;
+      final accusation = g.accuse(0, 99, 99, 'Objeto inexistente');
+      expect(accusation.correct, isFalse);
+      expect(g.accusationsToday, 0);
+      expect(g.players[0].reputation, reputation);
+
+      final vote = g.vote({0: 99, 99: 1, 1: 1});
+      expect(vote.tie, isTrue);
+      expect(vote.counts, isEmpty);
+
+      final thiefRoom = g.thiefRoom;
+      expect(g.finalChase(99, {0: thiefRoom}), isFalse);
+      expect(g.thiefRoom, thiefRoom);
+    });
+  });
+
 }
