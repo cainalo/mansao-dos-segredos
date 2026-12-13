@@ -337,6 +337,7 @@ class Game {
     }
 
     // Especial do ladrão.
+    int? plantedDecoy;
     switch (thiefSpecial) {
       case ThiefSpecial.silenciar:
         if (thiefTarget != null && thiefTarget != truthThief) {
@@ -362,6 +363,7 @@ class Game {
         ];
         if (innocents.isNotEmpty) {
           final accused = innocents[rng.nextInt(innocents.length)];
+          plantedDecoy = accused;
           morningNews.add('Uma pista foi encontrada: um lenço com as '
               'iniciais de ${players[accused].character} perto de '
               '${rooms[rng.nextInt(rooms.length)].name}. Será verdade?');
@@ -402,7 +404,8 @@ class Game {
           } else {
             _lastInvestigated[i] = t;
             p.investigations++;
-            final suspect = t == truthThief && !diverted;
+            final suspect = t == plantedDecoy ||
+                (t == truthThief && !diverted && plantedDecoy == null);
             p.inbox.add(suspect
                 ? 'Investigação: ${players[t].name} é SUSPEITO. '
                     'Há algo muito errado com essa pessoa.'
