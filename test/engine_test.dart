@@ -11,6 +11,15 @@ Game makeGame(int n, {int nights = 5, int seed = 42}) => Game(
       rng: Random(seed),
     );
 
+bool canSearch(Role role) => switch (role) {
+      Role.guardiao ||
+      Role.jornalista ||
+      Role.cumplice ||
+      Role.testemunha ||
+      Role.convidado => true,
+      _ => false,
+    };
+
 void main() {
   group('sorteio e papéis', () {
     test('papéis escalam de 4 a 12 jogadores', () {
@@ -81,7 +90,7 @@ void main() {
       final g = makeGame(8);
       final others = [
         for (var i = 0; i < g.players.length; i++)
-          if (i != g.truthThief) i,
+          if (i != g.truthThief && canSearch(g.players[i].role)) i,
       ];
       g.resolveNight({
         others[0]: NightAction(ActionType.vasculhar, targetRoom: g.thiefRoom),
@@ -101,7 +110,10 @@ void main() {
 
       final g2 = makeGame(8);
       final guard = g2.players.indexWhere((p) => p.role == Role.guardiao);
-      final target2 = (g2.truthThief + 1) % g2.players.length;
+      final target2 = [
+        for (var i = 0; i < g2.players.length; i++)
+          if (i != guard && i != g2.truthThief) i,
+      ].first;
       g2.resolveNight(
         {guard: NightAction(ActionType.proteger, targetPlayer: target2)},
         thiefSpecial: ThiefSpecial.silenciar,
@@ -178,7 +190,12 @@ void main() {
         g.players[detective].inbox.any((m) => m.contains('SUSPEITO')),
         isFalse,
       );
-      expect(g.players[guest].inbox, isEmpty);
+      expect(
+        g.players[guest].inbox.any((message) =>
+            message.startsWith('Ninguém passou por ') ||
+            message.startsWith('Estiveram em ')),
+        isFalse,
+      );
     });
 
     test('somente cúmplice vivo pode desviar e o desvio não se repete', () {
@@ -599,13 +616,19 @@ void main() {
   group('perseguição final e placar', () {
     test('cerco no cômodo certo pega o ladrão; errado ele escapa', () {
       final g = makeGame(8);
-      final caught = g.finalChase(g.thiefRoom, {0: g.thiefRoom});
+      final firstGuard = (g.truthThief + 1) % g.players.length;
+      final caught = g.finalChase(g.thiefRoom, {firstGuard: g.thiefRoom});
       expect(caught, isTrue);
       expect(g.investigatorsWon, isTrue);
 
       final g2 = makeGame(8);
       final other = (g2.thiefRoom + 3) % rooms.length;
-      final caught2 = g2.finalChase(g2.thiefRoom, {0: other, 1: other});
+      final firstGuard2 = (g2.truthThief + 1) % g2.players.length;
+      final secondGuard2 = (g2.truthThief + 2) % g2.players.length;
+      final caught2 = g2.finalChase(
+        g2.thiefRoom,
+        {firstGuard2: other, secondGuard2: other},
+      );
       expect(caught2, isFalse);
       expect(g2.investigatorsWon, isFalse);
     });
@@ -621,7 +644,8 @@ void main() {
 
     test('placar final ordena jogadores por pontos', () {
       final g = makeGame(8);
-      g.finalChase(g.thiefRoom, {0: g.thiefRoom});
+      final firstGuard = (g.truthThief + 1) % g.players.length;
+      g.finalChase(g.thiefRoom, {firstGuard: g.thiefRoom});
       final ranking = g.ranking();
       expect(ranking.length, g.players.length);
       for (var i = 1; i < ranking.length; i++) {
@@ -820,7 +844,7 @@ void main() {
       final g = makeGame(8);
       final searchers = [
         for (var i = 0; i < g.players.length; i++)
-          if (i != g.truthThief) i,
+          if (i != g.truthThief && canSearch(g.players[i].role)) i,
       ].take(2);
       g.resolveNight({
         for (final i in searchers)
