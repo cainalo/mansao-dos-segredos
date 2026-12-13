@@ -12,7 +12,6 @@ import '../multiplayer/guest_client.dart';
 import '../multiplayer/protocol.dart';
 import 'complete_frase_screen.dart';
 import 'lobby_screen.dart';
-import 'theme.dart';
 import 'brand.dart';
 
 class JoinRoomScreen extends StatefulWidget {
@@ -393,10 +392,10 @@ class _ScannerScreenState extends State<_ScannerScreen> {
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: BodyText(
-                    'Não consegui abrir a câmera. Permita o acesso à câmera '
-                    'ou volte e digite o IP e o código manualmente.',
-                    size: 15,
+                  child: const Text(
+                    'Não consegui abrir a câmera. Permita o acesso à câmera ou volte e digite o IP e o código manualmente.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: TurmoraColors.paper, height: 1.45),
                   ),
                 ),
               ),
@@ -407,10 +406,24 @@ class _ScannerScreenState extends State<_ScannerScreen> {
               alignment: Alignment.topLeft,
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: GlassPill(
-                  label: 'Aponte para o QR code da sala',
-                  icon: Icons.qr_code_scanner,
-                  accent: true,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: TurmoraColors.surface.withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: TurmoraColors.mint.withValues(alpha: 0.7)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.qr_code_scanner, size: 17, color: TurmoraColors.mint),
+                      SizedBox(width: 8),
+                      Text(
+                        'Aponte para o QR code da sala',
+                        style: TextStyle(color: TurmoraColors.paper, fontWeight: FontWeight.w800, fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -420,7 +433,7 @@ class _ScannerScreenState extends State<_ScannerScreen> {
               alignment: Alignment.bottomCenter,
               child: Padding(
                 padding: const EdgeInsets.all(20),
-                child: GhostButton(
+                child: TurmoraOutlineButton(
                   label: 'Cancelar',
                   icon: Icons.close,
                   onPressed: () => Navigator.of(context).pop(),
