@@ -173,3 +173,9 @@ O aparelho anfitrião é a autoridade da partida na rede Wi-Fi local. O estado i
 ### Ajuste de equilíbrio — maioria absoluta
 
 A votação continua tendo um voto por participante ativo, mas só expulsa alguém quando o candidato alcança maioria absoluta do total de participantes ativos: `floor(ativos / 2) + 1`. Empate ou votos insuficientes não expulsam ninguém; a partida segue. `VoteResult.requiredVotes` informa o número mínimo necessário. A intenção é evitar expulsões por voto isolado/minoria, que na primeira simulação favoreciam excessivamente os investigadores.
+
+### Remoção definitiva das estruturas legadas
+
+A limpeza posterior à migração da interface retirou do modelo executável as estruturas sem efeito de jogo: `Objective`/`ObjectiveType`, `Contradiction`, `Interrogation`, reputação, pontos individuais, estatísticas de ações, silêncio, proteções, poderes antigos do ladrão, votos especiais de fantasmas e estados temporários de eventos.
+
+Também saíram `ActionType.proteger`, `plantarPista`, `silenciar`, `desviar` e `dicaFantasma`; métodos de interrogatório, ranking e pontuação foram removidos. A expulsão permanece representada pelo marcador `ghost` apenas por compatibilidade visual; significa expulso/inativo. O Guardião fica reservado no enum, não é sorteado nesta versão.

@@ -1,14 +1,11 @@
-/// Motor do jogo: sorteio procedural, resolução das noites, eventos,
-/// acusações, votação, interrogatório, perseguição final e placar.
-/// Lógica pura em Dart, testável sem interface.
+/// Motor da partida: sorteio, resolução noturna, pistas, votação e perseguição.
+/// Lógica pura em Dart, independente da interface.
 library;
 
 import 'dart:math';
 
 import '../data/content.dart';
 import 'models.dart';
-
-enum ThiefSpecial { nenhum, plantarPista, silenciar, roubar }
 
 enum MultiplayerPhase { setup, night, day, chase, ended }
 
@@ -49,10 +46,8 @@ class SerializableRandom implements Random {
 }
 
 class AccusationResult {
-  AccusationResult({required this.correct, this.refuter, this.card});
+  const AccusationResult({required this.correct});
   final bool correct;
-  final int? refuter; // jogador que pode desmentir
-  final ClueCard? card; // carta que desmente
 }
 
 class VoteResult {
@@ -67,15 +62,6 @@ class VoteResult {
   final bool tie;
   final Map<int, int> counts;
   final int requiredVotes;
-}
-
-class Interrogation {
-  Interrogation(this.question, this.options, this.truth);
-  final String question;
-  final List<String> options;
-  final String? truth; // null = pergunta subjetiva, sem verdade verificável
-
-  bool get isVerifiable => truth != null;
 }
 
 class Game {
@@ -142,24 +128,9 @@ class Game {
     _links.addAll((json['links'] as List).cast<String>());
     morningNews.addAll((json['morningNews'] as List? ?? const []).cast<String>());
     publicLog.addAll((json['publicLog'] as List? ?? const []).cast<String>());
-    contradictions.addAll((json['contradictions'] as List? ?? const []).map(
-      (item) => Contradiction.fromJson(Map<String, dynamic>.from(item as Map)),
-    ));
     publishedCards.addAll((json['publishedCards'] as List? ?? const []).cast<String>());
     eventTitle = json['eventTitle'] as String? ?? '';
     eventText = json['eventText'] as String? ?? '';
-    discussionSeconds = (json['discussionSeconds'] as num?)?.toInt() ?? 180;
-    blackoutNext = json['blackoutNext'] as bool? ?? false;
-    stormNext = json['stormNext'] as bool? ?? false;
-    memoryLossPlayer = (json['memoryLossPlayer'] as num?)?.toInt();
-    accusationsToday = (json['accusationsToday'] as num?)?.toInt() ?? 0;
-    interrogationsToday = (json['interrogationsToday'] as num?)?.toInt() ?? 0;
-    extraStolen = (json['extraStolen'] as num?)?.toInt() ?? 0;
-    divertUsed = json['divertUsed'] as bool? ?? false;
-    protectedNextNight.addAll((json['protectedNextNight'] as List? ?? const []).map((v) => (v as num).toInt()));
-    silenceBlockedNextNight = json['silenceBlockedNextNight'] as bool? ?? false;
-    votersSuspendedToday.addAll((json['votersSuspendedToday'] as List? ?? const []).map((v) => (v as num).toInt()));
-    ghostVotesEmpoweredToday = json['ghostVotesEmpoweredToday'] as bool? ?? false;
     over = json['over'] as bool? ?? false;
     investigatorsWon = json['investigatorsWon'] as bool? ?? false;
     endReason = json['endReason'] as String? ?? '';
@@ -283,22 +254,9 @@ class Game {
   final Set<String> _links = {};
   final List<String> morningNews = [];
   final List<String> publicLog = [];
-  final List<Contradiction> contradictions = [];
   final Set<String> publishedCards = {};
   String eventTitle = '';
   String eventText = '';
-  int discussionSeconds = 180;
-  bool blackoutNext = false;
-  bool stormNext = false;
-  int? memoryLossPlayer;
-  int accusationsToday = 0;
-  int interrogationsToday = 0;
-  int extraStolen = 0;
-  bool divertUsed = false;
-  final Set<int> protectedNextNight = {};
-  bool silenceBlockedNextNight = false;
-  final Set<int> votersSuspendedToday = {};
-  bool ghostVotesEmpoweredToday = false;
   bool over = false;
   bool investigatorsWon = false;
   String endReason = '';
@@ -329,22 +287,9 @@ class Game {
         'links': _links.toList(),
         'morningNews': List<String>.from(morningNews),
         'publicLog': List<String>.from(publicLog),
-        'contradictions': contradictions.map((item) => item.toJson()).toList(),
         'publishedCards': publishedCards.toList(),
         'eventTitle': eventTitle,
         'eventText': eventText,
-        'discussionSeconds': discussionSeconds,
-        'blackoutNext': blackoutNext,
-        'stormNext': stormNext,
-        'memoryLossPlayer': memoryLossPlayer,
-        'accusationsToday': accusationsToday,
-        'interrogationsToday': interrogationsToday,
-        'extraStolen': extraStolen,
-        'divertUsed': divertUsed,
-        'protectedNextNight': protectedNextNight.toList(),
-        'silenceBlockedNextNight': silenceBlockedNextNight,
-        'votersSuspendedToday': votersSuspendedToday.toList(),
-        'ghostVotesEmpoweredToday': ghostVotesEmpoweredToday,
         'over': over,
         'investigatorsWon': investigatorsWon,
         'endReason': endReason,
@@ -481,8 +426,6 @@ class Game {
       ActionType.furtarCarta => player.role == Role.colecionador && !player.usedCollection &&
           validTarget(action.targetPlayer) &&
           players[action.targetPlayer!].cards.any((card) => !publishedCards.contains(card.label)),
-      ActionType.proteger || ActionType.plantarPista || ActionType.silenciar ||
-      ActionType.desviar || ActionType.dicaFantasma => false,
     };
   }
 
@@ -715,7 +658,6 @@ class Game {
           secret: secs[i % secs.length],
           motive: mots[i % mots.length],
           role: roles[i],
-          objective: _objectiveFor(roles[i]),
         ),
     ];
     for (var i = 0; i < players.length; i++) {
@@ -757,11 +699,6 @@ class Game {
         'Um objeto valioso desapareceu durante a festa!');
   }
 
-  Objective _objectiveFor(Role role) => const Objective(
-        ObjectiveType.sobreviver,
-        'Ajude sua equipe a vencer a investigação.',
-      );
-
   /// Gera um fragmento ligado ao local do crime ou a um deslocamento real.
   String _fragment({bool includeObject = true}) {
     final movements = [
@@ -798,22 +735,12 @@ class Game {
   // ---------- noite ----------
   /// Resolve a noite com as ações coletadas de cada jogador.
   // ---------- noite ----------
-  /// Resolve uma rodada com regras deliberadamente simples:
-  /// movimento secreto, uma ação por jogador e pistas imediatas.
-  /// thiefSpecial/thiefTarget permanecem na assinatura durante a migração da UI,
-  /// mas as antigas ações especiais do ladrão foram removidas.
-  void resolveNight(
-    Map<int, NightAction> submittedActions, {
-    ThiefSpecial thiefSpecial = ThiefSpecial.nenhum,
-    int? thiefTarget,
-  }) {
+  /// Cada participante escolhe uma ação; o ladrão também decide o movimento.
+  void resolveNight(Map<int, NightAction> submittedActions) {
     if (over) return;
     morningNews.clear();
     eventTitle = '';
     eventText = '';
-    discussionSeconds = 180;
-    accusationsToday = 0;
-    interrogationsToday = 0;
 
     final actions = <int, NightAction>{};
     bool validRoom(int? room) =>
@@ -888,13 +815,6 @@ class Game {
               players[action.targetPlayer!]
                   .cards
                   .any((card) => !publishedCards.contains(card.label)),
-        // Silêncio, pista-isca, proteção, desvio e poderes de fantasma
-        // foram retirados para reduzir exceções e efeitos entre rodadas.
-        ActionType.proteger ||
-        ActionType.plantarPista ||
-        ActionType.silenciar ||
-        ActionType.desviar ||
-        ActionType.dicaFantasma => false,
       };
       if (allowed) actions[playerIndex] = action;
     });
@@ -941,7 +861,6 @@ class Game {
       switch (action.type) {
         case ActionType.investigarJogador:
           final target = action.targetPlayer!;
-          player.investigations++;
           final suspect = target == truthThief;
           player.inbox.add(suspect
               ? 'Investigação: ${players[target].name} é SUSPEITO. '
@@ -952,13 +871,11 @@ class Game {
           final recent = thiefPath.length >= 2
               ? thiefPath.sublist(thiefPath.length - 2)
               : thiefPath;
-          player.investigations++;
           player.inbox.add(recent.contains(room)
               ? 'Há rastros recentes do ladrão em ${mapRooms[room].name}!'
               : 'Nenhum rastro recente do ladrão em ${mapRooms[room].name}.');
         case ActionType.vigiarComodo:
           final room = action.targetRoom!;
-          player.watchedRooms++;
           final who = [
             for (var j = 0; j < players.length; j++)
               if (j != playerIndex && !players[j].ghost &&
@@ -971,12 +888,10 @@ class Game {
           final card = publicationCards[playerIndex];
           if (card == null) break;
           publishedCards.add(card.label);
-          player.published = true;
           morningNews.add('O jornal da manhã revela: "${card.label}" '
               '(${card.typeLabel}) está fora do crime!');
         case ActionType.vasculhar:
           final room = action.targetRoom!;
-          player.searches++;
           if (room == thiefRoom) {
             searchersOnThief++;
             player.inbox.add('Você viu uma sombra fugindo de '
@@ -993,7 +908,6 @@ class Game {
           }
         case ActionType.seguir:
           final target = action.targetPlayer!;
-          player.follows++;
           player.inbox.add('Você seguiu ${players[target].name}: essa pessoa '
               'esteve em ${mapRooms[locations[target]!].name} esta noite.');
           if (target == truthThief) {
@@ -1030,13 +944,7 @@ class Game {
                 '(${card.typeLabel}) de ${target.name}.');
             target.inbox.add('Uma carta desapareceu de sua mão durante a noite.');
           }
-        case ActionType.mover ||
-              ActionType.descansar ||
-              ActionType.proteger ||
-              ActionType.plantarPista ||
-              ActionType.silenciar ||
-              ActionType.desviar ||
-              ActionType.dicaFantasma:
+        case ActionType.mover || ActionType.descansar:
           break;
       }
     }
@@ -1068,9 +976,6 @@ class Game {
     publicLog.addAll(morningNews);
     if (eventTitle.isNotEmpty) publicLog.add('$eventTitle — $eventText');
   }
-
-  /// Mantido apenas durante a retirada das telas antigas de fantasma.
-  List<String> ghostTips() => const [];
 
   /// Um acontecimento por manhã, sempre imediato e sem efeitos pendentes.
   void _drawEvent() {
@@ -1138,7 +1043,6 @@ class Game {
         !objectsInGame.contains(object)) {
       return AccusationResult(correct: false);
     }
-    accusationsToday++;
     final correct =
         suspect == truthThief && room == truthRoom && object == stolenObject;
     if (correct) {
@@ -1198,24 +1102,6 @@ class Game {
     );
   }
 
-  /// Compatibilidade temporária: o interrogatório formal foi removido.
-  /// A discussão entre participantes acontece livremente, sem respostas avaliadas.
-  Interrogation makeInterrogation(int target) {
-    if (over || target < 0 || target >= players.length) {
-      throw ArgumentError.value(
-          target, 'target', 'Alvo de discussão inválido.');
-    }
-    return Interrogation(
-      'O interrogatório formal foi removido. Conversem livremente.',
-      const ['Discussão livre'],
-      null,
-    );
-  }
-
-  bool recordAnswer(int target, Interrogation q, String answer) {
-    return false;
-  }
-
   // ---------- perseguição final e fim ----------
   bool finalChase(int thiefChoice, Map<int, int> guards) {
     if (over || thiefChoice < 0 || thiefChoice >= mapRooms.length) return false;
@@ -1241,15 +1127,8 @@ class Game {
     multiplayerPhase = MultiplayerPhase.ended;
     investigatorsWon = investigators;
     endReason = reason;
-    _applyScoring();
   }
 
   /// O placar individual foi removido: a partida termina com vitória de equipe.
-  void _applyScoring() {}
 
-  List<int> ranking() {
-    final idx = [for (var i = 0; i < players.length; i++) i];
-    idx.sort((a, b) => players[b].points.compareTo(players[a].points));
-    return idx;
-  }
 }

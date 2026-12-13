@@ -144,21 +144,6 @@ void main() {
       expect(game.investigatorsWon, isTrue);
     });
 
-    test('habilidades antigas do ladrão não geram estados temporários', () {
-      final game = makeGame(8);
-      final target = (game.truthThief + 1) % game.players.length;
-      game.resolveNight(
-        {},
-        thiefSpecial: ThiefSpecial.silenciar,
-        thiefTarget: target,
-      );
-      expect(game.players[target].silenced, isFalse);
-      expect(game.extraStolen, 0);
-      expect(game.stormNext, isFalse);
-      expect(game.blackoutNext, isFalse);
-      expect(game.memoryLossPlayer, isNull);
-    });
-
     test('publicação e furto simultâneos preservam a carta escolhida', () {
       final game = makeGame(12);
       final collector = indexOfRole(game, Role.colecionador);
@@ -239,7 +224,7 @@ void main() {
         game.resolveNight({
           index: NightAction(ActionType.vasculhar, targetRoom: room),
         });
-        expect(player.searches, 1, reason: role.label);
+        expect(player.inbox.length, greaterThan(0), reason: role.label);
       }
     });
     test('colecionador transfere uma carta não pública e avisa a vítima', () {
@@ -307,12 +292,9 @@ void main() {
       expect(game.players[target].ghost, isFalse);
       expect(game.over, isFalse);
     });
-    test('votação simples dá um voto por pessoa ativa e expulsa sem fantasma', () {
+    test('votação simples dá um voto por pessoa ativa e marca o expulso como inativo', () {
       final game = makeGame(6);
       final target = (game.truthThief + 1) % game.players.length;
-      final reputationBefore = [
-        for (final p in game.players) p.reputation,
-      ];
       final votes = {
         for (var i = 0; i < game.players.length; i++)
           if (i != target) i: target,
@@ -321,10 +303,6 @@ void main() {
       expect(result.expelled, target);
       expect(result.counts[target], game.players.length - 1);
       expect(game.players[target].ghost, isTrue);
-      expect(
-        [for (final p in game.players) p.reputation],
-        reputationBefore,
-      );
       final second = game.vote({target: game.truthThief});
       expect(second.counts, isEmpty);
     });
@@ -345,12 +323,8 @@ void main() {
         final game = makeGame(6, seed: seed);
         game.resolveNight({});
         titles.add(game.eventTitle);
-        expect(game.discussionSeconds, 180);
-        expect(game.stormNext, isFalse);
-        expect(game.blackoutNext, isFalse);
-        expect(game.memoryLossPlayer, isNull);
-        expect(game.silenceBlockedNextNight, isFalse);
-        expect(game.protectedNextNight, isEmpty);
+        expect(game.eventText, isNotEmpty);
+        expect(game.morningNews, isNotEmpty);
       }
       expect(
         titles,
@@ -363,20 +337,5 @@ void main() {
       );
     });
 
-    test('interrogatório e pontuação pessoal deixaram de produzir efeitos', () {
-      final game = makeGame(6);
-      final target = (game.truthThief + 1) % game.players.length;
-      final question = game.makeInterrogation(target);
-      expect(question.isVerifiable, isFalse);
-      expect(game.recordAnswer(target, question, 'Discussão livre'), isFalse);
-      expect(game.contradictions, isEmpty);
-      game.accuse(
-        target,
-        game.truthThief,
-        game.truthRoom,
-        game.stolenObject,
-      );
-      expect(game.players[target].points, 0);
-    });
   });
 }
