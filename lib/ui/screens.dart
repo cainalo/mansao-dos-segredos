@@ -17,6 +17,7 @@ import 'join_room_screen.dart';
 import 'theme.dart';
 import 'transitions.dart';
 import 'simple_mode.dart';
+import 'brand.dart';
 
 enum Phase {
   home,
@@ -59,15 +60,15 @@ enum _Mode {
   final IconData icon;
 }
 
-class MansaoApp extends StatelessWidget {
-  const MansaoApp({super.key});
+class TurmoraApp extends StatelessWidget {
+  const TurmoraApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'A Mansão dos Segredos',
+      title: 'Turmora',
       debugShowCheckedModeBanner: false,
-      theme: mansaoTheme(),
+      theme: turmoraTheme(),
       home: const GameFlow(),
     );
   }
@@ -249,48 +250,54 @@ class _GameFlowState extends State<GameFlow> {
   // ---------- estrutura da tela ----------
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          MansaoBackground(
-            cover: phase == Phase.home,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 420),
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.03),
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: child,
+    final screen = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 420),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.03),
+            end: Offset.zero,
+          ).animate(animation),
+          child: child,
+        ),
+      ),
+      child: KeyedSubtree(
+        key: ValueKey('$phase-$turnIndex-${game?.night}'),
+        child: _screen(),
+      ),
+    );
+
+    final background = phase == Phase.home
+        ? TurmoraBackground(child: screen)
+        : MansaoBackground(cover: false, child: screen);
+
+    return Theme(
+      data: phase == Phase.home ? turmoraTheme() : mansaoTheme(),
+      child: Scaffold(
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            background,
+            if (_transitionVideo != null)
+              Positioned.fill(
+                child: VideoTransition(
+                  key: ValueKey('transicao-$_transitionSeq'),
+                  video: _transitionVideo!,
+                  title: _transitionTitle,
+                  subtitle: _transitionSubtitle,
+                  onDone: () {
+                    final then = _afterTransition;
+                    setState(() {
+                      _transitionVideo = null;
+                      _afterTransition = null;
+                    });
+                    then?.call();
+                  },
                 ),
               ),
-              child: KeyedSubtree(
-                key: ValueKey('$phase-$turnIndex-${game?.night}'),
-                child: _screen(),
-              ),
-            ),
-          ),
-          if (_transitionVideo != null)
-            Positioned.fill(
-              child: VideoTransition(
-                key: ValueKey('transicao-$_transitionSeq'),
-                video: _transitionVideo!,
-                title: _transitionTitle,
-                subtitle: _transitionSubtitle,
-                onDone: () {
-                  final then = _afterTransition;
-                  setState(() {
-                    _transitionVideo = null;
-                    _afterTransition = null;
-                  });
-                  then?.call();
-                },
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -453,77 +460,123 @@ class _GameFlowState extends State<GameFlow> {
 
   // ---------- telas iniciais ----------
   Widget _home() {
-    return _shell(
-      bottom: GhostButton(
-        label: 'Como jogar',
-        icon: Icons.menu_book,
-        onPressed: () => _go(Phase.howto),
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(21, 18, 21, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: TurmoraLogo(markSize: 54, showTagline: true),
+                ),
+                Material(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: vibration ? 'Vibração ligada' : 'Vibração desligada',
+                    onPressed: () => setState(() => vibration = !vibration),
+                    icon: Icon(
+                      vibration ? Icons.vibration : Icons.phone_android,
+                      color: vibration ? TurmoraColors.mint : TurmoraColors.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 36),
+            const Text(
+              'A próxima rodada começa aqui.',
+              style: TextStyle(
+                color: TurmoraColors.paper,
+                fontSize: 27,
+                fontWeight: FontWeight.w900,
+                height: 1.12,
+                letterSpacing: -0.6,
+              ),
+            ),
+            const SizedBox(height: 9),
+            const Text(
+              'Escolha um jogo, reúna a turma e deixe o resto com a Turmora.',
+              style: TextStyle(
+                color: TurmoraColors.muted,
+                fontSize: 14,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 24),
+            TurmoraGameCard(
+              title: 'Cidade Dorme',
+              description: 'Papéis secretos, ações noturnas e votação.',
+              label: 'Rápido · um celular',
+              icon: Icons.nightlight_round,
+              accent: TurmoraColors.mint,
+              onTap: () {
+                _buzz();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SimpleModeScreen(),
+                  ),
+                );
+              },
+            ),
+            TurmoraGameCard(
+              title: 'A Mansão dos Segredos',
+              description: 'Investigue pistas, descubra o ladrão e escape.',
+              label: 'Mistério · investigação',
+              icon: Icons.search,
+              accent: TurmoraColors.yellow,
+              onTap: () {
+                _buzz();
+                _go(Phase.setup);
+              },
+            ),
+            TurmoraGameCard(
+              title: 'Complete a frase',
+              description: 'Complete prompts, revele respostas e vote.',
+              label: 'Festa · multiplayer',
+              icon: Icons.format_quote,
+              accent: TurmoraColors.coral,
+              onTap: () {
+                _buzz();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CompleteFraseSetupScreen(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 7),
+            Center(
+              child: TurmoraPillButton(
+                label: 'Entrar numa sala',
+                icon: Icons.qr_code_scanner,
+                onTap: () {
+                  _buzz();
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const JoinRoomScreen(),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 27),
+            const Center(
+              child: Text(
+                'Uma plataforma. Vários jeitos de jogar junto.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: TurmoraColors.muted,
+                  fontSize: 12,
+                  letterSpacing: 0.25,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-      children: [
-        _gap(52),
-        const TitleText('A MANSÃO', size: 42),
-        const TitleText('DOS SEGREDOS', size: 42),
-        _gap(26),
-        OptionTile(
-          title: 'Cidade Dorme',
-          subtitle: 'Partida rápida · papéis secretos · um celular',
-          icon: Icons.nightlight_round,
-          onTap: () {
-            _buzz();
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const SimpleModeScreen(),
-              ),
-            );
-          },
-        ),
-        _gap(8),
-        OptionTile(
-          title: 'Investigação',
-          subtitle: 'Mapas · cartas de pista · acusação e perseguição',
-          icon: Icons.search,
-          onTap: () {
-            _buzz();
-            _go(Phase.setup);
-          },
-        ),
-        _gap(8),
-        OptionTile(
-          title: 'Complete a frase',
-          subtitle:
-              'Criar sala com QR code · cada um no seu celular · '
-              'respostas engraçadas',
-          icon: Icons.format_quote,
-          onTap: () {
-            _buzz();
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const CompleteFraseSetupScreen(),
-              ),
-            );
-          },
-        ),
-        _gap(8),
-        OptionTile(
-          title: 'Entrar na sala',
-          subtitle: 'Escanear o QR code do anfitrião e jogar junto',
-          icon: Icons.qr_code_scanner,
-          onTap: () {
-            _buzz();
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const JoinRoomScreen(),
-              ),
-            );
-          },
-        ),
-        _gap(22),
-        const BodyText(
-          'Jogos para a turma toda, numa mesma mansão cheia de segredos.',
-          muted: true,
-          size: 14,
-        ),
-      ],
     );
   }
 
