@@ -51,6 +51,9 @@ enum ObjectiveType {
   ladraoRoubar,
   ladraoSilenciar,
   cumpliceVencer,
+  investigar,
+  proteger,
+  vigiar,
 }
 
 class Objective {
@@ -89,6 +92,10 @@ class Player {
   int searches = 0;
   int follows = 0;
   bool published = false;
+  int investigations = 0;
+  int protections = 0;
+  int watchedRooms = 0;
+  int successfulSilences = 0;
 
   String get display => '$name (${character.split(' ').take(2).join(' ')})';
 }
