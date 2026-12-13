@@ -137,7 +137,7 @@
         const response = await fetch(releaseApi, { headers: { Accept: 'application/vnd.github+json' } });
         if (!response.ok) throw new Error('release_unavailable');
         const release = await response.json();
-        const asset = (release.assets || []).find(item => item.name === 'Mansao-dos-Segredos.apk');
+        const asset = (release.assets || []).find(item => item.name === 'Turmora.apk' || item.name === 'Mansao-dos-Segredos.apk');
         if (!asset || !asset.browser_download_url) throw new Error('apk_unavailable');
 
         version.textContent = release.name || release.tag_name || 'Versão mais recente';
