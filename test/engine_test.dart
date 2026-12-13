@@ -140,6 +140,68 @@ void main() {
       expect(g2.divertUsed, isTrue);
     });
 
+    test('pista falsa esconde o ladrão e incrimina o inocente por uma noite', () {
+      final g = makeGame(8);
+      final detective = g.players.indexWhere((p) => p.role == Role.detetive);
+      final thief = g.truthThief;
+
+      g.resolveNight(
+        {
+          detective: NightAction(
+            ActionType.investigarJogador,
+            targetPlayer: thief,
+          ),
+        },
+        thiefSpecial: ThiefSpecial.plantarPista,
+      );
+      expect(
+        g.players[detective].inbox.any((m) => m.contains('parece inocente')),
+        isTrue,
+      );
+
+      final decoy = g.players.indexWhere(
+        (player) => g.morningNews.any(
+          (news) => news.contains('iniciais de ${player.character}'),
+        ),
+      );
+      expect(decoy, isNot(-1));
+      expect(decoy, isNot(thief));
+
+      // Eventos sorteados na primeira manhã não interferem no teste da rodada
+      // seguinte; a pista falsa dura exatamente uma noite.
+      g.blackoutNext = false;
+      g.memoryLossPlayer = null;
+      g.stormNext = false;
+      g.night = 2;
+      g.players[detective].inbox.clear();
+      g.resolveNight({
+        detective: NightAction(
+          ActionType.investigarJogador,
+          targetPlayer: decoy,
+        ),
+      });
+      expect(
+        g.players[detective].inbox.any((m) => m.contains('SUSPEITO')),
+        isTrue,
+      );
+
+      g.blackoutNext = false;
+      g.memoryLossPlayer = null;
+      g.stormNext = false;
+      g.night = 3;
+      g.players[detective].inbox.clear();
+      g.resolveNight({
+        detective: NightAction(
+          ActionType.investigarJogador,
+          targetPlayer: thief,
+        ),
+      });
+      expect(
+        g.players[detective].inbox.any((m) => m.contains('SUSPEITO')),
+        isTrue,
+      );
+    });
+
     test('evento surpresa é sorteado a cada manhã', () {
       final g = makeGame(6);
       g.resolveNight({});
