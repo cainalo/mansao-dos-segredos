@@ -1,0 +1,162 @@
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mansao_dos_segredos/game/engine.dart';
+import 'package:mansao_dos_segredos/game/models.dart';
+
+Game makeGame({int seed = 712, int players = 6, int nights = 3}) => Game(
+      names: [for (var i = 0; i < players; i++) 'Jogador ${i + 1}'],
+      maxNights: nights,
+      seed: seed,
+    );
+
+void main() {
+  group('snapshot JSON', () {
+    test('round-trip preserva segredo, cartas, trajetória e estado aleatório', () {
+      final original = makeGame(seed: 44, players: 8);
+      final detective = original.players.indexWhere((p) => p.role == Role.detetive);
+      original.multiplayerPhase = MultiplayerPhase.night;
+      original.submitPlayerAction(
+        original.players[detective].id,
+        type: ActionType.investigarJogador,
+        targetPlayerId: original.thief.id,
+      );
+      final encoded = jsonEncode(original.toJson());
+      final restored = Game.fromJson(
+        Map<String, dynamic>.from(jsonDecode(encoded) as Map),
+      );
+      expect(restored.toJson(), original.toJson());
+      expect(restored.pendingNightActions, hasLength(1));
+      expect(restored.multiplayerPhase, MultiplayerPhase.night);
+      expect(restored.thiefPath, original.thiefPath);
+      expect(restored.players.map((p) => p.cards.length),
+          original.players.map((p) => p.cards.length));
+
+      original.resolveNight({});
+      restored.resolveNight({});
+      expect(restored.eventTitle, original.eventTitle);
+      expect(restored.players.map((p) => p.inbox),
+          original.players.map((p) => p.inbox));
+    });
+
+    test('rejeita versão e solução adulterada', () {
+      expect(() => Game.fromJson({'schemaVersion': 999}), throwsFormatException);
+      final corrupted = makeGame().toJson()..['truthThief'] = 999;
+      expect(() => Game.fromJson(corrupted), throwsFormatException);
+    });
+  });
+
+  group('projeções de informação', () {
+    test('visão pública não inclui solução, papéis ou cartas privadas', () {
+      final game = makeGame(players: 8);
+      final view = game.publicView();
+      expect(view.containsKey('solution'), isFalse);
+      expect(view.containsKey('truthThief'), isFalse);
+      expect(view.containsKey('truthRoom'), isFalse);
+      expect(view.containsKey('stolenObject'), isFalse);
+      final players = (view['players'] as List).cast<Map<String, dynamic>>();
+      for (final player in players) {
+        expect(player.containsKey('role'), isFalse);
+        expect(player.containsKey('character'), isFalse);
+        expect(player.containsKey('cards'), isFalse);
+      }
+      expect(() => jsonEncode(view), returnsNormally);
+    });
+
+    test('visão privada contém somente a mão e caixa postal do dono', () {
+      final game = makeGame(players: 8);
+      final owner = game.players.first;
+      final other = game.players.last;
+      final view = game.privateViewFor(owner.id);
+      final privateData = Map<String, dynamic>.from(view['private'] as Map);
+      expect(privateData['role'], owner.role.name);
+      final privateCards = (privateData['cards'] as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      expect(privateCards.map((card) => card['label']).toSet(),
+          owner.cards.map((card) => card.label).toSet());
+      expect(privateData['inbox'], owner.inbox);
+      expect(view.containsKey('truthThief'), isFalse);
+      expect(() => game.privateViewFor('intruso'), throwsArgumentError);
+      expect(other.id, isNot(owner.id));
+    });
+  });
+
+  group('ações vinculadas à sessão do jogador', () {
+    test('valida papel, alvo, fase e apenas um envio por rodada', () {
+      final game = makeGame(players: 6);
+      expect(game.startMultiplayer(), isTrue);
+      final detective = game.players.firstWhere((p) => p.role == Role.detetive);
+      final guest = game.players.firstWhere((p) => p.role == Role.convidado);
+      expect(
+        game.submitPlayerAction(guest.id,
+            type: ActionType.investigarJogador,
+            targetPlayerId: detective.id),
+        isNotNull,
+      );
+      expect(
+        game.submitPlayerAction(detective.id,
+            type: ActionType.investigarJogador,
+            targetPlayerId: game.thief.id),
+        isNull,
+      );
+      expect(
+        game.submitPlayerAction(detective.id, type: ActionType.descansar),
+        isNotNull,
+      );
+      expect(game.resolveSubmittedNight(), isFalse);
+      for (final player in game.players.where((p) => p.id != detective.id)) {
+        expect(game.submitPlayerAction(player.id, type: ActionType.descansar), isNull);
+      }
+      expect(game.resolveSubmittedNight(), isTrue);
+      expect(game.multiplayerPhase, MultiplayerPhase.day);
+      expect(
+        game.submitPlayerAction(detective.id, type: ActionType.descansar),
+        isNotNull,
+      );
+    });
+
+    test('expulsos e jogadores fora da fase não enviam ações', () {
+      final game = makeGame();
+      final player = game.players.first;
+      expect(game.submitPlayerAction(player.id, type: ActionType.descansar), isNotNull);
+      expect(game.startMultiplayer(), isTrue);
+      player.ghost = true;
+      expect(game.submitPlayerAction(player.id, type: ActionType.descansar), isNotNull);
+    });
+  });
+
+  group('votação e perseguição por participante', () {
+    test('cada participante envia um voto e resolução aguarda os ativos', () {
+      final game = makeGame(players: 6, nights: 3);
+      game.startMultiplayer();
+      for (final player in game.players) {
+        expect(game.submitPlayerAction(player.id, type: ActionType.descansar), isNull);
+      }
+      expect(game.resolveSubmittedNight(), isTrue);
+      final active = game.players.where((p) => !p.ghost).toList();
+      final target = active.firstWhere((p) => p.id != game.thief.id);
+      expect(game.submitVote(target.id, game.thief.id), isNull);
+      expect(game.submitVote(target.id, null), isNotNull);
+      expect(game.resolveSubmittedVotes(), isNull);
+      for (final player in active.where((p) => p.id != target.id)) {
+        expect(game.submitVote(player.id, target.id), isNull);
+      }
+      expect(game.resolveSubmittedVotes(), isNotNull);
+      expect(game.multiplayerPhase, MultiplayerPhase.night);
+      expect(game.night, 2);
+    });
+
+    test('perseguição exige escolha válida de todos os participantes ativos', () {
+      final game = makeGame(players: 6, nights: 3);
+      game.multiplayerPhase = MultiplayerPhase.chase;
+      final active = game.players.where((p) => !p.ghost).toList();
+      for (final player in active) {
+        expect(game.submitChaseChoice(player.id, 0), isNull);
+        expect(game.submitChaseChoice(player.id, 1), isNotNull);
+      }
+      expect(game.resolveSubmittedChase(), isTrue);
+      expect(game.over, isTrue);
+      expect(game.multiplayerPhase, MultiplayerPhase.ended);
+    });
+  });
+}

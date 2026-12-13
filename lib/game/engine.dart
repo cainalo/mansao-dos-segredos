@@ -295,7 +295,6 @@ class Game {
             {
               'id': player.id,
               'name': player.name,
-              'character': player.character,
               'active': !player.ghost,
             },
         ],
@@ -1089,6 +1088,7 @@ class Game {
   void _end(bool investigators, String reason) {
     if (over) return;
     over = true;
+    multiplayerPhase = MultiplayerPhase.ended;
     investigatorsWon = investigators;
     endReason = reason;
     _applyScoring();

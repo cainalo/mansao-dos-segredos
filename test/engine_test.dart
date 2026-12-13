@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mansao_dos_segredos/game/engine.dart';
 import 'package:mansao_dos_segredos/game/models.dart';
@@ -8,7 +6,7 @@ Game makeGame(int count, {int seed = 42, String mapId = 'mansao'}) => Game(
       names: [for (var i = 0; i < count; i++) 'Jogador ${i + 1}'],
       maxNights: 5,
       mapId: mapId,
-      rng: Random(seed),
+      seed: seed,
     );
 
 int indexOfRole(Game game, Role role) =>
