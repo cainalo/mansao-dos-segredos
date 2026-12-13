@@ -14,9 +14,9 @@ A tela inicial da Turmora é um catálogo de jogos, não uma tela do mistério. 
 
 ## Instalação e convite
 
-A página própria de instalação fica em `site/instalar/index.html` e é publicada como site estático pelo Netlify (`netlify.toml`). Ela consulta a release mais recente e inicia o download direto do APK; não encaminha o jogador para a página de releases do GitHub.
+A instalação durante uma partida acontece inteiramente pela rede Wi-Fi local. O celular anfitrião serve a página `/install` e o arquivo `/download` diretamente pelo servidor HTTP da sala. O APK instalador vem embutido no próprio aplicativo: o CI gera um APK de bootstrap, inclui esse arquivo em `assets/installer/Turmora.apk` e recompila o APK final. Não há Netlify, domínio público, GitHub ou internet no fluxo de instalação da festa.
 
-O QR de instalação exibido pelo anfitrião usa `TURMORA_INSTALL_URL`, injetada no APK pelo build do GitHub Actions. Depois de publicar o site, configure a variável de repositório **TURMORA_INSTALL_URL** com a URL pública HTTPS da página (por exemplo, o endereço do site Netlify seguido de `/instalar/`) e gere uma nova release. Até lá, o QR de instalação fica oculto; o QR de entrada na sala continua usando o endereço local do anfitrião.
+O QR de instalação aponta para `http://IP-DO-ANFITRIAO:8765/install?code=CODIGO`; a página mostra a marca Turmora, o código da sala, o botão de baixar e as instruções do Android. O QR separado de entrada aponta para `/join?code=CODIGO` e é interpretado pelo leitor interno do aplicativo para conectar diretamente à sala.
 
 ## Como funcionam os jogos
 
@@ -26,7 +26,7 @@ O QR de instalação exibido pelo anfitrião usa `TURMORA_INSTALL_URL`, injetada
 
 **Complete a frase** é o jogo de humor: cada pessoa recebe uma frase incompleta, escreve uma resposta privada e a turma vota. Usa cartazes tipográficos coloridos, vídeos de transição, revelações e animações próprias.
 
-A infraestrutura multiplayer local utiliza o celular do anfitrião como autoridade. Os convidados entram pela rede Wi-Fi, com QR de sala ou IP/código; o snapshot completo permanece no anfitrião e cada participante recebe apenas sua visão autorizada. O QR de instalação é separado do QR de sala e abre a página pública da Turmora.
+A infraestrutura multiplayer local utiliza o celular do anfitrião como autoridade. Os convidados entram pela rede Wi-Fi, com QR de sala ou IP/código; o snapshot completo permanece no anfitrião e cada participante recebe apenas sua visão autorizada. O QR de instalação é separado do QR de sala e abre a página local servida pelo anfitrião; o APK é transferido diretamente pelo Wi-Fi.
 
 ## Desenvolvimento
 
