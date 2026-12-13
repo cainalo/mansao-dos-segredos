@@ -46,18 +46,33 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
-      - name: Build release APK
-        env:
-          TURMORA_INSTALL_URL: ${{ vars.TURMORA_INSTALL_URL }}
-        run: flutter build apk --release --dart-define=TURMORA_INSTALL_URL="$TURMORA_INSTALL_URL"
+      # Primeiro build: gera um APK instalável para ser compartilhado offline.
+      # O APK final carrega essa cópia como asset; o arquivo interno é o build
+      # de bootstrap equivalente, com o mesmo applicationId e assinatura.
+      - name: Build bootstrap APK
+        run: flutter build apk --release
 
-      - name: Verify applicationId and signature
+      - name: Bundle APK for local Wi-Fi installation
+        run: |
+          mkdir -p assets/installer
+          cp build/app/outputs/flutter-apk/app-release.apk assets/installer/Turmora.apk
+          test -s assets/installer/Turmora.apk
+
+      # Recria o pacote para incluir o APK de bootstrap em assets/installer/.
+      - name: Build final APK with offline installer
+        run: |
+          flutter clean
+          flutter pub get
+          flutter build apk --release
+
+      - name: Verify applicationId, signature and embedded installer
         run: |
           APK=build/app/outputs/flutter-apk/app-release.apk
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -1)
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
           "$AAPT" dump badging "$APK" | grep "package: name='br.com.mansaodossegredos.mansao_dos_segredos'"
           "$APKSIGNER" verify --print-certs "$APK"
+          unzip -l "$APK" | grep -F "assets/flutter_assets/assets/installer/Turmora.apk"
           cp "$APK" Turmora.apk
 
       - name: Publish release
