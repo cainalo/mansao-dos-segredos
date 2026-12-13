@@ -207,6 +207,104 @@ void main() {
       g.resolveNight({});
       expect(g.eventTitle, isNotEmpty);
     });
+
+    test('os doze novos eventos produzem efeitos observáveis', () {
+      const expected = {
+        'Ronda dos guardas',
+        'Bilhete da governanta',
+        'Herança inesperada',
+        'Escândalo na varanda',
+        'Juramento de silêncio',
+        'Janela iluminada',
+        'Baile de máscaras',
+        'Diário rasgado',
+        'Voto suspenso',
+        'Relógio enlouquecido',
+        'Conselho dos fantasmas',
+        'Rumor contraditório',
+      };
+      final discovered = <String>{};
+      for (var seed = 0; seed < 5000 && discovered.length < expected.length; seed++) {
+        final g = makeGame(4, seed: seed);
+        final reputations = [for (final p in g.players) p.reputation];
+        final locations = Map<int, int>.from(g.lastLocation);
+        final cardCount = g.players.fold<int>(0, (sum, p) => sum + p.cards.length);
+        g.resolveNight({});
+        switch (g.eventTitle) {
+          case 'Ronda dos guardas':
+            expect(g.protectedNextNight, hasLength(1));
+            discovered.add(g.eventTitle);
+          case 'Bilhete da governanta':
+            expect(g.players.any((p) => p.inbox.any(
+                (m) => m.startsWith('Bilhete da governanta:'))), isTrue);
+            discovered.add(g.eventTitle);
+          case 'Herança inesperada':
+            expect(g.players.asMap().entries.any(
+                (e) => e.value.reputation == reputations[e.key] + 1), isTrue);
+            discovered.add(g.eventTitle);
+          case 'Escândalo na varanda':
+            expect(g.players.asMap().entries.any(
+                (e) => e.value.reputation == reputations[e.key] - 1), isTrue);
+            discovered.add(g.eventTitle);
+          case 'Juramento de silêncio':
+            expect(g.silenceBlockedNextNight, isTrue);
+            discovered.add(g.eventTitle);
+          case 'Janela iluminada':
+            expect(g.morningNews.any((m) =>
+                m.contains('perto de ${rooms[g.thiefRoom].name}')), isTrue);
+            discovered.add(g.eventTitle);
+          case 'Baile de máscaras':
+            expect(g.lastLocation.entries.any(
+                (e) => e.value != locations[e.key]), isTrue);
+            discovered.add(g.eventTitle);
+          case 'Diário rasgado':
+            final afterCount = g.players.fold<int>(0, (sum, p) => sum + p.cards.length);
+            expect(afterCount, cardCount - 1);
+            expect(g.publishedCards, isNotEmpty);
+            discovered.add(g.eventTitle);
+          case 'Voto suspenso':
+            expect(g.votersSuspendedToday, hasLength(1));
+            discovered.add(g.eventTitle);
+          case 'Relógio enlouquecido':
+            expect(g.discussionSeconds, 60);
+            discovered.add(g.eventTitle);
+          case 'Conselho dos fantasmas':
+            expect(g.ghostVotesEmpoweredToday, isTrue);
+            discovered.add(g.eventTitle);
+          case 'Rumor contraditório':
+            expect(g.players.any((p) => p.inbox.any(
+                (m) => m.startsWith('Rumor contraditório:'))), isTrue);
+            discovered.add(g.eventTitle);
+        }
+      }
+      expect(discovered, expected);
+    });
+
+    test('proteção, suspensão e voto dos fantasmas são aplicados', () {
+      final protected = makeGame(8);
+      protected.protectedNextNight.add(1);
+      protected.resolveNight({}, thiefSpecial: ThiefSpecial.silenciar, thiefTarget: 1);
+      expect(protected.players[1].silenced, isFalse);
+      expect(protected.protectedNextNight, isEmpty);
+
+      final protectedAll = makeGame(8);
+      protectedAll.silenceBlockedNextNight = true;
+      protectedAll.resolveNight({}, thiefSpecial: ThiefSpecial.silenciar, thiefTarget: 1);
+      expect(protectedAll.players[1].silenced, isFalse);
+      expect(protectedAll.silenceBlockedNextNight, isFalse);
+
+      final voting = makeGame(8);
+      final thief = voting.truthThief;
+      final suspended = (thief + 1) % voting.players.length;
+      final ghost = (thief + 2) % voting.players.length;
+      voting.players[ghost].ghost = true;
+      voting.votersSuspendedToday.add(suspended);
+      voting.ghostVotesEmpoweredToday = true;
+      final result = voting.vote({suspended: thief, ghost: thief});
+      expect(result.counts, {thief: 2});
+      expect(voting.votersSuspendedToday, isEmpty);
+      expect(voting.ghostVotesEmpoweredToday, isFalse);
+    });
   });
 
   group('dia', () {
