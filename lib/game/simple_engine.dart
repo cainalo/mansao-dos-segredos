@@ -86,7 +86,7 @@ class SimpleGame {
   final List<String> publicLog = [];
   final Map<String, SimpleNightAction> _nightActions = {};
   final Map<String, String?> _votes = {};
-  String? _lastProtectedId;
+  final Map<String, String> _lastProtectedByGuardian = {};
   String? _pendingHunterId;
   SimplePhase _resumeAfterHunter = SimplePhase.day;
 
@@ -102,10 +102,12 @@ class SimpleGame {
       throw ArgumentError.value(count, 'count', 'O modo simples aceita de 4 a 12 jogadores.');
     }
     final thiefCount = count < 7 ? 1 : count < 10 ? 2 : 3;
+    final detectiveCount = count >= 10 ? 2 : 1;
+    final guardianCount = count >= 10 ? 2 : 1;
     final roles = <SimpleRole>[
       for (var i = 0; i < thiefCount; i++) SimpleRole.ladrao,
-      SimpleRole.detetive,
-      SimpleRole.guardiao,
+      for (var i = 0; i < detectiveCount; i++) SimpleRole.detetive,
+      for (var i = 0; i < guardianCount; i++) SimpleRole.guardiao,
       if (count >= 6) SimpleRole.vidente,
       if (count >= 8) SimpleRole.cacador,
     ];
@@ -124,21 +126,17 @@ class SimpleGame {
   /// dos ladrões. Os demais papéis especiais agem individualmente.
   List<SimplePlayer> get nightActors {
     if (over) return const [];
-    final active = players.where((player) => player.alive);
+    final active = players.where((player) => player.alive).toList();
     final thieves = active.where((player) => player.role.isThief).toList();
     final actors = <SimplePlayer>[];
+    // O primeiro ladrão registra uma decisão conjunta de todo o grupo.
     if (thieves.isNotEmpty) actors.add(thieves.first);
-    for (final role in [
-      SimpleRole.guardiao,
-      SimpleRole.detetive,
-      SimpleRole.vidente,
-    ]) {
-      final candidates = active.where((player) => player.role == role);
-      if (candidates.isEmpty) continue;
-      final actor = candidates.first;
-      if (role != SimpleRole.vidente || !actor.usedVision) {
-        actors.add(actor);
-      }
+    // Em mesas grandes, cada investigador e guardião tem sua própria ação.
+    actors.addAll(active.where((player) => player.role == SimpleRole.guardiao));
+    actors.addAll(active.where((player) => player.role == SimpleRole.detetive));
+    final seer = active.where((player) => player.role == SimpleRole.vidente);
+    for (final player in seer) {
+      if (!player.usedVision) actors.add(player);
     }
     return actors;
   }
@@ -154,7 +152,7 @@ class SimpleGame {
         if (player.alive &&
             player.id != actor.id &&
             (action != SimpleActionType.attack || !player.role.isThief) &&
-            (action != SimpleActionType.protect || player.id != _lastProtectedId))
+            (action != SimpleActionType.protect || player.id != _lastProtectedByGuardian[actor.id]))
           player,
     ];
   }
@@ -182,7 +180,7 @@ class SimpleGame {
         !targetPlayer.role.isThief,
       SimpleActionType.protect =>
         player.role == SimpleRole.guardiao &&
-        targetPlayer.id != _lastProtectedId,
+        targetPlayer.id != _lastProtectedByGuardian[actorId],
       SimpleActionType.investigate =>
         player.role == SimpleRole.detetive,
       SimpleActionType.revealRole =>
@@ -200,7 +198,7 @@ class SimpleGame {
     if (actors.any((actor) => !_nightActions.containsKey(actor.id))) return null;
 
     String? attackTarget;
-    String? protectedTarget;
+    final protectedTargets = <String>{};
     for (final actor in actors) {
       final action = _nightActions[actor.id]!;
       final target = playerById(action.targetPlayerId);
@@ -208,8 +206,8 @@ class SimpleGame {
         case SimpleActionType.attack:
           attackTarget = target.id;
         case SimpleActionType.protect:
-          protectedTarget = target.id;
-          _lastProtectedId = target.id;
+          protectedTargets.add(target.id);
+          _lastProtectedByGuardian[actor.id] = target.id;
         case SimpleActionType.investigate:
           actor.inbox.add(target.role.isThief
               ? 'Investigação: ${target.name} pertence ao grupo dos ladrões.'
@@ -221,13 +219,13 @@ class SimpleGame {
     }
     _nightActions.clear();
 
-    final saved = attackTarget != null && attackTarget == protectedTarget;
+    final saved = attackTarget != null && protectedTargets.contains(attackTarget);
     String message;
     String? killed;
     if (attackTarget == null) {
       message = 'A noite passou sem um ataque.';
     } else if (saved) {
-      message = 'O Guardião impediu que uma vida fosse perdida durante a noite.';
+      message = 'A proteção impediu que uma vida fosse perdida durante a noite.';
     } else {
       final victim = playerById(attackTarget);
       victim.alive = false;
@@ -309,7 +307,9 @@ class SimpleGame {
     for (final target in _votes.values) {
       if (target != null) counts[target] = (counts[target] ?? 0) + 1;
     }
-    final required = active.length ~/ 2 + 1;
+    // Cidade Dorme usa voto por pluralidade: o maior número de votos elimina.
+    // Um empate no primeiro lugar ou a ausência de votos não elimina ninguém.
+    const required = 1;
     final ranking = counts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     String? expelled;
@@ -323,7 +323,7 @@ class SimpleGame {
     }
 
     if (expelled == null) {
-      publicLog.add('A votação terminou sem maioria. Ninguém foi eliminado.');
+      publicLog.add('A votação terminou empatada ou sem votos. Ninguém foi eliminado.');
     } else {
       final victim = playerById(expelled);
       victim.alive = false;
