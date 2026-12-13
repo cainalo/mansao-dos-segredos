@@ -159,7 +159,8 @@ class CidadeDormeAdapter extends GameAdapter {
           'revealRole' => SimpleActionType.revealRole,
           _ => null,
         };
-        final targetId = _simpleByRoom[action['targetId']];
+        final targetRoomId = action['targetId'] as String?;
+        final targetId = targetRoomId == null ? null : _simpleByRoom[targetRoomId];
         if (type == null || targetId == null) {
           return 'Escolha uma ação e um participante válidos.';
         }
