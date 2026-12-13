@@ -81,6 +81,7 @@ _SimulationResult _simulateMatch({
     // automaticamente as pistas privadas de outra pessoa.
     for (var i = 0; i < playerCount; i++) {
       for (final message in game.players[i].inbox) {
+        if (message.startsWith('Rumor contraditório:')) continue;
         for (var room = 0; room < rooms.length; room++) {
           if (message.contains(rooms[room].name)) {
             privateRoomHints[i].add(room);
