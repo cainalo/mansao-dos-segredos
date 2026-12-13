@@ -63,6 +63,52 @@ Widget buildRoomGameView({
   );
 }
 
+class _FraseBackground extends StatelessWidget {
+  const _FraseBackground({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(color: FraseColors.fundo),
+        ),
+        Positioned(
+          top: -120,
+          right: -90,
+          child: Container(
+            width: 300,
+            height: 300,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [FraseColors.turquesa.withValues(alpha: 0.23), Colors.transparent],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: -140,
+          left: -110,
+          child: Container(
+            width: 330,
+            height: 330,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [FraseColors.rosa.withValues(alpha: 0.2), Colors.transparent],
+              ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Componentes de cartaz
 // ---------------------------------------------------------------------------
@@ -784,18 +830,46 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: MansaoBackground(
+      body: _FraseBackground(
         child: Column(
           children: [
-            FloatingTopBar(
-              leading: const GlassPill(
-                label: 'Cada um no seu celular',
-                icon: Icons.people,
-                accent: true,
-              ),
-              trailing: IconButton(
-                icon: const Icon(Icons.close, color: MansaoColors.ivory),
-                onPressed: () => Navigator.of(context).pop(),
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(19, 10, 12, 12),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: FraseColors.fundoClaro,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: FraseColors.turquesa.withValues(alpha: 0.6)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.people, size: 16, color: FraseColors.turquesa),
+                          SizedBox(width: 8),
+                          Text(
+                            'CADA UM NO SEU CELULAR',
+                            style: TextStyle(
+                              color: FraseColors.papel,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 10,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: FraseColors.papel),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
               ),
             ),
             Expanded(
