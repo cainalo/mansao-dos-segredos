@@ -12,19 +12,37 @@ import 'dart:math';
 /// Porta fixa do servidor local do anfitrião.
 const int multiplayerPort = 8765;
 
-/// Página pública e própria de instalação da Turmora.
-/// Definida no build pela variável TURMORA_INSTALL_URL; nunca aponta para
-/// a página de releases do GitHub. O QR de instalação fica oculto enquanto
-/// o endereço público ainda não estiver configurado.
-const String installPageUrl = String.fromEnvironment('TURMORA_INSTALL_URL');
+/// O servidor HTTP do anfitrião também hospeda a página de instalação
+/// e o APK incluído no próprio aplicativo. Tudo funciona na rede Wi-Fi local.
+String installUrl({
+  required String host,
+  required String code,
+  int port = multiplayerPort,
+}) =>
+    _roomUrl(host: host, code: code, path: '/install', port: port);
 
-bool get hasInstallPageUrl {
-  final uri = Uri.tryParse(installPageUrl);
-  return uri != null &&
-      uri.scheme == 'https' &&
-      uri.host.isNotEmpty &&
-      uri.path.isNotEmpty;
-}
+/// QR de entrada: o leitor interno do aplicativo interpreta esta URL e
+/// conecta diretamente à sala. É distinto do QR /install.
+String joinUrl({
+  required String host,
+  required String code,
+  int port = multiplayerPort,
+}) =>
+    _roomUrl(host: host, code: code, path: '/join', port: port);
+
+String _roomUrl({
+  required String host,
+  required String code,
+  required String path,
+  required int port,
+}) =>
+    Uri(
+      scheme: 'http',
+      host: host,
+      port: port,
+      path: path,
+      queryParameters: {'code': code.toUpperCase()},
+    ).toString();
 
 /// Tipos de mensagem do protocolo.
 abstract final class MsgType {
@@ -130,20 +148,6 @@ String generateToken([Random? random]) {
   ).join();
 }
 
-/// Conteúdo do QR code de entrada na sala.
-///
-/// É uma URL HTTP do próprio anfitrião: se o amigo escanear com a câmera
-/// do celular antes de ter o app, cai numa página do anfitrião com o link
-/// para baixar o jogo e o código da sala. Dentro do app, o leitor de QR
-/// interpreta a mesma URL e conecta direto.
-String joinUrl({
-  required String host,
-  required String code,
-  int port = multiplayerPort,
-}) {
-  return 'http://$host:$port/join?code=${code.toUpperCase()}';
-}
-
 /// Dados de entrada extraídos de um QR code (ou digitados manualmente).
 class JoinTarget {
   const JoinTarget({
@@ -181,7 +185,7 @@ JoinTarget? parseJoinTarget(String raw) {
   final code = (uri.queryParameters['code'] ?? '').trim().toUpperCase();
   if (code.isEmpty) return null;
   if (uri.scheme == 'http' || uri.scheme == 'https') {
-    if (uri.host.isEmpty) return null;
+    if (uri.host.isEmpty || uri.path != '/join') return null;
     return JoinTarget(
       host: uri.host,
       port: uri.hasPort ? uri.port : multiplayerPort,
