@@ -54,6 +54,13 @@ class CidadeDormeAdapter extends GameAdapter {
 
     final private = current.privateViewFor(simpleId);
     final public = Map<String, Object?>.from(private['public'] as Map);
+    public['players'] = [
+      for (final item in (public['players'] as List).whereType<Map>())
+        {
+          ...item.map((key, value) => MapEntry(key.toString(), value)),
+          'id': _roomBySimple[item['id']],
+        },
+    ];
     final role = SimpleRole.values.byName(private['role'] as String);
     final phase = current.phase;
     final nightActor = current.nightActors.any((actor) => actor.id == simpleId);
