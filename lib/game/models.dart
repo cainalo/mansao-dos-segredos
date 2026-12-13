@@ -120,7 +120,7 @@ class Player {
   bool usedHeirloom = false;
   bool usedCollection = false;
 
-  String get display => '$name (\${character.split(' ').take(2).join(' ')})';
+  String get display => '$name (${character.split(' ').take(2).join(' ')})';
 
   Map<String, dynamic> toJson() => {
         'id': id,

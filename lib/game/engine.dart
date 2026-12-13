@@ -182,6 +182,84 @@ class Game {
     }
     submittedAccusations.addAll(
         (json['submittedAccusations'] as List? ?? const []).cast<String>());
+
+    final playerIds = players.map((player) => player.id).toSet();
+    final thiefIndexes = [
+      for (var i = 0; i < players.length; i++)
+        if (players[i].role == Role.ladrao) i,
+    ];
+    final validObjects = objectsInGame.toSet();
+    final validCardLabels = <String>{
+      ...characters.map((character) => character.name),
+      ...mapRooms.map((room) => room.name),
+      ...objectsInGame,
+    };
+    final expectedLinks = mapLinks.map((link) => _key(link[0], link[1])).toSet();
+    final pendingActors = <String>{
+      ...pendingNightActions.keys,
+      ...pendingVotes.keys,
+      ...pendingChaseChoices.keys,
+      ...submittedAccusations,
+    };
+
+    if (thiefIndexes.length != 1 || thiefIndexes.single != truthThief ||
+        !activeMap.storyContexts.contains(scenario) ||
+        !activeMap.crimeRoomCandidates.contains(truthRoom) ||
+        objectsInGame.length != validObjects.length ||
+        !validObjects.contains(stolenObject) ||
+        night < 1 || night > maxNights ||
+        thiefPath.isEmpty || thiefPath.first != truthRoom ||
+        (!over && thiefPath.last != thiefRoom) ||
+        publishedCards.any((label) => !validCardLabels.contains(label)) ||
+        _links.length != expectedLinks.length ||
+        !_links.containsAll(expectedLinks) ||
+        pendingActors.any((id) => !playerIds.contains(id)) ||
+        (over != (multiplayerPhase == MultiplayerPhase.ended)) ||
+        (pendingNightActions.isNotEmpty && multiplayerPhase != MultiplayerPhase.night) ||
+        (pendingVotes.isNotEmpty && multiplayerPhase != MultiplayerPhase.day) ||
+        (submittedAccusations.isNotEmpty &&
+            multiplayerPhase != MultiplayerPhase.day &&
+            multiplayerPhase != MultiplayerPhase.ended) ||
+        (pendingChaseChoices.isNotEmpty && multiplayerPhase != MultiplayerPhase.chase)) {
+      throw const FormatException('Estado do anfitrião inconsistente.');
+    }
+
+    for (final entry in lastLocation.entries) {
+      if (entry.key < 0 || entry.key >= players.length ||
+          entry.value < 0 || entry.value >= mapRooms.length) {
+        throw const FormatException('Localização de jogador inválida.');
+      }
+    }
+    for (final entry in pendingNightActions.entries) {
+      final index = players.indexWhere((player) => player.id == entry.key);
+      if (players[index].ghost || !_isNightActionAllowed(index, entry.value)) {
+        throw const FormatException('Ação noturna pendente inválida.');
+      }
+    }
+    for (final entry in pendingVotes.entries) {
+      final voter = players.indexWhere((player) => player.id == entry.key);
+      final target = entry.value == null
+          ? -1
+          : players.indexWhere((player) => player.id == entry.value);
+      if (voter < 0 || players[voter].ghost ||
+          (entry.value != null &&
+              (target < 0 || target == voter || players[target].ghost))) {
+        throw const FormatException('Voto pendente inválido.');
+      }
+    }
+    for (final entry in pendingChaseChoices.entries) {
+      final index = players.indexWhere((player) => player.id == entry.key);
+      if (index < 0 || players[index].ghost ||
+          entry.value < 0 || entry.value >= mapRooms.length) {
+        throw const FormatException('Escolha de perseguição inválida.');
+      }
+    }
+    for (final playerId in submittedAccusations) {
+      final index = players.indexWhere((player) => player.id == playerId);
+      if (index < 0 || players[index].ghost) {
+        throw const FormatException('Acusação pendente inválida.');
+      }
+    }
   }
 
   final SerializableRandom rng;

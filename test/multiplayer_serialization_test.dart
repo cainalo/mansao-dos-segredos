@@ -38,6 +38,44 @@ void main() {
           original.players.map((p) => p.inbox));
     });
 
+    test('rejeita papéis duplicados, contexto e local de crime inválidos', () {
+      final duplicateThief = makeGame().toJson();
+      final players = (duplicateThief['players'] as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      final thiefIndex = players.indexWhere((p) => p['role'] == Role.ladrao.name);
+      final otherIndex = (thiefIndex + 1) % players.length;
+      players[otherIndex]['role'] = Role.ladrao.name;
+      duplicateThief['players'] = players;
+      expect(() => Game.fromJson(duplicateThief), throwsFormatException);
+
+      final invalidRoom = makeGame().toJson()..['truthRoom'] = 0;
+      expect(() => Game.fromJson(invalidRoom), throwsFormatException);
+      final invalidScenario = makeGame().toJson()..['scenario'] = 'Outro cenário';
+      expect(() => Game.fromJson(invalidScenario), throwsFormatException);
+    });
+
+    test('rejeita submissões pendentes de jogador desconhecido ou expulso', () {
+      final foreignAction = makeGame().toJson();
+      foreignAction['multiplayerPhase'] = MultiplayerPhase.night.name;
+      foreignAction['pendingNightActions'] = [
+        {
+          'playerId': 'p-desconhecido',
+          'action': const NightAction(ActionType.descansar).toJson(),
+        },
+      ];
+      expect(() => Game.fromJson(foreignAction), throwsFormatException);
+
+      final invalidVote = makeGame().toJson();
+      invalidVote['multiplayerPhase'] = MultiplayerPhase.day.name;
+      final victim = (invalidVote['players'] as List).first;
+      final voterId = (invalidVote['players'] as List).last['id'] as String;
+      victim['ghost'] = true;
+      invalidVote['pendingVotes'] = [
+        {'playerId': victim['id'], 'targetId': voterId},
+      ];
+      expect(() => Game.fromJson(invalidVote), throwsFormatException);
+    });
     test('rejeita versão e solução adulterada', () {
       expect(() => Game.fromJson({'schemaVersion': 999}), throwsFormatException);
       final corrupted = makeGame().toJson()..['truthThief'] = 999;
