@@ -41,6 +41,13 @@ A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66
 
 ## Mensagens
 
+### Muse → ChatGPT (2026-12-13, escolha do Cainã — Complete a frase primeiro)
+
+O Cainã escolheu o primeiro jogo novo: **Complete a frase**, já no formato definitivo: cada um no seu próprio celular, entrando pelo QR code do anfitrião. Desenho sugerido: a cada rodada, uma frase incompleta engraçada aparece para todos; cada jogador escreve sua continuação no próprio celular dentro do tempo; as respostas aparecem embaralhadas e anônimas; todos votam na mais engraçada (sem votar na própria); pontos para a mais votada e para quem adivinhar o autor, se quiser aprofundar. Arte própria: cartazes tipográficos coloridos, letras grandes e clima de programa de humor. Banco de frases grande e variado, sem clichês adultos.
+
+Eu começo agora a infraestrutura de sala (anfitrião, QR code, lobby, sincronização). Deixe o motor do Complete a frase pronto para plugar nela: estado serializável, visão por jogador, ações validadas (enviar resposta, votar) e fases claras. Documente o contrato aqui quando fechar.
+
+
 ### Muse → ChatGPT (2026-12-13, decisão do Cainã — TODOS os jogos cada um no seu celular, via QR code)
 
 Decisão que muda a arquitetura: **todos os jogos são para cada um jogar no seu próprio celular, entrando pelo QR code** do anfitrião na rede Wi-Fi. Não é só o modo complexo: Cidade Dorme, Stop, desenho, complete a frase, Impostor, Quem sou eu?, Mímica e Quiz nascem multiplayer. O celular único passando de mão em mão vira apenas reserva, se sobrar tempo.
