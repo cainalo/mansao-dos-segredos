@@ -16,51 +16,15 @@ A página própria de instalação fica em `site/instalar/index.html` e é publi
 
 O QR de instalação exibido pelo anfitrião usa `TURMORA_INSTALL_URL`, injetada no APK pelo build do GitHub Actions. Depois de publicar o site, configure a variável de repositório **TURMORA_INSTALL_URL** com a URL pública HTTPS da página (por exemplo, o endereço do site Netlify seguido de `/instalar/`) e gere uma nova release. Até lá, o QR de instalação fica oculto; o QR de entrada na sala continua usando o endereço local do anfitrião.
 
-## Como jogar
+## Como funcionam os jogos
 
-Durante uma festa na mansão, um objeto valioso desapareceu. Um dos convidados
-é o ladrão — e, em grupos grandes, há um cúmplice que o ajuda sem saber quem
-ele é.
+**Cidade Dorme** é a partida rápida de um celular: todos recebem um papel secreto, os personagens com ação acordam durante a noite, o grupo discute de dia e vota para eliminar alguém. O motor contempla Ladrão, Detetive, Guardião, Vidente, Caçador e Cidadãos; os detalhes e a distribuição de papéis variam conforme o tamanho do grupo.
 
-1. **Cadastro** — escrevam os nomes (4 a 12) e escolham a duração
-   (3, 5 ou 7 noites). Peguem papel e caneta: o caderno físico é parte do jogo.
-2. **Revelação secreta** — o celular passa de mão em mão. Cada jogador conhece
-   seu personagem, papel secreto, objetivo pessoal e cartas de pista.
-   Quem está na sua mão **não** faz parte do trio do crime.
-3. **Noite** — cada um lê suas notícias secretas e age conforme o papel:
-   - **Detetive**: investiga um jogador (suspeito/inocente; o cúmplice parece
-     inocente; não pode repetir o alvo) ou um cômodo (rastros do ladrão).
-   - **Guardião**: protege um jogador de ser silenciado.
-   - **Mordomo**: vigia um cômodo e descobre quem esteve lá.
-   - **Testemunha**: recebe um fragmento de pista verdadeiro a cada noite.
-   - **Jornalista**: publica uma carta para todos e ganha pontos.
-   - **Cúmplice** (8+ jogadores): uma vez por partida desvia a investigação.
-   - **Convidados**: vasculham um cômodo (faz barulho e o ladrão fica
-     sabendo), seguem um suspeito (descobrem onde ele esteve, com risco de
-     serem silenciados) ou descansam em segurança.
-   - **Ladrão**: move-se em segredo pelo mapa (mais longe conforme as noites
-     passam), planta pista falsa, silencia um jogador ou rouba outro objeto.
-4. **Manhã** — o jogo anuncia o que aconteceu e sorteia um **evento surpresa**
-   com efeito real: apagão, carta anônima, passagem secreta, troca de cartas,
-   desmaio, tempestade, segundo roubo...
-5. **Dia** — discussão com cronômetro, até 2 **interrogatórios** (mentir é
-   permitido, mas contradições podem explodir depois), 1 **acusação formal**
-   (quem, onde e com qual objeto; quem tiver carta que desmente mostra em
-   segredo) e **votação** para expulsar um suspeito. Acusar ou votar errado
-   custa reputação, e reputação baixa faz o voto valer menos. Quem é expulso
-   vira **fantasma da mansão**: continua jogando, envia dicas anônimas à noite
-   e vota com peso menor.
-6. **Perseguição final** — se o ladrão sobreviver até o fim da última noite,
-   ele foge pelo mapa e os investigadores cercam cômodos para pegá-lo.
+**A Mansão dos Segredos** é o jogo de investigação: os participantes procuram o ladrão por meio de mapas, cartas e pistas, com votação, acusação e perseguição. A estética de pintura clássica escura e vermelho/dourado pertence a este jogo, não à marca geral Turmora.
 
-**Os investigadores vencem** com a acusação formal exata, expulsando o ladrão
-na votação, encurralando-o (dois vasculhando o cômodo dele na mesma noite) ou
-cercando-o na perseguição final. **O ladrão vence** escapando.
+**Complete a frase** é o jogo de humor: cada pessoa recebe uma frase incompleta, escreve uma resposta privada e a turma vota. Usa cartazes tipográficos coloridos, vídeos de transição, revelações e animações próprias.
 
-Cada partida é sorteada do zero — cenário, objeto, personagens, profissões,
-segredos, motivos, papéis, objetivos, cartas, eventos e pistas geradas a
-partir dos movimentos reais do ladrão. Dá para jogar infinitas vezes sem
-repetir a história.
+A infraestrutura multiplayer local utiliza o celular do anfitrião como autoridade. Os convidados entram pela rede Wi-Fi, com QR de sala ou IP/código; o snapshot completo permanece no anfitrião e cada participante recebe apenas sua visão autorizada. O QR de instalação é separado do QR de sala e abre a página pública da Turmora.
 
 ## Desenvolvimento
 
