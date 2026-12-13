@@ -15,6 +15,7 @@ import '../multiplayer/room.dart';
 import 'complete_frase_screen.dart';
 import 'lobby_screen.dart';
 import 'theme.dart';
+import 'brand.dart';
 
 class HostRoomScreen extends StatefulWidget {
   const HostRoomScreen({super.key, this.adapter});
@@ -216,11 +217,14 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
             size: 15,
           ),
           const SizedBox(height: 16),
-          _QrCard(
-            title: '1 · Baixar o jogo',
-            subtitle: 'Para quem ainda não tem o app',
-            data: downloadUrl,
-          ),
+          if (hasInstallPageUrl)
+            _QrCard(
+              title: '1 · Instalar a Turmora',
+              subtitle: 'Aponte a câmera para abrir a página oficial de instalação.',
+              data: installPageUrl,
+            )
+          else
+            const _InstallPageNotice(),
           const SizedBox(height: 12),
           _QrCard(
             title: '2 · Entrar na sala',
@@ -264,6 +268,52 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
             },
           ),
       ],
+    );
+  }
+}
+
+class _InstallPageNotice extends StatelessWidget {
+  const _InstallPageNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: TurmoraColors.surface.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: TurmoraColors.yellow.withValues(alpha: 0.5)),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.public, color: TurmoraColors.yellow),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Página de instalação',
+                  style: TextStyle(
+                    color: TurmoraColors.paper,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 8),
+          Text(
+            'A página própria de instalação já está preparada. O QR será exibido assim que o endereço público do site for configurado. Nenhum QR de instalação apontará para o GitHub.',
+            style: TextStyle(
+              color: TurmoraColors.muted,
+              height: 1.4,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
