@@ -259,9 +259,21 @@ class Game {
     return options[rng.nextInt(options.length)];
   }
 
-  String _fragment() => witnessFragments[rng.nextInt(witnessFragments.length)]
-      .replaceAll('{comodo}', rooms[truthRoom].name)
-      .replaceAll('{objeto}', stolenObject);
+  /// Gera um fragmento associado a um cômodo que o ladrão realmente percorreu.
+  String _fragment() {
+    final pathIndex = rng.nextInt(thiefPath.length);
+    final room = thiefPath[pathIndex];
+    final origin = pathIndex > 0 ? thiefPath[pathIndex - 1] : room;
+    final destination = pathIndex + 1 < thiefPath.length
+        ? thiefPath[pathIndex + 1]
+        : room;
+
+    return witnessFragments[rng.nextInt(witnessFragments.length)]
+        .replaceAll('{comodo}', rooms[room].name)
+        .replaceAll('{origem}', rooms[origin].name)
+        .replaceAll('{destino}', rooms[destination].name)
+        .replaceAll('{objeto}', stolenObject);
+  }
 
   // ---------- noite ----------
   /// Resolve a noite com as ações coletadas de cada jogador.
@@ -464,13 +476,16 @@ class Game {
       }
     });
 
-    // Testemunha recebe fragmento.
+    // Testemunha recebe fragmento apenas se esteve consciente na noite.
     for (var i = 0; i < players.length; i++) {
-      if (players[i].role == Role.testemunha && !players[i].ghost) {
-        players[i].inbox.add(blackout
-            ? 'No apagão, você não viu nada esta noite.'
-            : _fragment());
+      if (i == fainted ||
+          players[i].role != Role.testemunha ||
+          players[i].ghost) {
+        continue;
       }
+      players[i].inbox.add(blackout
+          ? 'No apagão, você não viu nada esta noite.'
+          : _fragment());
     }
 
     // Revelação periódica da posição aproximada (Scotland Yard).
@@ -663,17 +678,22 @@ class Game {
 
   VoteResult vote(Map<int, int?> votes) {
     if (over) return VoteResult(tie: true, counts: const {});
+    bool isValidVote(int voter, int? target) =>
+        voter >= 0 &&
+        voter < players.length &&
+        target != null &&
+        target >= 0 &&
+        target < players.length &&
+        voter != target &&
+        !players[target].ghost;
+
     final counts = <int, int>{};
     votes.forEach((voter, target) {
-      if (voter < 0 || voter >= players.length ||
-          target == null || target < 0 || target >= players.length ||
-          voter == target || players[target].ghost) {
-        return;
-      }
+      if (!isValidVote(voter, target)) return;
       final weight = players[voter].ghost
           ? 1
           : players[voter].reputation.clamp(1, 3);
-      counts[target] = (counts[target] ?? 0) + weight;
+      counts[target!] = (counts[target] ?? 0) + weight;
     });
     if (counts.isEmpty) return VoteResult(tie: true, counts: counts);
     final sorted = counts.entries.toList()
@@ -685,14 +705,16 @@ class Game {
     final p = players[expelled];
     if (expelled == truthThief) {
       votes.forEach((voter, target) {
-        if (target == expelled) players[voter].points += 3;
+        if (isValidVote(voter, target) && target == expelled) {
+          players[voter].points += 3;
+        }
       });
       _end(true, 'A votação expulsou ${p.character} — era o ladrão!');
     } else {
       p.ghost = true;
       final wasAccomplice = p.role == Role.cumplice;
       votes.forEach((voter, target) {
-        if (target == expelled) {
+        if (isValidVote(voter, target) && target == expelled) {
           if (wasAccomplice) {
             players[voter].points += 2;
           } else {
