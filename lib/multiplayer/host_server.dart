@@ -2,7 +2,7 @@
 ///
 /// O celular do anfitrião escuta na porta [multiplayerPort], serve uma
 /// página simples para quem escaneia o QR code sem ter o app (com link
-/// para baixar o jogo e o código da sala) e coordena a sala como
+/// para a página oficial de instalação Turmora e o código da sala) e coordena a sala como
 /// autoridade: valida entradas e ações e envia a cada jogador só a sua
 /// visão do jogo.
 library;
@@ -110,28 +110,62 @@ class HostServer {
     }
   }
 
-  String _landingPage() =>
-      '''
-<!DOCTYPE html>
+  String _landingPage() {
+    final installation = hasInstallPageUrl
+        ? '''
+  <a href="$installPageUrl" class="button">Instalar a Turmora</a>
+  <p class="muted">A página oficial abre a versão mais recente para Android.</p>'''
+        : '''
+  <p class="muted">A página oficial de instalação ainda está sendo publicada.
+  Peça ao anfitrião o endereço de instalação da Turmora.</p>''';
+
+    return '''
+<!doctype html>
 <html lang="pt-BR">
-<head><meta charset="utf-8">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A Mansão dos Segredos — sala ${room.code}</title></head>
-<body style="font-family: Georgia, serif; background: #120a08; color: #f6edd8;
-             text-align: center; padding: 40px 20px;">
-  <h1>A Mansão dos Segredos</h1>
-  <p>Você foi convidado para uma sala de jogos de festa.</p>
-  <p style="font-size: 20px;">Código da sala:
-     <strong style="letter-spacing: 4px;">${room.code}</strong></p>
-  <p>1. Baixe e instale o jogo.<br>
-     2. Abra o app e toque em <em>Entrar na sala</em>.<br>
-     3. Escaneie o QR code do anfitrião ou digite o código acima.</p>
-  <p><a href="$downloadUrl"
-        style="display: inline-block; background: #6e1423; color: #f6edd8;
-               border: 1px solid #c9a227; border-radius: 999px;
-               padding: 14px 28px; text-decoration: none;">
-     Baixar o jogo</a></p>
-</body></html>''';
+<meta name="theme-color" content="#120d2b">
+<title>Turmora · sala ${room.code}</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;
+       background:radial-gradient(circle at 90% 5%,#3196ff35,transparent 28rem),
+       radial-gradient(circle at 5% 100%,#ff586f28,transparent 28rem),#120d2b;
+       color:#fff8eb;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+  main{width:min(100%,460px);padding:30px;border-radius:28px;
+       background:#2a2050ee;border:1px solid #ffffff30;box-shadow:0 24px 65px #0006;
+       text-align:center}
+  .mark{width:64px;height:64px;margin:0 auto 14px;border-radius:19px;
+        display:grid;place-items:center;background:#211744;color:#ffc83d;font-size:32px}
+  h1{font-size:26px;margin:0;letter-spacing:.08em}
+  .muted{color:#c8c0dd;line-height:1.55;font-size:14px}
+  .code{margin:20px 0;padding:17px;border-radius:18px;background:#ffffff0c;
+        border:1px solid #ffffff25;font-size:28px;letter-spacing:.3em;font-weight:900}
+  .button{display:block;padding:15px 18px;margin:20px 0 10px;border-radius:16px;
+          color:#21183e;background:#ffc83d;text-decoration:none;font-weight:900}
+  ol{text-align:left;color:#c8c0dd;line-height:1.7;font-size:13px;padding-left:23px}
+  footer{margin-top:24px;color:#a9a0c4;font-size:11px}
+</style>
+</head>
+<body>
+<main>
+  <div class="mark">✦</div>
+  <h1>TURMORA</h1>
+  <p class="muted">Você foi convidado para uma partida. Jogos para jogar junto.</p>
+  <p class="muted">Código da sala</p>
+  <div class="code">${room.code}</div>
+  ${installation}
+  <ol>
+    <li>Abra a Turmora no seu celular.</li>
+    <li>Toque em “Entrar na sala” e escaneie o QR do anfitrião.</li>
+    <li>Também é possível digitar o IP do anfitrião e o código acima.</li>
+  </ol>
+  <footer>Todos precisam estar na mesma rede Wi-Fi.</footer>
+</main>
+</body>
+</html>''';
+  }
 
   // --- WebSocket ---
 
