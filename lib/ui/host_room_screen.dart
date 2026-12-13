@@ -1,0 +1,301 @@
+/// Tela do anfitrião: cria a sala na rede Wi-Fi, mostra os QR codes
+/// (baixar o jogo e entrar na sala), o lobby e o início da partida.
+library;
+
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../multiplayer/host_server.dart';
+import '../multiplayer/local_ip.dart';
+import '../multiplayer/protocol.dart';
+import '../multiplayer/room.dart';
+import 'lobby_screen.dart';
+import 'theme.dart';
+
+class HostRoomScreen extends StatefulWidget {
+  const HostRoomScreen({super.key, this.adapter});
+
+  /// Jogo que a sala vai rodar; sem adaptador, usa a demonstração.
+  final GameAdapter? adapter;
+
+  @override
+  State<HostRoomScreen> createState() => _HostRoomScreenState();
+}
+
+class _HostRoomScreenState extends State<HostRoomScreen> {
+  final _nameController = TextEditingController();
+  final _ipController = TextEditingController();
+  HostServer? _server;
+  StreamSubscription<void>? _subscription;
+  String? _detectedIp;
+  String? _error;
+  bool _starting = false;
+
+  String get _hostIp => _ipController.text.trim().isNotEmpty
+      ? _ipController.text.trim()
+      : (_detectedIp ?? '');
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ip = await detectLocalIp();
+    if (!mounted) return;
+    setState(() {
+      _nameController.text = prefs.getString('mp_nome') ?? '';
+      _detectedIp = ip;
+    });
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    _server?.stop();
+    _nameController.dispose();
+    _ipController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _createRoom() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Digite seu nome para criar a sala.');
+      return;
+    }
+    setState(() {
+      _starting = true;
+      _error = null;
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('mp_nome', name);
+    final room = Room(
+      code: generateRoomCode(),
+      hostName: name,
+      adapter: widget.adapter,
+    );
+    final server = HostServer(room: room);
+    try {
+      await server.start();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _starting = false;
+        _error =
+            'Não consegui abrir a sala na porta $multiplayerPort. '
+            'Feche outras salas abertas e tente de novo.';
+      });
+      return;
+    }
+    _subscription = server.changes.listen((_) {
+      if (mounted) setState(() {});
+    });
+    if (!mounted) {
+      await server.stop();
+      return;
+    }
+    setState(() {
+      _server = server;
+      _starting = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final server = _server;
+    return Scaffold(
+      body: MansaoBackground(
+        child: Column(
+          children: [
+            FloatingTopBar(
+              leading: const GlassPill(
+                label: 'Sala do anfitrião',
+                icon: Icons.wifi_tethering,
+                accent: true,
+              ),
+              trailing: IconButton(
+                icon: const Icon(Icons.close, color: MansaoColors.ivory),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+                child: server == null ? _buildSetup() : _buildRoom(server),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSetup() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const TitleText('Criar sala', size: 30),
+        const SizedBox(height: 8),
+        const BodyText(
+          'Seu celular vira o anfitrião: os amigos entram pelo QR code, '
+          'todos na mesma rede Wi-Fi, cada um jogando no próprio celular.',
+          muted: true,
+          size: 15,
+        ),
+        const SizedBox(height: 20),
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionLabel('Seu nome', icon: Icons.person),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _nameController,
+                maxLength: 24,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  hintText: 'Como os amigos vão te ver',
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 16),
+              const SectionLabel(
+                'IP do seu celular no Wi-Fi',
+                icon: Icons.router,
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _ipController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  hintText: _detectedIp ?? 'Ex.: 192.168.0.10',
+                  helperText: _detectedIp != null
+                      ? 'Detectado: $_detectedIp (deixe vazio para usar esse)'
+                      : 'Não detectei automaticamente; confira nas '
+                            'configurações de Wi-Fi do celular.',
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 14),
+          BodyText(_error!, size: 14.5),
+        ],
+        const SizedBox(height: 20),
+        PrimaryButton(
+          label: _starting
+              ? 'Abrindo a sala…'
+              : 'Criar sala e mostrar QR codes',
+          icon: Icons.qr_code_2,
+          onPressed: _starting ? null : _createRoom,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRoom(HostServer server) {
+    final room = server.room;
+    final playing = room.phase != RoomPhase.lobby;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!playing) ...[
+          const TitleText('Sala aberta!', size: 28),
+          const SizedBox(height: 6),
+          BodyText(
+            'Mostre os QR codes para os amigos. Código da sala: ${room.code}',
+            muted: true,
+            size: 15,
+          ),
+          const SizedBox(height: 16),
+          _QrCard(
+            title: '1 · Baixar o jogo',
+            subtitle: 'Para quem ainda não tem o app',
+            data: downloadUrl,
+          ),
+          const SizedBox(height: 12),
+          _QrCard(
+            title: '2 · Entrar na sala',
+            subtitle: _hostIp.isEmpty
+                ? 'IP não detectado: digite o IP do seu celular na tela '
+                      'anterior ou peça para digitarem manualmente.'
+                : 'No app: Entrar na sala → escanear. '
+                      'Manual: IP $_hostIp, código ${room.code}',
+            data: joinUrl(
+              host: _hostIp.isEmpty ? '0.0.0.0' : _hostIp,
+              code: room.code,
+            ),
+          ),
+          const SizedBox(height: 18),
+          LobbyView(
+            lobby: room.lobbyJson(),
+            myPlayerId: room.host.id,
+            isHost: true,
+            onStart: () {
+              final result = server.startGame();
+              if (!result.ok && mounted) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(result.errorMessage!)));
+              }
+              setState(() {});
+            },
+          ),
+        ] else
+          DemoGameView(
+            view: room.adapter.viewFor(room.host.id),
+            onTap: () {
+              server.hostAct({'kind': 'toque'});
+              setState(() {});
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _QrCard extends StatelessWidget {
+  const _QrCard({
+    required this.title,
+    required this.subtitle,
+    required this.data,
+  });
+
+  final String title;
+  final String subtitle;
+  final String data;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      child: Column(
+        children: [
+          SectionLabel(title, icon: Icons.qr_code_2),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: MansaoColors.ivory,
+              borderRadius: BorderRadius.circular(MansaoRadius.tile),
+            ),
+            child: QrImageView(
+              data: data,
+              version: QrVersions.auto,
+              size: 190,
+              backgroundColor: MansaoColors.ivory,
+            ),
+          ),
+          const SizedBox(height: 10),
+          BodyText(subtitle, muted: true, size: 13.5),
+        ],
+      ),
+    );
+  }
+}
