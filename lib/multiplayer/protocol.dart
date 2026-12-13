@@ -12,9 +12,19 @@ import 'dart:math';
 /// Porta fixa do servidor local do anfitrião.
 const int multiplayerPort = 8765;
 
-/// URL pública para baixar o jogo (última release no GitHub).
-const String downloadUrl =
-    'https://github.com/cainalo/mansao-dos-segredos/releases/latest';
+/// Página pública e própria de instalação da Turmora.
+/// Definida no build pela variável TURMORA_INSTALL_URL; nunca aponta para
+/// a página de releases do GitHub. O QR de instalação fica oculto enquanto
+/// o endereço público ainda não estiver configurado.
+const String installPageUrl = String.fromEnvironment('TURMORA_INSTALL_URL');
+
+bool get hasInstallPageUrl {
+  final uri = Uri.tryParse(installPageUrl);
+  return uri != null &&
+      uri.scheme == 'https' &&
+      uri.host.isNotEmpty &&
+      uri.path.isNotEmpty;
+}
 
 /// Tipos de mensagem do protocolo.
 abstract final class MsgType {
