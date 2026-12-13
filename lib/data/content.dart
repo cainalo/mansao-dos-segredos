@@ -358,8 +358,8 @@ const interrogationQuestions = <String>[
   'Você acredita que o ladrão ainda está dentro da mansão?',
 ];
 
-/// Fragmentos verdadeiros que a testemunha pode receber; {comodo} e
-/// {objeto} são substituídos pela verdade do jogo.
+/// Fragmentos de pista associados ao trajeto e ao objeto do crime.
+/// {comodo}, {origem}, {destino} e {objeto} são preenchidos pelo motor.
 const witnessFragments = <String>[
   'Pegadas recentes foram encontradas em {comodo}.',
   'O assoalho rangeu sob passos apressados em {comodo}.',
