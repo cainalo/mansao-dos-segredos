@@ -13,7 +13,7 @@ enum Role {
       'cômodo (descobre se o ladrão passou por lá).'),
   guardiao('Guardião', 'A cada noite, proteja um jogador. Se o ladrão '
       'tentar silenciá-lo, a proteção impede o ataque.'),
-  mordomo('Mordomo', 'Você conhece a mansão como ninguém. A cada noite, '
+  mordomo('Mordomo', 'Você conhece o local como ninguém. A cada noite, '
       'escolha um cômodo e descubra quais convidados estiveram lá.'),
   testemunha('Testemunha', 'Você viu algo na noite do roubo. A cada noite '
       'recebe um fragmento de pista verdadeiro; decida com quem compartilhar.'),

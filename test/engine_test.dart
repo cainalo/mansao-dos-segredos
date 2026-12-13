@@ -748,6 +748,7 @@ void main() {
         );
 
         expect(game.mapName, map.name);
+        expect(game.venuePhrase, map.venuePhrase);
         expect(game.mapRooms, hasLength(10));
         expect(
           game.mapRooms.map((room) => room.name).toSet().length,
@@ -767,6 +768,20 @@ void main() {
               link[0] != link[1]),
           isTrue,
         );
+      }
+    });
+
+    test('textos de eventos usam a descrição do cenário ativo', () {
+      for (final map in scenarioMaps) {
+        final game = Game(
+          names: [for (var i = 0; i < 8; i++) 'Jogador ${i + 1}'],
+          maxNights: 5,
+          rng: Random(91),
+          mapId: map.id,
+        );
+        expect(game.players[game.truthThief].inbox.first,
+            contains(map.venuePhrase));
+        expect(game.mapName, map.name);
       }
     });
 

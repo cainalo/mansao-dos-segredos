@@ -174,7 +174,7 @@ const secrets = <String>[
   'tem uma dívida de gratidão com a governanta',
   'aprendeu a linguagem dos sinais para conversar durante concertos',
   'já trocou uma peça valiosa por uma caixa de cartas sem valor',
-  'conhece uma passagem da mansão que não aparece nas plantas',
+  'conhece uma passagem do local que não aparece nas plantas',
   'tem medo de bonecos de porcelana',
   'costuma deixar bilhetes para si mesmo dentro dos livros',
 ];
@@ -182,7 +182,7 @@ const secrets = <String>[
 const motives = <String>[
   'precisava pagar uma dívida antiga',
   'queria o objeto para sua coleção',
-  'tinha uma rixa antiga com o dono da mansão',
+  'tinha uma rixa antiga com o anfitrião',
   'prometeu o objeto a um comprador misterioso',
   'queria provar que o sistema de segurança era falho',
   'estava sendo chantageado',
@@ -190,7 +190,7 @@ const motives = <String>[
   'acreditava que o objeto pertencia à sua família',
   'queria impressionar alguém no baile',
   'precisava do dinheiro para salvar seu negócio',
-  'tinha ciúmes do dono da mansão',
+  'tinha ciúmes de alguém da família anfitriã',
   'queria trocar o objeto por um segredo',
   'apostou que conseguiria roubá-lo',
   'queria se vingar de uma humilhação antiga',
@@ -221,7 +221,7 @@ const motives = <String>[
   'desejava reparar uma injustiça cometida décadas atrás',
   'tentava recuperar uma promessa feita na juventude',
   'precisava pagar o tratamento de uma pessoa próxima',
-  'queria impedir que um segredo da mansão viesse à tona',
+  'queria impedir que um segredo do local viesse à tona',
   'planejava financiar uma expedição científica',
   'queria vencer uma aposta feita durante o jantar',
 ];
@@ -248,7 +248,7 @@ const stolenObjects = <String>[
   'a flauta de ébano',
   'o espelho de mão dourado',
   'a garrafa do vinho mais antigo da adega',
-  'o mapa original da mansão',
+  'o mapa original do local',
   'a partitura manuscrita do maestro',
   'a moeda de ouro dos fundadores',
   'a ampulheta de cristal da sala azul',
@@ -330,6 +330,7 @@ class ScenarioMapSeed {
   const ScenarioMapSeed({
     required this.id,
     required this.name,
+    required this.venuePhrase,
     required this.rooms,
     required this.links,
     required this.crimeRoomCandidates,
@@ -337,6 +338,7 @@ class ScenarioMapSeed {
 
   final String id;
   final String name;
+  final String venuePhrase;
   final List<RoomSeed> rooms;
   final List<List<int>> links;
   final List<int> crimeRoomCandidates;
@@ -346,6 +348,7 @@ class ScenarioMapSeed {
 const scenarioMaps = <ScenarioMapSeed>[
   ScenarioMapSeed(
     id: 'mansao',
+    venuePhrase: 'na mansão',
     name: 'A Mansão',
     rooms: rooms,
     links: roomLinks,
@@ -353,6 +356,7 @@ const scenarioMaps = <ScenarioMapSeed>[
   ),
   ScenarioMapSeed(
     id: 'trem-noturno',
+    venuePhrase: 'no trem',
     name: 'Trem Noturno',
     rooms: [
       RoomSeed('Plataforma Central', 0.50, 0.92),
@@ -374,6 +378,7 @@ const scenarioMaps = <ScenarioMapSeed>[
   ),
   ScenarioMapSeed(
     id: 'navio',
+    venuePhrase: 'no navio',
     name: 'Navio de Passageiros',
     rooms: [
       RoomSeed('Convés Principal', 0.50, 0.92),
@@ -395,6 +400,7 @@ const scenarioMaps = <ScenarioMapSeed>[
   ),
   ScenarioMapSeed(
     id: 'teatro',
+    venuePhrase: 'no teatro',
     name: 'Teatro Imperial',
     rooms: [
       RoomSeed('Foyer Principal', 0.50, 0.92),
@@ -416,6 +422,7 @@ const scenarioMaps = <ScenarioMapSeed>[
   ),
   ScenarioMapSeed(
     id: 'museu',
+    venuePhrase: 'no museu',
     name: 'Museu de Antiguidades',
     rooms: [
       RoomSeed('Hall do Museu', 0.50, 0.92),
@@ -453,8 +460,8 @@ const interrogationQuestions = <String>[
   'Você esteve perto da adega durante a recepção?',
   'Você notou uma mudança na disposição dos móveis?',
   'Você encontrou marcas de barro em algum corredor?',
-  'Você viu uma luz acesa depois que a mansão adormeceu?',
-  'Você conversou com o mordomo sobre a segurança da casa?',
+  'Você viu uma luz acesa depois que o local ficou em silêncio?',
+  'Você conversou com alguém da equipe sobre a segurança do local?',
   'Você tem algum vínculo com a família proprietária?',
   'Você acredita que alguém planejou o roubo com antecedência?',
   'Você ouviu passos no andar superior durante a madrugada?',
@@ -475,7 +482,7 @@ const interrogationQuestions = <String>[
   'Você percebeu algum convidado nervoso ao ouvir o sino?',
   'Você conhecia a rotina dos guardas antes da festa?',
   'Você recebeu alguma promessa para comparecer esta noite?',
-  'Você viu alguém entrar na mansão sem cumprimentar os anfitriões?',
+  'Você viu alguém chegar sem cumprimentar os anfitriões?',
   'Você suspeitou de alguma conversa interrompida de repente?',
   'Você reconheceu o perfume de alguém em um corredor?',
   'Você percebeu alguma janela aberta apesar do frio?',
@@ -484,10 +491,10 @@ const interrogationQuestions = <String>[
   'Você viu alguém esconder algo durante o jantar?',
   'Você teve a impressão de estar sendo seguido?',
   'Você notou uma ausência estranha durante a sobremesa?',
-  'Você acredita que o ladrão recebeu ajuda de dentro da mansão?',
+  'Você acredita que o ladrão recebeu ajuda de alguém entre os presentes?',
   'Você viu alguém observar o relógio repetidamente?',
   'Você percebeu algum convidado mudar de comportamento depois do anúncio do roubo?',
-  'Você acredita que o ladrão ainda está dentro da mansão?',
+  'Você acredita que o ladrão ainda está entre vocês?',
 ];
 
 /// Fragmentos de pista associados ao trajeto e ao objeto do crime.
