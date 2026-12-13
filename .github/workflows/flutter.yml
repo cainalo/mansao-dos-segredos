@@ -47,7 +47,9 @@ jobs:
         run: flutter analyze
 
       - name: Build release APK
-        run: flutter build apk --release
+        env:
+          TURMORA_INSTALL_URL: ${{ vars.TURMORA_INSTALL_URL }}
+        run: flutter build apk --release --dart-define=TURMORA_INSTALL_URL="$TURMORA_INSTALL_URL"
 
       - name: Verify applicationId and signature
         run: |
