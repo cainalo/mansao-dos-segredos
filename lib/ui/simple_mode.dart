@@ -672,7 +672,7 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
         _gap(18),
         TitleText('${voter.name}, escolha um suspeito', size: 25),
         _gap(8),
-        const BodyText('Uma pessoa por voto. A maioria absoluta decide.', size: 14),
+        const BodyText('Uma pessoa por voto. A pessoa mais votada é eliminada; empate não elimina ninguém.', size: 14),
         _gap(18),
         for (final target in targets)
           OptionTile(
@@ -722,7 +722,9 @@ class _SimpleModeScreenState extends State<SimpleModeScreen> {
               _gap(8),
               BodyText(
                 expelled == null
-                    ? 'Nenhuma pessoa alcançou os ${result?.requiredVotes ?? 0} votos necessários. A cidade terá outra noite.'
+                    ? result?.counts.isEmpty == true
+                        ? 'Ninguém votou. A cidade terá outra noite.'
+                        : 'Houve empate no primeiro lugar. Ninguém foi eliminado.'
                     : 'Papel revelado: ${expelled.role.label}.',
                 size: 15,
               ),
