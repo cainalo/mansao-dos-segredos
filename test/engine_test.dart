@@ -159,6 +159,27 @@ void main() {
       expect(game.memoryLossPlayer, isNull);
     });
 
+    test('publicação e furto simultâneos preservam a carta escolhida', () {
+      final game = makeGame(12);
+      final collector = indexOfRole(game, Role.colecionador);
+      final journalist = indexOfRole(game, Role.jornalista);
+      final card = game.players[journalist].cards.first;
+      game.players[journalist].cards
+        ..clear()
+        ..add(card);
+      game.resolveNight({
+        collector: NightAction(
+          ActionType.furtarCarta,
+          targetPlayer: journalist,
+        ),
+        journalist: const NightAction(
+          ActionType.publicar,
+          targetRoom: 0,
+        ),
+      });
+      expect(game.players[journalist].cards, isEmpty);
+      expect(game.publishedCards, contains(card.label));
+    });
     test('expulsos não executam ações noturnas', () {
       final game = makeGame(6);
       final target = (game.truthThief + 1) % game.players.length;

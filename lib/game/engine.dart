@@ -805,6 +805,16 @@ class Game {
       if (allowed) actions[playerIndex] = action;
     });
 
+    // Captura a carta publicada no momento da decisão: um furto simultâneo
+    // não pode deslocar o índice e trocar a carta publicada ou gerar erro.
+    final publicationCards = <int, ClueCard>{};
+    for (final entry in actions.entries) {
+      if (entry.value.type == ActionType.publicar) {
+        final cardIndex = entry.value.targetRoom!;
+        publicationCards[entry.key] = players[entry.key].cards[cardIndex];
+      }
+    }
+
     // O ladrão é o único que altera sua posição. A posição é resolvida antes
     // das investigações, para que todos recebam informação da mesma rodada.
     final thiefMove = actions[truthThief];
@@ -864,7 +874,8 @@ class Game {
               ? 'Ninguém passou por ${mapRooms[room].name} esta noite.'
               : 'Estiveram em ${mapRooms[room].name} esta noite: ${who.join(', ')}.');
         case ActionType.publicar:
-          final card = player.cards[action.targetRoom!];
+          final card = publicationCards[playerIndex];
+          if (card == null) break;
           publishedCards.add(card.label);
           player.published = true;
           morningNews.add('O jornal da manhã revela: "${card.label}" '
