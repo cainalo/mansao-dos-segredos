@@ -1,15 +1,10 @@
-/// Lobby compartilhado da sala multiplayer e visão de demonstração.
-///
-/// Usado tanto pela tela do anfitrião quanto pela do convidado: lista de
-/// jogadores em tempo real, prontidão e início da partida. Quando um jogo
-/// de verdade for ligado à sala, a visão dele substitui [DemoGameView].
+/// Lobby compartilhado da Turmora e visão de demonstração.
 library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'theme.dart';
+import 'brand.dart';
 
-/// Lista de jogadores da sala a partir do JSON do lobby.
 class LobbyView extends StatelessWidget {
   const LobbyView({
     super.key,
@@ -26,15 +21,43 @@ class LobbyView extends StatelessWidget {
   final ValueChanged<bool>? onReadyChanged;
   final VoidCallback? onStart;
 
+  Widget _status(String label, Color color, {IconData? icon}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w800,
+              fontSize: 10,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final players = (lobby['players'] as List? ?? const [])
         .whereType<Map>()
-        .map((p) => p.map((k, v) => MapEntry(k.toString(), v)))
+        .map((player) => player.map((key, value) => MapEntry(key.toString(), value)))
         .toList();
     final canStart = lobby['canStart'] == true;
     final minPlayers = lobby['minPlayers'] as int? ?? 2;
-    final connected = players.where((p) => p['connected'] == true).length;
+    final connected = players.where((player) => player['connected'] == true).length;
     Map<String, Object?>? me;
     for (final player in players) {
       if (player['id'] == myPlayerId) me = player;
@@ -44,25 +67,33 @@ class LobbyView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionLabel(
-          'Jogadores na sala ($connected de ${lobby['maxPlayers'] ?? 12})',
-          icon: Icons.groups,
+        Text(
+          'Jogadores na sala',
+          style: const TextStyle(
+            color: TurmoraColors.paper,
+            fontWeight: FontWeight.w900,
+            fontSize: 17,
+          ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 5),
+        Text(
+          '$connected de ${lobby['maxPlayers'] ?? 12} conectados',
+          style: const TextStyle(color: TurmoraColors.muted, fontSize: 12),
+        ),
+        const SizedBox(height: 12),
         for (final player in players)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: GlassCard(
-              radius: MansaoRadius.tile,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: TurmoraPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
               child: Row(
                 children: [
                   Icon(
-                    player['isHost'] == true
-                        ? Icons.workspace_premium
-                        : Icons.person,
+                    player['isHost'] == true ? Icons.workspace_premium : Icons.person,
                     size: 20,
-                    color: MansaoColors.goldLight,
+                    color: player['isHost'] == true
+                        ? TurmoraColors.yellow
+                        : TurmoraColors.blue,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -71,44 +102,38 @@ class LobbyView extends StatelessWidget {
                       '${player['id'] == myPlayerId ? ' (você)' : ''}'
                       '${player['isHost'] == true ? ' · anfitrião' : ''}',
                       style: const TextStyle(
-                        fontFamily: 'serif',
-                        fontSize: 16,
-                        color: MansaoColors.ivory,
+                        color: TurmoraColors.paper,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
                       ),
                     ),
                   ),
                   if (player['connected'] != true)
-                    const GlassPill(label: 'desconectado')
+                    _status('desconectado', TurmoraColors.coral)
                   else if (player['ready'] == true)
-                    const GlassPill(
-                      label: 'pronto',
-                      icon: Icons.check,
-                      accent: true,
-                    )
+                    _status('pronto', TurmoraColors.mint, icon: Icons.check)
                   else
-                    const GlassPill(label: 'aguardando'),
+                    _status('aguardando', TurmoraColors.muted),
                 ],
               ),
             ),
           ),
         const SizedBox(height: 8),
         if (!isHost && onReadyChanged != null)
-          PrimaryButton(
-            label: iAmReady ? 'Pronto! Toque para desfazer' : 'Estou pronto',
+          TurmoraActionButton(
+            label: iAmReady ? 'Desfazer prontidão' : 'Estou pronto',
             icon: Icons.check_circle,
             onPressed: () => onReadyChanged!(!iAmReady),
           ),
         if (isHost) ...[
-          BodyText(
+          Text(
             canStart
-                ? 'Todo mundo pronto. Pode começar!'
-                : 'Espere pelo menos $minPlayers jogadores conectados e '
-                      'todos prontos para começar.',
-            muted: true,
-            size: 14.5,
+                ? 'Todo mundo pronto. A partida pode começar.'
+                : 'Aguarde pelo menos $minPlayers jogadores conectados e todos prontos.',
+            style: const TextStyle(color: TurmoraColors.muted, fontSize: 13, height: 1.4),
           ),
-          const SizedBox(height: 10),
-          PrimaryButton(
+          const SizedBox(height: 12),
+          TurmoraActionButton(
             label: 'Começar a partida',
             icon: Icons.play_arrow,
             onPressed: canStart ? onStart : null,
@@ -119,8 +144,7 @@ class LobbyView extends StatelessWidget {
   }
 }
 
-/// Visão do adaptador de demonstração: placar de toques ao vivo, só para
-/// provar que cada celular está sincronizado com o anfitrião.
+/// Visão de demonstração para verificar que os celulares estão sincronizados.
 class DemoGameView extends StatelessWidget {
   const DemoGameView({super.key, required this.view, required this.onTap});
 
@@ -129,63 +153,60 @@ class DemoGameView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final placar =
-        (view['placar'] as List? ?? const [])
-            .whereType<Map>()
-            .map((p) => p.map((k, v) => MapEntry(k.toString(), v)))
-            .toList()
-          ..sort(
-            (a, b) =>
-                (b['toques'] as int? ?? 0).compareTo(a['toques'] as int? ?? 0),
-          );
+    final placar = (view['placar'] as List? ?? const [])
+        .whereType<Map>()
+        .map((player) => player.map((key, value) => MapEntry(key.toString(), value)))
+        .toList()
+      ..sort(
+        (a, b) => (b['toques'] as int? ?? 0).compareTo(a['toques'] as int? ?? 0),
+      );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const TitleText('Sala sincronizada!', size: 26),
+        const Text(
+          'Sala sincronizada!',
+          style: TextStyle(color: TurmoraColors.paper, fontSize: 26, fontWeight: FontWeight.w900),
+        ),
         const SizedBox(height: 8),
-        const BodyText(
-          'Isto é só uma demonstração da conexão: toque no botão e veja o '
-          'placar mudar em todos os celulares ao mesmo tempo. Os jogos de '
-          'verdade entram aqui.',
-          muted: true,
-          size: 14.5,
+        const Text(
+          'Este é um teste de conexão. Toque no botão e veja o placar mudar em todos os celulares.',
+          style: TextStyle(color: TurmoraColors.muted, height: 1.45, fontSize: 14),
         ),
         const SizedBox(height: 16),
-        GlassCard(
+        TurmoraPanel(
           child: Column(
             children: [
               for (final entry in placar)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
                           '${entry['nome']}',
                           style: const TextStyle(
-                            fontFamily: 'serif',
-                            fontSize: 16.5,
-                            color: MansaoColors.ivory,
+                            color: TurmoraColors.paper,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                      GlassPill(label: '${entry['toques']} toques'),
+                      _scorePill('${entry['toques']} toques'),
                     ],
                   ),
                 ),
               if (view['ultimoToqueDe'] != null) ...[
                 const SizedBox(height: 8),
-                BodyText(
+                Text(
                   'Último toque: ${view['ultimoToqueDe']}',
-                  muted: true,
-                  size: 13.5,
+                  style: const TextStyle(color: TurmoraColors.muted, fontSize: 12),
                 ),
               ],
             ],
           ),
         ),
         const SizedBox(height: 16),
-        PrimaryButton(
+        TurmoraActionButton(
           label: 'Toque! (${view['seusToques'] ?? 0})',
           icon: Icons.touch_app,
           onPressed: onTap,
@@ -193,4 +214,21 @@ class DemoGameView extends StatelessWidget {
       ],
     );
   }
+
+  Widget _scorePill(String label) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: TurmoraColors.yellow.withValues(alpha: 0.14),
+          border: Border.all(color: TurmoraColors.yellow.withValues(alpha: 0.45)),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: TurmoraColors.yellow,
+            fontWeight: FontWeight.w800,
+            fontSize: 11,
+          ),
+        ),
+      );
 }
