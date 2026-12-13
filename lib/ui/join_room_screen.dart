@@ -13,6 +13,7 @@ import '../multiplayer/protocol.dart';
 import 'complete_frase_screen.dart';
 import 'lobby_screen.dart';
 import 'theme.dart';
+import 'brand.dart';
 
 class JoinRoomScreen extends StatefulWidget {
   const JoinRoomScreen({super.key});
@@ -146,76 +147,93 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   Widget build(BuildContext context) {
     final client = _client;
     final inRoom = client != null && _lobby != null;
-    return Scaffold(
-      body: MansaoBackground(
-        child: Column(
-          children: [
-            FloatingTopBar(
-              leading: const GlassPill(
-                label: 'Entrar na sala',
-                icon: Icons.meeting_room,
-                accent: true,
-              ),
-              trailing: IconButton(
-                icon: const Icon(Icons.close, color: MansaoColors.ivory),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-                child: !inRoom
-                    ? _buildEntry()
-                    : _started && _view != null
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (_connection == GuestConnection.disconnected)
-                            _reconnectCard(client),
-                          buildRoomGameView(
-                            view: _view!,
-                            isHost: false,
-                            onAction: client.sendAction,
-                          ),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const TitleText('Você entrou!', size: 28),
-                          const SizedBox(height: 6),
-                          const BodyText(
-                            'Espere o anfitrião começar a partida.',
-                            muted: true,
-                            size: 15,
-                          ),
-                          const SizedBox(height: 16),
-                          if (_connection == GuestConnection.disconnected)
-                            _reconnectCard(client),
-                          LobbyView(
-                            lobby: _lobby!,
-                            myPlayerId: client.playerId,
-                            isHost: false,
-                            onReadyChanged: client.setReady,
-                          ),
-                          const SizedBox(height: 14),
-                          GhostButton(
-                            label: 'Sair da sala',
-                            icon: Icons.logout,
-                            onPressed: () async {
-                              await client.leave();
-                              if (!mounted) return;
-                              setState(() {
-                                _client = null;
-                                _lobby = null;
-                              });
-                            },
-                          ),
-                        ],
+    return Theme(
+      data: turmoraTheme(),
+      child: Scaffold(
+        backgroundColor: TurmoraColors.background,
+        body: TurmoraBackground(
+          child: Column(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: TurmoraLogo(markSize: 42, compact: true, showTagline: false),
                       ),
+                      IconButton(
+                        tooltip: 'Fechar',
+                        icon: const Icon(Icons.close, color: TurmoraColors.paper),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 26),
+                  child: !inRoom
+                      ? _buildEntry()
+                      : _started && _view != null
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (_connection == GuestConnection.disconnected)
+                                  _reconnectCard(client),
+                                buildRoomGameView(
+                                  view: _view!,
+                                  isHost: false,
+                                  onAction: client.sendAction,
+                                ),
+                              ],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Text(
+                                  'Você entrou!',
+                                  style: TextStyle(
+                                    color: TurmoraColors.paper,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 27,
+                                  ),
+                                ),
+                                const SizedBox(height: 7),
+                                const Text(
+                                  'Espere o anfitrião começar a partida.',
+                                  style: TextStyle(color: TurmoraColors.muted, fontSize: 14),
+                                ),
+                                const SizedBox(height: 16),
+                                if (_connection == GuestConnection.disconnected)
+                                  _reconnectCard(client),
+                                LobbyView(
+                                  lobby: _lobby!,
+                                  myPlayerId: client.playerId,
+                                  isHost: false,
+                                  onReadyChanged: client.setReady,
+                                ),
+                                const SizedBox(height: 14),
+                                TurmoraOutlineButton(
+                                  label: 'Sair da sala',
+                                  icon: Icons.logout,
+                                  onPressed: () async {
+                                    await client.leave();
+                                    if (!mounted) return;
+                                    setState(() {
+                                      _client = null;
+                                      _lobby = null;
+                                    });
+                                  },
+                                ),
+                              ],
+                            ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -224,17 +242,16 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   Widget _reconnectCard(GuestClient client) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: GlassCard(
+      child: TurmoraPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const BodyText(
-              'Conexão caiu. Você continua na sala: reconecte para voltar '
-              'como o mesmo jogador.',
-              size: 14.5,
+            const Text(
+              'A conexão caiu. Seu lugar continua reservado na sala.',
+              style: TextStyle(color: TurmoraColors.muted, height: 1.4),
             ),
-            const SizedBox(height: 10),
-            PrimaryButton(
+            const SizedBox(height: 12),
+            TurmoraActionButton(
               label: 'Reconectar',
               icon: Icons.refresh,
               onPressed: () => client.reconnect(),
@@ -250,39 +267,52 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const TitleText('Entrar na sala', size: 30),
+        const SizedBox(height: 12),
+        const Text(
+          'Entrar na sala',
+          style: TextStyle(
+            color: TurmoraColors.paper,
+            fontSize: 30,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.6,
+          ),
+        ),
         const SizedBox(height: 8),
-        const BodyText(
-          'Escaneie o QR code do anfitrião ou digite o IP e o código da '
-          'sala. Todos precisam estar na mesma rede Wi-Fi.',
-          muted: true,
-          size: 15,
+        const Text(
+          'Escaneie o QR code exibido no celular do anfitrião. Todos precisam estar na mesma rede Wi-Fi.',
+          style: TextStyle(color: TurmoraColors.muted, height: 1.45, fontSize: 14),
         ),
         const SizedBox(height: 20),
-        GlassCard(
+        TurmoraPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SectionLabel('Seu nome', icon: Icons.person),
-              const SizedBox(height: 10),
+              const Text(
+                'Seu nome',
+                style: TextStyle(color: TurmoraColors.yellow, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 9),
               TextField(
                 controller: _nameController,
-                maxLength: 24,
                 textCapitalization: TextCapitalization.words,
+                maxLength: 24,
                 decoration: const InputDecoration(
-                  hintText: 'Como os amigos vão te ver',
+                  hintText: 'Como seus amigos vão te ver',
                   counterText: '',
                 ),
               ),
-              const SizedBox(height: 16),
-              PrimaryButton(
-                label: 'Escanear QR code do anfitrião',
+              const SizedBox(height: 14),
+              TurmoraActionButton(
+                label: connecting ? 'Conectando…' : 'Escanear QR do anfitrião',
                 icon: Icons.qr_code_scanner,
                 onPressed: connecting ? null : _scan,
               ),
-              const SizedBox(height: 18),
-              const SectionLabel('Ou digite manualmente', icon: Icons.keyboard),
-              const SizedBox(height: 10),
+              const SizedBox(height: 20),
+              const Text(
+                'Ou digite manualmente',
+                style: TextStyle(color: TurmoraColors.yellow, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 9),
               TextField(
                 controller: _ipController,
                 keyboardType: TextInputType.number,
@@ -301,7 +331,7 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              GhostButton(
+              TurmoraOutlineButton(
                 label: connecting ? 'Conectando…' : 'Entrar com IP e código',
                 icon: Icons.login,
                 onPressed: connecting ? null : _connectManual,
@@ -311,11 +341,12 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
         ),
         if (_error != null) ...[
           const SizedBox(height: 14),
-          BodyText(_error!, size: 14.5),
+          Text(_error!, style: const TextStyle(color: TurmoraColors.coral, height: 1.4)),
         ],
       ],
     );
   }
+
 }
 
 /// Leitor de QR code da sala.
@@ -358,7 +389,7 @@ class _ScannerScreenState extends State<_ScannerScreen> {
               }
             },
             errorBuilder: (context, error) => ColoredBox(
-              color: MansaoColors.background,
+              color: TurmoraColors.background,
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
