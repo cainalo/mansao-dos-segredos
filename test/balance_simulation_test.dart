@@ -56,6 +56,7 @@ _SimulationResult _simulateMatch({
   required int seed,
   required double suspectVoteProbability,
   required double detectivePlayerProbability,
+  required double uninformedVoteProbability,
 }) {
   final random = Random(seed);
   final game = Game(
@@ -287,8 +288,13 @@ _SimulationResult _simulateMatch({
           targets.contains(publiclySuspectedPlayer) &&
           random.nextDouble() < suspectVoteProbability) {
         votes[voter] = publiclySuspectedPlayer;
-      } else {
+      } else if (publiclySuspectedPlayer == null &&
+          random.nextDouble() < uninformedVoteProbability) {
+        // A interface permite abstenção: sem uma suspeita compartilhada,
+        // não presumimos que todos inventem um alvo aleatório.
         votes[voter] = _pick(random, targets);
+      } else {
+        votes[voter] = null;
       }
     }
     game.vote(votes);
@@ -342,13 +348,15 @@ void main() {
       const scenarios = [
         (
           label: 'mesa casual',
-          suspectVoteProbability: 0.35,
+          suspectVoteProbability: 0.55,
           detectivePlayerProbability: 0.65,
+          uninformedVoteProbability: 0.12,
         ),
         (
           label: 'mesa coordenada',
-          suspectVoteProbability: 0.68,
+          suspectVoteProbability: 0.85,
           detectivePlayerProbability: 0.90,
+          uninformedVoteProbability: 0.35,
         ),
       ];
 
@@ -372,6 +380,8 @@ void main() {
                 suspectVoteProbability: scenario.suspectVoteProbability,
                 detectivePlayerProbability:
                     scenario.detectivePlayerProbability,
+                uninformedVoteProbability:
+                    scenario.uninformedVoteProbability,
               );
               if (result.investigatorsWon) {
                 investigatorWins++;
