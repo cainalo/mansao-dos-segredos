@@ -90,6 +90,91 @@ class Game {
     _setup(names);
   }
 
+  factory Game.fromJson(Map<String, dynamic> json) {
+    if (json['schemaVersion'] != 1) {
+      throw const FormatException('Versão do estado de jogo não suportada.');
+    }
+    return Game._restore(json);
+  }
+
+  Game._restore(Map<String, dynamic> json)
+      : maxNights = (json['maxNights'] as num).toInt(),
+        mapId = json['mapId'] as String,
+        rng = SerializableRandom.fromState((json['rngState'] as num).toInt()) {
+    if (![3, 5, 7].contains(maxNights)) {
+      throw const FormatException('Duração da partida inválida.');
+    }
+    final maps = scenarioMaps.where((map) => map.id == mapId);
+    if (maps.isEmpty) throw const FormatException('Mapa inválido.');
+    activeMap = maps.first;
+    scenario = json['scenario'] as String;
+    stolenObject = json['stolenObject'] as String;
+    objectsInGame = (json['objectsInGame'] as List).cast<String>();
+    truthThief = (json['truthThief'] as num).toInt();
+    truthRoom = (json['truthRoom'] as num).toInt();
+    players = (json['players'] as List)
+        .map((item) => Player.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
+    if (players.length < 4 || players.length > 12 ||
+        truthThief < 0 || truthThief >= players.length ||
+        players[truthThief].role != Role.ladrao ||
+        truthRoom < 0 || truthRoom >= mapRooms.length ||
+        players.map((player) => player.id).toSet().length != players.length ||
+        players.any((player) => player.id.isEmpty)) {
+      throw const FormatException('Integridade do estado da partida inválida.');
+    }
+    night = (json['night'] as num?)?.toInt() ?? 1;
+    thiefRoom = (json['thiefRoom'] as num).toInt();
+    if (thiefRoom < 0 || thiefRoom >= mapRooms.length) {
+      throw const FormatException('Posição do ladrão inválida.');
+    }
+    thiefPath.addAll((json['thiefPath'] as List).map((v) => (v as num).toInt()));
+    if (thiefPath.any((room) => room < 0 || room >= mapRooms.length)) {
+      throw const FormatException('Trajeto inválido.');
+    }
+    _links.addAll((json['links'] as List).cast<String>());
+    morningNews.addAll((json['morningNews'] as List? ?? const []).cast<String>());
+    publicLog.addAll((json['publicLog'] as List? ?? const []).cast<String>());
+    contradictions.addAll((json['contradictions'] as List? ?? const []).map(
+      (item) => Contradiction.fromJson(Map<String, dynamic>.from(item as Map)),
+    ));
+    publishedCards.addAll((json['publishedCards'] as List? ?? const []).cast<String>());
+    eventTitle = json['eventTitle'] as String? ?? '';
+    eventText = json['eventText'] as String? ?? '';
+    discussionSeconds = (json['discussionSeconds'] as num?)?.toInt() ?? 180;
+    blackoutNext = json['blackoutNext'] as bool? ?? false;
+    stormNext = json['stormNext'] as bool? ?? false;
+    memoryLossPlayer = (json['memoryLossPlayer'] as num?)?.toInt();
+    accusationsToday = (json['accusationsToday'] as num?)?.toInt() ?? 0;
+    interrogationsToday = (json['interrogationsToday'] as num?)?.toInt() ?? 0;
+    extraStolen = (json['extraStolen'] as num?)?.toInt() ?? 0;
+    divertUsed = json['divertUsed'] as bool? ?? false;
+    protectedNextNight.addAll((json['protectedNextNight'] as List? ?? const []).map((v) => (v as num).toInt()));
+    silenceBlockedNextNight = json['silenceBlockedNextNight'] as bool? ?? false;
+    votersSuspendedToday.addAll((json['votersSuspendedToday'] as List? ?? const []).map((v) => (v as num).toInt()));
+    ghostVotesEmpoweredToday = json['ghostVotesEmpoweredToday'] as bool? ?? false;
+    over = json['over'] as bool? ?? false;
+    investigatorsWon = json['investigatorsWon'] as bool? ?? false;
+    endReason = json['endReason'] as String? ?? '';
+    _usedEvents.addAll((json['usedEvents'] as List? ?? const []).map((v) => (v as num).toInt()));
+    final locations = Map<String, dynamic>.from(json['lastLocation'] as Map? ?? const {});
+    lastLocation.addAll(locations.map((key, value) => MapEntry(int.parse(key), (value as num).toInt())));
+    multiplayerPhase = MultiplayerPhase.values.byName(json['multiplayerPhase'] as String? ?? 'setup');
+    for (final item in json['pendingNightActions'] as List? ?? const []) {
+      final entry = Map<String, dynamic>.from(item as Map);
+      pendingNightActions[entry['playerId'] as String] =
+          NightAction.fromJson(Map<String, dynamic>.from(entry['action'] as Map));
+    }
+    for (final item in json['pendingVotes'] as List? ?? const []) {
+      final entry = Map<String, dynamic>.from(item as Map);
+      pendingVotes[entry['playerId'] as String] = entry['targetId'] as String?;
+    }
+    for (final item in json['pendingChaseChoices'] as List? ?? const []) {
+      final entry = Map<String, dynamic>.from(item as Map);
+      pendingChaseChoices[entry['playerId'] as String] = (entry['room'] as num).toInt();
+    }
+  }
+
   final SerializableRandom rng;
   final int maxNights;
   final String mapId;
@@ -136,6 +221,63 @@ class Game {
   final Map<String, NightAction> pendingNightActions = {};
   final Map<String, String?> pendingVotes = {};
   final Map<String, int> pendingChaseChoices = {};
+
+  /// Snapshot completo para armazenamento privado do anfitrião.
+  /// Nunca transmitir este JSON integral aos aparelhos dos participantes.
+  Map<String, dynamic> toJson() => {
+        'schemaVersion': 1,
+        'rngState': rng.state,
+        'maxNights': maxNights,
+        'mapId': mapId,
+        'scenario': scenario,
+        'stolenObject': stolenObject,
+        'objectsInGame': List<String>.from(objectsInGame),
+        'truthThief': truthThief,
+        'truthRoom': truthRoom,
+        'players': players.map((player) => player.toJson()).toList(),
+        'night': night,
+        'thiefRoom': thiefRoom,
+        'thiefPath': List<int>.from(thiefPath),
+        'links': _links.toList(),
+        'morningNews': List<String>.from(morningNews),
+        'publicLog': List<String>.from(publicLog),
+        'contradictions': contradictions.map((item) => item.toJson()).toList(),
+        'publishedCards': publishedCards.toList(),
+        'eventTitle': eventTitle,
+        'eventText': eventText,
+        'discussionSeconds': discussionSeconds,
+        'blackoutNext': blackoutNext,
+        'stormNext': stormNext,
+        'memoryLossPlayer': memoryLossPlayer,
+        'accusationsToday': accusationsToday,
+        'interrogationsToday': interrogationsToday,
+        'extraStolen': extraStolen,
+        'divertUsed': divertUsed,
+        'protectedNextNight': protectedNextNight.toList(),
+        'silenceBlockedNextNight': silenceBlockedNextNight,
+        'votersSuspendedToday': votersSuspendedToday.toList(),
+        'ghostVotesEmpoweredToday': ghostVotesEmpoweredToday,
+        'over': over,
+        'investigatorsWon': investigatorsWon,
+        'endReason': endReason,
+        'usedEvents': List<int>.from(_usedEvents),
+        'lastLocation': {
+          for (final item in lastLocation.entries) item.key.toString(): item.value,
+        },
+        'multiplayerPhase': multiplayerPhase.name,
+        'pendingNightActions': [
+          for (final item in pendingNightActions.entries)
+            {'playerId': item.key, 'action': item.value.toJson()},
+        ],
+        'pendingVotes': [
+          for (final item in pendingVotes.entries)
+            {'playerId': item.key, 'targetId': item.value},
+        ],
+        'pendingChaseChoices': [
+          for (final item in pendingChaseChoices.entries)
+            {'playerId': item.key, 'room': item.value},
+        ],
+      };
 
   // ---------- mapa ----------
   static String _key(int a, int b) => a < b ? '$a-$b' : '$b-$a';
