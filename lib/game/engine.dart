@@ -56,10 +56,17 @@ class AccusationResult {
 }
 
 class VoteResult {
-  VoteResult({this.expelled, required this.tie, required this.counts});
+  VoteResult({
+    this.expelled,
+    required this.tie,
+    required this.counts,
+    this.requiredVotes = 0,
+  });
   final int? expelled;
+  /// True quando a votação não produz uma decisão (empate ou falta de maioria).
   final bool tie;
   final Map<int, int> counts;
+  final int requiredVotes;
 }
 
 class Interrogation {
@@ -1059,6 +1066,52 @@ class Game {
   }
 
   VoteResult vote(Map<int, int?> votes) {
+    if (over) return VoteResult(tie: true, counts: const {});
+    bool validVote(int voter, int? target) =>
+        voter >= 0 &&
+        voter < players.length &&
+        !players[voter].ghost &&
+        target != null &&
+        target >= 0 &&
+        target < players.length &&
+        voter != target &&
+        !players[target].ghost;
+
+    final activeCount = players.where((player) => !player.ghost).length;
+    final requiredVotes = activeCount ~/ 2 + 1;
+    final counts = <int, int>{};
+    votes.forEach((voter, target) {
+      if (!validVote(voter, target)) return;
+      // Um voto por participante. A expulsão exige maioria absoluta dos ativos.
+      counts[target!] = (counts[target] ?? 0) + 1;
+    });
+    if (counts.isEmpty) {
+      return VoteResult(tie: true, counts: counts, requiredVotes: requiredVotes);
+    }
+
+    final sorted = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    if ((sorted.length > 1 && sorted[0].value == sorted[1].value) ||
+        sorted.first.value < requiredVotes) {
+      return VoteResult(tie: true, counts: counts, requiredVotes: requiredVotes);
+    }
+
+    final expelled = sorted.first.key;
+    final player = players[expelled];
+    if (expelled == truthThief) {
+      _end(true, 'A votação expulsou ${player.character} — era o ladrão!');
+    } else {
+      player.ghost = true;
+      morningNews.add('${player.character} foi expulso, mas o ladrão continua entre vocês.');
+    }
+    return VoteResult(
+      expelled: expelled,
+      tie: false,
+      counts: counts,
+      requiredVotes: requiredVotes,
+    );
+  }
+
     if (over) return VoteResult(tie: true, counts: const {});
     bool validVote(int voter, int? target) =>
         voter >= 0 &&

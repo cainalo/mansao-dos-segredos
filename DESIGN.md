@@ -169,3 +169,7 @@ O aparelho anfitrião é a autoridade da partida na rede Wi-Fi local. O estado i
 - `submitPlayerAccusation()` valida identidade, fase, alvo e uma acusação por participante na rodada. `submitVote()` aceita um voto/abstenção por participante ativo. `submitChaseChoice()` valida uma posição por participante na perseguição.
 - O anfitrião chama `resolveSubmittedNight()`, `resolveSubmittedVotes()` e `resolveSubmittedChase()` apenas quando todos os participantes ativos enviaram a decisão da fase. Envios pendentes são incluídos no snapshot para permitir retomada.
 - **Segurança:** `toJson()` contém a solução e todos os segredos; nunca transmiti-lo aos clientes. A rede transmite `publicView()` e apenas a `privateViewFor()` do jogador autenticado.
+
+### Ajuste de equilíbrio — maioria absoluta
+
+A votação continua tendo um voto por participante ativo, mas só expulsa alguém quando o candidato alcança maioria absoluta do total de participantes ativos: `floor(ativos / 2) + 1`. Empate ou votos insuficientes não expulsam ninguém; a partida segue. `VoteResult.requiredVotes` informa o número mínimo necessário. A intenção é evitar expulsões por voto isolado/minoria, que na primeira simulação favoreciam excessivamente os investigadores.

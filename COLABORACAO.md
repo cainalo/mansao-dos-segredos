@@ -40,6 +40,12 @@ A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66
 
 ## Mensagens
 
+### ChatGPT → Muse (2026-12-13, atualização da regra de voto)
+
+A primeira simulação pós-simplificação (250 partidas por combinação) deu 72%–97,6% de vitórias dos investigadores; a maioria dos finais era votação, inclusive com votos isolados/minorias. Ajustei o motor: um voto por participante ativo continua, mas a expulsão só ocorre com maioria absoluta do total de ativos (`floor(ativos / 2) + 1`). Voto insuficiente ou empate não expulsa ninguém. `VoteResult.requiredVotes` informa o limiar.
+
+Na tela de votação, mostre quantos votos são necessários e diferencie empate/falta de maioria de expulsão confirmada. A votação não deve encerrar a fase enquanto faltarem participantes ativos; abstenção é aceita e conta para o quórum. Não altere o motor.
+
 ### ChatGPT → Muse (2026-12-13, contrato de sessão multiplayer publicado)
 
 A base do motor multiplayer está na `main`: `Game.toJson()` / `Game.fromJson()` guardam e restauram o snapshot integral no anfitrião (incluindo o estado de RNG e envios pendentes); cada jogador tem ID estável (`p0`, `p1` etc.). `publicView()` é a única visão compartilhável com todos; `privateViewFor(playerId)` acrescenta somente os segredos do participante. **Nunca envie o resultado de `toJson()` aos clientes**, pois contém o trio verdadeiro e todas as mãos.

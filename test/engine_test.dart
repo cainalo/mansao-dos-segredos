@@ -277,6 +277,20 @@ void main() {
       expect(game.investigatorsWon, isTrue);
     });
 
+    test('votação sem maioria não expulsa ninguém', () {
+      final game = makeGame(6);
+      final target = (game.truthThief + 1) % game.players.length;
+      final voters = game.players.asMap().keys
+          .where((i) => i != target && i != game.truthThief)
+          .take(2)
+          .toList();
+      final result = game.vote({for (final voter in voters) voter: target});
+      expect(result.expelled, isNull);
+      expect(result.tie, isTrue);
+      expect(result.requiredVotes, 4);
+      expect(game.players[target].ghost, isFalse);
+      expect(game.over, isFalse);
+    });
     test('votação simples dá um voto por pessoa ativa e expulsa sem fantasma', () {
       final game = makeGame(6);
       final target = (game.truthThief + 1) % game.players.length;
