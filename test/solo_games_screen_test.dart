@@ -33,7 +33,8 @@ void main() {
 
     expect(find.text('A morte no arquivo'), findsOneWidget);
     expect(find.text('Portaria e controle de acesso'), findsOneWidget);
-    expect(find.text('Helena Vilar'), findsOneWidget);
+    expect(find.text('Helena Vilar'), findsNWidgets(2));
+    expect(find.text('Relações entre evidências'), findsOneWidget);
     expect(find.text('APRESENTAR ACUSAÇÃO'), findsOneWidget);
   });
 
@@ -50,7 +51,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('A transmissão precisa voltar.'), findsOneWidget);
-    expect(find.text('Condição da expedição'), findsOneWidget);
+    expect(find.text('CONDIÇÃO DA EXPEDIÇÃO'), findsOneWidget);
     expect(find.text('Vasculhar destroços'), findsOneWidget);
     expect(find.text('Reparar transmissor'), findsOneWidget);
   });

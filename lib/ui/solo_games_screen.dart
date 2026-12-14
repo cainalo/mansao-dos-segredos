@@ -378,17 +378,33 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
   String _motive = 'fraude';
   String _method = 'painel';
   String? _selectedEvidence;
+  String? _evidenceA;
+  String? _evidenceB;
+  String? _connectionFeedback;
   static const _accent = Color(0xFFC69A64);
 
   void _inspect(String scene) {
     final found = _case.inspectScene(scene);
     setState(() {
       if (found.isNotEmpty) _selectedEvidence = found.first.id;
+      final allEvidence = _case.evidence;
+      _evidenceA ??= allEvidence.isNotEmpty ? allEvidence.first.id : null;
+      _evidenceB ??= allEvidence.length > 1 ? allEvidence[1].id : null;
     });
     final message = found.isEmpty
         ? 'O local já foi examinado. Não há novos vestígios visíveis.'
         : found.length.toString() + ' nova(s) evidência(s) adicionada(s) ao dossiê.';
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+
+  void _connectEvidence(String firstId, String secondId) {
+    final connected = _case.connectEvidence(firstId, secondId);
+    setState(() {
+      _connectionFeedback = connected
+          ? 'Ligação confirmada. As duas provas sustentam a mesma linha de investigação.'
+          : 'Essa relação não é sustentada pelos dados disponíveis. Revise os registros.';
+    });
   }
 
   void _interrogate(String suspect) {
@@ -451,6 +467,19 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
   @override
   Widget build(BuildContext context) {
     final evidence = _case.evidence;
+    final evidenceOptions = <String, String>{
+      for (final item in evidence) item.id: item.title,
+    };
+    final evidenceIds = evidenceOptions.keys.toList();
+    final String? linkA = evidenceIds.isEmpty
+        ? null
+        : (evidenceIds.contains(_evidenceA) ? _evidenceA! : evidenceIds.first);
+    String? linkB;
+    if (evidenceIds.length > 1) {
+      linkB = evidenceIds.contains(_evidenceB) && _evidenceB != linkA
+          ? _evidenceB!
+          : evidenceIds.firstWhere((id) => id != linkA);
+    }
     return _CampaignShell(
       title: 'Dossiê Véspera',
       subtitle: 'INVESTIGAÇÃO  /  CASO 01',
@@ -472,9 +501,11 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
                 Row(
                   children: [
                     Expanded(child: _CaseCounter(value: evidence.length.toString() + '/10', label: 'EVIDÊNCIAS')),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 5),
                     Expanded(child: _CaseCounter(value: _case.interviewed.length.toString() + '/4', label: 'DEPOIMENTOS')),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 5),
+                    Expanded(child: _CaseCounter(value: _case.connectionCount.toString() + '/5', label: 'LIGAÇÕES')),
+                    const SizedBox(width: 5),
                     Expanded(child: _CaseCounter(value: _case.canAccuse ? 'LIBERADA' : 'BLOQUEADA', label: 'ACUSAÇÃO')),
                   ],
                 ),
@@ -505,6 +536,74 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
                 selected: _selectedEvidence == item.id,
                 onTap: () => setState(() => _selectedEvidence = item.id),
               ),
+
+          const SizedBox(height: 15),
+          _CampaignHeading('Relações entre evidências', trailing: _case.connectionCount.toString() + '/5 CONFIRMADAS'),
+          _CampaignPanel(
+            accent: _accent,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Uma prova isolada pode enganar. Cruze dois registros e registre apenas as relações que forem sustentadas pelos fatos.',
+                  style: TextStyle(color: Color(0xFFB8AFA0), fontSize: 10.5, height: 1.45),
+                ),
+                if (evidence.length < 2) ...[
+                  const SizedBox(height: 10),
+                  const Text('Examine pelo menos dois locais para começar a estabelecer ligações.', style: TextStyle(color: Color(0xFFC69A64), fontSize: 9, fontWeight: FontWeight.w700)),
+                ] else ...[
+                  const SizedBox(height: 12),
+                  _CaseDropdown(
+                    label: 'PRIMEIRA EVIDÊNCIA',
+                    value: linkA!,
+                    enabled: !_case.completed,
+                    items: evidenceOptions,
+                    onChanged: (value) => setState(() => _evidenceA = value),
+                  ),
+                  const SizedBox(height: 9),
+                  _CaseDropdown(
+                    label: 'SEGUNDA EVIDÊNCIA',
+                    value: linkB!,
+                    enabled: !_case.completed,
+                    items: evidenceOptions,
+                    onChanged: (value) => setState(() => _evidenceB = value),
+                  ),
+                  const SizedBox(height: 10),
+                  if (_connectionFeedback != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: Text(
+                        _connectionFeedback!,
+                        style: TextStyle(
+                          color: _connectionFeedback!.startsWith('Ligação confirmada')
+                              ? const Color(0xFF9DB5A0)
+                              : const Color(0xFFD17B6D),
+                          fontSize: 9.5,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  SizedBox(
+                    height: 45,
+                    child: OutlinedButton.icon(
+                      onPressed: !_case.completed && linkA != null && linkB != null && linkA != linkB
+                          ? () => _connectEvidence(linkA!, linkB!)
+                          : null,
+                      icon: const Icon(Icons.account_tree_outlined, size: 17),
+                      label: const Text('CONFRONTAR E REGISTRAR'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _accent,
+                        disabledForegroundColor: const Color(0xFF7C7264),
+                        side: const BorderSide(color: Color(0xFF8F6E49)),
+                        textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+
           const SizedBox(height: 18),
           const _CampaignHeading('Interrogatórios', trailing: '4 ENVOLVIDOS'),
           for (final suspect in DossierCaseEngine.suspectNames.keys) ...[
@@ -524,7 +623,7 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
               children: [
                 const Text('RELATÓRIO DE CONCLUSÃO', style: TextStyle(color: _accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                 const SizedBox(height: 6),
-                const Text('Cruze os registros e identifique responsável, motivo e método. A acusação fica disponível após quatro provas e dois depoimentos.', style: TextStyle(color: Color(0xFFB8AFA0), fontSize: 10.5, height: 1.45)),
+                const Text('Cruze os registros e identifique responsável, motivo e método. A acusação exige quatro provas, dois depoimentos e duas relações confirmadas entre evidências.', style: TextStyle(color: Color(0xFFB8AFA0), fontSize: 10.5, height: 1.45)),
                 const SizedBox(height: 13),
                 _CaseDropdown(
                   label: 'RESPONSÁVEL',

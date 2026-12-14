@@ -14,6 +14,10 @@ void main() {
       game.interrogate('nuno');
 
       expect(game.evidence.length, greaterThanOrEqualTo(4));
+      expect(game.canAccuse, isFalse);
+      expect(game.connectEvidence('access', 'fiber'), isTrue);
+      expect(game.connectEvidence('ledger', 'note'), isTrue);
+      expect(game.connectionCount, 2);
       expect(game.canAccuse, isTrue);
 
       final verdict = game.accuse(
@@ -25,6 +29,15 @@ void main() {
       expect(verdict.correct, isTrue);
       expect(verdict.score, greaterThanOrEqualTo(70));
       expect(game.completed, isTrue);
+    });
+
+    test('rejeita relações que não são sustentadas por evidências', () {
+      final game = DossierCaseEngine();
+      game.inspectScene('portaria');
+      game.inspectScene('arquivo');
+
+      expect(game.connectEvidence('access', 'ledger'), isFalse);
+      expect(game.connectionCount, 0);
     });
 
     test('não permite acusação antes da coleta mínima', () {
@@ -56,7 +69,7 @@ void main() {
       game.perform('repair');
 
       expect(game.signal, 20);
-      expect(game.scrap, 5);
+      expect(game.scrap, 3);
     });
 
     test('fecha o dia, aplica consumo e exige decisão nos eventos', () {
@@ -90,8 +103,8 @@ void main() {
         'negotiate',
         'ration',
         'investigate',
-        'treaty',
-        'repay',
+        'tariffs',
+        'freeze',
         'works',
         'mediate',
         'trial',

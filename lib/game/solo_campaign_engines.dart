@@ -59,6 +59,14 @@ class DossierCaseEngine {
     'oficina': ['relay', 'toolmark'],
   };
 
+  static const Set<String> _validConnections = {
+    'access|fiber',
+    'access|cup',
+    'footage|maintenance',
+    'ledger|note',
+    'lock|relay',
+  };
+
   static const Map<String, CaseEvidence> _evidence = {
     'access': CaseEvidence(
       id: 'access',
@@ -172,6 +180,7 @@ class DossierCaseEngine {
   final Set<String> _inspectedScenes = {};
   final Set<String> _foundEvidence = {};
   final Set<String> _interviewed = {};
+  final Set<String> _connections = {};
   final List<CaseInterview> _interviews = [];
   CaseVerdict? verdict;
 
@@ -182,7 +191,7 @@ class DossierCaseEngine {
         for (final id in _foundEvidence) _evidence[id]!,
       ];
   List<CaseInterview> get interviews => List.unmodifiable(_interviews);
-  bool get canAccuse => _foundEvidence.length >= 4 && _interviewed.length >= 2;
+  bool get canAccuse => _foundEvidence.length >= 4 && _interviewed.length >= 2 && _connections.length >= 2;
   bool get completed => verdict != null;
 
   List<CaseEvidence> inspectScene(String sceneId) {
@@ -195,6 +204,20 @@ class DossierCaseEngine {
       if (_foundEvidence.add(id)) newlyFound.add(_evidence[id]!);
     }
     return newlyFound;
+  }
+
+
+  bool connectEvidence(String firstId, String secondId) {
+    if (firstId == secondId) {
+      throw ArgumentError('Escolha duas evidências diferentes.');
+    }
+    if (!_foundEvidence.contains(firstId) || !_foundEvidence.contains(secondId)) {
+      throw StateError('As duas evidências precisam estar no dossiê.');
+    }
+    final pair = [firstId, secondId]..sort();
+    final key = pair.join('|');
+    if (!_validConnections.contains(key)) return false;
+    return _connections.add(key);
   }
 
   CaseInterview interrogate(String suspectId, {String topic = 'versao'}) {
@@ -267,8 +290,9 @@ class DossierCaseEngine {
     final correctMethodChoice = methodId == correctMethod;
     final correct = correctSuspectChoice && correctMotiveChoice && correctMethodChoice;
 
-    final score = (_foundEvidence.length * 5 +
-            _interviewed.length * 4 +
+    final score = (_foundEvidence.length * 4 +
+            _interviewed.length * 3 +
+            _connections.length * 5 +
             (correctSuspectChoice ? 15 : 0) +
             (correctMotiveChoice ? 10 : 0) +
             (correctMethodChoice ? 10 : 0))
@@ -279,6 +303,7 @@ class DossierCaseEngine {
     if (!correctSuspectChoice) missed.add('Identificação do responsável');
     if (!correctMotiveChoice) missed.add('Motivo');
     if (!correctMethodChoice) missed.add('Método');
+    if (_connections.length < 2) missed.add('Relações entre evidências');
     if (_foundEvidence.length < _evidence.length) {
       missed.add('Nem todas as provas foram examinadas');
     }
