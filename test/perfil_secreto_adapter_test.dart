@@ -50,7 +50,7 @@ void main() {
       expect(view['phase'], 'round_finished');
       expect(view['answer'], answer);
       final players = view['players'] as List;
-      final bruno = (players.first as Map).cast<String, Object?>();
+      final bruno = players.whereType<Map>().map((player) => player.cast<String, Object?>()).firstWhere((player) => player['id'] == 'p2');
       expect(bruno['score'], 50);
     });
 
