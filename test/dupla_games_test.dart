@@ -56,13 +56,16 @@ void main() {
       expect(game.viewFor('p1')['word'], isNull);
     });
 
-    test('sala de Sintonia impede a entrada de uma terceira pessoa', () {
+    test('sala de Sintonia aceita grupos de até oito pessoas', () {
       final room = Room(code: 'ABCD', hostName: 'Ana', adapter: SintoniaAdapter());
       expect(room.join(name: 'Bia', code: 'ABCD').ok, isTrue);
       final third = room.join(name: 'Caio', code: 'ABCD');
-      expect(third.ok, isFalse);
-      expect(third.errorCode, 'sala_cheia');
-      expect(room.lobbyJson()['maxPlayers'], 2);
+      expect(third.ok, isTrue);
+      for (var index = 4; index <= 8; index++) {
+        expect(room.join(name: 'Pessoa $index', code: 'ABCD').ok, isTrue);
+      }
+      expect(room.join(name: 'Pessoa 9', code: 'ABCD').errorCode, 'sala_cheia');
+      expect(room.lobbyJson()['maxPlayers'], 8);
     });
   });
 }
