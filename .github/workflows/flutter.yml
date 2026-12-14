@@ -85,6 +85,9 @@ jobs:
           unzip -l "$APK" | grep -F "assets/flutter_assets/assets/installer/Turmora.apk"
           cp "$APK" Turmora.apk
 
+      - name: Read app version
+        run: echo "APP_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}')" >> "$GITHUB_ENV"
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
