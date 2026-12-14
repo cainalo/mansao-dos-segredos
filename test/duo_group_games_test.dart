@@ -57,7 +57,7 @@ void main() {
   group('Duelo de Pistas em grupo', () {
     test('todos menos o autor podem tentar, com três chances individuais e rotação', () {
       final game = DueloPistasAdapter();
-      final players = group(4);
+      final players = partyPlayers(4);
       game.start(players);
 
       final secret = game.viewFor('p1')['word'] as String;
