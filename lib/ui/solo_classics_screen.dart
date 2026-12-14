@@ -1247,6 +1247,39 @@ const _wordList = [
   _WordPuzzle('BRONZE', 'Liga metálica de cobre e estanho.', 'MATERIAIS'),
   _WordPuzzle('PIRATA', 'Navegador que atacava embarcações.', 'HISTÓRIA'),
   _WordPuzzle('NEBULA', 'Nuvem de gás e poeira no espaço.', 'ASTRONOMIA'),
+  _WordPuzzle('INTERESTELAR', 'Filme de ficção científica sobre uma viagem através de um buraco de minhoca.', 'CINEMA'),
+  _WordPuzzle('GLADIADOR', 'Épico histórico ambientado no Império Romano.', 'CINEMA'),
+  _WordPuzzle('CASABLANCA', 'Clássico do cinema ambientado durante a Segunda Guerra Mundial.', 'CINEMA'),
+  _WordPuzzle('MATRIX', 'Filme em que a realidade cotidiana é uma simulação.', 'CINEMA'),
+  _WordPuzzle('METAMORFOSE', 'Romance de Franz Kafka em que Gregor Samsa acorda transformado.', 'LITERATURA'),
+  _WordPuzzle('QUIXOTE', 'Cavaleiro criado por Miguel de Cervantes.', 'LITERATURA'),
+  _WordPuzzle('ODISSEIA', 'Poema épico sobre o retorno de Ulisses para casa.', 'LITERATURA'),
+  _WordPuzzle('CAPITU', 'Personagem de olhos de ressaca em Dom Casmurro.', 'LITERATURA'),
+  _WordPuzzle('RENASCIMENTO', 'Movimento cultural europeu que valorizou a arte e a ciência clássicas.', 'HISTÓRIA'),
+  _WordPuzzle('CONSTANTINOPLA', 'Antigo nome da cidade que hoje é Istambul.', 'HISTÓRIA'),
+  _WordPuzzle('MESOPOTAMIA', 'Região histórica situada entre os rios Tigre e Eufrates.', 'HISTÓRIA'),
+  _WordPuzzle('INDEPENDENCIA', 'Condição política de um país que deixa de ser colônia.', 'HISTÓRIA'),
+  _WordPuzzle('FOTOSSINTESE', 'Processo pelo qual plantas convertem energia luminosa em energia química.', 'CIÊNCIA'),
+  _WordPuzzle('MITOCONDRIA', 'Organela celular associada à produção de ATP.', 'CIÊNCIA'),
+  _WordPuzzle('GRAVITACAO', 'Interação responsável pela atração entre corpos com massa.', 'CIÊNCIA'),
+  _WordPuzzle('ELETROMAGNETISMO', 'Área da física que estuda a relação entre eletricidade e magnetismo.', 'CIÊNCIA'),
+  _WordPuzzle('ARQUIPELAGO', 'Conjunto de ilhas próximas umas das outras.', 'GEOGRAFIA'),
+  _WordPuzzle('CORDILHEIRA', 'Conjunto extenso de montanhas ligadas entre si.', 'GEOGRAFIA'),
+  _WordPuzzle('MEDITERRANEO', 'Mar localizado entre a Europa, a África e a Ásia.', 'GEOGRAFIA'),
+  _WordPuzzle('ANTARTIDA', 'Continente que abriga o Polo Sul geográfico.', 'GEOGRAFIA'),
+  _WordPuzzle('ORNITORRINCO', 'Mamífero australiano que põe ovos e possui bico semelhante ao de pato.', 'NATUREZA'),
+  _WordPuzzle('BIODIVERSIDADE', 'Variedade de formas de vida em uma região ou no planeta.', 'NATUREZA'),
+  _WordPuzzle('BORBOLETA', 'Inseto que passa pelas fases de lagarta e crisálida.', 'NATUREZA'),
+  _WordPuzzle('IMPRESSIONISMO', 'Movimento artístico associado a Monet e às pinturas de luz e cor.', 'CULTURA'),
+  _WordPuzzle('ESCULTURA', 'Arte de criar formas tridimensionais em materiais diversos.', 'CULTURA'),
+  _WordPuzzle('CRIPTOGRAFIA', 'Técnica de proteger informações por meio de códigos.', 'TECNOLOGIA'),
+  _WordPuzzle('ALGORITMO', 'Sequência de passos para resolver um problema.', 'TECNOLOGIA'),
+  _WordPuzzle('PROGRAMACAO', 'Atividade de escrever instruções para computadores.', 'TECNOLOGIA'),
+  _WordPuzzle('INTEROPERABILIDADE', 'Capacidade de sistemas diferentes trocarem dados e funcionarem juntos.', 'TECNOLOGIA'),
+  _WordPuzzle('MINOTAURO', 'Criatura mitológica com corpo humano e cabeça de touro.', 'MITOLOGIA'),
+  _WordPuzzle('PERSÉFONE', 'Figura da mitologia grega ligada ao mundo dos mortos e às estações.', 'MITOLOGIA'),
+  _WordPuzzle('HERCULES', 'Herói grego conhecido por realizar doze trabalhos.', 'MITOLOGIA'),
+  _WordPuzzle('ODIN', 'Principal deus associado à sabedoria na mitologia nórdica.', 'MITOLOGIA'),
 ];
 
 class SoloWordScreen extends StatefulWidget {
@@ -1257,9 +1290,14 @@ class SoloWordScreen extends StatefulWidget {
 
 class _SoloWordScreenState extends State<SoloWordScreen> {
   final Set<String> _lettersUsed = {};
+  static const _categories = ['TODAS', 'CINEMA', 'LITERATURA', 'HISTÓRIA', 'CIÊNCIA', 'GEOGRAFIA', 'NATUREZA', 'CULTURA', 'TECNOLOGIA', 'MITOLOGIA'];
+  String _wordCategory = 'TODAS';
   int _round = 0, _mistakes = 0, _score = 0;
   bool _done = false, _success = false;
-  _WordPuzzle get _puzzle => _wordList[_round % _wordList.length];
+  List<_WordPuzzle> get _activeWords => _wordCategory == 'TODAS'
+      ? _wordList
+      : _wordList.where((puzzle) => puzzle.category == _wordCategory).toList();
+  _WordPuzzle get _puzzle => _activeWords[_round % _activeWords.length];
   static const _alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
   void _guess(String letter) {
@@ -1292,7 +1330,32 @@ class _SoloWordScreenState extends State<SoloWordScreen> {
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
         Row(children: [
           Expanded(child: Text('RODADA ' + (_round + 1).toString(), style: const TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900))),
-          Text('$_score PONTOS', style: const TextStyle(color: _sMuted, fontSize: 9, fontWeight: FontWeight.w900)),
+          DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: _wordCategory,
+              isDense: true,
+              dropdownColor: _sPanel,
+              style: const TextStyle(color: _sPaper, fontSize: 8, fontWeight: FontWeight.w900),
+              items: [
+                for (final category in _categories)
+                  DropdownMenuItem(value: category, child: Text(category)),
+              ],
+              onChanged: (category) {
+                if (category == null) return;
+                setState(() {
+                  _wordCategory = category;
+                  _round = 0;
+                  _mistakes = 0;
+                  _score = 0;
+                  _lettersUsed.clear();
+                  _done = false;
+                  _success = false;
+                });
+              },
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text('$_score PTS', style: const TextStyle(color: _sMuted, fontSize: 9, fontWeight: FontWeight.w900)),
         ]),
         const SizedBox(height: 8),
         Container(height: 112, decoration: BoxDecoration(color: _sPanel, borderRadius: BorderRadius.circular(14)),
@@ -1304,15 +1367,23 @@ class _SoloWordScreenState extends State<SoloWordScreen> {
             const SizedBox(height: 6),
             Text(_puzzle.hint, style: const TextStyle(color: _sPaper, fontSize: 13)),
             const SizedBox(height: 15),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (final letter in word.split(''))
-                Container(
-                  width: 32, margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.only(bottom: 6),
-                  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: _sGold, width: 2))),
-                  child: Text(_lettersUsed.contains(letter) || (_done && !_success) ? letter : '',
-                    textAlign: TextAlign.center, style: const TextStyle(color: _sPaper, fontSize: 19, fontWeight: FontWeight.w900)),
-                ),
-            ]),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 4,
+              runSpacing: 10,
+              children: [
+                for (final letter in word.split(''))
+                  SizedBox(
+                    width: 26,
+                    child: Container(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: _sGold, width: 2))),
+                      child: Text(_lettersUsed.contains(letter) || (_done && !_success) ? letter : '',
+                        textAlign: TextAlign.center, style: const TextStyle(color: _sPaper, fontSize: 17, fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+              ],
+            ),
           ])),
         const SizedBox(height: 12),
         if (!_done) ...[
