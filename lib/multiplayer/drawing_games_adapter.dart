@@ -12,16 +12,19 @@ class _DrawingCard {
   final String word;
 }
 
-typedef DrawingStrokes = List<List<List<double>>>;
+typedef DrawingStrokes = List<Map<String, Object?>>;
 
 DrawingStrokes _readStrokes(Object? raw) {
   if (raw is! List) return [];
-  final strokes = <List<List<double>>>[];
+  final strokes = <Map<String, Object?>>[];
   var pointCount = 0;
   for (final rawStroke in raw.take(40)) {
-    if (rawStroke is! List) continue;
+    final sourcePoints = rawStroke is Map
+        ? rawStroke['points']
+        : rawStroke;
+    if (sourcePoints is! List) continue;
     final points = <List<double>>[];
-    for (final rawPoint in rawStroke) {
+    for (final rawPoint in sourcePoints) {
       if (rawPoint is! List || rawPoint.length < 2) continue;
       final x = rawPoint[0];
       final y = rawPoint[1];
@@ -30,14 +33,24 @@ DrawingStrokes _readStrokes(Object? raw) {
       pointCount++;
       if (pointCount >= 700) break;
     }
-    if (points.isNotEmpty) strokes.add(points);
+    if (points.isNotEmpty) {
+      final rawColor = rawStroke is Map ? rawStroke['color'] : null;
+      final rawWidth = rawStroke is Map ? rawStroke['width'] : null;
+      strokes.add({
+        'points': points,
+        'color': rawColor is int ? rawColor : 0xFF292147,
+        'width': rawWidth is num ? rawWidth.toDouble().clamp(1.0, 18.0).toDouble() : 4.2,
+      });
+    }
     if (pointCount >= 700) break;
   }
   return strokes;
 }
 
-bool _validStrokes(DrawingStrokes strokes) =>
-    strokes.isNotEmpty && strokes.any((stroke) => stroke.length >= 2);
+bool _validStrokes(DrawingStrokes strokes) => strokes.any((stroke) {
+  final points = stroke['points'];
+  return points is List && points.length >= 2;
+});
 
 String _normaliseDrawingText(String value) => value.toLowerCase()
     .replaceAll('á', 'a').replaceAll('à', 'a').replaceAll('ã', 'a').replaceAll('â', 'a')
@@ -260,11 +273,19 @@ class TelefoneDesenhadoAdapter extends GameAdapter {
     _finished = false;
   }
 
+  Object? _deepCopy(Object? value) {
+    if (value is Map) {
+      return {
+        for (final entry in value.entries)
+          entry.key.toString(): _deepCopy(entry.value),
+      };
+    }
+    if (value is List) return value.map(_deepCopy).toList();
+    return value;
+  }
+
   Map<String, Object?> _copyStep(Map<String, Object?> step) => {
-    for (final entry in step.entries)
-      entry.key: entry.value is List
-          ? (entry.value as List).map((item) => item is List ? item.map((point) => point is List ? List<Object?>.from(point) : point).toList() : item).toList()
-          : entry.value,
+    for (final entry in step.entries) entry.key: _deepCopy(entry.value),
   };
 
   @override
