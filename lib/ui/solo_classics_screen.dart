@@ -1,6 +1,8 @@
 /// Jogos individuais clássicos da Turmora, com capas vetoriais e progresso local.
 library;
 
+// ignore_for_file: prefer_interpolation_to_compose_strings
+
 import 'dart:convert';
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
@@ -807,8 +809,13 @@ class _SoloMemoryScreenState extends State<SoloMemoryScreen> {
   Future<void> _tap(int index) async {
     if (_lock || _matched.contains(index) || _first == index) return;
     setState(() {
-      if (_first == null) _first = index;
-      else { _second = index; _moves++; _lock = true; }
+      if (_first == null) {
+        _first = index;
+      } else {
+        _second = index;
+        _moves++;
+        _lock = true;
+      }
     });
     if (_second == null) return;
     if (_tiles[_first!].pair == _tiles[_second!].pair) {
