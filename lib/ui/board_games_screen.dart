@@ -1,0 +1,1136 @@
+/// Interfaces de tabuleiro: mapas, territórios e investigação sincronizados
+/// entre os celulares dos participantes.
+library;
+
+import 'package:material_ui/material_ui.dart';
+
+Map<String, Object?> _boardMap(Object? value) {
+  if (value is! Map) return <String, Object?>{};
+  return value.map((key, item) => MapEntry(key.toString(), item));
+}
+
+List<Map<String, Object?>> _boardMaps(Object? value) {
+  if (value is! List) return <Map<String, Object?>>[];
+  return value.whereType<Map>().map(_boardMap).toList();
+}
+
+List<int> _boardInts(Object? value) {
+  if (value is! List) return <int>[];
+  return value.whereType<num>().map((item) => item.toInt()).toList();
+}
+
+String _boardString(Object? value, [String fallback = '']) =>
+    value is String ? value : fallback;
+
+int _boardInt(Object? value, [int fallback = 0]) =>
+    value is num ? value.toInt() : fallback;
+
+const _boardInk = Color(0xFF111B2B);
+const _boardPanel = Color(0xFF1B293D);
+const _boardPaper = Color(0xFFF2E9D8);
+const _boardGold = Color(0xFFD4AD68);
+const _boardMuted = Color(0xFFAEB9C7);
+
+Widget buildBoardGameView({
+  required Map<String, Object?> view,
+  required void Function(Map<String, Object?> action) onAction,
+}) {
+  switch (view['gameId']) {
+    case 'rastro-sombrio':
+      return RastroSombrioView(view: view, onAction: onAction);
+    case 'territorios':
+      return TerritoriosView(view: view, onAction: onAction);
+    case 'mansao-13':
+      return Mansao13View(view: view, onAction: onAction);
+    default:
+      return const SizedBox.shrink();
+  }
+}
+
+class _BoardScaffold extends StatelessWidget {
+  const _BoardScaffold({
+    required this.title,
+    required this.eyebrow,
+    required this.child,
+    this.trailing,
+  });
+
+  final String title;
+  final String eyebrow;
+  final Widget child;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: _boardInk,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 13, 18, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 35,
+                    decoration: BoxDecoration(color: _boardGold, borderRadius: BorderRadius.circular(4)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(eyebrow.toUpperCase(), style: const TextStyle(color: _boardGold, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.8)),
+                        const SizedBox(height: 3),
+                        Text(title, style: const TextStyle(color: _boardPaper, fontSize: 22, height: 1, fontWeight: FontWeight.w800)),
+                      ],
+                    ),
+                  ),
+                  if (trailing != null) trailing!,
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 26),
+                child: child,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BoardPanel extends StatelessWidget {
+  const _BoardPanel({required this.child, this.padding = const EdgeInsets.all(14), this.accent = _boardGold});
+  final Widget child;
+  final EdgeInsets padding;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: padding,
+        decoration: BoxDecoration(
+          color: _boardPanel,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: accent.withValues(alpha: 0.34)),
+        ),
+        child: child,
+      );
+}
+
+class _BoardAction extends StatelessWidget {
+  const _BoardAction({required this.label, required this.onPressed, this.secondary = false, this.enabled = true});
+  final String label;
+  final VoidCallback? onPressed;
+  final bool secondary;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: enabled ? onPressed : null,
+          style: FilledButton.styleFrom(
+            backgroundColor: secondary ? const Color(0xFF35465C) : _boardGold,
+            foregroundColor: secondary ? _boardPaper : _boardInk,
+            disabledBackgroundColor: const Color(0xFF2A3748),
+            disabledForegroundColor: _boardMuted,
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 15),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: Text(label.toUpperCase(), textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        ),
+      );
+}
+
+class _BoardTag extends StatelessWidget {
+  const _BoardTag(this.text, {this.color = _boardGold});
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.13),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: color.withValues(alpha: 0.38)),
+        ),
+        child: Text(text.toUpperCase(), style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
+      );
+}
+
+class RastroSombrioView extends StatefulWidget {
+  const RastroSombrioView({super.key, required this.view, required this.onAction});
+  final Map<String, Object?> view;
+  final void Function(Map<String, Object?> action) onAction;
+
+  @override
+  State<RastroSombrioView> createState() => _RastroSombrioViewState();
+}
+
+class _RastroSombrioViewState extends State<RastroSombrioView> {
+  int? _selectedDestination;
+
+  Offset _stationPoint(int index, Size size) {
+    const xMargin = 31.0;
+    const yMargin = 26.0;
+    return Offset(
+      xMargin + (size.width - xMargin * 2) * (index % 5) / 4,
+      yMargin + (size.height - yMargin * 2) * (index ~/ 5) / 3,
+    );
+  }
+
+  void _tapMap(TapUpDetails details, Size size, List<int> available) {
+    var closest = -1;
+    var distance = double.infinity;
+    for (var index = 0; index < 20; index++) {
+      final candidate = (_stationPoint(index, size) - details.localPosition).distance;
+      if (candidate < distance) {
+        closest = index;
+        distance = candidate;
+      }
+    }
+    if (distance < 33 && available.contains(closest)) {
+      setState(() => _selectedDestination = closest);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final view = widget.view;
+    final stations = (view['stations'] as List?)?.whereType<String>().toList() ?? const <String>[];
+    final edges = (view['edges'] as List?)
+            ?.whereType<List>()
+            .map((edge) => edge.whereType<num>().map((value) => value.toInt()).toList())
+            .toList() ?? const <List<int>>[];
+    final players = _boardMaps(view['players']);
+    final available = _boardInts(view['availableMoves']);
+    final role = _boardString(view['myRole']);
+    final isMyTurn = view['isMyTurn'] == true;
+    final finished = view['phase'] == 'finished';
+    final lastKnown = view['lastKnownPosition'] is int ? view['lastKnownPosition'] as int : null;
+    final fugitivePosition = view['fugitivePosition'] is int ? view['fugitivePosition'] as int : null;
+    final selectedName = _selectedDestination == null || _selectedDestination! >= stations.length
+        ? null : stations[_selectedDestination!];
+
+    return _BoardScaffold(
+      title: 'Rastro Sombrio',
+      eyebrow: 'Perseguição urbana · 2–6 jogadores',
+      trailing: _BoardTag(role == 'fugitivo' ? 'Fugitivo' : 'Investigador',
+          color: role == 'fugitivo' ? const Color(0xFFE57B65) : const Color(0xFF8FB9E4)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _BoardPanel(
+            accent: role == 'fugitivo' ? const Color(0xFFE57B65) : const Color(0xFF8FB9E4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('RODADA ' + _boardInt(view['round']).toString() + ' / 12',
+                          style: const TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                      const SizedBox(height: 5),
+                      Text(
+                        finished ? _boardString(view['winnerName']) + ' venceu' :
+                        (isMyTurn ? 'Sua vez de mover' : 'Vez de ' + _boardString(view['currentPlayerName'])),
+                        style: const TextStyle(color: _boardPaper, fontSize: 17, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(role == 'fugitivo' ? Icons.directions_run_rounded : Icons.travel_explore_rounded,
+                    color: role == 'fugitivo' ? const Color(0xFFE57B65) : const Color(0xFF8FB9E4), size: 33),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            padding: const EdgeInsets.fromLTRB(9, 12, 9, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(7, 0, 7, 8),
+                  child: Text('MAPA DE ESTAÇÕES', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+                ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final size = Size(constraints.maxWidth, 260);
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: (details) => _tapMap(details, size, available),
+                      child: CustomPaint(
+                        size: size,
+                        painter: _RastroBoardPainter(
+                          stations: stations,
+                          edges: edges,
+                          players: players,
+                          selected: _selectedDestination,
+                          available: available.toSet(),
+                          lastKnown: lastKnown,
+                          fugitivePosition: fugitivePosition,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 5),
+                const Text('Toque numa estação conectada para selecionar o próximo movimento.',
+                    style: TextStyle(color: _boardMuted, fontSize: 10)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('REGISTRO DA PERSEGUIÇÃO',
+                    style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const SizedBox(height: 7),
+                Text(_boardString(view['result']), style: const TextStyle(color: _boardPaper, fontSize: 12, height: 1.45)),
+                if (role != 'fugitivo' && lastKnown != null && lastKnown < stations.length) ...[
+                  const SizedBox(height: 8),
+                  _BoardTag('Último avistamento: ' + stations[lastKnown], color: const Color(0xFFE6A46D)),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (finished)
+            _BoardPanel(
+              accent: const Color(0xFF8EBE91),
+              child: Column(
+                children: [
+                  const Icon(Icons.emoji_events_rounded, color: _boardGold, size: 38),
+                  const SizedBox(height: 8),
+                  Text(_boardString(view['winnerName']) + ' venceram!',
+                      style: const TextStyle(color: _boardPaper, fontWeight: FontWeight.w900, fontSize: 18)),
+                  const SizedBox(height: 4),
+                  const Text('A partida foi encerrada.', style: TextStyle(color: _boardMuted, fontSize: 11)),
+                ],
+              ),
+            )
+          else if (isMyTurn)
+            _BoardPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(selectedName == null ? 'Escolha seu destino' : 'Destino: ' + selectedName,
+                      style: const TextStyle(color: _boardPaper, fontSize: 15, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 9),
+                  _BoardAction(
+                    label: 'Confirmar movimento',
+                    enabled: _selectedDestination != null && available.contains(_selectedDestination),
+                    onPressed: () {
+                      final destination = _selectedDestination;
+                      if (destination == null) return;
+                      widget.onAction({'kind': 'move', 'to': destination});
+                      setState(() => _selectedDestination = null);
+                    },
+                  ),
+                ],
+              ),
+            )
+          else
+            _BoardPanel(
+              child: Text('Aguarde: ' + _boardString(view['currentPlayerName']) + ' está escolhendo uma rota.',
+                  style: const TextStyle(color: _boardMuted, fontSize: 12)),
+            ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('PEÇAS EM CAMPO', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const SizedBox(height: 9),
+                for (final player in players)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 8, height: 8,
+                          decoration: BoxDecoration(
+                            color: player['role'] == 'fugitivo' ? const Color(0xFFE57B65) : const Color(0xFF8FB9E4),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_boardString(player['name']), style: const TextStyle(color: _boardPaper, fontSize: 11))),
+                        Text(
+                          player['position'] is int
+                              ? stations[_boardInt(player['position'])]
+                              : (player['isMe'] == true && role == 'fugitivo' ? 'Posição secreta' : 'Não localizado'),
+                          style: const TextStyle(color: _boardMuted, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RastroBoardPainter extends CustomPainter {
+  _RastroBoardPainter({
+    required this.stations, required this.edges, required this.players,
+    required this.selected, required this.available, required this.lastKnown,
+    required this.fugitivePosition,
+  });
+
+  final List<String> stations;
+  final List<List<int>> edges;
+  final List<Map<String, Object?>> players;
+  final int? selected;
+  final Set<int> available;
+  final int? lastKnown;
+  final int? fugitivePosition;
+
+  Offset _point(int index, Size size) {
+    const xMargin = 31.0;
+    const yMargin = 26.0;
+    return Offset(
+      xMargin + (size.width - xMargin * 2) * (index % 5) / 4,
+      yMargin + (size.height - yMargin * 2) * (index ~/ 5) / 3,
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final road = Paint()
+      ..color = const Color(0xFF63758B).withValues(alpha: 0.55)
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    for (final edge in edges) {
+      if (edge.length < 2) continue;
+      canvas.drawLine(_point(edge[0], size), _point(edge[1], size), road);
+    }
+    for (var index = 0; index < stations.length; index++) {
+      final center = _point(index, size);
+      final isAvailable = available.contains(index);
+      final isSelected = selected == index;
+      canvas.drawCircle(center, isSelected ? 14 : 11,
+          Paint()..color = isSelected ? _boardGold : (isAvailable ? const Color(0xFF5B9CA0) : const Color(0xFF35475C)));
+      canvas.drawCircle(center, isSelected ? 14 : 11, Paint()
+        ..color = const Color(0xFFB7C1CC)..style = PaintingStyle.stroke..strokeWidth = 1);
+      final number = TextPainter(
+        text: TextSpan(text: (index + 1).toString(),
+            style: TextStyle(color: isSelected ? _boardInk : Colors.white, fontSize: 8, fontWeight: FontWeight.w900)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      number.paint(canvas, center - Offset(number.width / 2, number.height / 2));
+      final label = TextPainter(
+        text: TextSpan(text: stations[index],
+            style: const TextStyle(color: Color(0xFFD7E0E8), fontSize: 7, fontWeight: FontWeight.w600)),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: 58);
+      label.paint(canvas, Offset(center.dx - label.width / 2, center.dy + 13));
+    }
+    if (lastKnown != null && lastKnown! >= 0 && lastKnown! < stations.length) {
+      canvas.drawCircle(_point(lastKnown!, size), 18, Paint()
+        ..color = const Color(0xFFE6A46D)..style = PaintingStyle.stroke..strokeWidth = 2);
+    }
+    for (final player in players) {
+      final position = player['position'];
+      if (position is! int || position < 0 || position >= stations.length) continue;
+      final center = _point(position, size) + const Offset(0, -17);
+      final color = player['role'] == 'fugitivo' ? const Color(0xFFE57B65) : const Color(0xFF8FB9E4);
+      canvas.drawCircle(center, 7, Paint()..color = color);
+      canvas.drawCircle(center, 7, Paint()
+        ..color = player['isMe'] == true ? Colors.white : _boardInk
+        ..style = PaintingStyle.stroke..strokeWidth = player['isMe'] == true ? 2 : 1);
+    }
+    if (fugitivePosition != null && fugitivePosition! >= 0 && fugitivePosition! < stations.length) {
+      final center = _point(fugitivePosition!, size) + const Offset(0, -18);
+      canvas.drawCircle(center, 8, Paint()..color = const Color(0xFFE57B65));
+      canvas.drawCircle(center, 8, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 2);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RastroBoardPainter oldDelegate) =>
+      oldDelegate.selected != selected || oldDelegate.lastKnown != lastKnown ||
+      oldDelegate.fugitivePosition != fugitivePosition || oldDelegate.available != available ||
+      oldDelegate.players != players;
+}
+
+class TerritoriosView extends StatefulWidget {
+  const TerritoriosView({super.key, required this.view, required this.onAction});
+  final Map<String, Object?> view;
+  final void Function(Map<String, Object?> action) onAction;
+
+  @override
+  State<TerritoriosView> createState() => _TerritoriosViewState();
+}
+
+class _TerritoriosViewState extends State<TerritoriosView> {
+  int? _selectedFrom;
+  int? _selectedTo;
+  int _deployCount = 1;
+
+  void _select(Map<String, Object?> territory, String phase, int? myIndex) {
+    final id = _boardInt(territory['id']);
+    final owner = territory['ownerIndex'];
+    setState(() {
+      if (phase == 'deploy') {
+        _selectedTo = id;
+      } else if (phase == 'attack') {
+        if (owner == myIndex) {
+          _selectedFrom = id;
+          _selectedTo = null;
+        } else if (_selectedFrom != null) {
+          _selectedTo = id;
+        }
+      } else if (phase == 'fortify' && owner == myIndex) {
+        if (_selectedFrom == null || _selectedTo != null) {
+          _selectedFrom = id;
+          _selectedTo = null;
+        } else {
+          _selectedTo = id;
+        }
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final view = widget.view;
+    final territories = _boardMaps(view['territories']);
+    final players = _boardMaps(view['players']);
+    final isMyTurn = view['isMyTurn'] == true;
+    final phase = _boardString(view['phase']);
+    final myIndex = view['myPlayerIndex'] is int ? view['myPlayerIndex'] as int : null;
+    final reinforcements = _boardInt(view['reinforcements']);
+    final finished = phase == 'finished';
+    if (reinforcements > 0 && _deployCount > reinforcements) _deployCount = reinforcements;
+    final phaseLabel = phase == 'deploy' ? 'Mobilize suas tropas' :
+        phase == 'attack' ? 'Ataque uma fronteira vizinha' :
+        phase == 'fortify' ? 'Reposicione ou encerre' : 'Campanha encerrada';
+
+    return _BoardScaffold(
+      title: 'Territórios',
+      eyebrow: 'Estratégia de conquista · 2–5 jogadores',
+      trailing: _BoardTag('Rodada ' + _boardInt(view['round']).toString()),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(finished ? 'Campanha encerrada' : phaseLabel,
+                    style: const TextStyle(color: _boardPaper, fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(finished ? 'Vencedor: ' + _playersName(players, _boardString(view['winnerId'])) :
+                    (isMyTurn ? 'É sua vez.' : 'Vez de ' + _boardString(view['currentPlayerName'])),
+                    style: const TextStyle(color: _boardMuted, fontSize: 11)),
+                if (isMyTurn && phase == 'deploy') ...[
+                  const SizedBox(height: 10),
+                  _BoardTag('Tropas disponíveis: ' + reinforcements.toString()),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text('MAPA DE CAMPANHA', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+          const SizedBox(height: 8),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: territories.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.04,
+            ),
+            itemBuilder: (context, index) {
+              final territory = territories[index];
+              final color = Color(_boardInt(territory['ownerColor'], 0xFF5D5A57));
+              final isSelected = _selectedFrom == index || _selectedTo == index;
+              return Material(
+                color: Color.lerp(_boardPanel, color, 0.3),
+                borderRadius: BorderRadius.circular(13),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(13),
+                  onTap: isMyTurn && !finished ? () => _select(territory, phase, myIndex) : null,
+                  child: Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: isSelected ? _boardGold : color.withValues(alpha: 0.85), width: isSelected ? 2.6 : 1.1),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_boardString(territory['region']).toUpperCase(),
+                            style: const TextStyle(color: _boardMuted, fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
+                        const Spacer(),
+                        Text(_boardString(territory['name']), maxLines: 2,
+                            style: const TextStyle(color: _boardPaper, fontSize: 11, height: 1.05, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 7),
+                        Row(children: [
+                          Icon(Icons.shield_rounded, color: color, size: 15),
+                          const SizedBox(width: 4),
+                          Text(_boardInt(territory['troops']).toString(),
+                              style: const TextStyle(color: _boardPaper, fontSize: 13, fontWeight: FontWeight.w900)),
+                        ]),
+                        Text(_boardString(territory['ownerName']), maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: _boardMuted, fontSize: 8)),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('COMANDANTES', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const SizedBox(height: 9),
+                for (final player in players)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Row(
+                      children: [
+                        Container(width: 9, height: 9, decoration: BoxDecoration(color: Color(_boardInt(player['color'])), shape: BoxShape.circle)),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_boardString(player['name']), style: const TextStyle(color: _boardPaper, fontSize: 11))),
+                        Text(_boardInt(player['territories']).toString() + ' territórios · ' +
+                            _boardInt(player['troops']).toString() + ' tropas',
+                            style: const TextStyle(color: _boardMuted, fontSize: 9)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('RELATÓRIO DE CAMPO', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const SizedBox(height: 6),
+                Text(_boardString(view['lastAction']), style: const TextStyle(color: _boardPaper, fontSize: 11, height: 1.4)),
+              ],
+            ),
+          ),
+          if (!finished && isMyTurn) ...[
+            const SizedBox(height: 12),
+            _BoardPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(phaseLabel.toUpperCase(), style: const TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                  const SizedBox(height: 8),
+                  if (phase == 'deploy') ...[
+                    Text(_selectedTo == null ? 'Selecione um território seu.' :
+                        'Destino: ' + _boardString(territories[_selectedTo!]['name']),
+                        style: const TextStyle(color: _boardPaper, fontSize: 12)),
+                    if (reinforcements > 1) ...[
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        const Text('Tropas', style: TextStyle(color: _boardMuted, fontSize: 10)),
+                        const Spacer(),
+                        Text(_deployCount.toString(), style: const TextStyle(color: _boardGold, fontWeight: FontWeight.w900)),
+                      ]),
+                      Slider(
+                        value: _deployCount.clamp(1, reinforcements).toDouble(),
+                        min: 1, max: reinforcements.toDouble(), divisions: reinforcements - 1,
+                        activeColor: _boardGold,
+                        onChanged: (value) => setState(() => _deployCount = value.round()),
+                      ),
+                    ],
+                    _BoardAction(
+                      label: 'Mobilizar tropas',
+                      enabled: _selectedTo != null && _selectedTo! < territories.length &&
+                          territories[_selectedTo!]['ownerIndex'] == myIndex && reinforcements > 0,
+                      onPressed: () => widget.onAction({
+                        'kind': 'deploy', 'territory': _selectedTo,
+                        'count': _deployCount.clamp(1, reinforcements),
+                      }),
+                    ),
+                  ] else if (phase == 'attack') ...[
+                    Text(
+                      _selectedFrom == null ? 'Selecione seu território de origem.' :
+                      _selectedTo == null ? 'Agora selecione uma fronteira inimiga vizinha.' :
+                      _boardString(territories[_selectedFrom!]['name']) + ' → ' +
+                          _boardString(territories[_selectedTo!]['name']),
+                      style: const TextStyle(color: _boardPaper, fontSize: 12),
+                    ),
+                    const SizedBox(height: 9),
+                    _BoardAction(
+                      label: 'Lançar ataque',
+                      enabled: _selectedFrom != null && _selectedTo != null,
+                      onPressed: () {
+                        widget.onAction({'kind': 'attack', 'from': _selectedFrom, 'to': _selectedTo});
+                        setState(() { _selectedFrom = null; _selectedTo = null; });
+                      },
+                    ),
+                    const SizedBox(height: 7),
+                    _BoardAction(label: 'Encerrar ofensiva', secondary: true,
+                        onPressed: () {
+                          widget.onAction({'kind': 'finish_attacks'});
+                          setState(() { _selectedFrom = null; _selectedTo = null; });
+                        }),
+                  ] else if (phase == 'fortify') ...[
+                    const Text('Você pode mover tropas entre dois territórios seus conectados.',
+                        style: TextStyle(color: _boardMuted, fontSize: 10, height: 1.4)),
+                    const SizedBox(height: 8),
+                    Text(
+                      _selectedFrom == null ? 'Selecione a origem.' :
+                      _selectedTo == null ? 'Selecione o destino.' :
+                      _boardString(territories[_selectedFrom!]['name']) + ' → ' +
+                          _boardString(territories[_selectedTo!]['name']),
+                      style: const TextStyle(color: _boardPaper, fontSize: 12),
+                    ),
+                    const SizedBox(height: 8),
+                    _BoardAction(
+                      label: 'Mover 1 tropa',
+                      enabled: _selectedFrom != null && _selectedTo != null,
+                      onPressed: () {
+                        widget.onAction({'kind': 'fortify', 'from': _selectedFrom, 'to': _selectedTo, 'count': 1});
+                        setState(() { _selectedFrom = null; _selectedTo = null; });
+                      },
+                    ),
+                    const SizedBox(height: 7),
+                    _BoardAction(label: 'Finalizar meu turno', secondary: true,
+                        onPressed: () => widget.onAction({'kind': 'end_turn'})),
+                  ],
+                ],
+              ),
+            ),
+          ] else if (finished) ...[
+            const SizedBox(height: 12),
+            _BoardPanel(
+              accent: const Color(0xFF8EBE91),
+              child: Center(
+                child: Column(
+                  children: [
+                    const Icon(Icons.military_tech_rounded, color: _boardGold, size: 42),
+                    const SizedBox(height: 7),
+                    Text(_playersName(players, _boardString(view['winnerId'])) + ' venceu!',
+                        style: const TextStyle(color: _boardPaper, fontSize: 18, fontWeight: FontWeight.w900)),
+                  ],
+                ),
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 12),
+            _BoardPanel(child: Text('Aguarde as ordens de ' + _boardString(view['currentPlayerName']) + '.',
+                style: const TextStyle(color: _boardMuted, fontSize: 11))),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _playersName(List<Map<String, Object?>> players, String id) {
+    for (final player in players) {
+      if (player['id'] == id) return _boardString(player['name']);
+    }
+    return 'O comandante';
+  }
+}
+
+class Mansao13View extends StatefulWidget {
+  const Mansao13View({super.key, required this.view, required this.onAction});
+  final Map<String, Object?> view;
+  final void Function(Map<String, Object?> action) onAction;
+
+  @override
+  State<Mansao13View> createState() => _Mansao13ViewState();
+}
+
+class _Mansao13ViewState extends State<Mansao13View> {
+  int? _selectedRoom;
+  int _suspect = 0;
+  int _object = 0;
+  int _accuseSuspect = 0;
+  int _accuseRoom = 0;
+  int _accuseObject = 0;
+  bool _showAccusation = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = widget.view;
+    final rooms = (view['rooms'] as List?)?.whereType<String>().toList() ?? const <String>[];
+    final suspects = (view['suspects'] as List?)?.whereType<String>().toList() ?? const <String>[];
+    final objects = (view['objects'] as List?)?.whereType<String>().toList() ?? const <String>[];
+    final players = _boardMaps(view['players']);
+    final hand = _boardMaps(view['hand']);
+    final notebook = _boardMaps(view['notebook']);
+    final availableRooms = _boardInts(view['availableRooms']);
+    final phase = _boardString(view['phase']);
+    final current = view['isMyTurn'] == true;
+    final canSuggest = view['canSuggest'] == true;
+    final canRespond = view['canRespond'] == true;
+    final finished = phase == 'finished';
+    final myPosition = _boardInt(view['myPosition']);
+
+    return _BoardScaffold(
+      title: 'Mansão 13',
+      eyebrow: 'Mistério e dedução · 3–6 jogadores',
+      trailing: const _BoardTag('Caso confidencial'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  finished ? 'O caso foi encerrado' :
+                  (current ? (phase == 'suggest' ? 'Faça sua sugestão' : 'Sua vez de investigar') :
+                    phase == 'response' ? _boardString(view['responsePlayerName']) + ' está analisando uma carta' :
+                    'Vez de ' + _boardString(view['currentPlayerName'])),
+                  style: const TextStyle(color: _boardPaper, fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 5),
+                const Text('Descubra quem agiu, em qual sala e com qual objeto. Suas cartas e deduções são privadas.',
+                    style: TextStyle(color: _boardMuted, fontSize: 10, height: 1.4)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text('PLANTA DA MANSÃO', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+          const SizedBox(height: 8),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: rooms.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.24,
+            ),
+            itemBuilder: (context, index) {
+              final isCurrentRoom = myPosition == index;
+              final canMove = availableRooms.contains(index);
+              final occupants = players.where((player) => player['position'] == index).toList();
+              return Material(
+                color: isCurrentRoom ? const Color(0xFF4C463A) : const Color(0xFF28364A),
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: current && phase == 'move' && canMove
+                      ? () => setState(() => _selectedRoom = index) : null,
+                  child: Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _selectedRoom == index ? _boardGold :
+                            (isCurrentRoom ? const Color(0xFF8FB9E4) : const Color(0xFF607084)),
+                        width: _selectedRoom == index || isCurrentRoom ? 2 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(_roomIcon(index), color: _boardGold, size: 19),
+                        const Spacer(),
+                        Text(rooms[index], maxLines: 2,
+                            style: const TextStyle(color: _boardPaper, fontSize: 10, fontWeight: FontWeight.w800, height: 1.05)),
+                        const SizedBox(height: 4),
+                        Text(occupants.map((p) => _boardString(p['name']).split(' ').first).join(', '),
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: _boardMuted, fontSize: 8)),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          if (!finished && current && phase == 'move') ...[
+            _BoardPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('MOVIMENTO', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                  const SizedBox(height: 6),
+                  Text(_selectedRoom == null ? 'Escolha uma sala conectada à sua posição.' :
+                      'Destino: ' + rooms[_selectedRoom!],
+                      style: const TextStyle(color: _boardPaper, fontSize: 12)),
+                  const SizedBox(height: 9),
+                  _BoardAction(
+                    label: 'Entrar na sala',
+                    enabled: _selectedRoom != null && availableRooms.contains(_selectedRoom),
+                    onPressed: () {
+                      widget.onAction({'kind': 'move', 'room': _selectedRoom});
+                      setState(() => _selectedRoom = null);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ] else if (!finished && canSuggest) ...[
+            _BoardPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('SUA SUGESTÃO', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                  const SizedBox(height: 5),
+                  Text('Quem esteve em ' + rooms[myPosition] + ' e qual objeto estava envolvido?',
+                      style: const TextStyle(color: _boardPaper, fontSize: 12)),
+                  const SizedBox(height: 11),
+                  _BoardChoice(label: 'Suspeito', value: _suspect, options: suspects,
+                      onChanged: (value) => setState(() => _suspect = value)),
+                  const SizedBox(height: 7),
+                  _BoardChoice(label: 'Objeto', value: _object, options: objects,
+                      onChanged: (value) => setState(() => _object = value)),
+                  const SizedBox(height: 10),
+                  _BoardAction(label: 'Apresentar sugestão',
+                      onPressed: () => widget.onAction({'kind': 'suggest', 'suspect': _suspect, 'object': _object})),
+                ],
+              ),
+            ),
+          ] else if (!finished && canRespond) ...[
+            _BoardPanel(
+              accent: const Color(0xFF8FB9E4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('RESPOSTA CONFIDENCIAL', style: TextStyle(color: Color(0xFF8FB9E4), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                  const SizedBox(height: 6),
+                  const Text('Você possui uma carta que contradiz a sugestão. Escolha uma para mostrar somente ao investigador.',
+                      style: TextStyle(color: _boardPaper, fontSize: 11, height: 1.4)),
+                  const SizedBox(height: 9),
+                  for (final card in _boardMaps(view['matchingCards']))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 7),
+                      child: _BoardAction(
+                        label: 'Mostrar: ' + _boardString(card['label']),
+                        onPressed: () => widget.onAction({'kind': 'show_card', 'cardId': card['id']}),
+                        secondary: true,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ] else if (!finished) ...[
+            _BoardPanel(child: Text('Aguarde. A investigação está sendo conduzida por ' +
+                _boardString(view['currentPlayerName']) + '.',
+                style: const TextStyle(color: _boardMuted, fontSize: 11))),
+          ],
+          if (!finished && current && (phase == 'move' || phase == 'suggest')) ...[
+            const SizedBox(height: 9),
+            _BoardPanel(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  InkWell(
+                    onTap: () => setState(() => _showAccusation = !_showAccusation),
+                    child: Row(
+                      children: [
+                        const Expanded(child: Text('FAZER UMA ACUSAÇÃO',
+                            style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1))),
+                        Icon(_showAccusation ? Icons.expand_less : Icons.expand_more, color: _boardGold),
+                      ],
+                    ),
+                  ),
+                  if (_showAccusation) ...[
+                    const SizedBox(height: 10),
+                    _BoardChoice(label: 'Responsável', value: _accuseSuspect, options: suspects,
+                        onChanged: (value) => setState(() => _accuseSuspect = value)),
+                    const SizedBox(height: 7),
+                    _BoardChoice(label: 'Sala', value: _accuseRoom, options: rooms,
+                        onChanged: (value) => setState(() => _accuseRoom = value)),
+                    const SizedBox(height: 7),
+                    _BoardChoice(label: 'Objeto', value: _accuseObject, options: objects,
+                        onChanged: (value) => setState(() => _accuseObject = value)),
+                    const SizedBox(height: 9),
+                    _BoardAction(label: 'Confirmar acusação',
+                        onPressed: () => widget.onAction({
+                          'kind': 'accuse', 'suspect': _accuseSuspect,
+                          'room': _accuseRoom, 'object': _accuseObject,
+                        })),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('SUAS CARTAS', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6, runSpacing: 6,
+                  children: [
+                    for (final card in hand)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                        decoration: BoxDecoration(color: const Color(0xFF36475D),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFF71849A))),
+                        child: Text(_boardString(card['label']),
+                            style: const TextStyle(color: _boardPaper, fontSize: 9, fontWeight: FontWeight.w700)),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 9),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('SEU CADERNO DE DEDUÇÕES', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                const SizedBox(height: 7),
+                if (notebook.isEmpty)
+                  const Text('Nenhuma carta foi revelada a você ainda.', style: TextStyle(color: _boardMuted, fontSize: 10))
+                else
+                  Wrap(
+                    spacing: 6, runSpacing: 6,
+                    children: [
+                      for (final card in notebook)
+                        _BoardTag(_boardString(card['label']), color: const Color(0xFF8FB9E4)),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          if (view['suggestion'] is Map) ...[
+            const SizedBox(height: 9),
+            _BoardPanel(
+              accent: const Color(0xFF8FB9E4),
+              child: Text(
+                _boardMap(view['suggestion'])['result'] == 'carta_revelada'
+                    ? 'Uma carta foi mostrada em particular ao investigador da rodada.'
+                    : 'Ninguém conseguiu contradizer a última sugestão.',
+                style: const TextStyle(color: _boardPaper, fontSize: 10, height: 1.4),
+              ),
+            ),
+          ],
+          if (finished) ...[
+            const SizedBox(height: 12),
+            _BoardPanel(
+              accent: const Color(0xFF8EBE91),
+              child: Column(
+                children: [
+                  const Icon(Icons.policy_rounded, color: _boardGold, size: 42),
+                  const SizedBox(height: 6),
+                  Text(_winnerName(players, _boardString(view['winnerId'])),
+                      style: const TextStyle(color: _boardPaper, fontSize: 19, fontWeight: FontWeight.w900)),
+                  const Text('resolveu o caso.', style: TextStyle(color: _boardMuted, fontSize: 11)),
+                  const SizedBox(height: 11),
+                  if (view['solution'] is Map)
+                    Text(
+                      'SOLUÇÃO: ' + _boardString(_boardMap(view['solution'])['suspect']) + ' · ' +
+                          _boardString(_boardMap(view['solution'])['room']) + ' · ' +
+                          _boardString(_boardMap(view['solution'])['object']),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: _boardGold, fontSize: 10, fontWeight: FontWeight.w900),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('INVESTIGADORES', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                const SizedBox(height: 8),
+                for (final player in players)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(_boardString(player['name']), style: const TextStyle(color: _boardPaper, fontSize: 10))),
+                        Text(
+                          player['eliminated'] == true ? 'FORA DA INVESTIGAÇÃO' : rooms[_boardInt(player['position'])],
+                          style: TextStyle(color: player['eliminated'] == true ? const Color(0xFFE57B65) : _boardMuted,
+                              fontSize: 8, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _winnerName(List<Map<String, Object?>> players, String id) {
+    for (final player in players) {
+      if (player['id'] == id) return _boardString(player['name']);
+    }
+    return 'Investigador';
+  }
+
+  IconData _roomIcon(int index) {
+    const icons = [
+      Icons.menu_book_rounded, Icons.palette_outlined, Icons.local_florist_outlined,
+      Icons.nights_stay_outlined, Icons.wine_bar_outlined,
+    ];
+    return icons[index % icons.length];
+  }
+}
+
+class _BoardChoice extends StatelessWidget {
+  const _BoardChoice({required this.label, required this.value, required this.options, required this.onChanged});
+  final String label;
+  final int value;
+  final List<String> options;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label.toUpperCase(), style: const TextStyle(color: _boardMuted, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(color: const Color(0xFF26384E),
+                borderRadius: BorderRadius.circular(9), border: Border.all(color: const Color(0xFF596D83))),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int>(
+                value: value.clamp(0, options.length - 1),
+                isExpanded: true,
+                dropdownColor: const Color(0xFF26384E),
+                style: const TextStyle(color: _boardPaper, fontSize: 11, fontWeight: FontWeight.w700),
+                items: [
+                  for (var index = 0; index < options.length; index++)
+                    DropdownMenuItem(value: index, child: Text(options[index])),
+                ],
+                onChanged: (next) {
+                  if (next != null) onChanged(next);
+                },
+              ),
+            ),
+          ),
+        ],
+      );
+}
+
+String _winnerName(List<Map<String, Object?>> players, String id) {
+  for (final player in players) {
+    if (player['id'] == id) return _boardString(player['name']);
+  }
+  return 'Comandante';
+}
