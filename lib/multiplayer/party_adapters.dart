@@ -462,3 +462,170 @@ class HistoriaEmCadeiaAdapter extends GameAdapter {
     }
   }
 }
+
+
+/// Duelo para exatamente duas pessoas: os jogadores tentam escolher a mesma
+/// resposta em cinco situações. Cada coincidência rende um ponto para ambos.
+class DueloDePreferenciasAdapter extends GameAdapter {
+  static const _prompts = <Map<String, String>>[
+    {'topic': 'Viagem perfeita', 'question': 'Para descansar, você escolheria…', 'a': 'Praia', 'b': 'Montanha'},
+    {'topic': 'Noite livre', 'question': 'Uma noite especial combina mais com…', 'a': 'Filme', 'b': 'Show'},
+    {'topic': 'Comida', 'question': 'Se pudesse escolher agora…', 'a': 'Pizza', 'b': 'Hambúrguer'},
+    {'topic': 'Aventura', 'question': 'Qual experiência parece melhor?', 'a': 'Acampar', 'b': 'Hotel'},
+    {'topic': 'Manhã', 'question': 'Seu começo de dia ideal é…', 'a': 'Café', 'b': 'Suco'},
+    {'topic': 'Férias', 'question': 'Você prefere conhecer…', 'a': 'Uma cidade histórica', 'b': 'Uma ilha tropical'},
+    {'topic': 'Diversão', 'question': 'Para competir, você prefere…', 'a': 'Jogo de tabuleiro', 'b': 'Videogame'},
+    {'topic': 'Clima', 'question': 'Um dia perfeito tem…', 'a': 'Sol', 'b': 'Chuva'},
+  ];
+
+  final Map<String, String> _names = {};
+  final Map<String, int> _scores = {};
+  final Map<String, String> _choices = {};
+  final Set<String> _continued = {};
+  List<String> _playerIds = [];
+  int _round = 0;
+  String _phase = 'choose';
+  bool _matched = false;
+  Map<String, String> _lastChoices = {};
+  String? _hostId;
+
+  @override
+  String get gameId => 'duelo-preferencias';
+
+  @override
+  String get title => 'Duelo de Preferências';
+
+  @override
+  int get minPlayers => 2;
+
+  @override
+  int get maxPlayers => 2;
+
+  @override
+  bool get isFinished => _phase == 'finished';
+
+  @override
+  void start(List<RoomPlayer> players) {
+    if (players.length != 2) {
+      throw ArgumentError('O Duelo de Preferências exige exatamente 2 jogadores.');
+    }
+    _playerIds = players.map((player) => player.id).toList();
+    _hostId = players.firstWhere((player) => player.isHost).id;
+    _names
+      ..clear()
+      ..addEntries(players.map((player) => MapEntry(player.id, player.name)));
+    _reset();
+  }
+
+  void _reset() {
+    _scores
+      ..clear()
+      ..addEntries(_playerIds.map((id) => MapEntry(id, 0)));
+    _choices.clear();
+    _continued.clear();
+    _lastChoices.clear();
+    _round = 0;
+    _phase = 'choose';
+    _matched = false;
+  }
+
+  Map<String, String> get _prompt => _prompts[_round];
+
+  @override
+  Map<String, Object?> viewFor(String playerId) {
+    final ownChoice = _choices[playerId];
+    final revealed = _phase != 'choose';
+    return {
+      'gameId': gameId,
+      'phase': _phase,
+      'round': _round + 1,
+      'totalRounds': 5,
+      'topic': _phase == 'finished' ? 'Resultado final' : _prompt['topic'],
+      'question': _phase == 'finished' ? '' : _prompt['question'],
+      'options': _phase == 'finished'
+          ? const []
+          : [
+              {'id': 'a', 'label': _prompt['a']},
+              {'id': 'b', 'label': _prompt['b']},
+            ],
+      'yourChoice': ownChoice,
+      'hasChosen': ownChoice != null,
+      'canChoose': _phase == 'choose' && ownChoice == null,
+      'submittedCount': _choices.length,
+      'players': [
+        for (final id in _playerIds)
+          {
+            'id': id,
+            'name': _names[id],
+            'score': _scores[id] ?? 0,
+            if (revealed) 'choice': _lastChoices[id] ?? _choices[id],
+          },
+      ],
+      'matched': _matched,
+      'canContinue': _phase == 'result' && !_continued.contains(playerId),
+      'hasContinued': _continued.contains(playerId),
+      'continuedCount': _continued.length,
+      'winner': _phase == 'finished'
+          ? (_scores[_playerIds[0]] == _scores[_playerIds[1]]
+              ? 'empate'
+              : ((_scores[_playerIds[0]] ?? 0) > (_scores[_playerIds[1]] ?? 0)
+                  ? _playerIds[0]
+                  : _playerIds[1]))
+          : null,
+      'isHost': playerId == _hostId,
+    };
+  }
+
+  @override
+  String? handleAction(String playerId, Map<String, Object?> action) {
+    if (!_names.containsKey(playerId)) return 'Você não está nesta partida.';
+    switch (action['kind']) {
+      case 'escolher':
+        if (_phase != 'choose') return 'Esta escolha já foi encerrada.';
+        if (_choices.containsKey(playerId)) return 'Você já escolheu nesta rodada.';
+        final choice = action['choice'] as String?;
+        if (choice != 'a' && choice != 'b') return 'Escolha uma das duas opções.';
+        _choices[playerId] = choice!;
+        if (_choices.length == 2) {
+          _lastChoices
+            ..clear()
+            ..addAll(_choices);
+          _matched = _choices[_playerIds[0]] == _choices[_playerIds[1]];
+          if (_matched) {
+            for (final id in _playerIds) {
+              _scores[id] = (_scores[id] ?? 0) + 1;
+            }
+          }
+          _phase = 'result';
+        }
+        return null;
+
+      case 'continuar':
+        if (_phase != 'result') return 'A rodada ainda não terminou.';
+        if (_continued.contains(playerId)) return 'Você já confirmou.';
+        _continued.add(playerId);
+        if (_continued.length == 2) {
+          if (_round >= 4) {
+            _phase = 'finished';
+          } else {
+            _round++;
+            _choices.clear();
+            _lastChoices.clear();
+            _continued.clear();
+            _matched = false;
+            _phase = 'choose';
+          }
+        }
+        return null;
+
+      case 'jogar_de_novo':
+        if (playerId != _hostId) return 'Só o anfitrião pode reiniciar.';
+        if (!isFinished) return 'O duelo ainda está em andamento.';
+        _reset();
+        return null;
+
+      default:
+        return 'Ação desconhecida.';
+    }
+  }
+}
