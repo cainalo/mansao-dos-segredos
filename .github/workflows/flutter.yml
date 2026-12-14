@@ -55,9 +55,9 @@ jobs:
         run: |
           test -s ~/.android/debug.keystore
           KEY_SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
-          EXPECTED_CERT_SHA256="1be17f8851f29c2ff326a141d5570e7ed08e9d0607ce750f8725442ef59a24e8"
+          EXPECTED_CERT_SHA256="9f4108e6d91af22ba6538a8cf77fd5753fb4b5e911c07cdb136046b6c1fff26c"
           if [ "$KEY_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
-            echo "::error::A chave de assinatura da release anterior não foi recuperada. APK não será publicado."
+            echo "::error::A chave da nova identidade Turmora não foi recuperada. APK não será publicado."
             echo "Esperado: $EXPECTED_CERT_SHA256"
             echo "Obtido:   $KEY_SHA256"
             exit 1
@@ -104,10 +104,10 @@ jobs:
           APK=build/app/outputs/flutter-apk/app-release.apk
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -1)
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
-          "$AAPT" dump badging "$APK" | grep "package: name='br.com.mansaodossegredos.mansao_dos_segredos'"
+          "$AAPT" dump badging "$APK" | grep "package: name='br.com.mansaodossegredos.turmora'"
           "$APKSIGNER" verify --print-certs "$APK"
           CERT_SHA256=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
-          EXPECTED_CERT_SHA256="1be17f8851f29c2ff326a141d5570e7ed08e9d0607ce750f8725442ef59a24e8"
+          EXPECTED_CERT_SHA256="9f4108e6d91af22ba6538a8cf77fd5753fb4b5e911c07cdb136046b6c1fff26c"
           if [ "$CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
             echo "::error::Assinatura Android mudou. APK não será publicado para evitar conflito com instalações existentes."
             echo "Esperado: $EXPECTED_CERT_SHA256"
