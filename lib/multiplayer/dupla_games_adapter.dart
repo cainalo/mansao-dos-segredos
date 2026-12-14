@@ -30,6 +30,7 @@ class SintoniaAdapter extends GameAdapter {
   String? _hostId;
   int _roundIndex = 0;
   int _matches = 0;
+  int _roundMatchedPlayers = 0;
   String _phase = 'answering';
 
   @override
@@ -39,14 +40,14 @@ class SintoniaAdapter extends GameAdapter {
   @override
   int get minPlayers => 2;
   @override
-  int get maxPlayers => 2;
+  int get maxPlayers => 8;
   @override
   bool get isFinished => _phase == 'finished';
 
   @override
   void start(List<RoomPlayer> players) {
-    if (players.length != 2) {
-      throw ArgumentError.value(players.length, 'players', 'Sintonia precisa de exatamente 2 jogadores.');
+    if (players.length < minPlayers || players.length > maxPlayers) {
+      throw ArgumentError.value(players.length, 'players', 'Sintonia aceita de 2 a 8 jogadores.');
     }
     _playerIds = players.map((player) => player.id).toList();
     _hostId = players.firstWhere((player) => player.isHost, orElse: () => players.first).id;
@@ -61,7 +62,26 @@ class SintoniaAdapter extends GameAdapter {
       ..addEntries(_playerIds.map((id) => MapEntry(id, 0)));
     _roundIndex = 0;
     _matches = 0;
+    _roundMatchedPlayers = 0;
     _phase = 'answering';
+  }
+
+  void _resolveAnswers() {
+    final counts = <int, int>{};
+    for (final answer in _answers.values) {
+      counts[answer] = (counts[answer] ?? 0) + 1;
+    }
+    final matchingChoices = counts.entries.where((entry) => entry.value >= 2).map((entry) => entry.key).toSet();
+    _roundMatchedPlayers = _answers.entries.where((entry) => matchingChoices.contains(entry.value)).length;
+    if (_roundMatchedPlayers > 0) {
+      _matches++;
+      for (final entry in _answers.entries) {
+        if (matchingChoices.contains(entry.value)) {
+          _scores[entry.key] = (_scores[entry.key] ?? 0) + 1;
+        }
+      }
+    }
+    _phase = 'reveal';
   }
 
   @override
@@ -79,16 +99,32 @@ class SintoniaAdapter extends GameAdapter {
       'options': question.options,
       'hasAnswered': _answers.containsKey(playerId),
       'myAnswer': _answers[playerId],
+      'answeredCount': _answers.length,
+      'playerCount': _playerIds.length,
       'partnerAnswered': _answers.containsKey(partnerId),
       'partnerAnswer': revealed ? _answers[partnerId] : null,
       'partnerName': partnerId,
       'matches': _matches,
+      'matchedPlayers': revealed ? _roundMatchedPlayers : null,
       'myScore': _scores[playerId] ?? 0,
       'partnerScore': _scores[partnerId] ?? 0,
+      'players': [
+        for (final id in _playerIds)
+          {
+            'id': id,
+            'name': id == playerId ? 'Você' : id,
+            'score': _scores[id] ?? 0,
+            if (revealed) 'answer': _answers[id],
+          },
+      ],
+      'allAnswers': revealed ? [
+        for (final id in _playerIds)
+          {'id': id, 'answer': _answers[id], 'score': _scores[id] ?? 0},
+      ] : const [],
       'canContinue': _phase == 'reveal' && !_continued.contains(playerId),
       'hasContinued': _continued.contains(playerId),
       'isHost': playerId == _hostId,
-      'result': _phase == 'finished' ? 'Vocês combinaram em $_matches de $totalRounds perguntas.' : null,
+      'result': _phase == 'finished' ? 'O grupo encontrou sintonia em $_matches de $totalRounds perguntas.' : null,
     };
   }
 
@@ -104,27 +140,20 @@ class SintoniaAdapter extends GameAdapter {
           return 'Escolha uma das opções apresentadas.';
         }
         _answers[playerId] = choice;
-        if (_answers.length == 2) {
-          if (_answers[_playerIds[0]] == _answers[_playerIds[1]]) {
-            _matches++;
-            for (final id in _playerIds) {
-              _scores[id] = (_scores[id] ?? 0) + 1;
-            }
-          }
-          _phase = 'reveal';
-        }
+        if (_answers.length == _playerIds.length) _resolveAnswers();
         return null;
       case 'continuar':
         if (_phase != 'reveal') return 'A revelação ainda não está disponível.';
         if (_continued.contains(playerId)) return 'Você já confirmou que deseja continuar.';
         _continued.add(playerId);
-        if (_continued.length == 2) {
+        if (_continued.length == _playerIds.length) {
           if (_roundIndex + 1 >= totalRounds) {
             _phase = 'finished';
           } else {
             _roundIndex++;
             _answers.clear();
             _continued.clear();
+            _roundMatchedPlayers = 0;
             _phase = 'answering';
           }
         }
@@ -150,7 +179,7 @@ class _ClueCard {
 class DueloPistasAdapter extends GameAdapter {
   DueloPistasAdapter({Random? random}) : _random = random ?? Random();
 
-  static const int totalRounds = 6;
+  static const int totalRounds = 8;
   static const int maxAttempts = 3;
   static const List<_ClueCard> _wordBank = [
     _ClueCard('Comida', 'abacaxi'),
@@ -174,19 +203,20 @@ class DueloPistasAdapter extends GameAdapter {
   final Random _random;
   final Map<String, int> _scores = {};
   final Set<String> _continued = {};
-  final List<String> _guesses = [];
+  final Map<String, List<String>> _guesses = {};
   List<String> _playerIds = [];
   List<_ClueCard> _deck = [];
   String? _hostId;
   String? _clue;
   String? _roundResult;
+  String? _winnerId;
   int _roundIndex = 0;
-  int _attempts = 0;
   String _phase = 'clue';
 
-  String get _giverId => _playerIds[_roundIndex % 2];
-  String get _guesserId => _playerIds[(_roundIndex + 1) % 2];
+  String get _giverId => _playerIds[_roundIndex % _playerIds.length];
   _ClueCard get _card => _deck[_roundIndex];
+  List<String> get _guessers => _playerIds.where((id) => id != _giverId).toList();
+  bool get _allGuessersExhausted => _guessers.every((id) => (_guesses[id]?.length ?? 0) >= maxAttempts);
 
   @override
   String get gameId => 'duelo-de-pistas';
@@ -195,14 +225,14 @@ class DueloPistasAdapter extends GameAdapter {
   @override
   int get minPlayers => 2;
   @override
-  int get maxPlayers => 2;
+  int get maxPlayers => 8;
   @override
   bool get isFinished => _phase == 'finished';
 
   @override
   void start(List<RoomPlayer> players) {
-    if (players.length != 2) {
-      throw ArgumentError.value(players.length, 'players', 'Duelo de Pistas precisa de exatamente 2 jogadores.');
+    if (players.length < minPlayers || players.length > maxPlayers) {
+      throw ArgumentError.value(players.length, 'players', 'Duelo de Pistas aceita de 2 a 8 jogadores.');
     }
     _playerIds = players.map((player) => player.id).toList();
     _hostId = players.firstWhere((player) => player.isHost, orElse: () => players.first).id;
@@ -217,9 +247,9 @@ class DueloPistasAdapter extends GameAdapter {
     _continued.clear();
     _guesses.clear();
     _roundIndex = 0;
-    _attempts = 0;
     _clue = null;
     _roundResult = null;
+    _winnerId = null;
     _phase = 'clue';
   }
 
@@ -229,6 +259,12 @@ class DueloPistasAdapter extends GameAdapter {
     final isGiver = playerId == _giverId;
     final partnerId = _playerIds.firstWhere((id) => id != playerId);
     final revealed = _phase == 'reveal' || _phase == 'finished';
+    final ownGuesses = _guesses[playerId] ?? const <String>[];
+    final allGuesses = [
+      for (final id in _playerIds)
+        for (final guess in _guesses[id] ?? const <String>[])
+          {'name': id, 'text': guess},
+    ];
     return {
       'gameId': gameId,
       'phase': _phase,
@@ -236,15 +272,21 @@ class DueloPistasAdapter extends GameAdapter {
       'totalRounds': totalRounds,
       'category': _card.category,
       'isClueGiver': isGiver,
-      'word': ((isGiver && _phase != 'finished') || revealed) ? _card.word : null,
+      'word': (isGiver && _phase != 'finished') || revealed ? _card.word : null,
       'clue': _phase == 'guess' || revealed ? _clue : null,
-      'attemptsUsed': _attempts,
-      'attemptsLeft': maxAttempts - _attempts,
-      'guesses': revealed ? List<String>.from(_guesses) : const <String>[],
+      'attemptsUsed': ownGuesses.length,
+      'attemptsLeft': maxAttempts - ownGuesses.length,
+      'guesses': revealed ? allGuesses.map((entry) => entry['text'] as String).toList() : const <String>[],
+      'allGuesses': revealed ? allGuesses : const [],
       'roundResult': revealed ? _roundResult : null,
+      'winnerName': _winnerId == null ? null : _winnerId,
       'myScore': _scores[playerId] ?? 0,
       'partnerScore': _scores[partnerId] ?? 0,
-      'partnerName': partnerId,
+      'scores': [
+        for (final id in _playerIds)
+          {'id': id, 'name': id, 'score': _scores[id] ?? 0},
+      ],
+      'canGuess': _phase == 'guess' && !isGiver && ownGuesses.length < maxAttempts,
       'canContinue': _phase == 'reveal' && !_continued.contains(playerId),
       'hasContinued': _continued.contains(playerId),
       'isHost': playerId == _hostId,
@@ -268,19 +310,21 @@ class DueloPistasAdapter extends GameAdapter {
         _phase = 'guess';
         return null;
       case 'chute':
-        if (_phase != 'guess' || playerId != _guesserId) {
+        if (_phase != 'guess' || playerId == _giverId) {
           return 'Você não está na vez de adivinhar.';
         }
+        final guesses = _guesses.putIfAbsent(playerId, () => <String>[]);
+        if (guesses.length >= maxAttempts) return 'Você já usou suas três tentativas.';
         final guess = (action['text'] as String? ?? '').trim();
         if (guess.isEmpty || guess.length > 50) return 'Digite um palpite de 1 a 50 caracteres.';
-        _guesses.add(guess);
-        _attempts++;
+        guesses.add(guess);
         if (_normalise(guess) == _normalise(_card.word)) {
+          _winnerId = playerId;
           _roundResult = 'correct';
-          _scores[_guesserId] = (_scores[_guesserId] ?? 0) + 2;
+          _scores[playerId] = (_scores[playerId] ?? 0) + 2;
           _scores[_giverId] = (_scores[_giverId] ?? 0) + 1;
           _phase = 'reveal';
-        } else if (_attempts >= maxAttempts) {
+        } else if (_allGuessersExhausted) {
           _roundResult = 'missed';
           _scores[_giverId] = (_scores[_giverId] ?? 0) + 2;
           _phase = 'reveal';
@@ -290,14 +334,14 @@ class DueloPistasAdapter extends GameAdapter {
         if (_phase != 'reveal') return 'Esta rodada ainda não terminou.';
         if (_continued.contains(playerId)) return 'Você já confirmou que deseja continuar.';
         _continued.add(playerId);
-        if (_continued.length == 2) {
+        if (_continued.length == _playerIds.length) {
           if (_roundIndex + 1 >= totalRounds) {
             _phase = 'finished';
           } else {
             _roundIndex++;
-            _attempts = 0;
             _clue = null;
             _roundResult = null;
+            _winnerId = null;
             _guesses.clear();
             _continued.clear();
             _phase = 'clue';
