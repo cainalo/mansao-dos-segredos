@@ -380,24 +380,6 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   onTap: () => _open(context, MultiplayerEntryScreen(adapter: DueloPistasAdapter())),
                 ),
                 const SizedBox(height: 16),
-                _GamePoster(
-                  eyebrow: 'DUELO  /  SINTONIA',
-                  title: 'Duelo de\\nPreferências',
-                  detail: 'Será que vocês pensam igual?',
-                  players: 'EXATAMENTE 2 JOGADORES',
-                  height: 230,
-                  colors: const [
-                    Color(0xFF49316E),
-                    Color(0xFF70468E),
-                    Color(0xFFB34D75),
-                  ],
-                  painter: _PhraseBubblesPainter(),
-                  accent: TurmoraColors.mint,
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: DueloDePreferenciasAdapter()),
-                  ),
-                ),
                 const SizedBox(height: 19),
                 Material(
                   color: TurmoraColors.paper,
