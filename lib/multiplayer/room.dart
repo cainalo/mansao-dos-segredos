@@ -224,7 +224,7 @@ class Room {
       );
     }
     if (_players.length >= maxPlayers || _players.length >= adapter.maxPlayers) {
-      return const RoomResult.error(
+      return RoomResult.error(
         'sala_cheia',
         'A sala está cheia (máximo de ${adapter.maxPlayers} jogadores).',
       );
