@@ -21,34 +21,6 @@ class LobbyView extends StatelessWidget {
   final ValueChanged<bool>? onReadyChanged;
   final VoidCallback? onStart;
 
-  Widget _status(String label, Color color, {IconData? icon}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
-            const SizedBox(width: 5),
-          ],
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w800,
-              fontSize: 10,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final players = (lobby['players'] as List? ?? const [])
@@ -57,89 +29,390 @@ class LobbyView extends StatelessWidget {
         .toList();
     final canStart = lobby['canStart'] == true;
     final minPlayers = lobby['minPlayers'] as int? ?? 2;
+    final maxPlayers = lobby['maxPlayers'] as int? ?? 12;
     final connected = players.where((player) => player['connected'] == true).length;
+    final ready = players.where((player) =>
+        player['connected'] == true && player['ready'] == true).length;
     Map<String, Object?>? me;
     for (final player in players) {
       if (player['id'] == myPlayerId) me = player;
     }
     final iAmReady = me?['ready'] == true;
+    final countFraction = maxPlayers <= 0
+        ? 0.0
+        : (connected / maxPlayers).clamp(0.0, 1.0).toDouble();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Jogadores na sala',
-          style: const TextStyle(
-            color: TurmoraColors.paper,
-            fontWeight: FontWeight.w900,
-            fontSize: 17,
+        Container(
+          padding: const EdgeInsets.all(17),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(23),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF2A2451), Color(0xFF1A1938)],
+            ),
+            border: Border.all(
+              color: TurmoraColors.blue.withValues(alpha: 0.38),
+            ),
           ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          '$connected de ${lobby['maxPlayers'] ?? 12} conectados',
-          style: const TextStyle(color: TurmoraColors.muted, fontSize: 12),
-        ),
-        const SizedBox(height: 12),
-        for (final player in players)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: TurmoraPanel(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-              child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  Icon(
-                    player['isHost'] == true ? Icons.workspace_premium : Icons.person,
-                    size: 20,
-                    color: player['isHost'] == true
-                        ? TurmoraColors.yellow
-                        : TurmoraColors.blue,
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: TurmoraColors.blue.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.groups,
+                      color: TurmoraColors.blue,
+                      size: 23,
+                    ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
+                  const SizedBox(width: 11),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Sala de espera',
+                          style: TextStyle(
+                            color: TurmoraColors.paper,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Seu grupo está se reunindo',
+                          style: TextStyle(
+                            color: TurmoraColors.muted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: TurmoraColors.mint.withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: TurmoraColors.mint.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.circle, color: TurmoraColors.mint, size: 6),
+                        SizedBox(width: 6),
+                        Text(
+                          'AO VIVO',
+                          style: TextStyle(
+                            color: TurmoraColors.mint,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 17),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    connected.toString(),
+                    style: const TextStyle(
+                      color: TurmoraColors.paper,
+                      fontSize: 31,
+                      height: 1,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 5, bottom: 3),
                     child: Text(
-                      '${player['name']}'
-                      '${player['id'] == myPlayerId ? ' (você)' : ''}'
-                      '${player['isHost'] == true ? ' · anfitrião' : ''}',
+                      'de ' + maxPlayers.toString() + ' jogadores',
                       style: const TextStyle(
-                        color: TurmoraColors.paper,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                        color: TurmoraColors.muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  if (player['connected'] != true)
-                    _status('desconectado', TurmoraColors.coral)
-                  else if (player['ready'] == true)
-                    _status('pronto', TurmoraColors.mint, icon: Icons.check)
-                  else
-                    _status('aguardando', TurmoraColors.muted),
+                  const Spacer(),
+                  Text(
+                    ready.toString() + ' prontos',
+                    style: const TextStyle(
+                      color: TurmoraColors.mint,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ],
+              ),
+              const SizedBox(height: 9),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: countFraction,
+                  minHeight: 7,
+                  backgroundColor: Colors.white.withValues(alpha: 0.1),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    TurmoraColors.blue,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 17),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'PARTICIPANTES',
+                style: TextStyle(
+                  color: TurmoraColors.paper,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5,
+                ),
+              ),
+            ),
+            Text(
+              minPlayers.toString() + ' MÍNIMO',
+              style: const TextStyle(
+                color: TurmoraColors.muted,
+                fontSize: 9,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.9,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        for (var index = 0; index < players.length; index++)
+          _LobbyPlayerTile(
+            player: players[index],
+            isMe: players[index]['id'] == myPlayerId,
+            index: index,
+          ),
+        const SizedBox(height: 10),
+        if (!isHost && onReadyChanged != null)
+          _LobbyReadyButton(
+            ready: iAmReady,
+            onTap: () => onReadyChanged!(!iAmReady),
+          ),
+        if (isHost) ...[
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+            decoration: BoxDecoration(
+              color: canStart
+                  ? TurmoraColors.mint.withValues(alpha: 0.09)
+                  : Colors.white.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: canStart
+                    ? TurmoraColors.mint.withValues(alpha: 0.35)
+                    : TurmoraColors.border,
+              ),
+            ),
+            child: Text(
+              canStart
+                  ? 'Todos prontos. A mesa está preparada.'
+                  : 'A partida começa quando houver pelo menos ' +
+                      minPlayers.toString() +
+                      ' jogadores conectados e todos estiverem prontos.',
+              style: const TextStyle(
+                color: TurmoraColors.muted,
+                fontSize: 11,
+                height: 1.4,
               ),
             ),
           ),
-        const SizedBox(height: 8),
-        if (!isHost && onReadyChanged != null)
+          const SizedBox(height: 11),
           TurmoraActionButton(
-            label: iAmReady ? 'Desfazer prontidão' : 'Estou pronto',
-            icon: Icons.check_circle,
-            onPressed: () => onReadyChanged!(!iAmReady),
-          ),
-        if (isHost) ...[
-          Text(
-            canStart
-                ? 'Todo mundo pronto. A partida pode começar.'
-                : 'Aguarde pelo menos $minPlayers jogadores conectados e todos prontos.',
-            style: const TextStyle(color: TurmoraColors.muted, fontSize: 13, height: 1.4),
-          ),
-          const SizedBox(height: 12),
-          TurmoraActionButton(
-            label: 'Começar a partida',
+            label: canStart ? 'Começar a partida' : 'Aguardando participantes',
             icon: Icons.play_arrow,
             onPressed: canStart ? onStart : null,
           ),
         ],
       ],
+    );
+  }
+}
+
+class _LobbyPlayerTile extends StatelessWidget {
+  const _LobbyPlayerTile({
+    required this.player,
+    required this.isMe,
+    required this.index,
+  });
+
+  final Map<String, Object?> player;
+  final bool isMe;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = player['name'] as String? ?? 'Jogador';
+    final connected = player['connected'] == true;
+    final ready = player['ready'] == true;
+    final isHost = player['isHost'] == true;
+    final color = !connected
+        ? TurmoraColors.coral
+        : ready
+            ? TurmoraColors.mint
+            : isHost
+                ? TurmoraColors.yellow
+                : TurmoraColors.blue;
+    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: isMe ? 0.085 : 0.045),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(
+          color: isMe
+              ? TurmoraColors.yellow.withValues(alpha: 0.45)
+              : Colors.white.withValues(alpha: 0.07),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 39,
+            height: 39,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              initial,
+              style: TextStyle(
+                color: color,
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name + (isMe ? ' (você)' : ''),
+                  style: const TextStyle(
+                    color: TurmoraColors.paper,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  isHost ? 'ANFITRIÃO' : 'JOGADOR ' + (index + 1).toString(),
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 8,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Text(
+              !connected
+                  ? 'OFFLINE'
+                  : ready
+                      ? 'PRONTO'
+                      : 'AGUARDANDO',
+              style: TextStyle(
+                color: color,
+                fontSize: 8,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LobbyReadyButton extends StatelessWidget {
+  const _LobbyReadyButton({required this.ready, required this.onTap});
+
+  final bool ready;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = ready ? TurmoraColors.mint : TurmoraColors.yellow;
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          height: 57,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: color.withValues(alpha: 0.22),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                ready ? Icons.check_circle : Icons.pan_tool_alt,
+                color: TurmoraColors.ink,
+                size: 20,
+              ),
+              const SizedBox(width: 9),
+              Text(
+                ready ? 'Estou pronto!' : 'Confirmar presença',
+                style: const TextStyle(
+                  color: TurmoraColors.ink,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
