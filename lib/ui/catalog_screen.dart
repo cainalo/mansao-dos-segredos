@@ -435,6 +435,18 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  eyebrow: 'PALAVRAS  /  COOPERAÇÃO',
+                  title: 'Forca Cooperativa',
+                  detail: 'A equipe divide as letras e as tentativas.',
+                  players: '2–8 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF5F2E36), Color(0xFFBD6757), Color(0xFF80516B)],
+                  painter: _BoardGameScenePainter(kind: 3),
+                  accent: const Color(0xFFFFD477),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: ForcaCooperativaAdapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
                   eyebrow: 'IMPROVISO  /  ADIVINHAÇÃO',
                   title: 'Mímica Relâmpago',
                   detail: 'Interprete sem falar. Faça o grupo acertar.',
