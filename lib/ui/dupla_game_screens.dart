@@ -93,12 +93,13 @@ class SintoniaView extends StatelessWidget {
                 const Icon(Icons.emoji_events, size: 52, color: Color(0xFFB77A00)),
                 const SizedBox(height: 8),
                 Text('${view['matches'] ?? 0} de ${view['totalRounds'] ?? 6}', style: const TextStyle(color: TurmoraColors.ink, fontSize: 35, fontWeight: FontWeight.w900)),
-                const Text('respostas em sintonia', style: TextStyle(color: TurmoraColors.ink, fontSize: 14, fontWeight: FontWeight.w800)),
+                const Text('perguntas com sintonia', style: TextStyle(color: TurmoraColors.ink, fontSize: 14, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 Text(view['result'] as String? ?? '', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF655C75), fontSize: 12)),
               ],
             ),
           ),
+          _DuoLeaderboard(scores: players, title: 'PLACAR FINAL'),
           if (view['isHost'] == true) ...[
             const SizedBox(height: 14),
             _DuoAction(label: 'Jogar novamente', accent: const Color(0xFF65E0C3), onTap: () => onAction({'kind': 'jogar_de_novo'})),
@@ -183,7 +184,7 @@ class _DueloPistasViewState extends State<DueloPistasView> {
         if (phase == 'guess') ...[
           if (isGiver)
             const _DuoWaiting(title: 'Pista enviada', message: 'Os outros participantes estão tentando descobrir sua palavra. Aguarde as tentativas.')
-          else
+          else if (widget.view['canGuess'] == true)
             _DuoPaper(
               accent: const Color(0xFFFFC06A),
               eyebrow: 'SUA PISTA · ${(widget.view['category'] as String? ?? '').toUpperCase()}',
@@ -199,7 +200,9 @@ class _DueloPistasViewState extends State<DueloPistasView> {
                   _DuoAction(label: 'Enviar palpite', accent: const Color(0xFFFFC06A), onTap: _sendGuess),
                 ],
               ),
-            ),
+            )
+          else
+            const _DuoWaiting(title: 'Tentativas encerradas', message: 'Você já usou suas tentativas. Aguarde o restante do grupo terminar.'),
         ],
         if (phase == 'reveal') ...[
           _DuoPaper(
@@ -211,9 +214,13 @@ class _DueloPistasViewState extends State<DueloPistasView> {
                 Text(widget.view['word'] as String? ?? '', textAlign: TextAlign.center, style: const TextStyle(color: TurmoraColors.ink, fontSize: 31, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 7),
                 Text(widget.view['roundResult'] == 'correct' ? 'Boa! A pista levou à resposta certa.' : 'As três tentativas acabaram. O ponto ficou com quem deu a pista.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF655C75), fontSize: 12, height: 1.4)),
-                if ((widget.view['guesses'] as List? ?? const []).isNotEmpty) ...[
+                if ((widget.view['allGuesses'] as List? ?? const []).isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Text('PALPITES: ${(widget.view['guesses'] as List).whereType<String>().join(' · ')}', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF655C75), fontSize: 10, fontWeight: FontWeight.w700)),
+                  for (final guess in (widget.view['allGuesses'] as List).whereType<Map>())
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text("${guess['name']}: ${guess['text']}", textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF655C75), fontSize: 10, fontWeight: FontWeight.w700)),
+                    ),
                 ],
               ],
             ),
