@@ -1,0 +1,1018 @@
+/// Jogos individuais clássicos da Turmora, com capas vetoriais e progresso local.
+library;
+
+import 'dart:convert';
+import 'dart:math';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _sBg = Color(0xFF121927);
+const _sPanel = Color(0xFF202D40);
+const _sPaper = Color(0xFFF4EBDD);
+const _sMuted = Color(0xFFB9C2CD);
+const _sGold = Color(0xFFE0B86F);
+
+class SoloClassicsScreen extends StatelessWidget {
+  const SoloClassicsScreen({super.key});
+  void _open(BuildContext context, Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: _sBg,
+    body: SafeArea(child: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+      children: [
+        Row(children: [
+          IconButton(onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back_rounded, color: _sPaper)),
+          const Expanded(child: Text('JOGOS INDIVIDUAIS',
+              style: TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 2))),
+          const Icon(Icons.sports_esports_rounded, color: _sGold),
+        ]),
+        Container(
+          height: 155,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: const LinearGradient(colors: [Color(0xFF293B56), Color(0xFF172336), Color(0xFF342A36)]),
+            border: Border.all(color: _sGold.withValues(alpha: .4)),
+          ),
+          child: Stack(children: [
+            Positioned.fill(child: CustomPaint(painter: _SoloShelfPainter())),
+            const Positioned(left: 17, top: 17, child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('SEU PRÓXIMO\nDESAFIO COMEÇA AQUI',
+                  style: TextStyle(color: _sPaper, fontSize: 20, fontWeight: FontWeight.w900, height: 1.05)),
+                SizedBox(height: 8),
+                Text('Quiz, aventura, memória e palavras.', style: TextStyle(color: _sMuted, fontSize: 10)),
+              ],
+            )),
+            const Positioned(left: 17, bottom: 12, child: _SoloTag('PROGRESSO SALVO NO APARELHO')),
+          ]),
+        ),
+        const SizedBox(height: 19),
+        const Text('ESCOLHA UM JOGO', style: TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.6)),
+        const SizedBox(height: 10),
+        _SoloCard(title: 'Quiz de Conhecimento', subtitle: 'Categorias, rodadas, pontuação e recordes.',
+          meta: '5 CATEGORIAS · RODADAS DE 5 PERGUNTAS', tone: 0,
+          onTap: () => _open(context, const SoloQuizScreen())),
+        const SizedBox(height: 11),
+        _SoloCard(title: 'Crônicas de Valedorn', subtitle: 'RPG de fantasia com classes, combate e evolução.',
+          meta: 'AVENTURA · COMBATE POR TURNOS · 4 CAPÍTULOS', tone: 1,
+          onTap: () => _open(context, const SoloRpgScreen())),
+        const SizedBox(height: 11),
+        _SoloCard(title: 'Memória', subtitle: 'Encontre os pares com o menor número de movimentos.',
+          meta: '6 PARES · RECORDE PESSOAL', tone: 2,
+          onTap: () => _open(context, const SoloMemoryScreen())),
+        const SizedBox(height: 11),
+        _SoloCard(title: 'Palavra Oculta', subtitle: 'Descubra a palavra usando a pista e suas tentativas.',
+          meta: 'RODADAS · DICAS · PONTUAÇÃO', tone: 3,
+          onTap: () => _open(context, const SoloWordScreen())),
+      ],
+    )),
+  );
+}
+
+class _SoloTag extends StatelessWidget {
+  const _SoloTag(this.label);
+  final String label;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .28), borderRadius: BorderRadius.circular(6)),
+    child: Text(label, style: const TextStyle(color: _sGold, fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: 1)),
+  );
+}
+
+class _SoloCard extends StatelessWidget {
+  const _SoloCard({required this.title, required this.subtitle, required this.meta, required this.tone, required this.onTap});
+  final String title;
+  final String subtitle;
+  final String meta;
+  final int tone;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const colors = [Color(0xFFE2A64D), Color(0xFF9D8BC6), Color(0xFF65B6B0), Color(0xFFE17C67)];
+    final color = colors[tone];
+    return Material(
+      color: _sPanel,
+      borderRadius: BorderRadius.circular(17),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(17),
+        child: Container(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), border: Border.all(color: color.withValues(alpha: .5))),
+          child: Column(children: [
+            SizedBox(height: 100, width: double.infinity,
+              child: ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                child: CustomPaint(painter: _SoloCoverPainter(kind: tone)))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(13, 11, 13, 12),
+              child: Row(children: [
+                Icon([Icons.quiz_rounded, Icons.shield_rounded, Icons.grid_view_rounded, Icons.spellcheck_rounded][tone],
+                  color: color, size: 25),
+                const SizedBox(width: 10),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(color: _sPaper, fontSize: 15, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 3),
+                  Text(subtitle, style: const TextStyle(color: _sMuted, fontSize: 10, height: 1.3)),
+                  const SizedBox(height: 5),
+                  Text(meta, style: TextStyle(color: color, fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .6)),
+                ])),
+                const Icon(Icons.chevron_right_rounded, color: _sMuted),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _SoloShelfPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint();
+    const colors = [Color(0xFFBD8E56), Color(0xFF5A7D90), Color(0xFF82719D), Color(0xFFB56F62)];
+    for (var i = 0; i < colors.length; i++) {
+      final x = size.width * .63 + i * 21;
+      p.color = colors[i];
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 28 + (i % 2) * 9, 15, 100), const Radius.circular(3)), p);
+    }
+    canvas.drawCircle(Offset(size.width * .88, 42), 34, Paint()..color = _sGold.withValues(alpha: .22));
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _SoloCoverPainter extends CustomPainter {
+  _SoloCoverPainter({required this.kind});
+  final int kind;
+  @override
+  void paint(Canvas canvas, Size size) {
+    const palettes = [
+      [Color(0xFF5B371E), Color(0xFFBD7839)],
+      [Color(0xFF252340), Color(0xFF6F5F91)],
+      [Color(0xFF164A52), Color(0xFF3F958F)],
+      [Color(0xFF5F2E36), Color(0xFFBD6757)],
+    ];
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..shader = LinearGradient(colors: palettes[kind], begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(rect));
+    if (kind == 0) {
+      final gold = Paint()..color = const Color(0xFFFFD67C);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(size.width * .72, 18, 34, 38), const Radius.circular(7)), gold);
+      canvas.drawRect(Rect.fromLTWH(size.width * .79, 56, 18, 8), gold);
+      canvas.drawRect(Rect.fromLTWH(size.width * .75, 64, 26, 5), gold);
+      for (var i = 0; i < 4; i++) {
+        final x = size.width * .43 + i * 21;
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 73, 16, 17), const Radius.circular(4)), Paint()..color = const Color(0xFFFFF2DD));
+      }
+    } else if (kind == 1) {
+      final mountain = Path()..moveTo(size.width * .4, 94)..lineTo(size.width * .62, 12)..lineTo(size.width * .82, 94)..close();
+      canvas.drawPath(mountain, Paint()..color = const Color(0xFFAAA1C4));
+      final stone = Paint()..color = const Color(0xFFD7C6A4);
+      canvas.drawRect(Rect.fromLTWH(size.width * .69, 43, 50, 48), stone);
+      for (var i = 0; i < 3; i++) {
+        canvas.drawRect(Rect.fromLTWH(size.width * .69 + i * 18, 30, 11, 19), stone);
+      }
+      canvas.drawLine(Offset(size.width * .54, 26), Offset(size.width * .54, 83),
+        Paint()..color = const Color(0xFFF0E0C3)..strokeWidth = 4..strokeCap = StrokeCap.round);
+    } else if (kind == 2) {
+      for (var i = 0; i < 6; i++) {
+        final x = size.width * .62 + (i % 3) * 32;
+        final y = 13 + (i ~/ 3) * 37;
+        final card = RRect.fromRectAndRadius(Rect.fromLTWH(x, y, 25, 29), const Radius.circular(4));
+        canvas.drawRRect(card, Paint()..color = i.isEven ? const Color(0xFFF4EBDD) : const Color(0xFFCFDAD4));
+        canvas.drawCircle(Offset(x + 12.5, y + 14), 5, Paint()..color = const Color(0xFF5E8880));
+      }
+    } else {
+      for (var i = 0; i < 6; i++) {
+        final x = size.width * .57 + (i % 3) * 31;
+        final y = 13 + (i ~/ 3) * 37;
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, 25, 29), const Radius.circular(4)), Paint()..color = const Color(0xFFF4EBDD));
+      }
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _SoloCoverPainter oldDelegate) => oldDelegate.kind != kind;
+}
+
+class _QuizQ {
+  const _QuizQ(this.prompt, this.options, this.answer, this.fact);
+  final String prompt;
+  final List<String> options;
+  final int answer;
+  final String fact;
+}
+
+const _quizBank = <String, List<_QuizQ>>{
+  'Conhecimentos gerais': [
+    _QuizQ('Qual é o maior oceano da Terra?', ['Atlântico', 'Índico', 'Pacífico', 'Ártico'], 2, 'O Pacífico cobre a maior área entre os oceanos.'),
+    _QuizQ('Quantos lados tem um dodecágono?', ['10', '11', '12', '14'], 2, 'Dodecágono é um polígono de doze lados.'),
+    _QuizQ('Qual é a moeda oficial do Japão?', ['Won', 'Iene', 'Yuan', 'Ringgit'], 1, 'A moeda japonesa é o iene.'),
+    _QuizQ('Qual destes animais é um marsupial?', ['Lêmure', 'Coala', 'Lontra', 'Panda'], 1, 'O coala é um marsupial australiano.'),
+    _QuizQ('Em qual país fica Machu Picchu?', ['Chile', 'Bolívia', 'Peru', 'Equador'], 2, 'A cidadela inca fica no Peru.'),
+    _QuizQ('Qual é o símbolo químico do ouro?', ['Ag', 'Au', 'Fe', 'Go'], 1, 'Au vem do latim aurum.'),
+  ],
+  'História': [
+    _QuizQ('Qual cidade foi a capital do Império Bizantino?', ['Atenas', 'Roma', 'Constantinopla', 'Alexandria'], 2, 'Constantinopla foi o centro político bizantino.'),
+    _QuizQ('Em que século começou a Revolução Francesa?', ['XVII', 'XVIII', 'XIX', 'XX'], 1, 'A Revolução Francesa começou em 1789.'),
+    _QuizQ('Qual civilização construiu Machu Picchu?', ['Maia', 'Asteca', 'Inca', 'Olmeca'], 2, 'A cidade foi construída pelos incas.'),
+    _QuizQ('Qual documento inglês limitou o poder do rei em 1215?', ['Bill of Rights', 'Magna Carta', 'Petição de Direito', 'Édito de Nantes'], 1, 'A Magna Carta foi selada em 1215.'),
+    _QuizQ('Qual faraó teve seu túmulo encontrado quase intacto em 1922?', ['Ramsés II', 'Tutancâmon', 'Quéops', 'Akhenaton'], 1, 'O túmulo de Tutancâmon foi descoberto por Howard Carter.'),
+  ],
+  'Ciência': [
+    _QuizQ('Qual planeta possui o dia mais longo do Sistema Solar?', ['Marte', 'Vênus', 'Júpiter', 'Mercúrio'], 1, 'Vênus gira muito lentamente em torno do próprio eixo.'),
+    _QuizQ('Qual organela produz a maior parte do ATP celular?', ['Ribossomo', 'Lisossomo', 'Mitocôndria', 'Núcleo'], 2, 'A mitocôndria participa da respiração celular.'),
+    _QuizQ('Qual é a velocidade aproximada da luz no vácuo?', ['30 mil km/s', '150 mil km/s', '300 mil km/s', '1 milhão km/s'], 2, 'A luz percorre cerca de 300 mil quilômetros por segundo.'),
+    _QuizQ('Qual partícula tem carga elétrica negativa?', ['Próton', 'Nêutron', 'Elétron', 'Fóton'], 2, 'O elétron possui carga negativa.'),
+    _QuizQ('Como se chama a passagem do sólido diretamente ao gasoso?', ['Fusão', 'Sublimação', 'Condensação', 'Solidificação'], 1, 'Sublimação é a passagem direta para o estado gasoso.'),
+  ],
+  'Geografia': [
+    _QuizQ('Qual é o país com maior extensão territorial?', ['Canadá', 'China', 'Rússia', 'Estados Unidos'], 2, 'A Rússia é o maior país em área territorial.'),
+    _QuizQ('Qual é a capital da Nova Zelândia?', ['Auckland', 'Wellington', 'Christchurch', 'Hamilton'], 1, 'Wellington é a capital neozelandesa.'),
+    _QuizQ('Em qual continente está o deserto do Atacama?', ['África', 'Ásia', 'América do Sul', 'Oceania'], 2, 'O Atacama fica no norte do Chile.'),
+    _QuizQ('Qual rio atravessa a cidade de Paris?', ['Reno', 'Sena', 'Tâmisa', 'Danúbio'], 1, 'O rio Sena atravessa Paris.'),
+    _QuizQ('Qual cordilheira separa, em grande parte, a Europa da Ásia?', ['Alpes', 'Andes', 'Urais', 'Himalaia'], 2, 'Os montes Urais são uma referência tradicional dessa divisão.'),
+  ],
+  'Cultura e artes': [
+    _QuizQ('Quem pintou A Noite Estrelada?', ['Monet', 'Van Gogh', 'Picasso', 'Dalí'], 1, 'A obra foi pintada por Vincent van Gogh em 1889.'),
+    _QuizQ('Qual compositor escreveu As Quatro Estações?', ['Mozart', 'Bach', 'Vivaldi', 'Beethoven'], 2, 'Antonio Vivaldi compôs os quatro concertos.'),
+    _QuizQ('Em qual cidade fica o Museu do Louvre?', ['Roma', 'Madri', 'Paris', 'Viena'], 2, 'O Louvre fica em Paris, na França.'),
+    _QuizQ('Qual escritor criou Dom Quixote?', ['Cervantes', 'Dante', 'Camões', 'Boccaccio'], 0, 'Miguel de Cervantes publicou a obra em duas partes.'),
+    _QuizQ('Qual movimento artístico é associado a Claude Monet?', ['Cubismo', 'Impressionismo', 'Surrealismo', 'Barroco'], 1, 'Monet foi um dos principais nomes do Impressionismo.'),
+  ],
+};
+
+class SoloQuizScreen extends StatefulWidget {
+  const SoloQuizScreen({super.key});
+  @override
+  State<SoloQuizScreen> createState() => _SoloQuizScreenState();
+}
+
+class _SoloQuizScreenState extends State<SoloQuizScreen> {
+  String? _category;
+  List<_QuizQ> _questions = [];
+  int _round = 0;
+  int _score = 0;
+  int _streak = 0;
+  int _record = 0;
+  int? _answer;
+  bool _answered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _record = p.getInt('turmora_quiz_record') ?? 0);
+    });
+  }
+
+  void _start(String category) {
+    final items = List<_QuizQ>.from(_quizBank[category]!)..shuffle(Random());
+    setState(() {
+      _category = category;
+      _questions = items.take(5).toList();
+      _round = 0;
+      _score = 0;
+      _streak = 0;
+      _answer = null;
+      _answered = false;
+    });
+  }
+
+  void _choose(int index) {
+    if (_answered) return;
+    setState(() {
+      _answer = index;
+      _answered = true;
+      if (index == _questions[_round].answer) {
+        _score += 100 + (_streak * 25);
+        _streak++;
+      } else {
+        _streak = 0;
+      }
+    });
+  }
+
+  Future<void> _next() async {
+    if (_round == 4) {
+      final prefs = await SharedPreferences.getInstance();
+      if (_score > _record) {
+        await prefs.setInt('turmora_quiz_record', _score);
+        _record = _score;
+      }
+      if (mounted) setState(() => _round = 5);
+      return;
+    }
+    setState(() {
+      _round++;
+      _answer = null;
+      _answered = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final finished = _category != null && _round == 5;
+    final q = _category != null && !finished ? _questions[_round] : null;
+    return Scaffold(
+      backgroundColor: _sBg,
+      appBar: AppBar(backgroundColor: _sBg, foregroundColor: _sPaper, title: const Text('Quiz de Conhecimento')),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
+        if (_category == null) ...[
+          const _QuizArt(),
+          const SizedBox(height: 15),
+          const Text('ESCOLHA UMA CATEGORIA', style: TextStyle(color: _sGold, fontSize: 10, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
+          for (final category in _quizBank.keys)
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: _CategoryRow(label: category, onTap: () => _start(category))),
+          Text('Recorde pessoal: $_record pontos', style: const TextStyle(color: _sMuted, fontSize: 11)),
+        ] else if (finished) ...[
+          const _QuizArt(),
+          const SizedBox(height: 15),
+          const Text('RODADA CONCLUÍDA', style: TextStyle(color: _sGold, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 7),
+          Text('$_score pontos', style: const TextStyle(color: _sPaper, fontSize: 30, fontWeight: FontWeight.w900)),
+          Text('Recorde: $_record pontos', style: const TextStyle(color: _sMuted)),
+          const SizedBox(height: 14),
+          _SoloButton(label: 'Jogar novamente', onTap: () => _start(_category!)),
+          const SizedBox(height: 8),
+          _SoloButton(label: 'Trocar categoria', quiet: true, onTap: () => setState(() => _category = null)),
+        ] else if (q != null) ...[
+          Row(children: [
+            Expanded(child: Text(_category!.toUpperCase(), style: const TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900))),
+            Text('QUESTÃO ' + (_round + 1).toString() + '/5', style: const TextStyle(color: _sMuted, fontSize: 9)),
+          ]),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(value: (_round + 1) / 5, backgroundColor: _sPanel, color: _sGold, minHeight: 5),
+          const SizedBox(height: 13),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: _sPanel, borderRadius: BorderRadius.circular(16), border: Border.all(color: _sGold.withValues(alpha: .35))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('PONTOS  $_score     SEQUÊNCIA  $_streak', style: const TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 13),
+              Text(q.prompt, style: const TextStyle(color: _sPaper, fontSize: 18, fontWeight: FontWeight.w800, height: 1.3)),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < q.options.length; i++)
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: _AnswerOption(
+              label: q.options[i],
+              letter: String.fromCharCode(65 + i),
+              chosen: _answer == i,
+              right: _answered && i == q.answer,
+              wrong: _answered && _answer == i && i != q.answer,
+              onTap: () => _choose(i),
+            )),
+          if (_answered) ...[
+            Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(color: _sPanel, borderRadius: BorderRadius.circular(12)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_answer == q.answer ? 'RESPOSTA CERTA' : 'NÃO FOI DESSA VEZ',
+                    style: const TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 5),
+                Text(q.fact, style: const TextStyle(color: _sPaper, fontSize: 11, height: 1.4)),
+                const SizedBox(height: 10),
+                _SoloButton(label: _round == 4 ? 'Ver resultado' : 'Próxima questão', onTap: _next),
+              ]),
+            ),
+          ],
+        ],
+      ])),
+    );
+  }
+}
+
+class _QuizArt extends StatelessWidget {
+  const _QuizArt();
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 112,
+    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16),
+      gradient: const LinearGradient(colors: [Color(0xFF694522), Color(0xFFB97836), Color(0xFF4B3431)])),
+    child: CustomPaint(painter: _TrophyPainter(), child: const SizedBox.expand()),
+  );
+}
+
+class _TrophyPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gold = Paint()..color = const Color(0xFFFFD77B);
+    final cx = size.width * .78;
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(cx - 25, 20, 50, 43), const Radius.circular(7)), gold);
+    canvas.drawArc(Rect.fromLTWH(cx - 39, 24, 23, 30), 1.5, 3, false, Paint()..color = gold.color..style = PaintingStyle.stroke..strokeWidth = 4);
+    canvas.drawArc(Rect.fromLTWH(cx + 16, 24, 23, 30), 4.6, 3, false, Paint()..color = gold.color..style = PaintingStyle.stroke..strokeWidth = 4);
+    canvas.drawRect(Rect.fromLTWH(cx - 8, 63, 16, 16), gold);
+    canvas.drawRect(Rect.fromLTWH(cx - 20, 79, 40, 6), gold);
+    for (var i = 0; i < 4; i++) {
+      final x = size.width * .4 + i * 30;
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 75, 23, 23), const Radius.circular(4)), Paint()..color = const Color(0xFFFFF2DD));
+    }
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: _sPanel, borderRadius: BorderRadius.circular(11),
+    child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(11),
+      child: Padding(padding: const EdgeInsets.all(13), child: Row(children: [
+        const Icon(Icons.stars_rounded, color: _sGold, size: 20),
+        const SizedBox(width: 10),
+        Expanded(child: Text(label, style: const TextStyle(color: _sPaper, fontSize: 12, fontWeight: FontWeight.w800))),
+        const Icon(Icons.chevron_right_rounded, color: _sMuted),
+      ]))),
+  );
+}
+
+class _AnswerOption extends StatelessWidget {
+  const _AnswerOption({required this.label, required this.letter, required this.onTap,
+    this.chosen = false, this.right = false, this.wrong = false});
+  final String label;
+  final String letter;
+  final VoidCallback onTap;
+  final bool chosen, right, wrong;
+  @override
+  Widget build(BuildContext context) {
+    final color = right ? const Color(0xFF78B88C) : wrong ? const Color(0xFFD87869) : chosen ? _sGold : const Color(0xFF667A92);
+    return Material(
+      color: const Color(0xFF253348), borderRadius: BorderRadius.circular(11),
+      child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(11),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), border: Border.all(color: color, width: chosen || right ? 2 : 1)),
+          child: Row(children: [
+            Container(width: 27, height: 27, alignment: Alignment.center,
+              decoration: BoxDecoration(color: color.withValues(alpha: .2), borderRadius: BorderRadius.circular(7)),
+              child: Text(letter, style: TextStyle(color: color, fontWeight: FontWeight.w900))),
+            const SizedBox(width: 10),
+            Expanded(child: Text(label, style: const TextStyle(color: _sPaper, fontSize: 11, fontWeight: FontWeight.w700))),
+            if (right) const Icon(Icons.check_circle_rounded, color: Color(0xFF78B88C)),
+            if (wrong) const Icon(Icons.cancel_rounded, color: Color(0xFFD87869)),
+          ]),
+        )),
+    );
+  }
+}
+
+class _SoloButton extends StatelessWidget {
+  const _SoloButton({required this.label, required this.onTap, this.quiet = false});
+  final String label;
+  final VoidCallback onTap;
+  final bool quiet;
+  @override
+  Widget build(BuildContext context) => SizedBox(width: double.infinity,
+    child: quiet
+      ? OutlinedButton(onPressed: onTap, style: OutlinedButton.styleFrom(foregroundColor: _sPaper, side: const BorderSide(color: _sMuted)), child: Text(label.toUpperCase()))
+      : FilledButton(onPressed: onTap, style: FilledButton.styleFrom(backgroundColor: _sGold, foregroundColor: _sBg), child: Text(label.toUpperCase())),
+  );
+}
+
+class SoloRpgScreen extends StatefulWidget {
+  const SoloRpgScreen({super.key});
+  @override
+  State<SoloRpgScreen> createState() => _SoloRpgScreenState();
+}
+
+class _SoloRpgScreenState extends State<SoloRpgScreen> {
+  static const _enemies = [
+    ['Saqueador das Cinzas', 'Estrada de Valedorn', '42', '10'],
+    ['Lobo de Vidro', 'Bosque dos Sussurros', '58', '13'],
+    ['Guardião Oco', 'Cripta de Marfim', '76', '16'],
+    ['Cavaleiro da Brasa', 'Fortaleza do Eclipse', '110', '19'],
+  ];
+  String? _class;
+  int _chapter = 0, _hp = 100, _energy = 5, _enemyHp = 42, _xp = 0, _gold = 0, _potions = 2;
+  bool _won = false, _lost = false;
+  String _log = 'Escolha sua classe para começar a aventura.';
+
+  int get _maxHp => _class == 'Guardião' ? 125 : _class == 'Arcanista' ? 90 : 105;
+  int get _maxEnergy => _class == 'Arcanista' ? 8 : 5;
+  int get _basicDamage => _class == 'Guardião' ? 23 : _class == 'Arcanista' ? 17 : 20;
+  int get _specialCost => _class == 'Batedor' ? 3 : 2;
+  int get _specialDamage => _class == 'Arcanista' ? 42 : _class == 'Guardião' ? 35 : 38;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('turmora_classic_rpg');
+    if (raw == null) return;
+    try {
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _class = data['class'] as String?;
+        _chapter = (data['chapter'] as num?)?.toInt() ?? 0;
+        _hp = (data['hp'] as num?)?.toInt() ?? 100;
+        _energy = (data['energy'] as num?)?.toInt() ?? 5;
+        _enemyHp = (data['enemy'] as num?)?.toInt() ?? 42;
+        _xp = (data['xp'] as num?)?.toInt() ?? 0;
+        _gold = (data['gold'] as num?)?.toInt() ?? 0;
+        _potions = (data['potions'] as num?)?.toInt() ?? 2;
+        _won = data['won'] == true;
+        _lost = data['lost'] == true;
+        _log = data['log'] as String? ?? _log;
+      });
+    } catch (_) {
+      await prefs.remove('turmora_classic_rpg');
+    }
+  }
+
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('turmora_classic_rpg', jsonEncode({
+      'class': _class, 'chapter': _chapter, 'hp': _hp, 'energy': _energy,
+      'enemy': _enemyHp, 'xp': _xp, 'gold': _gold, 'potions': _potions,
+      'won': _won, 'lost': _lost, 'log': _log,
+    }));
+  }
+
+  Future<void> _newHero(String hero) async {
+    setState(() {
+      _class = hero; _chapter = 0;
+      _hp = hero == 'Guardião' ? 125 : hero == 'Arcanista' ? 90 : 105;
+      _energy = hero == 'Arcanista' ? 8 : 5;
+      _enemyHp = 42; _xp = 0; _gold = 0; _potions = 2;
+      _won = false; _lost = false;
+      _log = 'Você chega à estrada de Valedorn. Um inimigo bloqueia a passagem.';
+    });
+    await _save();
+  }
+
+  Future<void> _perform(String kind) async {
+    if (_class == null || _won || _lost) return;
+    final enemy = _enemies[_chapter];
+    setState(() {
+      var damage = 0;
+      if (kind == 'potion') {
+        if (_potions <= 0 || _hp >= _maxHp) return;
+        final heal = min(38, _maxHp - _hp);
+        _hp += heal;
+        _potions--;
+        _log = 'A poção recuperou ' + heal.toString() + ' pontos de vida.';
+      } else {
+        if (kind == 'special') {
+          if (_energy < _specialCost) return;
+          _energy -= _specialCost;
+          damage = _specialDamage + Random().nextInt(7);
+        } else {
+          damage = _basicDamage + Random().nextInt(7);
+          _energy = min(_maxEnergy, _energy + 1);
+        }
+        _enemyHp = max(0, _enemyHp - damage);
+        _log = 'Seu golpe causou ' + damage.toString() + ' de dano.';
+      }
+      if (_enemyHp <= 0) {
+        _won = true;
+        _xp += 35 + (_chapter * 20);
+        _gold += 12 + (_chapter * 9);
+        _log += ' ' + enemy[0] + ' foi derrotado!';
+      } else {
+        final received = max(4, int.parse(enemy[3]) - Random().nextInt(4));
+        _hp = max(0, _hp - received);
+        _log += ' O inimigo respondeu e causou ' + received.toString() + ' de dano.';
+        if (_hp <= 0) _lost = true;
+      }
+    });
+    await _save();
+  }
+
+  Future<void> _advance() async {
+    if (!_won || _chapter == 3) return;
+    setState(() {
+      _chapter++;
+      _enemyHp = int.parse(_enemies[_chapter][2]);
+      _hp = min(_maxHp, _hp + 20);
+      _energy = min(_maxEnergy, _energy + 2);
+      _won = false;
+      _log = 'Você avançou até ' + _enemies[_chapter][1] + '.';
+    });
+    await _save();
+  }
+
+  Future<void> _reset() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('turmora_classic_rpg');
+    if (mounted) setState(() { _class = null; _chapter = 0; _hp = 100; _energy = 5; _enemyHp = 42; _xp = 0; _gold = 0; _potions = 2; _won = false; _lost = false; });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enemy = _enemies[_chapter];
+    return Scaffold(
+      backgroundColor: _sBg,
+      appBar: AppBar(backgroundColor: _sBg, foregroundColor: _sPaper, title: const Text('Crônicas de Valedorn'),
+        actions: [if (_class != null) IconButton(onPressed: _reset, icon: const Icon(Icons.restart_alt_rounded))]),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
+        Container(height: 170, decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
+          clipBehavior: Clip.antiAlias, child: CustomPaint(painter: _RpgArtPainter(), child: const SizedBox.expand())),
+        const SizedBox(height: 13),
+        if (_class == null) ...[
+          const Text('ESCOLHA SUA CLASSE', style: TextStyle(color: _sGold, fontWeight: FontWeight.w900, fontSize: 10)),
+          const SizedBox(height: 8),
+          _ClassChoice(name: 'Guardião', desc: 'Muita vida e golpes fortes.', icon: Icons.shield_rounded, tap: () => _newHero('Guardião')),
+          _ClassChoice(name: 'Arcanista', desc: 'Energia abundante e magia poderosa.', icon: Icons.auto_awesome_rounded, tap: () => _newHero('Arcanista')),
+          _ClassChoice(name: 'Batedor', desc: 'Versátil e rápido.', icon: Icons.bolt_rounded, tap: () => _newHero('Batedor')),
+        ] else ...[
+          Row(children: [
+            Expanded(child: Text('CAPÍTULO ' + (_chapter + 1).toString() + ' · ' + enemy[1].toUpperCase(),
+              style: const TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900))),
+            Text(_class!.toUpperCase(), style: const TextStyle(color: _sMuted, fontSize: 8, fontWeight: FontWeight.w800)),
+          ]),
+          const SizedBox(height: 9),
+          Row(children: [
+            _RpgMeter(label: 'VIDA', value: _hp.toString() + '/' + _maxHp.toString(), color: const Color(0xFFE47A73)),
+            const SizedBox(width: 7),
+            _RpgMeter(label: 'ENERGIA', value: _energy.toString() + '/' + _maxEnergy.toString(), color: const Color(0xFF80B9D5)),
+            const SizedBox(width: 7),
+            _RpgMeter(label: 'OURO', value: _gold.toString(), color: _sGold),
+          ]),
+          const SizedBox(height: 12),
+          Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: _sPanel, borderRadius: BorderRadius.circular(14)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_won ? ( _chapter == 3 ? 'A fortaleza foi libertada' : 'Inimigo derrotado') : _lost ? 'Você caiu em combate' : enemy[0],
+                style: const TextStyle(color: _sPaper, fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 5),
+              Text(_log, style: const TextStyle(color: _sMuted, fontSize: 11, height: 1.4)),
+              if (!_won && !_lost) ...[
+                const SizedBox(height: 12),
+                Row(children: [
+                  const Expanded(child: Text('VIDA DO INIMIGO', style: TextStyle(color: _sMuted, fontSize: 8, fontWeight: FontWeight.w900))),
+                  Text(_enemyHp.toString() + '/' + enemy[2], style: const TextStyle(color: _sPaper, fontSize: 9)),
+                ]),
+                const SizedBox(height: 5),
+                LinearProgressIndicator(value: _enemyHp / int.parse(enemy[2]), backgroundColor: const Color(0xFF4A3B48), color: const Color(0xFFC96E63)),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 10),
+          if (_lost) _SoloButton(label: 'Tentar novamente', onTap: () => _newHero(_class!))
+          else if (_won && _chapter < 3) _SoloButton(label: 'Avançar capítulo', onTap: _advance)
+          else if (_won) _SoloButton(label: 'Jogar outra aventura', onTap: _reset)
+          else Row(children: [
+            _RpgAction(label: 'Ataque', icon: Icons.flash_on_rounded, detail: 'Básico', tap: () => _perform('attack')),
+            const SizedBox(width: 7),
+            _RpgAction(label: 'Especial', icon: Icons.auto_awesome_rounded, detail: 'Gasta energia', tap: () => _perform('special')),
+            const SizedBox(width: 7),
+            _RpgAction(label: 'Poção', icon: Icons.local_drink_rounded, detail: _potions.toString() + ' restantes', tap: () => _perform('potion')),
+          ]),
+          const SizedBox(height: 10),
+          Text('Experiência: $_xp XP', style: const TextStyle(color: _sMuted, fontSize: 10)),
+        ],
+      ])),
+    );
+  }
+}
+
+class _ClassChoice extends StatelessWidget {
+  const _ClassChoice({required this.name, required this.desc, required this.icon, required this.tap});
+  final String name, desc;
+  final IconData icon;
+  final VoidCallback tap;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Material(color: _sPanel, borderRadius: BorderRadius.circular(11),
+      child: InkWell(onTap: tap, borderRadius: BorderRadius.circular(11),
+        child: Padding(padding: const EdgeInsets.all(13), child: Row(children: [
+          Icon(icon, color: _sGold, size: 24), const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, style: const TextStyle(color: _sPaper, fontSize: 13, fontWeight: FontWeight.w900)),
+            Text(desc, style: const TextStyle(color: _sMuted, fontSize: 9)),
+          ])),
+          const Icon(Icons.chevron_right_rounded, color: _sMuted),
+        ]))),
+    ),
+  );
+}
+
+class _RpgMeter extends StatelessWidget {
+  const _RpgMeter({required this.label, required this.value, required this.color});
+  final String label, value;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Expanded(child: Container(
+    padding: const EdgeInsets.all(9), decoration: BoxDecoration(color: _sPanel, borderRadius: BorderRadius.circular(9)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(color: _sMuted, fontSize: 7, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 4),
+      Text(value, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w900)),
+    ]),
+  ));
+}
+
+class _RpgAction extends StatelessWidget {
+  const _RpgAction({required this.label, required this.icon, required this.detail, required this.tap});
+  final String label, detail;
+  final IconData icon;
+  final VoidCallback tap;
+  @override
+  Widget build(BuildContext context) => Expanded(child: Material(
+    color: const Color(0xFF2B3B50), borderRadius: BorderRadius.circular(10),
+    child: InkWell(onTap: tap, borderRadius: BorderRadius.circular(10),
+      child: Padding(padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 5), child: Column(children: [
+        Icon(icon, color: _sGold, size: 20),
+        const SizedBox(height: 6),
+        Text(label, style: const TextStyle(color: _sPaper, fontSize: 9, fontWeight: FontWeight.w900)),
+        Text(detail, style: const TextStyle(color: _sMuted, fontSize: 7)),
+      ]))),
+  ));
+}
+
+class _RpgArtPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..shader = const LinearGradient(colors: [Color(0xFF39485B), Color(0xFF131C2B)], begin: Alignment.topCenter, end: Alignment.bottomCenter).createShader(rect));
+    final hills = Path()..moveTo(0, size.height * .8)..lineTo(size.width * .18, size.height * .35)
+      ..lineTo(size.width * .36, size.height * .8)..lineTo(size.width * .55, size.height * .2)
+      ..lineTo(size.width * .8, size.height * .8)..lineTo(size.width, size.height * .43)
+      ..lineTo(size.width, size.height)..lineTo(0, size.height)..close();
+    canvas.drawPath(hills, Paint()..color = const Color(0xFF242D3D));
+    final stone = Paint()..color = const Color(0xFFD7C6A4);
+    final x = size.width * .68;
+    canvas.drawRect(Rect.fromLTWH(x, 60, 72, 74), stone);
+    for (var i = 0; i < 3; i++) {
+      canvas.drawRect(Rect.fromLTWH(x + i * 25, 43, 14, 25), stone);
+    }
+    canvas.drawCircle(Offset(size.width * .3, size.height * .47), 12, Paint()..color = const Color(0xFFC9B99D));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(size.width * .26, size.height * .55, 28, 53), const Radius.circular(8)),
+      Paint()..color = const Color(0xFFC9B99D));
+    canvas.drawLine(Offset(size.width * .39, size.height * .59), Offset(size.width * .48, size.height * .31),
+      Paint()..color = _sGold..strokeWidth = 4..strokeCap = StrokeCap.round);
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class SoloMemoryScreen extends StatefulWidget {
+  const SoloMemoryScreen({super.key});
+  @override
+  State<SoloMemoryScreen> createState() => _SoloMemoryScreenState();
+}
+
+class _MemoryTile {
+  const _MemoryTile(this.pair, this.icon);
+  final int pair;
+  final IconData icon;
+}
+
+class _SoloMemoryScreenState extends State<SoloMemoryScreen> {
+  static const _icons = [Icons.key_rounded, Icons.anchor_rounded, Icons.diamond_rounded, Icons.bolt_rounded, Icons.pets_rounded, Icons.public_rounded];
+  late List<_MemoryTile> _tiles;
+  final Set<int> _matched = {};
+  int? _first, _second;
+  int _moves = 0, _record = 0;
+  bool _lock = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tiles = _newDeck();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _record = p.getInt('turmora_memory_record') ?? 0);
+    });
+  }
+
+  List<_MemoryTile> _newDeck() {
+    final list = <_MemoryTile>[
+      for (var i = 0; i < 6; i++) ...[_MemoryTile(i, _icons[i]), _MemoryTile(i, _icons[i])],
+    ]..shuffle(Random());
+    return list;
+  }
+
+  void _restart() {
+    setState(() {
+      _tiles = _newDeck(); _matched.clear(); _first = null; _second = null; _moves = 0; _lock = false;
+    });
+  }
+
+  Future<void> _tap(int index) async {
+    if (_lock || _matched.contains(index) || _first == index) return;
+    setState(() {
+      if (_first == null) _first = index;
+      else { _second = index; _moves++; _lock = true; }
+    });
+    if (_second == null) return;
+    if (_tiles[_first!].pair == _tiles[_second!].pair) {
+      setState(() {
+        _matched.add(_first!); _matched.add(_second!); _first = null; _second = null; _lock = false;
+      });
+      if (_matched.length == _tiles.length) {
+        final prefs = await SharedPreferences.getInstance();
+        if (_record == 0 || _moves < _record) {
+          await prefs.setInt('turmora_memory_record', _moves);
+          if (mounted) setState(() => _record = _moves);
+        }
+      }
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      if (!mounted) return;
+      setState(() { _first = null; _second = null; _lock = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final complete = _matched.length == _tiles.length;
+    return Scaffold(
+      backgroundColor: _sBg,
+      appBar: AppBar(backgroundColor: _sBg, foregroundColor: _sPaper, title: const Text('Memória'),
+        actions: [IconButton(onPressed: _restart, icon: const Icon(Icons.refresh_rounded))]),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
+        Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: _sPanel, borderRadius: BorderRadius.circular(13)),
+          child: Row(children: [
+            Expanded(child: _SmallStat(label: 'MOVIMENTOS', value: _moves.toString())),
+            Expanded(child: _SmallStat(label: 'PARES', value: (_matched.length ~/ 2).toString() + '/6')),
+            Expanded(child: _SmallStat(label: 'RECORDE', value: _record == 0 ? '—' : _record.toString())),
+          ])),
+        const SizedBox(height: 12),
+        GridView.builder(
+          shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: _tiles.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: .9),
+          itemBuilder: (context, index) {
+            final visible = _matched.contains(index) || _first == index || _second == index;
+            return GestureDetector(onTap: () => _tap(index),
+              child: AnimatedContainer(duration: const Duration(milliseconds: 160),
+                decoration: BoxDecoration(
+                  color: visible ? const Color(0xFFECE1CC) : const Color(0xFF2B4056),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: visible ? _sGold : const Color(0xFF71849A), width: 1.2),
+                ),
+                child: Center(child: visible ? Icon(_tiles[index].icon, color: const Color(0xFF324D55), size: 29)
+                  : const Icon(Icons.question_mark_rounded, color: _sGold, size: 24))),
+            );
+          },
+        ),
+        if (complete) ...[
+          const SizedBox(height: 16),
+          const Center(child: Icon(Icons.emoji_events_rounded, color: _sGold, size: 40)),
+          const Center(child: Text('TODOS OS PARES ENCONTRADOS', style: TextStyle(color: _sGold, fontSize: 10, fontWeight: FontWeight.w900))),
+          const SizedBox(height: 10),
+          _SoloButton(label: 'Jogar novamente', onTap: _restart),
+        ],
+      ])),
+    );
+  }
+}
+
+class _SmallStat extends StatelessWidget {
+  const _SmallStat({required this.label, required this.value});
+  final String label, value;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Text(label, style: const TextStyle(color: _sMuted, fontSize: 7, fontWeight: FontWeight.w900)),
+    const SizedBox(height: 4),
+    Text(value, style: const TextStyle(color: _sPaper, fontSize: 16, fontWeight: FontWeight.w900)),
+  ]);
+}
+
+class _WordPuzzle {
+  const _WordPuzzle(this.word, this.hint, this.category);
+  final String word, hint, category;
+}
+
+const _wordList = [
+  _WordPuzzle('FAROL', 'Torre com luz que orienta embarcações.', 'LUGARES'),
+  _WordPuzzle('MOSAICO', 'Imagem formada por pequenas peças.', 'ARTE'),
+  _WordPuzzle('BOSQUE', 'Área com muitas árvores.', 'NATUREZA'),
+  _WordPuzzle('ORBITA', 'Trajeto de um corpo ao redor de outro.', 'CIÊNCIA'),
+  _WordPuzzle('TEATRO', 'Lugar de palco, atores e plateia.', 'CULTURA'),
+  _WordPuzzle('BRONZE', 'Liga metálica de cobre e estanho.', 'MATERIAIS'),
+  _WordPuzzle('PIRATA', 'Navegador que atacava embarcações.', 'HISTÓRIA'),
+  _WordPuzzle('NEBULA', 'Nuvem de gás e poeira no espaço.', 'ASTRONOMIA'),
+];
+
+class SoloWordScreen extends StatefulWidget {
+  const SoloWordScreen({super.key});
+  @override
+  State<SoloWordScreen> createState() => _SoloWordScreenState();
+}
+
+class _SoloWordScreenState extends State<SoloWordScreen> {
+  final Set<String> _lettersUsed = {};
+  int _round = 0, _mistakes = 0, _score = 0;
+  bool _done = false, _success = false;
+  _WordPuzzle get _puzzle => _wordList[_round % _wordList.length];
+  static const _alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+  void _guess(String letter) {
+    if (_done || _lettersUsed.contains(letter)) return;
+    setState(() {
+      _lettersUsed.add(letter);
+      if (!_puzzle.word.contains(letter)) _mistakes++;
+      if (_puzzle.word.split('').every(_lettersUsed.contains)) {
+        _done = true; _success = true;
+        _score += max(10, 70 - _mistakes * 10);
+      } else if (_mistakes >= 7) {
+        _done = true; _success = false;
+      }
+    });
+  }
+
+  void _next() {
+    setState(() {
+      _round++; _mistakes = 0; _lettersUsed.clear(); _done = false; _success = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final word = _puzzle.word;
+    return Scaffold(
+      backgroundColor: _sBg,
+      appBar: AppBar(backgroundColor: _sBg, foregroundColor: _sPaper, title: const Text('Palavra Oculta'),
+        actions: [IconButton(onPressed: () => setState(() { _round = 0; _mistakes = 0; _score = 0; _lettersUsed.clear(); _done = false; _success = false; }), icon: const Icon(Icons.refresh_rounded))]),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
+        Row(children: [
+          Expanded(child: Text('RODADA ' + (_round + 1).toString(), style: const TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900))),
+          Text('$_score PONTOS', style: const TextStyle(color: _sMuted, fontSize: 9, fontWeight: FontWeight.w900)),
+        ]),
+        const SizedBox(height: 8),
+        Container(height: 112, decoration: BoxDecoration(color: _sPanel, borderRadius: BorderRadius.circular(14)),
+          child: CustomPaint(painter: _HangmanArt(mistakes: _mistakes), child: const SizedBox.expand())),
+        const SizedBox(height: 12),
+        Container(padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: _sPanel, borderRadius: BorderRadius.circular(13)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_puzzle.category, style: const TextStyle(color: _sGold, fontSize: 8, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            Text(_puzzle.hint, style: const TextStyle(color: _sPaper, fontSize: 13)),
+            const SizedBox(height: 15),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (final letter in word.split(''))
+                Container(
+                  width: 32, margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.only(bottom: 6),
+                  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: _sGold, width: 2))),
+                  child: Text(_lettersUsed.contains(letter) || (_done && !_success) ? letter : '',
+                    textAlign: TextAlign.center, style: const TextStyle(color: _sPaper, fontSize: 19, fontWeight: FontWeight.w900)),
+                ),
+            ]),
+          ])),
+        const SizedBox(height: 12),
+        if (!_done) ...[
+          Wrap(spacing: 5, runSpacing: 7, children: [
+            for (final letter in _alphabet.split(''))
+              SizedBox(width: 39, height: 39,
+                child: Material(color: _lettersUsed.contains(letter) ? const Color(0xFF35445A) : const Color(0xFF28394F),
+                  borderRadius: BorderRadius.circular(8),
+                  child: InkWell(onTap: _lettersUsed.contains(letter) ? null : () => _guess(letter),
+                    child: Center(child: Text(letter, style: const TextStyle(color: _sPaper, fontSize: 12, fontWeight: FontWeight.w900))))),
+          ]),
+          const SizedBox(height: 8),
+          Text('Erros: $_mistakes / 7', style: const TextStyle(color: _sMuted, fontSize: 10)),
+        ] else ...[
+          Center(child: Icon(_success ? Icons.check_circle_rounded : Icons.lightbulb_rounded, color: _sGold, size: 40)),
+          Center(child: Text(_success ? 'PALAVRA DESCOBERTA' : 'FIM DAS TENTATIVAS',
+              style: const TextStyle(color: _sGold, fontWeight: FontWeight.w900, fontSize: 10))),
+          Center(child: Text(word, style: const TextStyle(color: _sPaper, fontWeight: FontWeight.w900, fontSize: 20))),
+          const SizedBox(height: 10),
+          _SoloButton(label: 'Próxima palavra', onTap: _next),
+        ],
+      ])),
+    );
+  }
+}
+
+class _HangmanArt extends CustomPainter {
+  _HangmanArt({required this.mistakes});
+  final int mistakes;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final wood = Paint()..color = const Color(0xFFB98C59)..strokeWidth = 5..strokeCap = StrokeCap.round;
+    final chalk = Paint()..color = const Color(0xFFE9DCC6)..strokeWidth = 3..strokeCap = StrokeCap.round;
+    final x = size.width * .28, base = size.height * .84;
+    canvas.drawLine(Offset(x - 36, base), Offset(x + 35, base), wood);
+    canvas.drawLine(Offset(x, base), Offset(x, 19), wood);
+    canvas.drawLine(Offset(x, 19), Offset(size.width * .58, 19), wood);
+    canvas.drawLine(Offset(size.width * .58, 19), Offset(size.width * .58, 32), wood);
+    if (mistakes >= 1) canvas.drawCircle(Offset(size.width * .58, 43), 11, chalk..style = PaintingStyle.stroke);
+    if (mistakes >= 2) canvas.drawLine(Offset(size.width * .58, 54), Offset(size.width * .58, 79), chalk);
+    if (mistakes >= 3) canvas.drawLine(Offset(size.width * .58, 61), Offset(size.width * .55, 75), chalk);
+    if (mistakes >= 4) canvas.drawLine(Offset(size.width * .58, 61), Offset(size.width * .62, 75), chalk);
+    if (mistakes >= 5) canvas.drawLine(Offset(size.width * .58, 78), Offset(size.width * .55, 98), chalk);
+    if (mistakes >= 6) canvas.drawLine(Offset(size.width * .58, 78), Offset(size.width * .62, 98), chalk);
+    for (var i = 0; i < 7; i++) {
+      canvas.drawCircle(Offset(size.width * .75 + (i % 4) * 14, 42 + (i ~/ 4) * 15), 4,
+        Paint()..color = i < mistakes ? const Color(0xFFE17C67) : const Color(0xFF617389));
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _HangmanArt oldDelegate) => oldDelegate.mistakes != mistakes;
+}
