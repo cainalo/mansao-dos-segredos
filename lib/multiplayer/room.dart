@@ -223,7 +223,7 @@ class Room {
         'Já há um jogador com esse nome na sala.',
       );
     }
-    if (_players.length >= maxPlayers) {
+    if (_players.length >= maxPlayers || _players.length >= adapter.maxPlayers) {
       return const RoomResult.error(
         'sala_cheia',
         'A sala está cheia (máximo de 12 jogadores).',
@@ -350,7 +350,7 @@ class Room {
     'gameId': adapter.gameId,
     'gameTitle': adapter.title,
     'minPlayers': minPlayers,
-    'maxPlayers': maxPlayers,
+    'maxPlayers': adapter.maxPlayers,
     'canStart': canStart,
     'players': [for (final p in _players) p.toLobbyJson()],
   };
