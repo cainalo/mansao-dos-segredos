@@ -29,10 +29,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("turmoraStable") {
+            // Caminho explícito: não depender do keystore temporário gerado
+            // pelo Android Gradle Plugin durante a configuração do build.
+            storeFile = file("${System.getProperty("user.home")}/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
-            // Usa a mesma debug.keystore restaurada e validada no workflow.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("turmoraStable")
         }
     }
 }
