@@ -61,6 +61,8 @@ Widget buildRoomGameView({
   switch (view['gameId']) {
     case 'quiz-classico':
       return buildBoardGameView(view: view, onAction: onAction);
+    case 'forca-cooperativa':
+      return buildBoardGameView(view: view, onAction: onAction);
     case 'rastro-sombrio':
     case 'territorios':
     case 'mansao-13':
