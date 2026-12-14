@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/ui/solo_classics_screen.dart';
+import 'package:mansao_dos_segredos/ui/solo_classics_screen.dart';
 
 void main() {
   testWidgets('catálogo solo apresenta jogos clássicos com identidade visual', (tester) async {
