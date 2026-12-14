@@ -62,7 +62,7 @@ class SoloClassicsScreen extends StatelessWidget {
         const Text('ESCOLHA UM JOGO', style: TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.6)),
         const SizedBox(height: 10),
         _SoloCard(title: 'Quiz de Conhecimento', subtitle: 'Categorias, rodadas, pontuação e recordes.',
-          meta: '5 CATEGORIAS · RODADAS DE 5 PERGUNTAS', tone: 0,
+          meta: '10 CATEGORIAS · 8 PERGUNTAS POR RODADA', tone: 0,
           onTap: () => _open(context, const SoloQuizScreen())),
         const SizedBox(height: 11),
         _SoloCard(title: 'Crônicas de Valedorn', subtitle: 'RPG de fantasia com classes, combate e evolução.',
