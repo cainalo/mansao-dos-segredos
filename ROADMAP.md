@@ -6,8 +6,18 @@ Direção atual: catálogo de jogos de festa em que **cada participante usa o pr
 
 1. **Cidade Dorme** — jogo de dedução com papéis secretos, ações noturnas, conversa e votação. Multiplayer por aparelho individual, 4 a 12 jogadores.
 2. **Última palavra da frase** — todos recebem o mesmo começo de frase, enviam finais privados e votam nas respostas mais engraçadas. Multiplayer por aparelho individual, 3 a 12 jogadores. O motor interno mantém o identificador técnico legado `complete-a-frase` para preservar a compatibilidade do protocolo.
+3. **Sintonia** — cooperativo para exatamente 2 jogadores, com respostas privadas simultâneas e pontuação por coincidências.
+4. **Duelo de Pistas** — competitivo para exatamente 2 jogadores, com alternância entre dar pistas e adivinhar palavras secretas.
 
 O antigo jogo de investigação **A Mansão dos Segredos** está retirado do catálogo. Não criar novas telas ou fluxos para esse título.
+
+## Atualização pelo próprio aplicativo
+
+- [x] Consultar a release oficial mais recente no GitHub ao abrir o catálogo.
+- [x] Comparar versão e build instalados com os metadados da release.
+- [x] Baixar o APK para o cache privado do aplicativo com progresso.
+- [x] Abrir o instalador Android com URI segura de FileProvider.
+- [x] Solicitar a permissão especial de instalação apenas quando o Android exigir.
 
 ## Em desenvolvimento — ainda não publicar no catálogo
 
@@ -35,10 +45,12 @@ Critérios para aprovar um novo jogo: regras que cabem numa explicação curta, 
 - [x] APK de instalação offline embutido no build final.
 - [x] Adaptador multiplayer para Cidade Dorme.
 - [x] Adaptador multiplayer para Última palavra da frase (identificador interno legado preservado).
+- [x] Adaptadores de Sintonia e Duelo de Pistas para exatamente dois celulares, com testes de privacidade e fluxo de rodada.
 - [x] Protótipos de adaptadores e telas para Infiltrado, Contagem Silenciosa e História em Cadeia.
 - [ ] Testes de integração de todos os novos jogos com quatro ou mais aparelhos.
 - [ ] Testar reconexão, desconexão e retomada de partida em todos os jogos.
 - [ ] Validar instalação local pelo QR numa rede doméstica real.
 - [ ] Corrigir assinatura Android para keystore permanente e idêntica em todas as releases.
+- [ ] Testar instalação da atualização pelo app em dispositivos Android com diferentes versões do sistema.
 
 Cada jogo deve manter sua direção artística própria. A interface da plataforma usa índigo, roxo, amarelo, azul, coral e menta; cada experiência pode ter paleta e linguagem independentes.

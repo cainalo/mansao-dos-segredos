@@ -42,6 +42,12 @@ jobs:
       - name: Dependencies
         run: flutter pub get
 
+      - name: Read app version
+        id: app_version
+        run: |
+          VERSION=$(sed -n "s/^version: //p" pubspec.yaml | tr -d "'\"")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       # Os testes do motor rodam antes da análise integral para que falhas da UI
       # não ocultem regressões no núcleo e no protocolo multiplayer.
       - name: Test
@@ -84,4 +90,8 @@ jobs:
         with:
           tag_name: turmora-${{ github.run_number }}
           name: Turmora (build ${{ github.run_number }})
+          body: |
+            Turmora-Version: ${{ steps.app_version.outputs.version }}
+
+            Atualização oficial da Turmora. O aplicativo pode verificar esta versão, baixar o APK e abrir o instalador do Android.
           files: Turmora.apk

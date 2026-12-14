@@ -8,6 +8,8 @@
 
 - **Cidade Dorme** — papéis secretos, ações noturnas, conversa e votação. De 4 a 12 participantes; cada pessoa recebe seu papel e toma suas decisões no próprio aparelho.
 - **Última palavra da frase** — todos recebem o mesmo começo de frase, escrevem um final inesperado em seus celulares e votam nas respostas mais engraçadas. De 3 a 12 participantes.
+- **Sintonia** — jogo cooperativo para exatamente 2 pessoas. Os dois respondem às mesmas perguntas em segredo; cada combinação soma um ponto para a dupla.
+- **Duelo de Pistas** — jogo competitivo para exatamente 2 pessoas. Um jogador recebe uma palavra e cria uma pista; o outro tem até três tentativas. Os papéis alternam a cada rodada.
 
 O antigo jogo de investigação **A Mansão dos Segredos** foi retirado do catálogo e não faz parte da experiência atual.
 
@@ -27,6 +29,10 @@ Estes protótipos permanecem fora do catálogo enquanto passam por implementaç�
 - **Quiz em equipes** — perguntas simultâneas nos celulares, equipes combinam respostas e pontuam em conjunto.
 
 As próximas implementações serão avaliadas por clareza das regras, tempo de espera, variedade de decisões e possibilidade de jogar com cada participante em seu próprio telefone.
+
+## Atualizações do aplicativo
+
+A Turmora consulta a release oficial do GitHub ao abrir o catálogo. Quando encontra uma versão mais recente, mostra o número da versão e permite baixar o APK dentro do app. Depois do download, o app abre o instalador do Android; na primeira atualização, o sistema pode pedir autorização para instalar aplicativos desta fonte.
 
 ## Salas e conexão
 

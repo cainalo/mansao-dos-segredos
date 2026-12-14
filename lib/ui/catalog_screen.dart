@@ -3,7 +3,12 @@
 /// multiplayer por celular, com um aparelho anfitrião e os demais convidados.
 library;
 
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
+
+import '../multiplayer/dupla_games_adapter.dart';
+import '../services/app_update_service.dart';
 
 import '../multiplayer/cidade_dorme_adapter.dart';
 import 'brand.dart';
@@ -26,8 +31,187 @@ class TurmoraCatalogApp extends StatelessWidget {
   }
 }
 
-class GameCatalogScreen extends StatelessWidget {
+class GameCatalogScreen extends StatefulWidget {
   const GameCatalogScreen({super.key});
+  @override
+  State<GameCatalogScreen> createState() => _GameCatalogScreenState();
+}
+
+class _GameCatalogScreenState extends State<GameCatalogScreen> {
+  final _updateService = AppUpdateService();
+  AppUpdate? _availableUpdate;
+  File? _downloadedUpdate;
+  bool _checkingUpdate = true;
+  bool _downloadingUpdate = false;
+  bool _installPermissionRequired = false;
+  double _downloadProgress = 0;
+  String? _updateError;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkForUpdates();
+  }
+
+  Future<void> _checkForUpdates() async {
+    setState(() { _checkingUpdate = true; _updateError = null; });
+    try {
+      final update = await _updateService.checkForUpdate();
+      if (!mounted) return;
+      setState(() {
+        _availableUpdate = update;
+        _downloadedUpdate = null;
+        _installPermissionRequired = false;
+        _checkingUpdate = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _checkingUpdate = false;
+        _updateError = 'Não foi possível verificar as atualizações agora.';
+      });
+    }
+  }
+
+  Future<void> _downloadUpdate() async {
+    final update = _availableUpdate;
+    if (update == null) return;
+    setState(() { _downloadingUpdate = true; _downloadProgress = 0; _updateError = null; });
+    try {
+      final file = await _updateService.downloadApk(
+        update,
+        onProgress: (progress) {
+          if (!mounted) return;
+          if (progress == 1 || progress - _downloadProgress >= 0.01) {
+            setState(() => _downloadProgress = progress);
+          }
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _downloadedUpdate = file;
+        _downloadingUpdate = false;
+        _downloadProgress = 1;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _downloadingUpdate = false;
+        _updateError = 'O download não foi concluído. Verifique a conexão e tente novamente.';
+      });
+    }
+  }
+
+  Future<void> _installUpdate() async {
+    final file = _downloadedUpdate;
+    if (file == null) return;
+    try {
+      final result = await _updateService.installApk(file);
+      if (!mounted) return;
+      setState(() {
+        _installPermissionRequired = result == ApkInstallResult.permissionRequired;
+        _updateError = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _updateError = 'Não foi possível abrir o instalador. Tente novamente.'; });
+    }
+  }
+
+  Widget _updatePanel() {
+    if (_checkingUpdate) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 14),
+        child: Row(children: [
+          SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2, color: TurmoraColors.mint)),
+          SizedBox(width: 9),
+          Text('Verificando atualizações...', style: TextStyle(color: TurmoraColors.muted, fontSize: 11)),
+        ]),
+      );
+    }
+    if (_availableUpdate == null && _updateError == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 13),
+        child: Row(children: [
+          const Icon(Icons.check_circle_outline, color: TurmoraColors.mint, size: 15),
+          const SizedBox(width: 7),
+          const Expanded(child: Text('Aplicativo atualizado', style: TextStyle(color: TurmoraColors.muted, fontSize: 11))),
+          GestureDetector(onTap: _checkForUpdates, child: const Text('Verificar', style: TextStyle(color: TurmoraColors.mint, fontSize: 11, fontWeight: FontWeight.w900))),
+        ]),
+      );
+    }
+    if (_availableUpdate == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 13),
+        child: Row(children: [
+          const Expanded(child: Text('Não foi possível verificar atualizações.', style: TextStyle(color: TurmoraColors.muted, fontSize: 11))),
+          TextButton(onPressed: _checkForUpdates, child: const Text('Tentar novamente')),
+        ]),
+      );
+    }
+    final update = _availableUpdate!;
+    final sizeMb = (update.apkSize / (1024 * 1024)).toStringAsFixed(0);
+    final actionLabel = _downloadingUpdate
+        ? 'Baixando ${(_downloadProgress * 100).round()}%'
+        : _downloadedUpdate != null
+            ? (_installPermissionRequired ? 'Concluir instalação' : 'Instalar atualização')
+            : 'Baixar atualização · $sizeMb MB';
+    return Container(
+      margin: const EdgeInsets.only(top: 17),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: const Color(0xFF253B49),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: TurmoraColors.mint.withValues(alpha: 0.55)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 16, offset: const Offset(0, 7))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.system_update_alt, color: TurmoraColors.mint, size: 22),
+          const SizedBox(width: 9),
+          const Expanded(child: Text('ATUALIZAÇÃO DISPONÍVEL', style: TextStyle(color: TurmoraColors.mint, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+          Text(update.version, style: const TextStyle(color: TurmoraColors.paper, fontSize: 11, fontWeight: FontWeight.w900)),
+        ]),
+        const SizedBox(height: 8),
+        Text(update.releaseName, style: const TextStyle(color: TurmoraColors.paper, fontSize: 15, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        Text(
+          _downloadedUpdate == null
+              ? 'Baixe o APK aqui e depois abra o instalador do Android. Seus dados e salas salvas serão preservados.'
+              : _installPermissionRequired
+                  ? 'Permita que a Turmora instale aplicativos nesta tela de configuração. Depois volte e toque em Concluir instalação.'
+                  : 'Download concluído. A atualização está pronta para ser instalada.',
+          style: const TextStyle(color: TurmoraColors.muted, fontSize: 11, height: 1.4),
+        ),
+        if (_downloadingUpdate) ...[
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(value: _downloadProgress, minHeight: 7, color: TurmoraColors.mint, backgroundColor: Colors.white.withValues(alpha: 0.13)),
+          ),
+        ],
+        if (_updateError != null) ...[
+          const SizedBox(height: 8),
+          Text(_updateError!, style: const TextStyle(color: TurmoraColors.coral, fontSize: 11)),
+        ],
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 48,
+          child: FilledButton.icon(
+            onPressed: _downloadingUpdate ? null : (_downloadedUpdate == null ? _downloadUpdate : _installUpdate),
+            icon: Icon(_downloadedUpdate == null ? Icons.download_rounded : Icons.install_mobile),
+            label: Text(actionLabel),
+            style: FilledButton.styleFrom(
+              backgroundColor: TurmoraColors.mint,
+              foregroundColor: TurmoraColors.ink,
+              textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
 
   void _open(BuildContext context, Widget screen) {
     Navigator.of(context).push(
@@ -170,6 +354,30 @@ class GameCatalogScreen extends StatelessWidget {
                     context,
                     const CompleteFraseSetupScreen(),
                   ),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'COOPERATIVO  /  SINTONIA',
+                  title: 'Sintonia',
+                  detail: 'Descubram quantas escolhas combinam.',
+                  players: 'EXATAMENTE 2 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF087D86), Color(0xFF13A89B), Color(0xFF2D7F91)],
+                  painter: _SintoniaPainter(),
+                  accent: const Color(0xFFFFD66B),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: SintoniaAdapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'COMPETITIVO  /  ADIVINHAÇÃO',
+                  title: 'Duelo de Pistas',
+                  detail: 'Uma pista. Três tentativas. Dois jogadores.',
+                  players: 'EXATAMENTE 2 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF813C21), Color(0xFFC05D31), Color(0xFF8A3C56)],
+                  painter: _PistasPainter(),
+                  accent: const Color(0xFFFFD078),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: DueloPistasAdapter())),
                 ),
                 const SizedBox(height: 19),
                 Material(
@@ -691,6 +899,61 @@ class _PhraseBubblesPainter extends CustomPainter {
     canvas.drawCircle(Offset(w * 0.94, h * 0.46), 3, paint);
   }
 
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+
+class _SintoniaPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..isAntiAlias = true;
+    final centerY = size.height * 0.42;
+    final left = Offset(size.width * 0.69, centerY);
+    final right = Offset(size.width * 0.9, centerY);
+    paint..color = const Color(0xFFFFD66B).withValues(alpha: 0.8)..strokeWidth = 5..strokeCap = StrokeCap.round..style = PaintingStyle.stroke;
+    canvas.drawLine(left, right, paint);
+    paint.style = PaintingStyle.fill;
+    paint.color = const Color(0xFFFFD66B);
+    canvas.drawCircle(left, 31, paint);
+    paint.color = const Color(0xFFBDF8E7);
+    canvas.drawCircle(right, 31, paint);
+    paint.color = const Color(0xFF087D86);
+    canvas.drawCircle(left, 12, paint);
+    canvas.drawCircle(right, 12, paint);
+    paint.color = Colors.white.withValues(alpha: 0.7);
+    canvas.drawCircle(Offset(size.width * 0.83, size.height * 0.19), 4, paint);
+    canvas.drawCircle(Offset(size.width * 0.97, size.height * 0.57), 3, paint);
+    paint..color = Colors.white.withValues(alpha: 0.15)..style = PaintingStyle.stroke..strokeWidth = 1.5;
+    canvas.drawCircle(Offset(size.width * 0.81, size.height * 0.42), 65, paint);
+    canvas.drawCircle(Offset(size.width * 0.81, size.height * 0.42), 80, paint);
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _PistasPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..isAntiAlias = true;
+    canvas.save();
+    canvas.translate(size.width * 0.82, size.height * 0.39);
+    canvas.rotate(-0.12);
+    paint.color = const Color(0xFFFFD078);
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-62, -48, 105, 112), const Radius.circular(14)), paint);
+    paint.color = const Color(0xFF8A3C56);
+    for (var i = 0; i < 3; i++) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-45, -24 + i * 20, 65, 5), const Radius.circular(3)), paint);
+    }
+    paint..color = const Color(0xFF241A30)..style = PaintingStyle.stroke..strokeWidth = 9;
+    canvas.drawCircle(const Offset(30, 22), 32, paint);
+    paint..style = PaintingStyle.fill..color = const Color(0xFF241A30)..strokeWidth = 12..strokeCap = StrokeCap.round;
+    canvas.drawLine(const Offset(53, 46), const Offset(82, 75), paint);
+    canvas.restore();
+    paint.color = const Color(0xFFFFF2DD).withValues(alpha: 0.75);
+    canvas.drawCircle(Offset(size.width * 0.63, size.height * 0.17), 4, paint);
+    canvas.drawCircle(Offset(size.width * 0.96, size.height * 0.72), 3, paint);
+  }
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

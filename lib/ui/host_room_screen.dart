@@ -82,6 +82,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       code: generateRoomCode(),
       hostName: name,
       adapter: widget.adapter,
+      maxPlayers: widget.adapter?.maxPlayers ?? 12,
     );
     Uint8List? installerApk;
     try {
