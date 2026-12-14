@@ -333,7 +333,7 @@ class _SoloQuizScreenState extends State<SoloQuizScreen> {
               width: double.infinity,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                child: CustomPaint(painter: _QuizQuestionScenePainter(category: _category!, variant: _round)),
+                child: CustomPaint(painter: _QuizQuestionScenePainter(category: _category!, variant: _round, prompt: q.prompt)),
               ),
             ),
           ),
@@ -390,9 +390,10 @@ class _QuizArt extends StatelessWidget {
 
 
 class _QuizQuestionScenePainter extends CustomPainter {
-  _QuizQuestionScenePainter({required this.category, required this.variant});
+  _QuizQuestionScenePainter({required this.category, required this.variant, required this.prompt});
   final String category;
   final int variant;
+  final String prompt;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -521,11 +522,73 @@ class _QuizQuestionScenePainter extends CustomPainter {
         canvas.drawCircle(Offset(size.width * (.54 + i * .09), size.height * (.2 + (i % 2) * .13)), 3, Paint()..color = const Color(0xFFFFE7A4));
       }
     }
+
+    // Um pequeno objeto muda com o enunciado para aproximar a arte do tema da pergunta.
+    final subject = prompt.toLowerCase();
+    final objectCenter = Offset(size.width * .16, size.height * .68);
+    final objectPaint = Paint()..isAntiAlias = true;
+    if (subject.contains('oceano') || subject.contains('rio') || subject.contains('mar')) {
+      objectPaint..color = const Color(0xFF9BD5E8)..style = PaintingStyle.stroke..strokeWidth = 3;
+      for (var i = 0; i < 3; i++) {
+        final wave = Path()
+          ..moveTo(objectCenter.dx - 25, objectCenter.dy - 10 + i * 9)
+          ..quadraticBezierTo(objectCenter.dx - 12, objectCenter.dy - 19 + i * 9, objectCenter.dx, objectCenter.dy - 10 + i * 9)
+          ..quadraticBezierTo(objectCenter.dx + 13, objectCenter.dy - 1 + i * 9, objectCenter.dx + 25, objectCenter.dy - 10 + i * 9);
+        canvas.drawPath(wave, objectPaint);
+      }
+    } else if (subject.contains('livro') || subject.contains('romance') || subject.contains('escritor')) {
+      objectPaint.color = const Color(0xFFFFE9C8);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: objectCenter, width: 48, height: 36), const Radius.circular(5)), objectPaint);
+      objectPaint..color = const Color(0xFF87664B)..strokeWidth = 2;
+      canvas.drawLine(Offset(objectCenter.dx, objectCenter.dy - 17), Offset(objectCenter.dx, objectCenter.dy + 17), objectPaint);
+      for (var i = 0; i < 2; i++) {
+        canvas.drawLine(Offset(objectCenter.dx - 18, objectCenter.dy - 6 + i * 10), Offset(objectCenter.dx - 4, objectCenter.dy - 6 + i * 10), objectPaint);
+        canvas.drawLine(Offset(objectCenter.dx + 4, objectCenter.dy - 6 + i * 10), Offset(objectCenter.dx + 18, objectCenter.dy - 6 + i * 10), objectPaint);
+      }
+    } else if (subject.contains('filme') || subject.contains('série') || subject.contains('saga') || subject.contains('cinema')) {
+      objectPaint.color = const Color(0xFFFFE9C8);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: objectCenter, width: 49, height: 33), const Radius.circular(5)), objectPaint);
+      objectPaint.color = const Color(0xFF37314D);
+      canvas.drawRect(Rect.fromCenter(center: objectCenter.translate(0, -13), width: 49, height: 8), objectPaint);
+      for (var i = 0; i < 3; i++) {
+        canvas.drawCircle(Offset(objectCenter.dx - 15 + i * 15, objectCenter.dy - 13), 2, Paint()..color = const Color(0xFFFFD477));
+      }
+    } else if (subject.contains('animal') || subject.contains('mamífero') || subject.contains('abelh') || subject.contains('felino') || subject.contains('borboleta')) {
+      objectPaint.color = const Color(0xFFFFD477);
+      canvas.drawCircle(objectCenter, 18, objectPaint);
+      canvas.drawCircle(objectCenter.translate(-7, -4), 3, Paint()..color = const Color(0xFF364338));
+      canvas.drawCircle(objectCenter.translate(7, -4), 3, Paint()..color = const Color(0xFF364338));
+      final muzzle = Path()
+        ..moveTo(objectCenter.dx - 6, objectCenter.dy + 5)
+        ..lineTo(objectCenter.dx + 6, objectCenter.dy + 5)
+        ..lineTo(objectCenter.dx, objectCenter.dy + 12)
+        ..close();
+      canvas.drawPath(muzzle, Paint()..color = const Color(0xFF8A6550));
+    } else if (subject.contains('planeta') || subject.contains('espaço') || subject.contains('estrela')) {
+      objectPaint.color = const Color(0xFF82B7E6);
+      canvas.drawCircle(objectCenter, 16, objectPaint);
+      objectPaint..color = const Color(0xFFFFD477)..style = PaintingStyle.stroke..strokeWidth = 3;
+      canvas.drawOval(Rect.fromCenter(center: objectCenter, width: 57, height: 18), objectPaint);
+      canvas.drawCircle(objectCenter.translate(-27, -12), 3, Paint()..color = const Color(0xFFFFE7A4));
+    } else if (subject.contains('número') || subject.contains('ângulo') || subject.contains('raiz') || subject.contains('triângulo')) {
+      objectPaint..color = const Color(0xFFBBDCEB)..style = PaintingStyle.stroke..strokeWidth = 3;
+      final shape = Path()
+        ..moveTo(objectCenter.dx, objectCenter.dy - 22)
+        ..lineTo(objectCenter.dx + 21, objectCenter.dy + 17)
+        ..lineTo(objectCenter.dx - 21, objectCenter.dy + 17)
+        ..close();
+      canvas.drawPath(shape, objectPaint);
+    } else {
+      objectPaint.color = const Color(0xFFFFD477);
+      for (var i = 0; i < 3 + (variant % 3); i++) {
+        canvas.drawCircle(Offset(objectCenter.dx - 20 + i * 13, objectCenter.dy - (i.isEven ? 12 : 0)), i.isEven ? 3 : 2, objectPaint);
+      }
+    }
   }
 
   @override
   bool shouldRepaint(covariant _QuizQuestionScenePainter oldDelegate) =>
-      oldDelegate.category != category || oldDelegate.variant != variant;
+      oldDelegate.category != category || oldDelegate.variant != variant || oldDelegate.prompt != prompt;
 }
 
 
