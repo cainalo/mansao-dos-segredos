@@ -1509,3 +1509,141 @@ Widget _section(String title, IconData icon, List<Widget> children) {
     ),
   );
 }
+
+
+class DueloDePreferenciasView extends StatelessWidget {
+  const DueloDePreferenciasView({super.key, required this.view, required this.onAction});
+  final Map<String, Object?> view;
+  final void Function(Map<String, Object?>) onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final players = _maps(view['players']);
+    final options = _maps(view['options']);
+    final phase = view['phase'] as String? ?? 'choose';
+    final winner = view['winner'] as String?;
+    final round = view['round'] as int? ?? 1;
+    final submitted = view['submittedCount'] as int? ?? 0;
+    final continued = view['continuedCount'] as int? ?? 0;
+    final matched = view['matched'] == true;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(23),
+          gradient: const LinearGradient(colors: [Color(0xFF4C1E72), Color(0xFF22204E)]),
+          border: Border.all(color: TurmoraColors.coral.withValues(alpha: 0.5)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('DUELO 1 CONTRA 1', style: TextStyle(color: TurmoraColors.yellow,
+            fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+          const SizedBox(height: 10),
+          Text(phase == 'finished' ? 'Duelo encerrado!' : (view['topic'] as String? ?? 'Duelo'),
+            style: const TextStyle(color: TurmoraColors.paper, fontSize: 25, fontWeight: FontWeight.w900)),
+          if (phase != 'finished') ...[
+            Text('RODADA $round DE 5', style: const TextStyle(color: TurmoraColors.muted,
+              fontSize: 11, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text(view['question'] as String? ?? '',
+              style: const TextStyle(color: TurmoraColors.paper, fontSize: 14)),
+          ],
+        ]),
+      ),
+      const SizedBox(height: 13),
+      Row(children: [
+        for (var i = 0; i < players.length; i++) ...[
+          Expanded(child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: TurmoraColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: i == 0 ? TurmoraColors.mint : TurmoraColors.blue)),
+            child: Column(children: [
+              Text(players[i]['name'] as String? ?? 'Jogador', maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: TurmoraColors.paper, fontSize: 12, fontWeight: FontWeight.w800)),
+              Text((players[i]['score'] ?? 0).toString(),
+                style: TextStyle(color: i == 0 ? TurmoraColors.mint : TurmoraColors.blue,
+                  fontSize: 28, fontWeight: FontWeight.w900)),
+              if (phase == 'result')
+                Text((players[i]['choice'] == 'a'
+                    ? options.firstWhere((o) => o['id'] == 'a', orElse: () => {'label':'A'})['label']
+                    : options.firstWhere((o) => o['id'] == 'b', orElse: () => {'label':'B'})['label']).toString(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: TurmoraColors.muted, fontSize: 10)),
+            ]),
+          )),
+          if (i == 0) const SizedBox(width: 9),
+        ],
+      ]),
+      const SizedBox(height: 14),
+      if (phase == 'choose') ...[
+        if (view['canChoose'] == true) ...[
+          const Text('Escolha em segredo. A resposta só aparece quando os dois decidirem.',
+            style: TextStyle(color: TurmoraColors.muted, fontSize: 12, height: 1.4)),
+          const SizedBox(height: 10),
+          for (final option in options)
+            Padding(padding: const EdgeInsets.only(bottom: 10),
+              child: Material(color: TurmoraColors.surface, borderRadius: BorderRadius.circular(18),
+                child: InkWell(borderRadius: BorderRadius.circular(18),
+                  onTap: () => onAction({'kind':'escolher','choice':option['id']}),
+                  child: Container(padding: const EdgeInsets.all(19),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: option['id'] == 'a' ? TurmoraColors.mint : TurmoraColors.coral)),
+                    child: Row(children: [
+                      Expanded(child: Text(option['label'] as String? ?? '',
+                        style: const TextStyle(color: TurmoraColors.paper, fontSize: 17, fontWeight: FontWeight.w900))),
+                      const Icon(Icons.arrow_forward, color: TurmoraColors.yellow),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+        ] else
+          const _CityWaitingMessage(icon: Icons.lock_clock, title: 'Escolha registrada',
+            message: 'Aguarde o outro jogador decidir para revelar as respostas.'),
+        _CityProgress(label: 'Escolhas recebidas', current: submitted, total: 2, accent: TurmoraColors.mint),
+      ],
+      if (phase == 'result')
+        _CitySection(
+          title: matched ? 'Vocês combinaram!' : 'Respostas diferentes',
+          eyebrow: matched ? '+1 PONTO PARA CADA UM' : 'SEM PONTOS NESTA RODADA',
+          icon: matched ? Icons.favorite : Icons.bolt,
+          accent: matched ? TurmoraColors.mint : TurmoraColors.yellow,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(matched ? 'Pensaram igual. Os dois ganharam um ponto!'
+              : 'As escolhas foram diferentes. Tentem combinar na próxima.',
+              style: const TextStyle(color: TurmoraColors.paper, fontSize: 13, height: 1.4)),
+            const SizedBox(height: 12),
+            if (view['canContinue'] == true)
+              TurmoraActionButton(label: 'Próxima rodada', icon: Icons.arrow_forward,
+                onPressed: () => onAction({'kind':'continuar'}))
+            else
+              const _CityWaitingMessage(icon: Icons.hourglass_empty, title: 'Aguardando o outro jogador',
+                message: 'A próxima rodada começa quando ambos confirmarem.'),
+            const SizedBox(height: 10),
+            _CityProgress(label: 'Prontos para continuar', current: continued, total: 2, accent: TurmoraColors.blue),
+          ]),
+        ),
+      if (phase == 'finished')
+        _CitySection(
+          title: winner == 'empate' ? 'Empate!' : 'Duelo encerrado',
+          eyebrow: 'PLACAR FINAL',
+          icon: Icons.emoji_events,
+          accent: TurmoraColors.yellow,
+          child: Column(children: [
+            const Icon(Icons.emoji_events, color: TurmoraColors.yellow, size: 48),
+            const SizedBox(height: 8),
+            Text(winner == 'empate' ? 'Os dois terminaram iguais!'
+              : 'Vitória de ' + players.firstWhere((p) => p['id'] == winner, orElse: () => {'name':'um jogador'})['name'].toString() + '!',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: TurmoraColors.paper, fontSize: 17, fontWeight: FontWeight.w900)),
+            if (view['isHost'] == true) ...[
+              const SizedBox(height: 14),
+              TurmoraActionButton(label: 'Jogar novamente', icon: Icons.refresh,
+                onPressed: () => onAction({'kind':'jogar_de_novo'})),
+            ],
+          ]),
+        ),
+    ]);
+  }
+}
