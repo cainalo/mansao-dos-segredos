@@ -39,6 +39,13 @@ jobs:
           path: ~/.android/debug.keystore
           key: mansao-dos-segredos-android-signing-v1
 
+      # Mantém a mesma cópia fora da pasta de build durante os dois APKs.
+      - name: Pin signing keystore for both APK builds
+        run: |
+          test -s ~/.android/debug.keystore
+          cp ~/.android/debug.keystore "$RUNNER_TEMP/turmora-signing.keystore"
+          echo "TURMORA_SIGNING_KEYSTORE=$RUNNER_TEMP/turmora-signing.keystore" >> "$GITHUB_ENV"
+
       - name: Dependencies
         run: flutter pub get
 

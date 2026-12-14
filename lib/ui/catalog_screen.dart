@@ -1,6 +1,4 @@
-/// Catálogo visual da Turmora.
-/// Cada jogo tem uma identidade própria; as partidas continuam sendo
-/// multiplayer por celular, com um aparelho anfitrião e os demais convidados.
+/// Catálogo visual da Turmora, com partidas individuais e multiplayer.
 library;
 
 import 'dart:io';
@@ -18,6 +16,7 @@ import 'brand.dart';
 import 'complete_frase_screen.dart';
 import 'join_room_screen.dart';
 import 'multiplayer_entry.dart';
+import 'solo_games_screen.dart';
 
 class TurmoraCatalogApp extends StatelessWidget {
   const TurmoraCatalogApp({super.key});
@@ -257,13 +256,13 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.wifi_tethering,
+                            Icons.sports_esports_rounded,
                             color: TurmoraColors.mint,
                             size: 14,
                           ),
                           SizedBox(width: 7),
                           Text(
-                            'MULTIPLAYER',
+                            'SOLO + GRUPO',
                             style: TextStyle(
                               color: TurmoraColors.paper,
                               fontSize: 9,
@@ -320,6 +319,33 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   ),
                 ),
                 const SizedBox(height: 23),
+                _SoloModeEntry(
+                  onTap: () => _open(context, const SoloGamesScreen()),
+                ),
+                const SizedBox(height: 25),
+                Row(
+                  children: [
+                    Container(
+                      width: 25,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: TurmoraColors.yellow,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    const Text(
+                      'JOGOS PARA GRUPOS',
+                      style: TextStyle(
+                        color: TurmoraColors.yellow,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2.1,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 13),
                 _GamePoster(
                   eyebrow: 'MISTÉRIO  /  DEDUÇÃO',
                   title: 'Cidade\nDorme',
@@ -541,6 +567,84 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                 const _PlayTogetherStrip(),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _SoloModeEntry extends StatelessWidget {
+  const _SoloModeEntry({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(25);
+    return Material(
+      color: const Color(0xFF1A4651),
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Container(
+          height: 151,
+          padding: const EdgeInsets.fromLTRB(18, 17, 16, 17),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(color: TurmoraColors.mint.withValues(alpha: 0.62)),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF176C69), Color(0xFF1D5362), Color(0xFF30264F)],
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'SEM PRECISAR DE COMPANHIA',
+                      style: TextStyle(color: Color(0xFF8DF0CF), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1),
+                    ),
+                    const SizedBox(height: 7),
+                    const Text(
+                      'Modo Solo',
+                      style: TextStyle(color: TurmoraColors.paper, fontSize: 25, fontWeight: FontWeight.w900, height: 1),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Quatro desafios individuais, direto no seu celular.',
+                      style: TextStyle(color: Color(0xFFD7F0E9), fontSize: 10.5, height: 1.35),
+                    ),
+                    const SizedBox(height: 9),
+                    const Row(
+                      children: [
+                        Text('JOGAR AGORA', style: TextStyle(color: Color(0xFF9AF2D4), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                        SizedBox(width: 5),
+                        Icon(Icons.arrow_forward_rounded, color: Color(0xFF9AF2D4), size: 14),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                width: 77,
+                height: 77,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.11),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                ),
+                child: const Icon(Icons.sports_esports_rounded, color: Color(0xFF9AF2D4), size: 43),
+              ),
+            ],
           ),
         ),
       ),
