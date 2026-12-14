@@ -2,7 +2,6 @@
 library;
 
 import 'solo_classics_screen.dart';
-import 'board_games_screen.dart';
 import '../multiplayer/board_games_adapter.dart';
 import 'dart:io';
 
