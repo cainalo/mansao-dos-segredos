@@ -11,6 +11,7 @@ import '../multiplayer/dupla_games_adapter.dart';
 import '../services/app_update_service.dart';
 
 import '../multiplayer/cidade_dorme_adapter.dart';
+import '../multiplayer/party_adapters.dart';
 import 'brand.dart';
 import 'complete_frase_screen.dart';
 import 'join_room_screen.dart';
@@ -378,6 +379,25 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   painter: _PistasPainter(),
                   accent: const Color(0xFFFFD078),
                   onTap: () => _open(context, MultiplayerEntryScreen(adapter: DueloPistasAdapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'DUELO  /  SINTONIA',
+                  title: 'Duelo de\\nPreferências',
+                  detail: 'Será que vocês pensam igual?',
+                  players: 'EXATAMENTE 2 JOGADORES',
+                  height: 230,
+                  colors: const [
+                    Color(0xFF49316E),
+                    Color(0xFF70468E),
+                    Color(0xFFB34D75),
+                  ],
+                  painter: _PhraseBubblesPainter(),
+                  accent: TurmoraColors.mint,
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: DueloDePreferenciasAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 19),
                 Material(
