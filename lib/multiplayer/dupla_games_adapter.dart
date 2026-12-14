@@ -27,6 +27,7 @@ class SintoniaAdapter extends GameAdapter {
   final Set<String> _continued = {};
   final Map<String, int> _scores = {};
   List<String> _playerIds = [];
+  final Map<String, String> _playerNames = {};
   String? _hostId;
   int _roundIndex = 0;
   int _matches = 0;
@@ -50,6 +51,9 @@ class SintoniaAdapter extends GameAdapter {
       throw ArgumentError.value(players.length, 'players', 'Sintonia aceita de 2 a 8 jogadores.');
     }
     _playerIds = players.map((player) => player.id).toList();
+    _playerNames
+      ..clear()
+      ..addEntries(players.map((player) => MapEntry(player.id, player.name)));
     _hostId = players.firstWhere((player) => player.isHost, orElse: () => players.first).id;
     _reset();
   }
@@ -112,14 +116,14 @@ class SintoniaAdapter extends GameAdapter {
         for (final id in _playerIds)
           {
             'id': id,
-            'name': id == playerId ? 'Você' : id,
+            'name': id == playerId ? 'Você' : _playerNames[id],
             'score': _scores[id] ?? 0,
             if (revealed) 'answer': _answers[id],
           },
       ],
       'allAnswers': revealed ? [
         for (final id in _playerIds)
-          {'id': id, 'answer': _answers[id], 'score': _scores[id] ?? 0},
+          {'id': id, 'name': _playerNames[id], 'answer': _answers[id], 'score': _scores[id] ?? 0},
       ] : const [],
       'canContinue': _phase == 'reveal' && !_continued.contains(playerId),
       'hasContinued': _continued.contains(playerId),
@@ -205,6 +209,7 @@ class DueloPistasAdapter extends GameAdapter {
   final Set<String> _continued = {};
   final Map<String, List<String>> _guesses = {};
   List<String> _playerIds = [];
+  final Map<String, String> _playerNames = {};
   List<_ClueCard> _deck = [];
   String? _hostId;
   String? _clue;
@@ -235,6 +240,9 @@ class DueloPistasAdapter extends GameAdapter {
       throw ArgumentError.value(players.length, 'players', 'Duelo de Pistas aceita de 2 a 8 jogadores.');
     }
     _playerIds = players.map((player) => player.id).toList();
+    _playerNames
+      ..clear()
+      ..addEntries(players.map((player) => MapEntry(player.id, player.name)));
     _hostId = players.firstWhere((player) => player.isHost, orElse: () => players.first).id;
     _reset();
   }
@@ -263,7 +271,7 @@ class DueloPistasAdapter extends GameAdapter {
     final allGuesses = [
       for (final id in _playerIds)
         for (final guess in _guesses[id] ?? const <String>[])
-          {'name': id, 'text': guess},
+          {'name': _playerNames[id], 'text': guess},
     ];
     return {
       'gameId': gameId,
@@ -279,12 +287,12 @@ class DueloPistasAdapter extends GameAdapter {
       'guesses': revealed ? allGuesses.map((entry) => entry['text'] as String).toList() : const <String>[],
       'allGuesses': revealed ? allGuesses : const [],
       'roundResult': revealed ? _roundResult : null,
-      'winnerName': _winnerId == null ? null : _winnerId,
+      'winnerName': _winnerId == null ? null : _playerNames[_winnerId],
       'myScore': _scores[playerId] ?? 0,
       'partnerScore': _scores[partnerId] ?? 0,
       'scores': [
         for (final id in _playerIds)
-          {'id': id, 'name': id, 'score': _scores[id] ?? 0},
+          {'id': id, 'name': _playerNames[id], 'score': _scores[id] ?? 0},
       ],
       'canGuess': _phase == 'guess' && !isGiver && ownGuesses.length < maxAttempts,
       'canContinue': _phase == 'reveal' && !_continued.contains(playerId),
