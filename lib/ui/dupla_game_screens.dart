@@ -367,23 +367,6 @@ class _DuoAnswerLine extends StatelessWidget {
   ]);
 }
 
-class _DuoScore extends StatelessWidget {
-  const _DuoScore({required this.left, required this.right, required this.label});
-  final int left;
-  final int right;
-  final String label;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(15),
-    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(18), border: Border.all(color: TurmoraColors.border)),
-    child: Column(children: [
-      Text(label, style: const TextStyle(color: TurmoraColors.muted, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
-      const SizedBox(height: 5),
-      Text('$left  :  $right', style: const TextStyle(color: TurmoraColors.paper, fontSize: 27, fontWeight: FontWeight.w900)),
-    ]),
-  );
-}
-
 class _DuoAction extends StatelessWidget {
   const _DuoAction({required this.label, required this.accent, required this.onTap});
   final String label;
