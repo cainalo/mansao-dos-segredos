@@ -14,9 +14,7 @@ class SintoniaView extends StatelessWidget {
   Widget build(BuildContext context) {
     final phase = view['phase'] as String? ?? 'answering';
     final options = (view['options'] as List? ?? const []).whereType<String>().toList();
-    final myAnswer = view['myAnswer'] as int?;
-    final partnerAnswer = view['partnerAnswer'] as int?;
-    final matchedPlayers = view['matchedPlayers'] as int? ?? 0;
+      final matchedPlayers = view['matchedPlayers'] as int? ?? 0;
     final matched = matchedPlayers >= 2;
     final allAnswers = (view['allAnswers'] as List? ?? const [])
         .whereType<Map>()
@@ -29,7 +27,7 @@ class SintoniaView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _DuoHero(eyebrow: 'COOPERATIVO · 2 A 8 JOGADORES', title: phase == 'finished' ? 'Dupla afinada!' : 'Sintonia', subtitle: 'Respostas secretas. Descubram quantas pessoas pensam igual.', accent: const Color(0xFF65E0C3), icon: Icons.graphic_eq),
+        _DuoHero(eyebrow: 'COOPERATIVO · 2 A 8 JOGADORES', title: phase == 'finished' ? 'Sintonia coletiva!' : 'Sintonia', subtitle: 'Respostas secretas. Descubram quantas pessoas pensam igual.', accent: const Color(0xFF65E0C3), icon: Icons.graphic_eq),
         const SizedBox(height: 14),
         _DuoProgress(round: view['round'] as int? ?? 1, total: view['totalRounds'] as int? ?? 6, accent: const Color(0xFF65E0C3)),
         const SizedBox(height: 14),
@@ -41,7 +39,7 @@ class SintoniaView extends StatelessWidget {
           ),
           const SizedBox(height: 13),
           if (view['hasAnswered'] == true)
-            const _DuoWaiting(title: 'Sua escolha foi guardada', message: 'Aguarde a outra pessoa responder. As respostas só serão reveladas quando os dois terminarem.')
+            const _DuoWaiting(title: 'Sua escolha foi guardada', message: 'Aguarde os outros participantes. As respostas só serão reveladas quando todos terminarem.')
           else
             for (var index = 0; index < options.length; index++)
               Padding(
@@ -56,7 +54,7 @@ class SintoniaView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(matched ? 'Vocês pensaram igual.' : 'Desta vez, cada um foi por um caminho.', style: const TextStyle(color: TurmoraColors.ink, fontSize: 21, fontWeight: FontWeight.w900, height: 1.12)),
+                Text(matched ? 'Vocês encontraram sintonia.' : 'Desta vez, as escolhas foram diferentes.', style: const TextStyle(color: TurmoraColors.ink, fontSize: 21, fontWeight: FontWeight.w900, height: 1.12)),
                 const SizedBox(height: 14),
                 Text(
                   matched
@@ -84,7 +82,7 @@ class SintoniaView extends StatelessWidget {
           if (view['canContinue'] == true)
             _DuoAction(label: 'Próxima pergunta', accent: const Color(0xFF65E0C3), onTap: () => onAction({'kind': 'continuar'}))
           else
-            const _DuoWaiting(title: 'Aguardando o parceiro', message: 'A próxima pergunta começa quando os dois confirmarem.'),
+            const _DuoWaiting(title: 'Aguardando o grupo', message: 'A próxima pergunta começa quando todos confirmarem.'),
         ],
         if (phase == 'finished') ...[
           _DuoPaper(
@@ -175,7 +173,7 @@ class _DueloPistasViewState extends State<DueloPistasView> {
                 : const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('A outra pessoa recebeu a palavra.', style: TextStyle(color: TurmoraColors.ink, fontSize: 19, fontWeight: FontWeight.w900)),
+                      Text('Uma pessoa recebeu a palavra.', style: TextStyle(color: TurmoraColors.ink, fontSize: 19, fontWeight: FontWeight.w900)),
                       SizedBox(height: 7),
                       Text('Aguarde a pista. A palavra secreta não aparece neste celular.', style: TextStyle(color: Color(0xFF655C75), fontSize: 12, height: 1.4)),
                     ],
@@ -184,7 +182,7 @@ class _DueloPistasViewState extends State<DueloPistasView> {
         ],
         if (phase == 'guess') ...[
           if (isGiver)
-            const _DuoWaiting(title: 'Pista enviada', message: 'A outra pessoa está tentando descobrir sua palavra. Aguarde as tentativas.')
+            const _DuoWaiting(title: 'Pista enviada', message: 'Os outros participantes estão tentando descobrir sua palavra. Aguarde as tentativas.')
           else
             _DuoPaper(
               accent: const Color(0xFFFFC06A),
@@ -226,7 +224,7 @@ class _DueloPistasViewState extends State<DueloPistasView> {
           if (widget.view['canContinue'] == true)
             _DuoAction(label: 'Próxima rodada', accent: const Color(0xFFFFC06A), onTap: () => widget.onAction({'kind': 'continuar'}))
           else
-            const _DuoWaiting(title: 'Aguardando o parceiro', message: 'A próxima rodada começa quando os dois confirmarem.'),
+            const _DuoWaiting(title: 'Aguardando o grupo', message: 'A próxima rodada começa quando todos confirmarem.'),
         ],
         if (phase == 'finished') ...[
           _DuoPaper(
