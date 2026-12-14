@@ -185,7 +185,7 @@ class _SoloCoverPainter extends CustomPainter {
       for (var i = 0; i < 6; i++) {
         final x = size.width * .62 + (i % 3) * 32;
         final y = 13 + (i ~/ 3) * 37;
-        final card = RRect.fromRectAndRadius(Rect.fromLTWH(x, y, 25, 29), const Radius.circular(4));
+        final card = RRect.fromRectAndRadius(Rect.fromLTWH(x, y, 25.0, 29.0), const Radius.circular(4));
         canvas.drawRRect(card, Paint()..color = i.isEven ? const Color(0xFFF4EBDD) : const Color(0xFFCFDAD4));
         canvas.drawCircle(Offset(x + 12.5, y + 14), 5, Paint()..color = const Color(0xFF5E8880));
       }
@@ -193,7 +193,7 @@ class _SoloCoverPainter extends CustomPainter {
       for (var i = 0; i < 6; i++) {
         final x = size.width * .57 + (i % 3) * 31;
         final y = 13 + (i ~/ 3) * 37;
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, 25, 29), const Radius.circular(4)), Paint()..color = const Color(0xFFF4EBDD));
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, 25.0, 29.0), const Radius.circular(4)), Paint()..color = const Color(0xFFF4EBDD));
       }
     }
   }
@@ -973,7 +973,7 @@ class _SoloWordScreenState extends State<SoloWordScreen> {
                 child: Material(color: _lettersUsed.contains(letter) ? const Color(0xFF35445A) : const Color(0xFF28394F),
                   borderRadius: BorderRadius.circular(8),
                   child: InkWell(onTap: _lettersUsed.contains(letter) ? null : () => _guess(letter),
-                    child: Center(child: Text(letter, style: const TextStyle(color: _sPaper, fontSize: 12, fontWeight: FontWeight.w900))))),
+                    child: Center(child: Text(letter, style: const TextStyle(color: _sPaper, fontSize: 12, fontWeight: FontWeight.w900)))))),
           ]),
           const SizedBox(height: 8),
           Text('Erros: $_mistakes / 7', style: const TextStyle(color: _sMuted, fontSize: 10)),
