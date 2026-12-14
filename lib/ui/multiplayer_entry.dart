@@ -43,7 +43,7 @@ class MultiplayerEntryScreen extends StatelessWidget {
                       tooltip: 'Voltar',
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(
-                        Icons.close_rounded,
+                        Icons.close,
                         color: TurmoraColors.paper,
                       ),
                     ),
@@ -116,7 +116,7 @@ class MultiplayerEntryScreen extends StatelessWidget {
                         title: 'Criar uma sala',
                         subtitle: 'Seu celular será o anfitrião',
                         detail: 'Gere um código e mostre o QR para seus amigos entrarem.',
-                        icon: Icons.add_to_home_screen_rounded,
+                        icon: Icons.add_to_home_screen,
                         accent: TurmoraColors.yellow,
                         onTap: () => _open(
                           context,
@@ -129,7 +129,7 @@ class MultiplayerEntryScreen extends StatelessWidget {
                         title: 'Entrar numa sala',
                         subtitle: 'Você já recebeu um convite',
                         detail: 'Leia o QR code do anfitrião ou informe o endereço e o código.',
-                        icon: Icons.qr_code_scanner_rounded,
+                        icon: Icons.qr_code_scanner,
                         accent: TurmoraColors.mint,
                         onTap: () => _open(context, const JoinRoomScreen()),
                       ),
@@ -145,7 +145,7 @@ class MultiplayerEntryScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
-                              Icons.router_rounded,
+                              Icons.wifi,
                               color: TurmoraColors.blue,
                               size: 21,
                             ),
@@ -264,7 +264,7 @@ class _EntryChoice extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Icon(
-                    Icons.arrow_outward_rounded,
+                    Icons.arrow_forward,
                     color: accent,
                     size: 21,
                   ),
