@@ -135,13 +135,13 @@ void main() {
       expect(game.handleAction('p1', {'kind': 'escrever', 'text': 'Um pato astronauta'}), isNull);
 
       expect(game.viewFor('p2')['phase'], 'draw');
-      expect(game.viewFor('p2')['previousStep']['text'], 'Um pato astronauta');
+      expect(Map<String, Object?>.from(game.viewFor('p2')['previousStep'] as Map)['text'], 'Um pato astronauta');
       expect(game.viewFor('p1')['previousStep'], isNull);
       final strokes = [[[0.2, 0.2], [0.7, 0.7]]];
       expect(game.handleAction('p2', {'kind': 'desenhar', 'strokes': strokes}), isNull);
 
       expect(game.viewFor('p3')['phase'], 'guess');
-      expect(game.viewFor('p3')['previousStep']['type'], 'drawing');
+      expect(Map<String, Object?>.from(game.viewFor('p3')['previousStep'] as Map)['type'], 'drawing');
       expect(game.handleAction('p3', {'kind': 'descrever', 'text': 'Um pato no espaço'}), isNull);
 
       expect(game.handleAction('p1', {'kind': 'desenhar', 'strokes': strokes}), isNull);
