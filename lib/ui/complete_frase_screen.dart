@@ -27,6 +27,7 @@ import 'lobby_screen.dart';
 import 'theme.dart';
 import 'party_game_screens.dart';
 import 'dupla_game_screens.dart';
+import 'group_game_screens.dart';
 
 /// Paleta própria do Última palavra da frase.
 abstract final class FraseColors {
@@ -71,6 +72,16 @@ Widget buildRoomGameView({
       return SintoniaView(view: view, onAction: onAction);
     case 'duelo-de-pistas':
       return DueloPistasView(view: view, onAction: onAction);
+    case 'quiz-equipes':
+      return QuizEmEquipeView(view: view, onAction: onAction);
+    case 'mimica-relampago':
+      return MimicaRelampagoView(view: view, onAction: onAction);
+    case 'stop-da-turma':
+      return StopDaTurmaView(view: view, onAction: onAction);
+    case 'desenho-relampago':
+      return DesenhoRelampagoView(view: view, onAction: onAction);
+    case 'telefone-desenhado':
+      return TelefoneDesenhadoView(view: view, onAction: onAction);
     default:
       return DemoGameView(
         view: view,
