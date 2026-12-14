@@ -26,7 +26,7 @@ class AppUpdateService {
   Future<AppUpdate?> checkForUpdate() async {
     if (!Platform.isAndroid) return null;
     final installed = await PackageInfo.fromPlatform();
-    final current = '\${installed.version}+\${installed.buildNumber}';
+    final current = '${installed.version}+${installed.buildNumber}';
     final client = HttpClient();
     try {
       final request = await client.getUrl(Uri.parse(_releaseApi));
@@ -35,7 +35,7 @@ class AppUpdateService {
         ..set(HttpHeaders.userAgentHeader, 'Turmora-Android-Updater');
       final response = await request.close().timeout(const Duration(seconds: 25));
       if (response.statusCode != HttpStatus.ok) {
-        throw HttpException('O servidor de atualizações respondeu \${response.statusCode}.');
+        throw HttpException('O servidor de atualizações respondeu ${response.statusCode}.');
       }
       final payload = jsonDecode(await utf8.decoder.bind(response).join()) as Map<String, dynamic>;
       final description = payload['body'] as String? ?? '';
@@ -74,9 +74,9 @@ class AppUpdateService {
 
   Future<File> downloadApk(AppUpdate update, {required void Function(double progress) onProgress}) async {
     final directory = await getTemporaryDirectory();
-    final updateDirectory = Directory('\${directory.path}/updates');
+    final updateDirectory = Directory('${directory.path}/updates');
     await updateDirectory.create(recursive: true);
-    final file = File('\${updateDirectory.path}/Turmora-update.apk');
+    final file = File('${updateDirectory.path}/Turmora-update.apk');
     if (await file.exists()) await file.delete();
 
     final client = HttpClient();
@@ -85,7 +85,7 @@ class AppUpdateService {
       request.headers.set(HttpHeaders.userAgentHeader, 'Turmora-Android-Updater');
       final response = await request.close().timeout(const Duration(seconds: 45));
       if (response.statusCode != HttpStatus.ok) {
-        throw HttpException('Não foi possível baixar o APK (\${response.statusCode}).');
+        throw HttpException('Não foi possível baixar o APK (${response.statusCode}).');
       }
       final total = response.contentLength;
       var received = 0;
