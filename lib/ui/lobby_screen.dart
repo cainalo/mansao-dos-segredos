@@ -144,7 +144,7 @@ class LobbyView extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(left: 5, bottom: 3),
                     child: Text(
-                      'de ' + maxPlayers.toString() + ' jogadores',
+                      'de $maxPlayers jogadores',
                       style: const TextStyle(
                         color: TurmoraColors.muted,
                         fontSize: 12,
@@ -154,7 +154,7 @@ class LobbyView extends StatelessWidget {
                   ),
                   const Spacer(),
                   Text(
-                    ready.toString() + ' prontos',
+                    '$ready prontos',
                     style: const TextStyle(
                       color: TurmoraColors.mint,
                       fontSize: 11,
@@ -193,7 +193,7 @@ class LobbyView extends StatelessWidget {
               ),
             ),
             Text(
-              minPlayers.toString() + ' MÍNIMO',
+              '$minPlayers MÍNIMO',
               style: const TextStyle(
                 color: TurmoraColors.muted,
                 fontSize: 9,
@@ -233,9 +233,7 @@ class LobbyView extends StatelessWidget {
             child: Text(
               canStart
                   ? 'Todos prontos. A mesa está preparada.'
-                  : 'A partida começa quando houver pelo menos ' +
-                      minPlayers.toString() +
-                      ' jogadores conectados e todos estiverem prontos.',
+                  : 'A partida começa quando houver pelo menos $minPlayers jogadores conectados e todos estiverem prontos.',
               style: const TextStyle(
                 color: TurmoraColors.muted,
                 fontSize: 11,
@@ -318,7 +316,7 @@ class _LobbyPlayerTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  name + (isMe ? ' (você)' : ''),
+                  '$name${isMe ? ' (você)' : ''}',
                   style: const TextStyle(
                     color: TurmoraColors.paper,
                     fontSize: 13,

@@ -27,7 +27,7 @@ class SintoniaView extends StatelessWidget {
         if (phase == 'answering') ...[
           _DuoPaper(
             accent: const Color(0xFF65E0C3),
-            eyebrow: 'PERGUNTA ' + (view['round'] ?? 1).toString(),
+            eyebrow: 'PERGUNTA ${view['round'] ?? 1}',
             child: Text(view['prompt'] as String? ?? '', style: const TextStyle(color: TurmoraColors.ink, fontSize: 23, fontWeight: FontWeight.w900, height: 1.12)),
           ),
           const SizedBox(height: 13),
@@ -71,7 +71,7 @@ class SintoniaView extends StatelessWidget {
               children: [
                 const Icon(Icons.emoji_events, size: 52, color: Color(0xFFB77A00)),
                 const SizedBox(height: 8),
-                Text((view['matches'] ?? 0).toString() + ' de ' + (view['totalRounds'] ?? 6).toString(), style: const TextStyle(color: TurmoraColors.ink, fontSize: 35, fontWeight: FontWeight.w900)),
+                Text('${view['matches'] ?? 0} de ${view['totalRounds'] ?? 6}', style: const TextStyle(color: TurmoraColors.ink, fontSize: 35, fontWeight: FontWeight.w900)),
                 const Text('respostas em sintonia', style: TextStyle(color: TurmoraColors.ink, fontSize: 14, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 Text(view['result'] as String? ?? '', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF655C75), fontSize: 12)),
@@ -130,7 +130,7 @@ class _DueloPistasViewState extends State<DueloPistasView> {
         if (phase == 'clue') ...[
           _DuoPaper(
             accent: const Color(0xFFFFC06A),
-            eyebrow: 'CATEGORIA · ' + (widget.view['category'] as String? ?? ''),
+            eyebrow: 'CATEGORIA · ${widget.view['category'] as String? ?? ''}',
             child: isGiver
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -165,13 +165,13 @@ class _DueloPistasViewState extends State<DueloPistasView> {
           else
             _DuoPaper(
               accent: const Color(0xFFFFC06A),
-              eyebrow: 'SUA PISTA · ' + (widget.view['category'] as String? ?? '').toUpperCase(),
+              eyebrow: 'SUA PISTA · ${(widget.view['category'] as String? ?? '').toUpperCase()}',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(widget.view['clue'] as String? ?? '', style: const TextStyle(color: TurmoraColors.ink, fontSize: 23, fontWeight: FontWeight.w900, height: 1.15)),
                   const SizedBox(height: 9),
-                  Text('Tentativas restantes: ' + (widget.view['attemptsLeft'] ?? 3).toString(), style: const TextStyle(color: Color(0xFF8D4C12), fontSize: 11, fontWeight: FontWeight.w900)),
+                  Text('Tentativas restantes: ${widget.view['attemptsLeft'] ?? 3}', style: const TextStyle(color: Color(0xFF8D4C12), fontSize: 11, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 12),
                   TextField(controller: _guessController, maxLength: 50, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Qual é a palavra?', counterText: ''), onSubmitted: (_) => _sendGuess()),
                   const SizedBox(height: 9),
@@ -192,7 +192,7 @@ class _DueloPistasViewState extends State<DueloPistasView> {
                 Text(widget.view['roundResult'] == 'correct' ? 'Boa! A pista levou à resposta certa.' : 'As três tentativas acabaram. O ponto ficou com quem deu a pista.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF655C75), fontSize: 12, height: 1.4)),
                 if ((widget.view['guesses'] as List? ?? const []).isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Text('PALPITES: ' + (widget.view['guesses'] as List).whereType<String>().join(' · '), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF655C75), fontSize: 10, fontWeight: FontWeight.w700)),
+                  Text('PALPITES: ${(widget.view['guesses'] as List).whereType<String>().join(' · ')}', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF655C75), fontSize: 10, fontWeight: FontWeight.w700)),
                 ],
               ],
             ),
@@ -213,7 +213,7 @@ class _DueloPistasViewState extends State<DueloPistasView> {
               children: [
                 const Icon(Icons.emoji_events, size: 48, color: Color(0xFFB77A00)),
                 const SizedBox(height: 8),
-                Text((widget.view['myScore'] ?? 0).toString() + ' × ' + (widget.view['partnerScore'] ?? 0).toString(), style: const TextStyle(color: TurmoraColors.ink, fontSize: 35, fontWeight: FontWeight.w900)),
+                Text('${widget.view['myScore'] ?? 0} × ${widget.view['partnerScore'] ?? 0}', style: const TextStyle(color: TurmoraColors.ink, fontSize: 35, fontWeight: FontWeight.w900)),
                 const Text('Você  /  Parceiro', style: TextStyle(color: Color(0xFF655C75), fontWeight: FontWeight.w800, fontSize: 12)),
               ],
             ),
