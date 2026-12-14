@@ -1279,7 +1279,7 @@ class ImperioUrbanoAdapter extends GameAdapter {
     return {
       'gameId': gameId,
       'phase': _phase,
-      'round': (_turnCount ~/ _players.length) + 1,
+      'round': ((_turnCount ~/ _players.length) + 1).clamp(1, roundsPerPlayer),
       'roundLimit': roundsPerPlayer,
       'turnCount': _turnCount,
       'turnLimit': _turnLimit,
