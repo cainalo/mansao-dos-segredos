@@ -183,16 +183,16 @@ class _SoloCoverPainter extends CustomPainter {
         Paint()..color = const Color(0xFFF0E0C3)..strokeWidth = 4..strokeCap = StrokeCap.round);
     } else if (kind == 2) {
       for (var i = 0; i < 6; i++) {
-        final x = size.width * .62 + (i % 3) * 32;
-        final y = 13 + (i ~/ 3) * 37;
+        final x = size.width * .62 + (i % 3) * 32.0;
+        final y = 13.0 + (i ~/ 3) * 37.0;
         final card = RRect.fromRectAndRadius(Rect.fromLTWH(x, y, 25.0, 29.0), const Radius.circular(4));
         canvas.drawRRect(card, Paint()..color = i.isEven ? const Color(0xFFF4EBDD) : const Color(0xFFCFDAD4));
         canvas.drawCircle(Offset(x + 12.5, y + 14), 5, Paint()..color = const Color(0xFF5E8880));
       }
     } else {
       for (var i = 0; i < 6; i++) {
-        final x = size.width * .57 + (i % 3) * 31;
-        final y = 13 + (i ~/ 3) * 37;
+        final x = size.width * .57 + (i % 3) * 31.0;
+        final y = 13.0 + (i ~/ 3) * 37.0;
         canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, 25.0, 29.0), const Radius.circular(4)), Paint()..color = const Color(0xFFF4EBDD));
       }
     }
