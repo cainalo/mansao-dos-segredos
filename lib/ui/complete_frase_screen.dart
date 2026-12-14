@@ -62,6 +62,9 @@ Widget buildRoomGameView({
     case 'rastro-sombrio':
     case 'territorios':
     case 'mansao-13':
+    case 'perfil-secreto':
+    case 'imperio-urbano':
+    case 'grande-expedicao':
       return buildBoardGameView(view: view, onAction: onAction);
 
     case 'complete-a-frase':
