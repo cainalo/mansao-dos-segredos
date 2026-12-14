@@ -1124,7 +1124,7 @@ class _ImperioUrbanoViewState extends State<ImperioUrbanoView> {
     final dice = _boardInts(view['dice']);
     final round = _boardInt(view['round'], 1);
     final roundLimit = _boardInt(view['roundLimit'], 8);
-    final selectedAsset = assets.isEmpty ? null : assets[_buildChoice.clamp(0, assets.length - 1)];
+    final selectedAsset = assets.isEmpty ? null : assets[_buildChoice.clamp(0, assets.length - 1).toInt()];
     final buildCost = _boardInt(view['buildCost'], 80) +
         (_boardInt(selectedAsset?['houses']) * 40);
 
