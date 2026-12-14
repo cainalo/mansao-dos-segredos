@@ -325,7 +325,7 @@ class _LobbyPlayerTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  isHost ? 'ANFITRIÃO' : 'JOGADOR ' + (index + 1).toString(),
+                  isHost ? 'ANFITRIÃO' : 'JOGADOR ${index + 1}',
                   style: TextStyle(
                     color: color,
                     fontSize: 8,
