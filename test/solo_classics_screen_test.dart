@@ -6,10 +6,22 @@ void main() {
   testWidgets('catálogo solo apresenta jogos clássicos com identidade visual', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: SoloClassicsScreen()));
 
-    expect(find.text('Quiz de Conhecimento'), findsOneWidget);
-    expect(find.text('Crônicas de Valedorn'), findsOneWidget);
-    expect(find.text('Memória'), findsOneWidget);
-    expect(find.text('Palavra Oculta'), findsOneWidget);
+    expect(find.text('JOGOS INDIVIDUAIS'), findsOneWidget);
     expect(find.text('PROGRESSO SALVO NO APARELHO'), findsOneWidget);
+
+    final scrollable = find.byType(Scrollable).first;
+    for (final title in [
+      'Quiz de Conhecimento',
+      'Crônicas de Valedorn',
+      'Memória',
+      'Palavra Oculta',
+    ]) {
+      await tester.scrollUntilVisible(
+        find.text(title),
+        260,
+        scrollable: scrollable,
+      );
+      expect(find.text(title), findsOneWidget);
+    }
   });
 }
