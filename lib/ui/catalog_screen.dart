@@ -423,6 +423,18 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  eyebrow: 'QUIZ  /  DISPUTA INDIVIDUAL',
+                  title: 'Quiz Clássico',
+                  detail: 'Dez perguntas. Cada pessoa responde no próprio celular.',
+                  players: '2–8 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF9C4C18), Color(0xFFE28B31), Color(0xFFB64D58)],
+                  painter: _QuizGroupPainter(),
+                  accent: const Color(0xFFFFD66B),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: QuizClassicoAdapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
                   eyebrow: 'IMPROVISO  /  ADIVINHAÇÃO',
                   title: 'Mímica Relâmpago',
                   detail: 'Interprete sem falar. Faça o grupo acertar.',
