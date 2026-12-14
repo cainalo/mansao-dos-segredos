@@ -1,10 +1,9 @@
-/// Jogos individuais da Turmora — funcionam localmente, sem sala ou conexão.
+/// Catálogo e interfaces dos jogos de campanha solo da Turmora.
 library;
-
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../game/solo_campaign_engines.dart';
 import 'brand.dart';
 
 class SoloGamesScreen extends StatelessWidget {
@@ -23,107 +22,56 @@ class SoloGamesScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
             children: [
-              Row(
-                children: [
-                  IconButton.filledTonal(
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    style: IconButton.styleFrom(
-                      foregroundColor: TurmoraColors.paper,
-                      backgroundColor: Colors.white.withValues(alpha: 0.08),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'MODO SOLO',
-                      style: TextStyle(
-                        color: TurmoraColors.yellow,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                  ),
-                  const Icon(Icons.wifi_off_rounded, color: TurmoraColors.mint, size: 19),
-                  const SizedBox(width: 6),
-                  const Text(
-                    'OFFLINE',
-                    style: TextStyle(color: TurmoraColors.mint, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Sua próxima\npartida começa aqui.',
-                style: TextStyle(color: TurmoraColors.paper, fontSize: 30, fontWeight: FontWeight.w900, height: 1.04, letterSpacing: -0.8),
-              ),
+              _SoloTopBar(onBack: () => Navigator.of(context).maybePop()),
+              const SizedBox(height: 23),
+              const Text('CAMPANHAS INDIVIDUAIS', style: TextStyle(color: Color(0xFFC4A66B), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 2)),
               const SizedBox(height: 9),
-              const Text(
-                'Desafios individuais para jogar no seu ritmo. Sem sala, sem espera e sem precisar de outro celular.',
-                style: TextStyle(color: TurmoraColors.muted, fontSize: 13, height: 1.45),
+              const Text('Decida o rumo\nda história.', style: TextStyle(color: Color(0xFFF0E8D8), fontSize: 32, fontWeight: FontWeight.w800, height: 1.03, letterSpacing: -0.7)),
+              const SizedBox(height: 10),
+              const Text('Investigações, sobrevivência e estratégia. Cada campanha tem sistemas próprios, escolhas permanentes e consequências.', style: TextStyle(color: Color(0xFFB8B0A2), fontSize: 12, height: 1.5)),
+              const SizedBox(height: 21),
+              _CampaignCard(
+                index: '01',
+                category: 'INVESTIGAÇÃO CRIMINAL',
+                title: 'Dossiê Véspera',
+                subtitle: 'Uma morte numa estação isolada. Quatro depoimentos, registros contraditórios e evidências que precisam ser cruzadas.',
+                meta: 'CASO FECHADO · DEDUÇÃO · 30–45 MIN',
+                accent: const Color(0xFFC69A64),
+                icon: Icons.manage_search_rounded,
+                onTap: () => _open(context, const _DossierGameScreen()),
               ),
-              const SizedBox(height: 22),
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.82,
-                children: [
-                  _SoloGameCard(
-                    title: 'Memória',
-                    detail: 'Encontre os oito pares com o menor número de movimentos.',
-                    eyebrow: 'ATENÇÃO',
-                    icon: Icons.grid_view_rounded,
-                    accent: const Color(0xFF55D7B1),
-                    onTap: () => _open(context, const _MemoryGameScreen()),
-                  ),
-                  _SoloGameCard(
-                    title: 'Palavras',
-                    detail: 'Desembaralhe letras, descubra a palavra e use as pistas.',
-                    eyebrow: 'VOCABULÁRIO',
-                    icon: Icons.spellcheck_rounded,
-                    accent: const Color(0xFFFFC857),
-                    onTap: () => _open(context, const _WordGameScreen()),
-                  ),
-                  _SoloGameCard(
-                    title: 'Quiz solo',
-                    detail: 'Dez perguntas de conhecimentos gerais. Quantas você acerta?',
-                    eyebrow: 'CONHECIMENTO',
-                    icon: Icons.quiz_rounded,
-                    accent: const Color(0xFF69A9FF),
-                    onTap: () => _open(context, const _QuizGameScreen()),
-                  ),
-                  _SoloGameCard(
-                    title: 'Sequência',
-                    detail: 'Observe o padrão de luzes e repita sem errar.',
-                    eyebrow: 'RACIOCÍNIO',
-                    icon: Icons.bolt_rounded,
-                    accent: const Color(0xFFFF7E91),
-                    onTap: () => _open(context, const _SequenceGameScreen()),
-                  ),
-                ],
+              const SizedBox(height: 13),
+              _CampaignCard(
+                index: '02',
+                category: 'SOBREVIVÊNCIA E GESTÃO DE RECURSOS',
+                title: 'Linha de Ruptura',
+                subtitle: 'Após um acidente numa região remota, administre água, alimento, energia e peças para reativar o transmissor antes do prazo.',
+                meta: '10 DIAS · RECURSOS · EVENTOS NARRATIVOS',
+                accent: const Color(0xFF8FA69B),
+                icon: Icons.landscape_rounded,
+                onTap: () => _open(context, const _ExpeditionGameScreen()),
+              ),
+              const SizedBox(height: 13),
+              _CampaignCard(
+                index: '03',
+                category: 'ESTRATÉGIA POLÍTICA',
+                title: 'Conselho de Ferro',
+                subtitle: 'Administre uma Coroa em crise. Oito anos, três medidas por crise e um reino que pode prosperar — ou ruir.',
+                meta: '8 TURNOS · ECONOMIA · DIPLOMACIA · ORDEM',
+                accent: const Color(0xFFB78E78),
+                icon: Icons.account_balance_rounded,
+                onTap: () => _open(context, const _CouncilGameScreen()),
               ),
               const SizedBox(height: 18),
               Container(
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: TurmoraColors.surface.withValues(alpha: 0.82),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: TurmoraColors.border),
-                ),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: const Color(0xFF211D1A), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF544638))),
                 child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.phone_android_rounded, color: TurmoraColors.mint, size: 23),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Seu progresso acontece neste aparelho. Os jogos solo não abrem salas nem aguardam participantes.',
-                        style: TextStyle(color: TurmoraColors.muted, fontSize: 11, height: 1.4),
-                      ),
-                    ),
+                    Icon(Icons.offline_bolt_outlined, color: Color(0xFFC4A66B), size: 20),
+                    SizedBox(width: 10),
+                    Expanded(child: Text('As campanhas são individuais e funcionam no próprio aparelho. Não precisam de sala multiplayer nem de conexão com outro jogador.', style: TextStyle(color: Color(0xFFB8B0A2), fontSize: 10.5, height: 1.45))),
                   ],
                 ),
               ),
@@ -135,982 +83,1072 @@ class SoloGamesScreen extends StatelessWidget {
   }
 }
 
-class _SoloGameCard extends StatelessWidget {
-  const _SoloGameCard({
+class _SoloTopBar extends StatelessWidget {
+  const _SoloTopBar({required this.onBack});
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          IconButton.filledTonal(
+            onPressed: onBack,
+            icon: const Icon(Icons.arrow_back_rounded),
+            style: IconButton.styleFrom(foregroundColor: const Color(0xFFE9E0D1), backgroundColor: Colors.white.withValues(alpha: 0.07)),
+          ),
+          const SizedBox(width: 9),
+          const Expanded(child: Text('TURMORA  /  MODO SOLO', style: TextStyle(color: Color(0xFFD0C5B3), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.4))),
+          const Icon(Icons.wifi_off_rounded, color: Color(0xFF9CAD9D), size: 16),
+          const SizedBox(width: 5),
+          const Text('OFFLINE', style: TextStyle(color: Color(0xFF9CAD9D), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        ],
+      );
+}
+
+class _CampaignCard extends StatelessWidget {
+  const _CampaignCard({
+    required this.index,
+    required this.category,
     required this.title,
-    required this.detail,
-    required this.eyebrow,
-    required this.icon,
+    required this.subtitle,
+    required this.meta,
     required this.accent,
+    required this.icon,
     required this.onTap,
   });
 
+  final String index;
+  final String category;
   final String title;
-  final String detail;
-  final String eyebrow;
-  final IconData icon;
+  final String subtitle;
+  final String meta;
   final Color accent;
+  final IconData icon;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: TurmoraColors.surface,
-      borderRadius: BorderRadius.circular(23),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(23),
-        child: Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(23),
-            border: Border.all(color: accent.withValues(alpha: 0.42)),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                accent.withValues(alpha: 0.19),
-                TurmoraColors.surface,
-                TurmoraColors.backgroundLight,
+  Widget build(BuildContext context) => Material(
+        color: const Color(0xFF211D1A),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: accent.withValues(alpha: 0.45)),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [accent.withValues(alpha: 0.12), const Color(0xFF211D1A), const Color(0xFF181614)],
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(index, style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+                    const SizedBox(width: 9),
+                    Expanded(child: Text(category, style: TextStyle(color: accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1))),
+                    Icon(Icons.arrow_outward_rounded, color: accent, size: 17),
+                  ],
+                ),
+                const SizedBox(height: 13),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: const TextStyle(color: Color(0xFFF0E8D8), fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.35)),
+                          const SizedBox(height: 6),
+                          Text(subtitle, style: const TextStyle(color: Color(0xFFB8B0A2), fontSize: 11, height: 1.45)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 49,
+                      height: 49,
+                      decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(13), border: Border.all(color: accent.withValues(alpha: 0.42))),
+                      child: Icon(icon, color: accent, size: 26),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Divider(color: accent.withValues(alpha: 0.2), height: 1),
+                const SizedBox(height: 10),
+                Text(meta, style: TextStyle(color: accent.withValues(alpha: 0.9), fontSize: 8, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
               ],
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 47,
-                height: 47,
-                decoration: BoxDecoration(color: accent.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(15)),
-                child: Icon(icon, color: accent, size: 27),
-              ),
-              const Spacer(),
-              Text(eyebrow, style: TextStyle(color: accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.15)),
-              const SizedBox(height: 5),
-              Text(title, style: const TextStyle(color: TurmoraColors.paper, fontSize: 19, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 5),
-              Expanded(
-                child: Text(detail, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(color: TurmoraColors.muted, fontSize: 10.5, height: 1.35)),
-              ),
-              Row(
-                children: [
-                  Text('JOGAR', style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
-                  const Spacer(),
-                  Icon(Icons.arrow_forward_rounded, color: accent, size: 17),
-                ],
-              ),
-            ],
-          ),
         ),
-      ),
-    );
-  }
+      );
 }
 
-class _SoloGamePage extends StatelessWidget {
-  const _SoloGamePage({
+class _CampaignShell extends StatelessWidget {
+  const _CampaignShell({
     required this.title,
-    required this.eyebrow,
+    required this.subtitle,
     required this.accent,
     required this.child,
+    this.trailing,
   });
 
   final String title;
-  final String eyebrow;
+  final String subtitle;
   final Color accent;
   final Widget child;
+  final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: TurmoraColors.background,
-      body: TurmoraBackground(
-        child: SafeArea(
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: const Color(0xFF171513),
+        body: SafeArea(
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(13, 7, 18, 10),
+                padding: const EdgeInsets.fromLTRB(12, 7, 17, 12),
                 child: Row(
                   children: [
                     IconButton.filledTonal(
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: const Icon(Icons.arrow_back_rounded),
-                      style: IconButton.styleFrom(
-                        foregroundColor: TurmoraColors.paper,
-                        backgroundColor: Colors.white.withValues(alpha: 0.08),
-                      ),
+                      style: IconButton.styleFrom(foregroundColor: const Color(0xFFE9E0D1), backgroundColor: Colors.white.withValues(alpha: 0.07)),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(eyebrow, style: TextStyle(color: accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-                          Text(title, style: const TextStyle(color: TurmoraColors.paper, fontSize: 19, fontWeight: FontWeight.w900)),
+                          Text(subtitle, style: TextStyle(color: accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+                          Text(title, style: const TextStyle(color: Color(0xFFF0E8D8), fontSize: 18, fontWeight: FontWeight.w800)),
                         ],
                       ),
                     ),
-                    const Icon(Icons.person_rounded, color: TurmoraColors.mint, size: 19),
-                    const SizedBox(width: 5),
-                    const Text('SOLO', style: TextStyle(color: TurmoraColors.mint, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                    if (trailing != null) trailing!,
                   ],
                 ),
               ),
               Expanded(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(17, 8, 17, 28),
+                  padding: const EdgeInsets.fromLTRB(16, 5, 16, 28),
                   child: child,
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
+      );
 }
 
-class _SoloPanel extends StatelessWidget {
-  const _SoloPanel({required this.child, this.accent});
+class _CampaignPanel extends StatelessWidget {
+  const _CampaignPanel({required this.child, this.accent, this.padding = const EdgeInsets.all(15)});
   final Widget child;
   final Color? accent;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) => Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
+        padding: padding,
         decoration: BoxDecoration(
-          color: TurmoraColors.surface.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(21),
-          border: Border.all(color: (accent ?? TurmoraColors.border).withValues(alpha: accent == null ? 1 : 0.48)),
-          boxShadow: const [BoxShadow(color: Color(0x30000000), blurRadius: 16, offset: Offset(0, 7))],
+          color: const Color(0xFF24201C),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: (accent ?? const Color(0xFF554B3E)).withValues(alpha: 0.7)),
         ),
         child: child,
       );
 }
 
-class _SoloStat extends StatelessWidget {
-  const _SoloStat({required this.label, required this.value, required this.accent});
-  final String label;
-  final String value;
-  final Color accent;
+class _CampaignHeading extends StatelessWidget {
+  const _CampaignHeading(this.text, {this.trailing});
+  final String text;
+  final String? trailing;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.055), borderRadius: BorderRadius.circular(14)),
-          child: Column(
-            children: [
-              Text(value, style: TextStyle(color: accent, fontSize: 21, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 3),
-              Text(label, textAlign: TextAlign.center, style: const TextStyle(color: TurmoraColors.muted, fontSize: 8, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
-            ],
-          ),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 9),
+        child: Row(
+          children: [
+            Expanded(child: Text(text.toUpperCase(), style: const TextStyle(color: Color(0xFFC8B99F), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+            if (trailing != null) Text(trailing!, style: const TextStyle(color: Color(0xFF918674), fontSize: 9, fontWeight: FontWeight.w700)),
+          ],
         ),
       );
 }
 
-class _SoloAction extends StatelessWidget {
-  const _SoloAction({required this.label, required this.accent, required this.onTap, this.icon = Icons.arrow_forward_rounded});
+class _CampaignMeter extends StatelessWidget {
+  const _CampaignMeter({required this.label, required this.value, required this.max, required this.accent, this.suffix = ''});
   final String label;
+  final int value;
+  final int max;
+  final Color accent;
+  final String suffix;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = (value / max).clamp(0.0, 1.0).toDouble();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(label.toUpperCase(), style: const TextStyle(color: Color(0xFFB6AC9C), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 0.8))),
+            Text(value.toString() + suffix, style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w900)),
+          ],
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: LinearProgressIndicator(value: ratio, minHeight: 6, color: accent, backgroundColor: const Color(0xFF454038)),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuietAction extends StatelessWidget {
+  const _QuietAction({
+    required this.title,
+    required this.description,
+    required this.accent,
+    required this.onTap,
+    this.enabled = true,
+    this.leading = Icons.arrow_forward_rounded,
+  });
+
+  final String title;
+  final String description;
   final Color accent;
   final VoidCallback onTap;
-  final IconData icon;
+  final bool enabled;
+  final IconData leading;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: double.infinity,
-        height: 51,
-        child: FilledButton.icon(
-          onPressed: onTap,
-          icon: Icon(icon, size: 18),
-          label: Text(label, style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.3)),
-          style: FilledButton.styleFrom(
-            backgroundColor: accent,
-            foregroundColor: TurmoraColors.ink,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+  Widget build(BuildContext context) => Opacity(
+        opacity: enabled ? 1 : 0.42,
+        child: Material(
+          color: const Color(0xFF2A2520),
+          borderRadius: BorderRadius.circular(13),
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(13),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+              child: Row(
+                children: [
+                  Icon(leading, color: accent, size: 19),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: const TextStyle(color: Color(0xFFE7DECF), fontSize: 11, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 3),
+                        Text(description, style: const TextStyle(color: Color(0xFFA69B8B), fontSize: 9.5, height: 1.35)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right_rounded, color: accent.withValues(alpha: 0.8), size: 18),
+                ],
+              ),
+            ),
           ),
         ),
       );
 }
 
-class _MemoryGameScreen extends StatefulWidget {
-  const _MemoryGameScreen();
+// DOSSIÊ VÉSPERA
+
+class _DossierGameScreen extends StatefulWidget {
+  const _DossierGameScreen();
 
   @override
-  State<_MemoryGameScreen> createState() => _MemoryGameScreenState();
+  State<_DossierGameScreen> createState() => _DossierGameScreenState();
 }
 
-class _MemoryGameScreenState extends State<_MemoryGameScreen> {
-  static const _symbols = <IconData>[
-    Icons.bolt_rounded,
-    Icons.pets_rounded,
-    Icons.wb_sunny_rounded,
-    Icons.diamond_rounded,
-    Icons.local_florist_rounded,
-    Icons.rocket_launch_rounded,
-    Icons.music_note_rounded,
-    Icons.sports_basketball_rounded,
-  ];
-  static const _symbolColors = <Color>[
-    Color(0xFFFFC857),
-    Color(0xFF55D7B1),
-    Color(0xFF69A9FF),
-    Color(0xFFD6A4FF),
-    Color(0xFFFF7E91),
-    Color(0xFFFF9E62),
-    Color(0xFF79D8E8),
-    Color(0xFFE5D16B),
-  ];
+class _DossierGameScreenState extends State<_DossierGameScreen> {
+  final _case = DossierCaseEngine();
+  String _suspect = 'helena';
+  String _motive = 'fraude';
+  String _method = 'painel';
+  String? _selectedEvidence;
+  static const _accent = Color(0xFFC69A64);
 
-  final _random = math.Random();
-  List<int> _deck = [];
-  final Set<int> _matched = {};
-  final List<int> _revealed = [];
-  bool _locked = false;
-  int _moves = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _newGame();
+  void _inspect(String scene) {
+    final found = _case.inspectScene(scene);
+    setState(() {
+      if (found.isNotEmpty) _selectedEvidence = found.first.id;
+    });
+    final message = found.isEmpty
+        ? 'O local já foi examinado. Não há novos vestígios visíveis.'
+        : found.length.toString() + ' nova(s) evidência(s) adicionada(s) ao dossiê.';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _newGame() {
-    final cards = <int>[for (var value = 0; value < 8; value++) value, for (var value = 0; value < 8; value++) value];
-    cards.shuffle(_random);
-    setState(() {
-      _deck = cards;
-      _matched.clear();
-      _revealed.clear();
-      _locked = false;
-      _moves = 0;
-    });
+  void _interrogate(String suspect) {
+    final interview = _case.interrogate(suspect);
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF29231D),
+        title: Text(interview.title, style: const TextStyle(color: Color(0xFFF0E8D8), fontWeight: FontWeight.w800)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(DossierCaseEngine.suspectNames[suspect] ?? suspect, style: const TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+            const SizedBox(height: 10),
+            Text(interview.statement, style: const TextStyle(color: Color(0xFFE8DECE), fontSize: 13, height: 1.5)),
+            const SizedBox(height: 15),
+            const Text('CONFRONTO', style: TextStyle(color: _accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+            const SizedBox(height: 5),
+            Text(interview.contradiction, style: const TextStyle(color: Color(0xFFBEB19D), fontSize: 11, height: 1.45)),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Registrar depoimento'))],
+      ),
+    );
+    setState(() {});
   }
 
-  Future<void> _flip(int index) async {
-    if (_locked || _matched.contains(index) || _revealed.contains(index)) return;
-    setState(() => _revealed.add(index));
-    if (_revealed.length < 2) return;
-
-    setState(() => _moves++);
-    final first = _revealed[0];
-    final second = _revealed[1];
-    if (_deck[first] == _deck[second]) {
-      setState(() {
-        _matched.add(first);
-        _matched.add(second);
-        _revealed.clear();
-      });
-      return;
-    }
-
-    setState(() => _locked = true);
-    await Future<void>.delayed(const Duration(milliseconds: 720));
-    if (!mounted) return;
-    setState(() {
-      _revealed.clear();
-      _locked = false;
-    });
+  void _accuse() {
+    if (!_case.canAccuse) return;
+    final result = _case.accuse(suspectId: _suspect, motiveId: _motive, methodId: _method);
+    setState(() {});
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF29231D),
+        title: Text(result.correct ? 'Caso solucionado' : 'Conclusão inconclusiva', style: const TextStyle(color: Color(0xFFF0E8D8), fontWeight: FontWeight.w800)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('ÍNDICE DE INVESTIGAÇÃO  ' + result.score.toString() + '/100', style: const TextStyle(color: _accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+            const SizedBox(height: 10),
+            Text(result.summary, style: const TextStyle(color: Color(0xFFE5DCCB), fontSize: 12, height: 1.5)),
+            if (result.missedEvidence.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text('PONTOS NÃO RESOLVIDOS', style: TextStyle(color: _accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 5),
+              for (final item in result.missedEvidence)
+                Text('• ' + item, style: const TextStyle(color: Color(0xFFBEB19D), fontSize: 10)),
+            ],
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Fechar relatório'))],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final complete = _matched.length == 16;
-    return _SoloGamePage(
-      title: 'Memória',
-      eyebrow: 'ATENÇÃO · CONCENTRAÇÃO',
-      accent: const Color(0xFF55D7B1),
+    final evidence = _case.evidence;
+    return _CampaignShell(
+      title: 'Dossiê Véspera',
+      subtitle: 'INVESTIGAÇÃO  /  CASO 01',
+      accent: _accent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SoloPanel(
-            accent: const Color(0xFF55D7B1),
+          _CampaignPanel(
+            accent: _accent,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('ENCONTRE OS PARES', style: TextStyle(color: Color(0xFF55D7B1), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-                const SizedBox(height: 6),
-                const Text('Vire duas cartas por vez. Memorize as posições e encontre os oito pares.', style: TextStyle(color: TurmoraColors.muted, fontSize: 12, height: 1.4)),
-                const SizedBox(height: 13),
-                Row(
-                  children: [
-                    _SoloStat(label: 'MOVIMENTOS', value: _moves.toString(), accent: const Color(0xFF55D7B1)),
-                    const SizedBox(width: 8),
-                    _SoloStat(label: 'PARES', value: (_matched.length ~/ 2).toString(), accent: const Color(0xFFFFC857)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 15),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _deck.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: 0.83),
-            itemBuilder: (context, index) {
-              final faceUp = _revealed.contains(index) || _matched.contains(index);
-              final symbol = _deck[index];
-              final color = _symbolColors[symbol];
-              return GestureDetector(
-                onTap: complete ? null : () => _flip(index),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  decoration: BoxDecoration(
-                    color: faceUp ? color.withValues(alpha: 0.18) : TurmoraColors.surfaceRaised,
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: faceUp ? color : TurmoraColors.border, width: faceUp ? 2 : 1),
-                    boxShadow: faceUp ? [BoxShadow(color: color.withValues(alpha: 0.13), blurRadius: 12)] : null,
-                  ),
-                  child: Center(
-                    child: faceUp
-                        ? Icon(_symbols[symbol], color: color, size: 31)
-                        : Icon(Icons.question_mark_rounded, color: TurmoraColors.muted.withValues(alpha: 0.7), size: 24),
-                  ),
-                ),
-              );
-            },
-          ),
-          if (complete) ...[
-            const SizedBox(height: 15),
-            _SoloPanel(
-              accent: const Color(0xFFFFC857),
-              child: Column(
-                children: [
-                  const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFC857), size: 38),
-                  const SizedBox(height: 7),
-                  const Text('Todos os pares encontrados!', style: TextStyle(color: TurmoraColors.paper, fontSize: 18, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 4),
-                  Text('Você terminou em $_moves movimentos.', style: const TextStyle(color: TurmoraColors.muted, fontSize: 12)),
-                  const SizedBox(height: 13),
-                  _SoloAction(label: 'Jogar novamente', accent: const Color(0xFFFFC857), icon: Icons.replay_rounded, onTap: _newGame),
-                ],
-              ),
-            ),
-          ] else ...[
-            const SizedBox(height: 13),
-            _SoloAction(label: 'Recomeçar partida', accent: const Color(0xFF55D7B1), icon: Icons.refresh_rounded, onTap: _newGame),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _WordPuzzle {
-  const _WordPuzzle(this.answer, this.clue, this.hint);
-  final String answer;
-  final String clue;
-  final String hint;
-}
-
-class _WordGameScreen extends StatefulWidget {
-  const _WordGameScreen();
-
-  @override
-  State<_WordGameScreen> createState() => _WordGameScreenState();
-}
-
-class _WordGameScreenState extends State<_WordGameScreen> {
-  static const _bank = <_WordPuzzle>[
-    _WordPuzzle('PLANETA', 'Corpo celeste que orbita uma estrela.', 'A Terra é um deles.'),
-    _WordPuzzle('TECLADO', 'Conjunto de teclas usado para digitar.', 'Pode ser de computador ou instrumento musical.'),
-    _WordPuzzle('GIRASSOL', 'Flor que costuma acompanhar a direção do sol.', 'Seu nome lembra um astro.'),
-    _WordPuzzle('BIBLIOTECA', 'Lugar onde livros são organizados e consultados.', 'Tem estantes e leitores.'),
-    _WordPuzzle('ABACAXI', 'Fruta tropical de casca áspera e coroa.', 'É comum em sucos e sobremesas.'),
-    _WordPuzzle('TEATRO', 'Arte de contar histórias diante de uma plateia.', 'Tem palco e atores.'),
-    _WordPuzzle('PIRAMIDE', 'Construção de base poligonal e faces triangulares.', 'É um símbolo famoso do Egito antigo.'),
-    _WordPuzzle('BORBOLETA', 'Inseto conhecido pelas asas coloridas.', 'Passa por metamorfose.'),
-    _WordPuzzle('ASTRONAUTA', 'Profissional treinado para viajar ao espaço.', 'Usa traje espacial.'),
-    _WordPuzzle('MONTANHA', 'Grande elevação natural do terreno.', 'Pode ter um pico nevado.'),
-    _WordPuzzle('CHOCOLATE', 'Alimento feito a partir do cacau.', 'Pode ser amargo, ao leite ou branco.'),
-    _WordPuzzle('VIOLINO', 'Instrumento de cordas tocado com arco.', 'É menor que a viola e o violoncelo.'),
-  ];
-
-  final _random = math.Random();
-  final _controller = TextEditingController();
-  late List<_WordPuzzle> _deck;
-  late String _scrambled;
-  int _index = 0;
-  int _score = 0;
-  bool _hintVisible = false;
-  bool _resolved = false;
-  bool _finished = false;
-  String? _feedback;
-
-  @override
-  void initState() {
-    super.initState();
-    _deck = List<_WordPuzzle>.of(_bank)..shuffle(_random);
-    _deck = _deck.take(10).toList();
-    _loadWord();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _loadWord() {
-    final letters = _deck[_index].answer.split('')..shuffle(_random);
-    if (letters.join() == _deck[_index].answer) {
-      letters.add(letters.removeAt(0));
-    }
-    _scrambled = letters.join('  ');
-    _controller.clear();
-    _hintVisible = false;
-    _resolved = false;
-    _feedback = null;
-  }
-
-  String _normalize(String value) {
-    return value.toUpperCase()
-        .replaceAll(RegExp('[ÁÀÂÃ]'), 'A')
-        .replaceAll('É', 'E')
-        .replaceAll(RegExp('[ÍÌ]'), 'I')
-        .replaceAll(RegExp('[ÓÒÔÕ]'), 'O')
-        .replaceAll(RegExp('[ÚÙ]'), 'U')
-        .replaceAll('Ç', 'C')
-        .replaceAll(RegExp('[^A-Z]'), '');
-  }
-
-  void _checkAnswer() {
-    if (_resolved || _finished) return;
-    if (_normalize(_controller.text) == _deck[_index].answer) {
-      setState(() {
-        _score += _hintVisible ? 5 : 10;
-        _resolved = true;
-        _feedback = 'Boa! Você encontrou a palavra.';
-      });
-    } else {
-      setState(() => _feedback = 'Ainda não. Tente reorganizar as letras.');
-    }
-  }
-
-  void _next() {
-    if (_index + 1 >= _deck.length) {
-      setState(() => _finished = true);
-      return;
-    }
-    setState(() {
-      _index++;
-      _loadWord();
-    });
-  }
-
-  void _skip() {
-    setState(() {
-      _resolved = true;
-      _feedback = 'A resposta era ${_deck[_index].answer}.';
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = const Color(0xFFFFC857);
-    return _SoloGamePage(
-      title: 'Palavras embaralhadas',
-      eyebrow: 'VOCABULÁRIO · AGILIDADE',
-      accent: accent,
-      child: _finished
-          ? _SoloPanel(
-              accent: accent,
-              child: Column(
-                children: [
-                  const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFC857), size: 42),
-                  const SizedBox(height: 8),
-                  const Text('Desafio concluído', style: TextStyle(color: TurmoraColors.paper, fontSize: 21, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 5),
-                  Text('Pontuação: $_score de 100', style: const TextStyle(color: TurmoraColors.muted, fontSize: 13)),
-                  const SizedBox(height: 15),
-                  _SoloAction(label: 'Jogar novamente', accent: accent, icon: Icons.replay_rounded, onTap: () {
-                    setState(() {
-                      _deck = List<_WordPuzzle>.of(_bank)..shuffle(_random);
-                      _deck = _deck.take(10).toList();
-                      _index = 0;
-                      _score = 0;
-                      _finished = false;
-                      _loadWord();
-                    });
-                  }),
-                ],
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _SoloPanel(
-                  accent: accent,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text('PALAVRA ${_index + 1} / ${_deck.length}', style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-                          const Spacer(),
-                          Text('$_score PTS', style: const TextStyle(color: TurmoraColors.paper, fontSize: 11, fontWeight: FontWeight.w900)),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: LinearProgressIndicator(value: (_index + 1) / _deck.length, minHeight: 6, color: accent, backgroundColor: Colors.white.withValues(alpha: 0.1)),
-                      ),
-                      const SizedBox(height: 17),
-                      const Text('DESCUBRA A PALAVRA', style: TextStyle(color: TurmoraColors.muted, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-                      const SizedBox(height: 9),
-                      Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(_scrambled, style: const TextStyle(color: TurmoraColors.paper, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: 2)),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(13),
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.055), borderRadius: BorderRadius.circular(14)),
-                        child: Text(_deck[_index].clue, style: const TextStyle(color: TurmoraColors.paper, fontSize: 13, height: 1.4)),
-                      ),
-                      if (_hintVisible) ...[
-                        const SizedBox(height: 8),
-                        Text('PISTA: ${_deck[_index].hint}', style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 13),
-                TextField(
-                  controller: _controller,
-                  enabled: !_resolved,
-                  textCapitalization: TextCapitalization.characters,
-                  onSubmitted: (_) => _checkAnswer(),
-                  decoration: const InputDecoration(labelText: 'Sua resposta', hintText: 'Digite a palavra'),
-                ),
-                if (_feedback != null) ...[
-                  const SizedBox(height: 9),
-                  Text(_feedback!, style: TextStyle(color: _resolved ? TurmoraColors.mint : TurmoraColors.coral, fontSize: 12, fontWeight: FontWeight.w700)),
-                ],
-                const SizedBox(height: 12),
-                if (_resolved)
-                  _SoloAction(label: _index + 1 == _deck.length ? 'Ver resultado' : 'Próxima palavra', accent: accent, onTap: _next)
-                else
-                  _SoloAction(label: 'Conferir resposta', accent: accent, onTap: _checkAnswer, icon: Icons.check_rounded),
+                const Text('ESTAÇÃO VÉSPERA · 23H41', style: TextStyle(color: _accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _hintVisible || _resolved ? null : () => setState(() => _hintVisible = true),
-                        icon: const Icon(Icons.lightbulb_outline_rounded, size: 17),
-                        label: const Text('Ver pista · 5 pts'),
-                        style: OutlinedButton.styleFrom(foregroundColor: accent, side: BorderSide(color: accent.withValues(alpha: 0.45))),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    TextButton(onPressed: _resolved ? null : _skip, child: const Text('Pular')),
-                  ],
-                ),
-              ],
-            ),
-    );
-  }
-}
-
-class _QuizQuestion {
-  const _QuizQuestion(this.question, this.options, this.answer, this.explanation);
-  final String question;
-  final List<String> options;
-  final int answer;
-  final String explanation;
-}
-
-class _QuizGameScreen extends StatefulWidget {
-  const _QuizGameScreen();
-
-  @override
-  State<_QuizGameScreen> createState() => _QuizGameScreenState();
-}
-
-class _QuizGameScreenState extends State<_QuizGameScreen> {
-  static const _bank = <_QuizQuestion>[
-    _QuizQuestion('Qual é o maior planeta do Sistema Solar?', ['Terra', 'Júpiter', 'Saturno', 'Netuno'], 1, 'Júpiter é o maior planeta do nosso Sistema Solar.'),
-    _QuizQuestion('Qual é a capital do Canadá?', ['Toronto', 'Vancouver', 'Ottawa', 'Montreal'], 2, 'A capital canadense é Ottawa.'),
-    _QuizQuestion('Quantos lados tem um hexágono?', ['Cinco', 'Seis', 'Sete', 'Oito'], 1, 'O prefixo hexa significa seis.'),
-    _QuizQuestion('Quem escreveu Dom Casmurro?', ['Machado de Assis', 'José de Alencar', 'Clarice Lispector', 'Mário de Andrade'], 0, 'Dom Casmurro é um romance de Machado de Assis.'),
-    _QuizQuestion('Qual é o símbolo químico do ouro?', ['Ag', 'Fe', 'Au', 'O'], 2, 'Au vem do nome latino aurum.'),
-    _QuizQuestion('Em qual continente fica o Egito?', ['Europa', 'África', 'Ásia', 'Oceania'], 1, 'O Egito fica no nordeste do continente africano.'),
-    _QuizQuestion('Qual destes animais é um mamífero que põe ovos?', ['Morcego', 'Ornitorrinco', 'Golfinho', 'Coala'], 1, 'O ornitorrinco é um monotremado.'),
-    _QuizQuestion('Qual é o resultado de 9 × 8?', ['64', '70', '72', '81'], 2, 'Nove vezes oito é igual a 72.'),
-    _QuizQuestion('Qual oceano banha a costa leste do Brasil?', ['Pacífico', 'Índico', 'Ártico', 'Atlântico'], 3, 'O litoral brasileiro é banhado pelo Oceano Atlântico.'),
-    _QuizQuestion('Qual é o processo pelo qual plantas produzem alimento usando luz?', ['Fermentação', 'Fotossíntese', 'Respiração', 'Evaporação'], 1, 'Na fotossíntese, a energia luminosa ajuda a produzir açúcares.'),
-    _QuizQuestion('Em que país surgiu o tango?', ['Brasil', 'Argentina', 'Portugal', 'México'], 1, 'O tango nasceu na região do Rio da Prata, especialmente na Argentina e no Uruguai.'),
-    _QuizQuestion('Qual instrumento mede a temperatura?', ['Barômetro', 'Termômetro', 'Anemômetro', 'Higrômetro'], 1, 'O termômetro mede a temperatura.'),
-  ];
-
-  late List<_QuizQuestion> _questions;
-  int _index = 0;
-  int _score = 0;
-  int? _selected;
-  bool _finished = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _newGame();
-  }
-
-  void _newGame() {
-    _questions = List<_QuizQuestion>.of(_bank)..shuffle(math.Random());
-    _questions = _questions.take(10).toList();
-    _index = 0;
-    _score = 0;
-    _selected = null;
-    _finished = false;
-  }
-
-  void _answer(int choice) {
-    if (_selected != null || _finished) return;
-    setState(() {
-      _selected = choice;
-      if (choice == _questions[_index].answer) _score++;
-    });
-  }
-
-  void _next() {
-    if (_index + 1 == _questions.length) {
-      setState(() => _finished = true);
-      return;
-    }
-    setState(() {
-      _index++;
-      _selected = null;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const accent = Color(0xFF69A9FF);
-    return _SoloGamePage(
-      title: 'Quiz solo',
-      eyebrow: 'CONHECIMENTO · 10 RODADAS',
-      accent: accent,
-      child: _finished
-          ? _SoloPanel(
-              accent: accent,
-              child: Column(
-                children: [
-                  Icon(_score >= 8 ? Icons.emoji_events_rounded : Icons.school_rounded, color: accent, size: 44),
-                  const SizedBox(height: 8),
-                  const Text('Fim do desafio', style: TextStyle(color: TurmoraColors.paper, fontSize: 21, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 5),
-                  Text('$_score de 10 respostas corretas', style: TextStyle(color: accent, fontSize: 17, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 8),
-                  Text(_score >= 8 ? 'Excelente resultado. Você conhece muitos assuntos!' : 'Boa partida. Tente outra rodada para melhorar sua pontuação.', textAlign: TextAlign.center, style: const TextStyle(color: TurmoraColors.muted, fontSize: 12, height: 1.4)),
-                  const SizedBox(height: 15),
-                  _SoloAction(label: 'Novo quiz', accent: accent, icon: Icons.replay_rounded, onTap: () => setState(_newGame)),
-                ],
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _SoloPanel(
-                  accent: accent,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text('PERGUNTA ${_index + 1} / 10', style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
-                          const Spacer(),
-                          Text('$_score ACERTOS', style: const TextStyle(color: TurmoraColors.paper, fontSize: 10, fontWeight: FontWeight.w900)),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: LinearProgressIndicator(value: (_index + 1) / 10, minHeight: 6, color: accent, backgroundColor: Colors.white.withValues(alpha: 0.1)),
-                      ),
-                      const SizedBox(height: 18),
-                      Text(_questions[_index].question, style: const TextStyle(color: TurmoraColors.paper, fontSize: 19, fontWeight: FontWeight.w900, height: 1.25)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                for (var option = 0; option < _questions[_index].options.length; option++) ...[
-                  _QuizOption(
-                    label: _questions[_index].options[option],
-                    index: option,
-                    selected: _selected == option,
-                    correct: _questions[_index].answer == option,
-                    revealed: _selected != null,
-                    accent: accent,
-                    onTap: () => _answer(option),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                if (_selected != null) ...[
-                  const SizedBox(height: 5),
-                  _SoloPanel(
-                    accent: _selected == _questions[_index].answer ? TurmoraColors.mint : TurmoraColors.coral,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(_selected == _questions[_index].answer ? Icons.check_circle_rounded : Icons.info_outline_rounded, color: _selected == _questions[_index].answer ? TurmoraColors.mint : TurmoraColors.coral, size: 22),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(_questions[_index].explanation, style: const TextStyle(color: TurmoraColors.paper, fontSize: 12, height: 1.4)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _SoloAction(label: _index == 9 ? 'Ver resultado' : 'Próxima pergunta', accent: accent, onTap: _next),
-                ],
-              ],
-            ),
-    );
-  }
-}
-
-class _QuizOption extends StatelessWidget {
-  const _QuizOption({
-    required this.label,
-    required this.index,
-    required this.selected,
-    required this.correct,
-    required this.revealed,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final String label;
-  final int index;
-  final bool selected;
-  final bool correct;
-  final bool revealed;
-  final Color accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = revealed && correct
-        ? TurmoraColors.mint
-        : selected
-            ? TurmoraColors.coral
-            : TurmoraColors.border;
-    return Material(
-      color: revealed && correct ? TurmoraColors.mint.withValues(alpha: 0.13) : TurmoraColors.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: revealed ? null : onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: color, width: selected || (revealed && correct) ? 1.6 : 1)),
-          child: Row(
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: accent.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(9)),
-                child: Text(String.fromCharCode(65 + index), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w900)),
-              ),
-              const SizedBox(width: 11),
-              Expanded(child: Text(label, style: const TextStyle(color: TurmoraColors.paper, fontSize: 13, fontWeight: FontWeight.w700))),
-              if (revealed && correct) const Icon(Icons.check_circle_rounded, color: TurmoraColors.mint, size: 19),
-              if (selected && !correct) const Icon(Icons.cancel_rounded, color: TurmoraColors.coral, size: 19),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SequenceGameScreen extends StatefulWidget {
-  const _SequenceGameScreen();
-
-  @override
-  State<_SequenceGameScreen> createState() => _SequenceGameScreenState();
-}
-
-class _SequenceGameScreenState extends State<_SequenceGameScreen> {
-  static const _padColors = <Color>[
-    Color(0xFF3FAE91),
-    Color(0xFF478FE0),
-    Color(0xFFFFB84D),
-    Color(0xFFE65A76),
-  ];
-  static const _padIcons = <IconData>[
-    Icons.circle_rounded,
-    Icons.square_rounded,
-    Icons.change_history_rounded,
-    Icons.star_rounded,
-  ];
-
-  final _random = math.Random();
-  final List<int> _sequence = [];
-  int _inputIndex = 0;
-  int _activePad = -1;
-  int _level = 0;
-  bool _started = false;
-  bool _showing = false;
-  bool _betweenRounds = false;
-  bool _finished = false;
-
-  Future<void> _start() async {
-    setState(() {
-      _sequence.clear();
-      _inputIndex = 0;
-      _activePad = -1;
-      _level = 0;
-      _started = true;
-      _finished = false;
-    });
-    await _nextRound();
-  }
-
-  Future<void> _nextRound() async {
-    if (!mounted || _finished) return;
-    setState(() {
-      _betweenRounds = false;
-      _showing = true;
-      _inputIndex = 0;
-      if (_sequence.isEmpty) {
-        _sequence.addAll(List<int>.generate(3, (_) => _random.nextInt(4)));
-      } else {
-        _sequence.add(_random.nextInt(4));
-      }
-    });
-
-    for (final pad in _sequence) {
-      if (!mounted) return;
-      setState(() => _activePad = pad);
-      await Future<void>.delayed(const Duration(milliseconds: 520));
-      if (!mounted) return;
-      setState(() => _activePad = -1);
-      await Future<void>.delayed(const Duration(milliseconds: 180));
-    }
-
-    if (!mounted) return;
-    setState(() => _showing = false);
-  }
-
-  Future<void> _pressPad(int pad) async {
-    if (!_started || _showing || _betweenRounds || _finished) return;
-    if (_sequence[_inputIndex] != pad) {
-      setState(() {
-        _finished = true;
-        _activePad = pad;
-      });
-      await Future<void>.delayed(const Duration(milliseconds: 280));
-      if (!mounted) return;
-      setState(() => _activePad = -1);
-      return;
-    }
-
-    setState(() => _inputIndex++);
-    if (_inputIndex == _sequence.length) {
-      setState(() {
-        _level++;
-        _betweenRounds = true;
-      });
-      await Future<void>.delayed(const Duration(milliseconds: 550));
-      await _nextRound();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const accent = Color(0xFFFF7E91);
-    final status = !_started
-        ? 'Toque em começar e observe as três primeiras luzes.'
-        : _finished
-            ? 'Você chegou ao nível $_level. Tente superar seu recorde!'
-            : _showing
-                ? 'Observe a sequência e memorize a ordem.'
-                : _betweenRounds
-                    ? 'Muito bem! Preparando a próxima rodada.'
-                    : 'Agora repita a sequência tocando nas luzes.';
-
-    return _SoloGamePage(
-      title: 'Sequência',
-      eyebrow: 'MEMÓRIA · REFLEXO',
-      accent: accent,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SoloPanel(
-            accent: accent,
-            child: Column(
-              children: [
-                const Text('OLHE. MEMORIZE. REPITA.', style: TextStyle(color: Color(0xFFFF7E91), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const Text('A morte no arquivo', style: TextStyle(color: Color(0xFFF0E8D8), fontSize: 24, fontWeight: FontWeight.w800, height: 1.08)),
                 const SizedBox(height: 8),
-                Text(status, textAlign: TextAlign.center, style: const TextStyle(color: TurmoraColors.muted, fontSize: 12, height: 1.45)),
+                const Text('O diretor científico foi encontrado morto numa sala trancada. A tempestade isolou a estação, e quatro pessoas permanecem no prédio. A polícia só chegará pela manhã.', style: TextStyle(color: Color(0xFFB8AFA0), fontSize: 11, height: 1.5)),
                 const SizedBox(height: 13),
                 Row(
                   children: [
-                    _SoloStat(label: 'NÍVEL', value: _level.toString(), accent: accent),
+                    Expanded(child: _CaseCounter(value: evidence.length.toString() + '/10', label: 'EVIDÊNCIAS')),
                     const SizedBox(width: 8),
-                    _SoloStat(label: 'SEQUÊNCIA', value: _sequence.length.toString(), accent: const Color(0xFFFFC857)),
+                    Expanded(child: _CaseCounter(value: _case.interviewed.length.toString() + '/4', label: 'DEPOIMENTOS')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _CaseCounter(value: _case.canAccuse ? 'LIBERADA' : 'BLOQUEADA', label: 'ACUSAÇÃO')),
                   ],
                 ),
               ],
             ),
           ),
           const SizedBox(height: 18),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: 4,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.12),
-            itemBuilder: (context, index) {
-              final active = _activePad == index;
-              final color = _padColors[index];
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                decoration: BoxDecoration(
-                  color: active ? color : color.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: color, width: active ? 4 : 1.5),
-                  boxShadow: active ? [BoxShadow(color: color.withValues(alpha: 0.48), blurRadius: 24, spreadRadius: 2)] : null,
+          const _CampaignHeading('Locais para examinar', trailing: '4 SETORES'),
+          for (final scene in DossierCaseEngine.sceneOrder) ...[
+            _QuietAction(
+              title: DossierCaseEngine.sceneTitles[scene]!,
+              description: _sceneDescription(scene),
+              accent: _accent,
+              leading: _sceneIcon(scene),
+              enabled: !_case.completed,
+              onTap: () => _inspect(scene),
+            ),
+            const SizedBox(height: 7),
+          ],
+          const SizedBox(height: 12),
+          _CampaignHeading('Quadro de evidências', trailing: evidence.length.toString() + ' REGISTRADAS'),
+          if (evidence.isEmpty)
+            const _CampaignPanel(child: Text('Ainda não há provas no dossiê. Examine os setores da estação e registre cada vestígio.', style: TextStyle(color: Color(0xFFADA291), fontSize: 11, height: 1.45)))
+          else
+            for (final item in evidence)
+              _EvidenceTile(
+                evidence: item,
+                selected: _selectedEvidence == item.id,
+                onTap: () => setState(() => _selectedEvidence = item.id),
+              ),
+          const SizedBox(height: 18),
+          const _CampaignHeading('Interrogatórios', trailing: '4 ENVOLVIDOS'),
+          for (final suspect in DossierCaseEngine.suspectNames.keys) ...[
+            _SuspectTile(
+              name: DossierCaseEngine.suspectNames[suspect]!,
+              role: DossierCaseEngine.suspectRoles[suspect]!,
+              interviewed: _case.interviewed.contains(suspect + ':versao'),
+              onTap: _case.completed ? null : () => _interrogate(suspect),
+            ),
+            const SizedBox(height: 7),
+          ],
+          const SizedBox(height: 18),
+          _CampaignPanel(
+            accent: _accent,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('RELATÓRIO DE CONCLUSÃO', style: TextStyle(color: _accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const SizedBox(height: 6),
+                const Text('Cruze os registros e identifique responsável, motivo e método. A acusação fica disponível após quatro provas e dois depoimentos.', style: TextStyle(color: Color(0xFFB8AFA0), fontSize: 10.5, height: 1.45)),
+                const SizedBox(height: 13),
+                _CaseDropdown(
+                  label: 'RESPONSÁVEL',
+                  value: _suspect,
+                  enabled: !_case.completed,
+                  items: DossierCaseEngine.suspectNames,
+                  onChanged: (value) => setState(() => _suspect = value),
                 ),
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(24),
-                  child: InkWell(
-                    onTap: () => _pressPad(index),
-                    borderRadius: BorderRadius.circular(24),
-                    child: Center(
-                      child: Icon(_padIcons[index], color: active ? TurmoraColors.ink : color, size: 38),
-                    ),
+                const SizedBox(height: 10),
+                _CaseDropdown(
+                  label: 'MOTIVO',
+                  value: _motive,
+                  enabled: !_case.completed,
+                  items: const {'fraude': 'Encobrir fraude contábil', 'vinganca': 'Vingança profissional', 'chantagem': 'Impedir chantagem', 'furto': 'Roubar dados científicos'},
+                  onChanged: (value) => setState(() => _motive = value),
+                ),
+                const SizedBox(height: 10),
+                _CaseDropdown(
+                  label: 'MÉTODO',
+                  value: _method,
+                  enabled: !_case.completed,
+                  items: const {'painel': 'Chave e painel interno', 'veneno': 'Substância antes da reunião', 'invasao': 'Passagem externa no apagão', 'remoto': 'Comando remoto da portaria'},
+                  onChanged: (value) => setState(() => _method = value),
+                ),
+                const SizedBox(height: 13),
+                SizedBox(
+                  height: 48,
+                  child: FilledButton.icon(
+                    onPressed: _case.canAccuse && !_case.completed ? _accuse : null,
+                    icon: const Icon(Icons.gavel_rounded, size: 17),
+                    label: Text(_case.completed ? 'CASO ENCERRADO' : 'APRESENTAR ACUSAÇÃO'),
+                    style: FilledButton.styleFrom(backgroundColor: _accent, disabledBackgroundColor: const Color(0xFF51483A), foregroundColor: const Color(0xFF201A14), textStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.7)),
                   ),
                 ),
-              );
-            },
-          ),
-          const SizedBox(height: 17),
-          if (!_started || _finished)
-            _SoloAction(label: _finished ? 'Tentar novamente' : 'Começar sequência', accent: accent, icon: _finished ? Icons.replay_rounded : Icons.play_arrow_rounded, onTap: _start)
-          else
-            OutlinedButton.icon(
-              onPressed: _showing || _betweenRounds ? null : () => setState(() {
-                _finished = true;
-                _activePad = -1;
-              }),
-              icon: const Icon(Icons.flag_outlined),
-              label: const Text('Encerrar partida'),
-              style: OutlinedButton.styleFrom(foregroundColor: TurmoraColors.muted, side: const BorderSide(color: TurmoraColors.border)),
+              ],
             ),
+          ),
         ],
       ),
     );
   }
+
+  static String _sceneDescription(String scene) => switch (scene) {
+        'portaria' => 'Registros eletrônicos e gravações do corredor.',
+        'arquivo' => 'A sala onde a vítima foi encontrada.',
+        'seguranca' => 'Logs de fechadura e ordens de serviço.',
+        'oficina' => 'Ferramentas e componentes do sistema de acesso.',
+        _ => '',
+      };
+
+  static IconData _sceneIcon(String scene) => switch (scene) {
+        'portaria' => Icons.door_front_door_outlined,
+        'arquivo' => Icons.folder_open_rounded,
+        'seguranca' => Icons.lock_outline_rounded,
+        'oficina' => Icons.settings_suggest_rounded,
+        _ => Icons.search_rounded,
+      };
+}
+
+class _CaseCounter extends StatelessWidget {
+  const _CaseCounter({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 5),
+        decoration: BoxDecoration(color: const Color(0xFF171513), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF5A4B38))),
+        child: Column(
+          children: [
+            FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(color: _DossierGameScreenState._accent, fontSize: 13, fontWeight: FontWeight.w900))),
+            const SizedBox(height: 3),
+            Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF928776), fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: 0.7)),
+          ],
+        ),
+      );
+}
+
+class _EvidenceTile extends StatelessWidget {
+  const _EvidenceTile({required this.evidence, required this.selected, required this.onTap});
+  final CaseEvidence evidence;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 7),
+        decoration: BoxDecoration(color: selected ? const Color(0xFF3A2F23) : const Color(0xFF24201C), borderRadius: BorderRadius.circular(12), border: Border.all(color: selected ? const Color(0xFFC69A64) : const Color(0xFF514638))),
+        child: ExpansionTile(
+          initiallyExpanded: selected,
+          onExpansionChanged: (_) => onTap(),
+          iconColor: const Color(0xFFC69A64),
+          collapsedIconColor: const Color(0xFF9F917B),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+          childrenPadding: const EdgeInsets.fromLTRB(13, 0, 13, 13),
+          title: Text(evidence.title, style: const TextStyle(color: Color(0xFFE5DCCB), fontSize: 11, fontWeight: FontWeight.w800)),
+          subtitle: Text(evidence.location.toUpperCase(), style: const TextStyle(color: Color(0xFFC69A64), fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          children: [
+            Text(evidence.description, style: const TextStyle(color: Color(0xFFC0B5A4), fontSize: 10.5, height: 1.45)),
+            const SizedBox(height: 9),
+            Text('RELEVÂNCIA: ' + evidence.relevance, style: const TextStyle(color: Color(0xFFE0C295), fontSize: 9.5, height: 1.4, fontWeight: FontWeight.w700)),
+          ],
+        ),
+      );
+}
+
+class _SuspectTile extends StatelessWidget {
+  const _SuspectTile({required this.name, required this.role, required this.interviewed, required this.onTap});
+  final String name;
+  final String role;
+  final bool interviewed;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+        decoration: BoxDecoration(color: const Color(0xFF24201C), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF514638))),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: const Color(0xFFC69A64).withValues(alpha: 0.12), shape: BoxShape.circle, border: Border.all(color: const Color(0xFFC69A64).withValues(alpha: 0.4))),
+              child: const Icon(Icons.person_outline_rounded, color: Color(0xFFC69A64), size: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: const TextStyle(color: Color(0xFFE5DCCB), fontSize: 11, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(role, style: const TextStyle(color: Color(0xFF9D9282), fontSize: 9)),
+            ])),
+            TextButton(onPressed: onTap, child: Text(interviewed ? 'REVER' : 'INTERROGAR', style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 0.5))),
+          ],
+        ),
+      );
+}
+
+class _CaseDropdown extends StatelessWidget {
+  const _CaseDropdown({required this.label, required this.value, required this.items, required this.enabled, required this.onChanged});
+  final String label;
+  final String value;
+  final Map<String, String> items;
+  final bool enabled;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(color: Color(0xFFB8A98F), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            decoration: BoxDecoration(color: const Color(0xFF171513), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF5A4B38))),
+            child: DropdownButton<String>(
+              value: value,
+              isExpanded: true,
+              underline: const SizedBox.shrink(),
+              dropdownColor: const Color(0xFF29231D),
+              iconEnabledColor: const Color(0xFFC69A64),
+              iconDisabledColor: const Color(0xFF746B5E),
+              style: const TextStyle(color: Color(0xFFE5DCCB), fontSize: 10),
+              onChanged: enabled ? (next) { if (next != null) onChanged(next); } : null,
+              items: [
+                for (final entry in items.entries)
+                  DropdownMenuItem<String>(value: entry.key, child: Text(entry.value, maxLines: 2, overflow: TextOverflow.ellipsis)),
+              ],
+            ),
+          ),
+        ],
+      );
+}
+
+// LINHA DE RUPTURA
+
+class _ExpeditionGameScreen extends StatefulWidget {
+  const _ExpeditionGameScreen();
+
+  @override
+  State<_ExpeditionGameScreen> createState() => _ExpeditionGameScreenState();
+}
+
+class _ExpeditionGameScreenState extends State<_ExpeditionGameScreen> {
+  final _game = ExpeditionGameEngine();
+  static const _accent = Color(0xFF8FA69B);
+
+  void _perform(String action) {
+    try {
+      setState(() => _game.perform(action));
+    } on StateError catch (error) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  void _resolveEvent(String choice) {
+    setState(() => _game.chooseEvent(choice));
+  }
+
+  void _restart() {
+    setState(() {
+      _game
+        ..day = 1
+        ..actionsLeft = 3
+        ..water = 7
+        ..food = 5
+        ..health = 100
+        ..energy = 82
+        ..morale = 64
+        ..scrap = 0
+        ..signal = 0
+        ..salvageCount = 0
+        ..batteryFound = false
+        ..pendingEvent = null
+        ..status = CampaignStatus.active;
+      _game.log
+        ..clear()
+        ..addAll([
+            'A tempestade destruiu o transporte. O rádio de emergência está incompleto.',
+            'O abrigo improvisado protege contra o vento, mas os suprimentos não durarão.',
+          ]);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final game = _game;
+    return _CampaignShell(
+      title: 'Linha de Ruptura',
+      subtitle: 'SOBREVIVÊNCIA  /  EXPEDIÇÃO',
+      accent: _accent,
+      trailing: Text('DIA ' + game.day.toString() + '/10', style: const TextStyle(color: Color(0xFFD5C8B3), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CampaignPanel(
+            accent: _accent,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('RELATÓRIO DE CAMPO · SETOR 04', style: TextStyle(color: _accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const SizedBox(height: 7),
+                const Text('A transmissão precisa voltar.', style: TextStyle(color: Color(0xFFF0E8D8), fontSize: 21, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                const Text('Você tem dez dias para reparar o transmissor, encontrar uma bateria e sustentar a expedição até que o sinal alcance a rede de resgate.', style: TextStyle(color: Color(0xFFB8B0A2), fontSize: 10.5, height: 1.45)),
+                const SizedBox(height: 14),
+                _CampaignMeter(label: 'Sinal do transmissor', value: game.signal, max: 100, accent: _accent, suffix: '%'),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: _FieldStat(label: 'PEÇAS', value: game.scrap.toString(), icon: Icons.handyman_outlined)),
+                    const SizedBox(width: 7),
+                    Expanded(child: _FieldStat(label: 'BATERIA', value: game.batteryFound ? 'LOCALIZADA' : 'AUSENTE', icon: Icons.battery_5_bar_rounded)),
+                    const SizedBox(width: 7),
+                    Expanded(child: _FieldStat(label: 'AÇÕES', value: game.actionsLeft.toString() + '/3', icon: Icons.schedule_rounded)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 15),
+          const _CampaignHeading('Condição da expedição'),
+          _CampaignPanel(
+            child: Column(
+              children: [
+                _CampaignMeter(label: 'Saúde', value: game.health, max: 100, accent: const Color(0xFFD17B6D)),
+                const SizedBox(height: 12),
+                _CampaignMeter(label: 'Energia', value: game.energy, max: 100, accent: const Color(0xFFE0BD78)),
+                const SizedBox(height: 12),
+                _CampaignMeter(label: 'Moral', value: game.morale, max: 100, accent: const Color(0xFF9DB5A0)),
+                const SizedBox(height: 12),
+                _CampaignMeter(label: 'Água', value: game.water, max: 20, accent: const Color(0xFF83AFC0)),
+                const SizedBox(height: 12),
+                _CampaignMeter(label: 'Alimento', value: game.food, max: 18, accent: const Color(0xFFD2AA77)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (game.pendingEvent != null) ...[
+            _CampaignPanel(
+              accent: const Color(0xFFD1A76D),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('EVENTO DE CAMPO · DECISÃO NECESSÁRIA', style: TextStyle(color: Color(0xFFD1A76D), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                  const SizedBox(height: 8),
+                  Text(game.pendingEvent!.title, style: const TextStyle(color: Color(0xFFF0E8D8), fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Text(game.pendingEvent!.description, style: const TextStyle(color: Color(0xFFB8B0A2), fontSize: 10.5, height: 1.45)),
+                  const SizedBox(height: 12),
+                  for (final choice in game.pendingEvent!.choices) ...[
+                    _QuietAction(title: choice.label, description: choice.description, accent: const Color(0xFFD1A76D), leading: Icons.arrow_right_alt_rounded, onTap: () => _resolveEvent(choice.id)),
+                    const SizedBox(height: 7),
+                  ],
+                ],
+              ),
+            ),
+          ] else if (game.isActive) ...[
+            const _CampaignHeading('Ações disponíveis', trailing: 'ESCOLHA COM CUIDADO'),
+            _QuietAction(title: 'Coletar água', description: 'Reabastece o reservatório em 5 unidades. Custo: 5 energia.', accent: const Color(0xFF83AFC0), leading: Icons.water_drop_outlined, enabled: game.canAct && game.energy >= 5, onTap: () => _perform('water')),
+            const SizedBox(height: 7),
+            _QuietAction(title: 'Procurar alimento', description: 'Obtém 3 rações. Custo: 8 energia.', accent: const Color(0xFFD2AA77), leading: Icons.restaurant_outlined, enabled: game.canAct && game.energy >= 8, onTap: () => _perform('food')),
+            const SizedBox(height: 7),
+            _QuietAction(title: 'Vasculhar destroços', description: 'Recupera componentes. A bateria surge após a segunda busca.', accent: const Color(0xFFC7B9A0), leading: Icons.inventory_2_outlined, enabled: game.canAct && game.energy >= 10, onTap: () => _perform('salvage')),
+            const SizedBox(height: 7),
+            _QuietAction(title: 'Reparar transmissor', description: 'Consome 3 peças e recupera 25% do sinal. Exige bateria.', accent: const Color(0xFF9DB5A0), leading: Icons.settings_input_antenna_rounded, enabled: game.canAct && game.batteryFound && game.scrap >= 3 && game.energy >= 8, onTap: () => _perform('repair')),
+            const SizedBox(height: 7),
+            _QuietAction(title: 'Descansar no abrigo', description: 'Recupera 24 energia, 3 saúde e 3 moral.', accent: const Color(0xFFB8A9A0), leading: Icons.bedtime_outlined, enabled: game.canAct, onTap: () => _perform('rest')),
+            const SizedBox(height: 7),
+            _QuietAction(title: 'Reconhecer a encosta', description: 'Recupera moral e amplia o reconhecimento do terreno. Custo: 7 energia.', accent: const Color(0xFF9DB5A0), leading: Icons.terrain_rounded, enabled: game.canAct && game.energy >= 7, onTap: () => _perform('scout')),
+          ],
+          if (!game.isActive) ...[
+            _CampaignPanel(
+              accent: game.status == CampaignStatus.won ? const Color(0xFF9DB5A0) : const Color(0xFFD17B6D),
+              child: Column(
+                children: [
+                  Icon(game.status == CampaignStatus.won ? Icons.cell_tower_rounded : Icons.report_gmailerrorred_rounded, color: game.status == CampaignStatus.won ? const Color(0xFF9DB5A0) : const Color(0xFFD17B6D), size: 38),
+                  const SizedBox(height: 8),
+                  Text(game.statusLabel, style: const TextStyle(color: Color(0xFFF0E8D8), fontSize: 19, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Text(game.status == CampaignStatus.won ? 'A equipe de resgate confirmou sua posição. A expedição foi concluída.' : 'Os recursos ou o prazo chegaram ao limite antes que o sinal pudesse ser concluído.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFB8B0A2), fontSize: 10.5, height: 1.45)),
+                  const SizedBox(height: 13),
+                  _CampaignButton(label: 'Iniciar nova expedição', accent: _accent, onTap: _restart),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          const _CampaignHeading('Diário de campo'),
+          _CampaignPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final entry in game.log)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(padding: EdgeInsets.only(top: 4), child: Icon(Icons.remove_rounded, color: _accent, size: 12)),
+                        const SizedBox(width: 7),
+                        Expanded(child: Text(entry, style: const TextStyle(color: Color(0xFFB8B0A2), fontSize: 9.5, height: 1.4))),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FieldStat extends StatelessWidget {
+  const _FieldStat({required this.label, required this.value, required this.icon});
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+        decoration: BoxDecoration(color: const Color(0xFF191714), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF514B40))),
+        child: Column(
+          children: [
+            Icon(icon, color: const Color(0xFFB7AC9A), size: 15),
+            const SizedBox(height: 4),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(color: Color(0xFFE8DECE), fontSize: 10, fontWeight: FontWeight.w900))),
+            const SizedBox(height: 3),
+            Text(label, style: const TextStyle(color: Color(0xFF9B9284), fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: 0.7)),
+          ],
+        ),
+      );
+}
+
+// CONSELHO DE FERRO
+
+class _CouncilGameScreen extends StatefulWidget {
+  const _CouncilGameScreen();
+
+  @override
+  State<_CouncilGameScreen> createState() => _CouncilGameScreenState();
+}
+
+class _CouncilGameScreenState extends State<_CouncilGameScreen> {
+  final _game = CouncilGameEngine();
+  static const _accent = Color(0xFFB78E78);
+
+  void _choose(String id) {
+    setState(() => _game.choose(id));
+  }
+
+  void _restart() {
+    setState(() {
+      _game
+        ..year = 1
+        ..gold = 55
+        ..grain = 65
+        ..authority = 55
+        ..army = 45
+        ..unrest = 25
+        ..status = CampaignStatus.active
+        ..lastChoice = null;
+      _game.chronicle
+        ..clear()
+        ..addAll([
+            'O conselho assume o reino após uma sucessão contestada.',
+            'As reservas estão estáveis, mas a autoridade ainda precisa ser consolidada.',
+          ]);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final game = _game;
+    return _CampaignShell(
+      title: 'Conselho de Ferro',
+      subtitle: 'ESTRATÉGIA  /  ADMINISTRAÇÃO',
+      accent: _accent,
+      trailing: Text('ANO ' + game.year.toString() + '/8', style: const TextStyle(color: Color(0xFFD5C8B3), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CampaignPanel(
+            accent: _accent,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('COROA · CONSELHO CENTRAL', style: TextStyle(color: _accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                const SizedBox(height: 7),
+                const Text('Um reino não se governa apenas pela força.', style: TextStyle(color: Color(0xFFF0E8D8), fontSize: 20, fontWeight: FontWeight.w800, height: 1.15)),
+                const SizedBox(height: 7),
+                const Text('Durante oito anos, responda a crises sucessivas equilibrando tesouro, abastecimento, legitimidade, força militar e ordem pública.', style: TextStyle(color: Color(0xFFB8B0A2), fontSize: 10.5, height: 1.45)),
+                const SizedBox(height: 13),
+                Row(
+                  children: [
+                    Expanded(child: _FieldStat(label: 'ESTABILIDADE', value: game.stability.toString() + '/100', icon: Icons.balance_rounded)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _FieldStat(label: 'TESOURO', value: game.gold.toString(), icon: Icons.account_balance_wallet_outlined)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _FieldStat(label: 'ORDEM', value: (100 - game.unrest).toString(), icon: Icons.gavel_rounded)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 15),
+          const _CampaignHeading('Indicadores do reino'),
+          _CampaignPanel(
+            child: Column(
+              children: [
+                _CampaignMeter(label: 'Tesouro', value: (game.gold + 25).clamp(0, 150).toInt(), max: 150, accent: const Color(0xFFD0B16E), suffix: ' / 125+'),
+                const SizedBox(height: 12),
+                _CampaignMeter(label: 'Abastecimento', value: game.grain, max: 100, accent: const Color(0xFFB99A73)),
+                const SizedBox(height: 12),
+                _CampaignMeter(label: 'Autoridade', value: game.authority, max: 100, accent: const Color(0xFFB78E78)),
+                const SizedBox(height: 12),
+                _CampaignMeter(label: 'Força militar', value: game.army, max: 100, accent: const Color(0xFF8EA0A2)),
+                const SizedBox(height: 12),
+                _CampaignMeter(label: 'Instabilidade social', value: game.unrest, max: 100, accent: const Color(0xFFD17B6D)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 17),
+          if (game.isActive) ...[
+            _CampaignPanel(
+              accent: _accent,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('CRISE ' + game.year.toString().padLeft(2, '0') + '  /  DECISÃO DO CONSELHO', style: const TextStyle(color: _accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                  const SizedBox(height: 8),
+                  Text(game.crisis.title, style: const TextStyle(color: Color(0xFFF0E8D8), fontSize: 20, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Text(game.crisis.briefing, style: const TextStyle(color: Color(0xFFB8B0A2), fontSize: 10.5, height: 1.45)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 13),
+            const _CampaignHeading('Decretos possíveis', trailing: 'ESCOLHA UM'),
+            for (final choice in game.crisis.choices) ...[
+              _DecreeCard(choice: choice, onTap: () => _confirmDecision(choice)),
+              const SizedBox(height: 8),
+            ],
+          ] else ...[
+            _CampaignPanel(
+              accent: game.status == CampaignStatus.won ? const Color(0xFF9DB5A0) : const Color(0xFFD17B6D),
+              child: Column(
+                children: [
+                  Icon(game.status == CampaignStatus.won ? Icons.account_balance_rounded : Icons.warning_amber_rounded, color: game.status == CampaignStatus.won ? const Color(0xFF9DB5A0) : const Color(0xFFD17B6D), size: 40),
+                  const SizedBox(height: 8),
+                  Text(game.statusLabel, style: const TextStyle(color: Color(0xFFF0E8D8), fontSize: 19, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Text(game.status == CampaignStatus.won ? 'O governo atravessou oito anos de crises com instituições e reservas suficientes para manter a sucessão.' : 'O equilíbrio entre economia, abastecimento, autoridade e força foi perdido.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFB8B0A2), fontSize: 10.5, height: 1.45)),
+                  const SizedBox(height: 13),
+                  _CampaignButton(label: 'Nova campanha', accent: _accent, onTap: _restart),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          const _CampaignHeading('Crônica do conselho'),
+          _CampaignPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final item in game.chronicle)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(padding: EdgeInsets.only(top: 4), child: Icon(Icons.circle, color: _accent, size: 6)),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(item, style: const TextStyle(color: Color(0xFFB8B0A2), fontSize: 9.5, height: 1.4))),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDecision(CouncilChoice choice) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF29231D),
+        title: Text(choice.title, style: const TextStyle(color: Color(0xFFF0E8D8), fontWeight: FontWeight.w800)),
+        content: Text(choice.description + '\n\nOs efeitos desta decisão são permanentes nesta campanha.', style: const TextStyle(color: Color(0xFFB8B0A2), fontSize: 12, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Voltar')),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF201A14)),
+            child: const Text('Confirmar decreto'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) _choose(choice.id);
+  }
+}
+
+class _DecreeCard extends StatelessWidget {
+  const _DecreeCard({required this.choice, required this.onTap});
+  final CouncilChoice choice;
+  final VoidCallback onTap;
+
+  static const _labels = {'gold': 'Tesouro', 'grain': 'Abastecimento', 'authority': 'Autoridade', 'army': 'Exército', 'unrest': 'Instabilidade'};
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: const Color(0xFF24201C),
+        borderRadius: BorderRadius.circular(13),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(13),
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFF5C493D))),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(choice.title, style: const TextStyle(color: Color(0xFFE9E0D1), fontSize: 12, fontWeight: FontWeight.w800))),
+                    const Icon(Icons.arrow_forward_ios_rounded, color: _CouncilGameScreenState._accent, size: 13),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Text(choice.description, style: const TextStyle(color: Color(0xFFB8B0A2), fontSize: 10, height: 1.4)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 5,
+                  children: [
+                    for (final effect in choice.effects.entries)
+                      _EffectTag(
+                        label: (_labels[effect.key] ?? effect.key) + ' ' + (effect.value > 0 ? '+' : '') + effect.value.toString(),
+                        positive: effect.key == 'unrest' ? effect.value < 0 : effect.value > 0,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _EffectTag extends StatelessWidget {
+  const _EffectTag({required this.label, required this.positive});
+  final String label;
+  final bool positive;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = positive ? const Color(0xFF9DB5A0) : const Color(0xFFD17B6D);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6), border: Border.all(color: color.withValues(alpha: 0.3))),
+      child: Text(label, style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.w800)),
+    );
+  }
+}
+
+class _CampaignButton extends StatelessWidget {
+  const _CampaignButton({required this.label, required this.accent, required this.onTap});
+  final String label;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        height: 47,
+        child: FilledButton(
+          onPressed: onTap,
+          style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: const Color(0xFF201A14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+          child: Text(label.toUpperCase(), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        ),
+      );
 }
