@@ -308,6 +308,20 @@ class _SoloQuizScreenState extends State<SoloQuizScreen> {
           ]),
           const SizedBox(height: 8),
           LinearProgressIndicator(value: (_round + 1) / _questions.length, backgroundColor: _sPanel, color: _sGold, minHeight: 5),
+          const SizedBox(height: 12),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 360),
+            switchInCurve: Curves.easeOutBack,
+            child: SizedBox(
+              key: ValueKey<String>(_category! + _round.toString()),
+              height: 112,
+              width: double.infinity,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: CustomPaint(painter: _QuizQuestionScenePainter(category: _category!, variant: _round)),
+              ),
+            ),
+          ),
           const SizedBox(height: 13),
           Container(
             padding: const EdgeInsets.all(16),
@@ -358,6 +372,147 @@ class _QuizArt extends StatelessWidget {
     child: CustomPaint(painter: _TrophyPainter(), child: const SizedBox.expand()),
   );
 }
+
+
+class _QuizQuestionScenePainter extends CustomPainter {
+  _QuizQuestionScenePainter({required this.category, required this.variant});
+  final String category;
+  final int variant;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final base = category == 'História' ? const Color(0xFF55402F)
+      : category == 'Ciência' ? const Color(0xFF244B65)
+      : category == 'Geografia' ? const Color(0xFF245B58)
+      : category == 'Cultura e artes' ? const Color(0xFF74436B)
+      : category == 'Literatura' ? const Color(0xFF5B493C)
+      : category == 'Cinema e TV' ? const Color(0xFF433A66)
+      : category == 'Matemática e lógica' ? const Color(0xFF34516D)
+      : category == 'Natureza e animais' ? const Color(0xFF315B45)
+      : category == 'Esportes' ? const Color(0xFF365B4D)
+      : const Color(0xFF5B4A36);
+    canvas.drawRect(rect, Paint()..shader = LinearGradient(
+      colors: [base, base.withValues(alpha: .72), const Color(0xFF172233)],
+      begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(rect));
+
+    final cx = size.width * .76;
+    final cy = size.height * .52;
+    final p = Paint()..isAntiAlias = true;
+
+    if (category == 'História') {
+      p.color = const Color(0xFFD6BE91);
+      canvas.drawRect(Rect.fromLTWH(cx - 48, cy + 15, 100, 9), p);
+      canvas.drawRect(Rect.fromLTWH(cx - 42, cy - 42, 10, 58), p);
+      canvas.drawRect(Rect.fromLTWH(cx - 5, cy - 42, 10, 58), p);
+      canvas.drawRect(Rect.fromLTWH(cx + 32, cy - 42, 10, 58), p);
+      final roof = Path()..moveTo(cx - 55, cy - 42)..lineTo(cx, cy - 70)..lineTo(cx + 58, cy - 42)..close();
+      canvas.drawPath(roof, Paint()..color = const Color(0xFFEBD9B5));
+      p.color = const Color(0xFFFFD477);
+      canvas.drawCircle(Offset(cx - 67, cy - 47), 5, p);
+    } else if (category == 'Ciência') {
+      p.color = const Color(0xFF8DD5E7);
+      for (var i = 0; i < 3; i++) {
+        canvas.save();
+        canvas.translate(cx, cy);
+        canvas.rotate(i * 1.05);
+        canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 120, height: 42), Paint()
+          ..color = p.color.withValues(alpha: .8)..style = PaintingStyle.stroke..strokeWidth = 2.5);
+        canvas.restore();
+      }
+      canvas.drawCircle(Offset(cx, cy), 10, Paint()..color = const Color(0xFFFFD477));
+      canvas.drawCircle(Offset(cx + 59, cy - 10), 5, Paint()..color = const Color(0xFFE6A6B4));
+      canvas.drawCircle(Offset(cx - 51, cy + 20), 5, Paint()..color = const Color(0xFFB8E6A5));
+    } else if (category == 'Geografia') {
+      p.color = const Color(0xFF9BD4C0);
+      canvas.drawCircle(Offset(cx, cy), 49, p..style = PaintingStyle.stroke..strokeWidth = 3);
+      p.style = PaintingStyle.stroke..strokeWidth = 1.7;
+      canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy), width: 24, height: 96), p);
+      canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy), width: 95, height: 31), p);
+      canvas.drawLine(Offset(cx - 48, cy), Offset(cx + 48, cy), p);
+      p.style = PaintingStyle.fill;
+      final continent = Path()..moveTo(cx - 24, cy - 25)..lineTo(cx - 3, cy - 39)..lineTo(cx + 18, cy - 20)..lineTo(cx + 11, cy + 2)..lineTo(cx - 7, cy + 16)..lineTo(cx - 24, cy - 2)..close();
+      canvas.drawPath(continent, Paint()..color = const Color(0xFF477C61));
+    } else if (category == 'Cultura e artes') {
+      p.color = const Color(0xFFFFE6C2);
+      canvas.drawCircle(Offset(cx, cy), 43, p);
+      canvas.drawCircle(Offset(cx + 30, cy + 31), 17, Paint()..color = base);
+      const colors = [Color(0xFFE97B70), Color(0xFFFFD477), Color(0xFF78C7B7), Color(0xFF9D8BE0), Color(0xFF8DC1E0)];
+      for (var i = 0; i < colors.length; i++) {
+        final a = -2.8 + i * .75;
+        canvas.drawCircle(Offset(cx + math.cos(a) * 24, cy + math.sin(a) * 24), 8, Paint()..color = colors[i]);
+      }
+      p.color = const Color(0xFFB98C59);
+      p.strokeWidth = 7;
+      p.strokeCap = StrokeCap.round;
+      canvas.drawLine(Offset(cx + 47, cy - 29), Offset(cx + 73, cy - 58), p);
+    } else if (category == 'Literatura') {
+      p.color = const Color(0xFFFFE9C8);
+      final left = Path()..moveTo(cx, cy - 34)..quadraticBezierTo(cx - 42, cy - 53, cx - 76, cy - 34)..lineTo(cx - 76, cy + 38)..quadraticBezierTo(cx - 35, cy + 20, cx, cy + 43)..close();
+      final right = Path()..moveTo(cx, cy - 34)..quadraticBezierTo(cx + 42, cy - 53, cx + 76, cy - 34)..lineTo(cx + 76, cy + 38)..quadraticBezierTo(cx + 35, cy + 20, cx, cy + 43)..close();
+      canvas.drawPath(left, p);
+      canvas.drawPath(right, p);
+      p.color = const Color(0xFF86664A);
+      p.strokeWidth = 2;
+      for (var i = 0; i < 3; i++) {
+        canvas.drawLine(Offset(cx - 60, cy - 16 + i * 16), Offset(cx - 12, cy - 16 + i * 16), p);
+        canvas.drawLine(Offset(cx + 12, cy - 16 + i * 16), Offset(cx + 60, cy - 16 + i * 16), p);
+      }
+      canvas.drawLine(Offset(cx, cy - 33), Offset(cx, cy + 41), p);
+    } else if (category == 'Cinema e TV') {
+      p.color = const Color(0xFFFFE9C8);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy + 8), width: 133, height: 73), const Radius.circular(8)), p);
+      p.color = const Color(0xFF34304C);
+      canvas.drawRect(Rect.fromLTWH(cx - 66, cy - 46, 132, 26), p);
+      for (var i = 0; i < 4; i++) {
+        final x = cx - 54 + i * 34;
+        final path = Path()..moveTo(x, cy - 46)..lineTo(x + 18, cy - 46)..lineTo(x + 7, cy - 20)..lineTo(x - 11, cy - 20)..close();
+        canvas.drawPath(path, Paint()..color = const Color(0xFFFFD477));
+      }
+      p.color = const Color(0xFFB95D66);
+      canvas.drawCircle(Offset(cx, cy + 8), 20, p);
+    } else if (category == 'Matemática e lógica') {
+      p.color = const Color(0xFFFFD477);
+      p.style = PaintingStyle.stroke..strokeWidth = 4;
+      canvas.drawCircle(Offset(cx, cy), 42, p);
+      final triangle = Path()..moveTo(cx, cy - 53)..lineTo(cx + 49, cy + 35)..lineTo(cx - 49, cy + 35)..close();
+      canvas.drawPath(triangle, Paint()..color = const Color(0xFF91D3D0)..style = PaintingStyle.stroke..strokeWidth = 3);
+      canvas.drawRect(Rect.fromCenter(center: Offset(cx, cy), width: 37, height: 37), Paint()..color = const Color(0xFFE8B6D4)..style = PaintingStyle.stroke..strokeWidth = 3);
+      p.style = PaintingStyle.fill;
+    } else if (category == 'Natureza e animais') {
+      final trunk = Paint()..color = const Color(0xFF9D7046);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy + 19), width: 17, height: 57), const Radius.circular(5)), trunk);
+      for (var i = 0; i < 3; i++) {
+        canvas.drawCircle(Offset(cx - 23 + i * 23, cy - 21 - (i == 1 ? 16 : 0)), 27, Paint()..color = const Color(0xFF8BC17E));
+      }
+      p.color = const Color(0xFFFFD477);
+      canvas.drawCircle(Offset(cx + 66, cy - 36), 12, p);
+      canvas.drawCircle(Offset(cx + 62, cy - 40), 2, Paint()..color = const Color(0xFF385843));
+    } else if (category == 'Esportes') {
+      p.color = const Color(0xFF9BD5A1);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy), width: 138, height: 85), const Radius.circular(15)), p..style = PaintingStyle.stroke..strokeWidth = 3);
+      canvas.drawCircle(Offset(cx, cy), 24, p);
+      canvas.drawLine(Offset(cx, cy - 41), Offset(cx, cy + 41), p);
+      p.style = PaintingStyle.fill;
+      canvas.drawCircle(Offset(cx + 54, cy - 26), 17, Paint()..color = const Color(0xFFFFD477));
+    } else {
+      p.color = const Color(0xFFFFD477);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy + 14), width: 105, height: 56), const Radius.circular(9)), p);
+      p.color = const Color(0xFF8E5E37);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy - 9), width: 91, height: 24), const Radius.circular(8)), p);
+      p.color = const Color(0xFFFFF0C8);
+      canvas.drawCircle(Offset(cx, cy + 14), 9, p);
+      for (var i = 0; i < 5; i++) {
+        canvas.drawCircle(Offset(size.width * (.54 + i * .09), size.height * (.2 + (i % 2) * .13)), 3, Paint()..color = const Color(0xFFFFE7A4));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _QuizQuestionScenePainter oldDelegate) =>
+      oldDelegate.category != category || oldDelegate.variant != variant;
+}
+
 
 class _TrophyPainter extends CustomPainter {
   @override
