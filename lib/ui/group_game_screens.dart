@@ -938,7 +938,6 @@ class _TelefoneDesenhadoViewState extends State<TelefoneDesenhadoView> {
     final yourTurn = widget.view['yourTurn'] == true;
     final previous = _creativeMap(widget.view['previousStep']);
     final story = _creativeMaps(widget.view['story']);
-    final stepType = previous['type'] as String? ?? '';
     final accent = const Color(0xFFD6A4FF);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
