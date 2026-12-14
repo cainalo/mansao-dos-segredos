@@ -25,6 +25,7 @@ void main() {
     expect(find.text('ENCONTRE OS PARES'), findsOneWidget);
     expect(find.text('Recomeçar partida'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Recomeçar partida'));
     await tester.tap(find.text('Recomeçar partida'));
     await tester.pumpAndSettle();
     expect(find.text('ENCONTRE OS PARES'), findsOneWidget);

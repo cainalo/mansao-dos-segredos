@@ -272,15 +272,14 @@ class _SoloGamePage extends StatelessWidget {
 }
 
 class _SoloPanel extends StatelessWidget {
-  const _SoloPanel({required this.child, this.padding = const EdgeInsets.all(16), this.accent});
+  const _SoloPanel({required this.child, this.accent});
   final Widget child;
-  final EdgeInsets padding;
   final Color? accent;
 
   @override
   Widget build(BuildContext context) => Container(
         width: double.infinity,
-        padding: padding,
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: TurmoraColors.surface.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(21),
@@ -485,7 +484,7 @@ class _MemoryGameScreenState extends State<_MemoryGameScreen> {
                   const SizedBox(height: 7),
                   const Text('Todos os pares encontrados!', style: TextStyle(color: TurmoraColors.paper, fontSize: 18, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 4),
-                  Text('Você terminou em ' + _moves.toString() + ' movimentos.', style: const TextStyle(color: TurmoraColors.muted, fontSize: 12)),
+                  Text('Você terminou em $_moves movimentos.', style: const TextStyle(color: TurmoraColors.muted, fontSize: 12)),
                   const SizedBox(height: 13),
                   _SoloAction(label: 'Jogar novamente', accent: const Color(0xFFFFC857), icon: Icons.replay_rounded, onTap: _newGame),
                 ],
@@ -606,7 +605,7 @@ class _WordGameScreenState extends State<_WordGameScreen> {
   void _skip() {
     setState(() {
       _resolved = true;
-      _feedback = 'A resposta era ' + _deck[_index].answer + '.';
+      _feedback = 'A resposta era ${_deck[_index].answer}.';
     });
   }
 
@@ -626,7 +625,7 @@ class _WordGameScreenState extends State<_WordGameScreen> {
                   const SizedBox(height: 8),
                   const Text('Desafio concluído', style: TextStyle(color: TurmoraColors.paper, fontSize: 21, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 5),
-                  Text('Pontuação: ' + _score.toString() + ' de 100', style: const TextStyle(color: TurmoraColors.muted, fontSize: 13)),
+                  Text('Pontuação: $_score de 100', style: const TextStyle(color: TurmoraColors.muted, fontSize: 13)),
                   const SizedBox(height: 15),
                   _SoloAction(label: 'Jogar novamente', accent: accent, icon: Icons.replay_rounded, onTap: () {
                     setState(() {
@@ -651,9 +650,9 @@ class _WordGameScreenState extends State<_WordGameScreen> {
                     children: [
                       Row(
                         children: [
-                          Text('PALAVRA ' + (_index + 1).toString() + ' / ' + _deck.length.toString(), style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                          Text('PALAVRA ${_index + 1} / ${_deck.length}', style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                           const Spacer(),
-                          Text(_score.toString() + ' PTS', style: const TextStyle(color: TurmoraColors.paper, fontSize: 11, fontWeight: FontWeight.w900)),
+                          Text('$_score PTS', style: const TextStyle(color: TurmoraColors.paper, fontSize: 11, fontWeight: FontWeight.w900)),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -679,7 +678,7 @@ class _WordGameScreenState extends State<_WordGameScreen> {
                       ),
                       if (_hintVisible) ...[
                         const SizedBox(height: 8),
-                        Text('PISTA: ' + _deck[_index].hint, style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
+                        Text('PISTA: ${_deck[_index].hint}', style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
                       ],
                     ],
                   ),
@@ -809,7 +808,7 @@ class _QuizGameScreenState extends State<_QuizGameScreen> {
                   const SizedBox(height: 8),
                   const Text('Fim do desafio', style: TextStyle(color: TurmoraColors.paper, fontSize: 21, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 5),
-                  Text(_score.toString() + ' de 10 respostas corretas', style: TextStyle(color: accent, fontSize: 17, fontWeight: FontWeight.w900)),
+                  Text('$_score de 10 respostas corretas', style: TextStyle(color: accent, fontSize: 17, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 8),
                   Text(_score >= 8 ? 'Excelente resultado. Você conhece muitos assuntos!' : 'Boa partida. Tente outra rodada para melhorar sua pontuação.', textAlign: TextAlign.center, style: const TextStyle(color: TurmoraColors.muted, fontSize: 12, height: 1.4)),
                   const SizedBox(height: 15),
@@ -827,9 +826,9 @@ class _QuizGameScreenState extends State<_QuizGameScreen> {
                     children: [
                       Row(
                         children: [
-                          Text('PERGUNTA ' + (_index + 1).toString() + ' / 10', style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                          Text('PERGUNTA ${_index + 1} / 10', style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
                           const Spacer(),
-                          Text(_score.toString() + ' ACERTOS', style: const TextStyle(color: TurmoraColors.paper, fontSize: 10, fontWeight: FontWeight.w900)),
+                          Text('$_score ACERTOS', style: const TextStyle(color: TurmoraColors.paper, fontSize: 10, fontWeight: FontWeight.w900)),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -1034,7 +1033,7 @@ class _SequenceGameScreenState extends State<_SequenceGameScreen> {
     final status = !_started
         ? 'Toque em começar e observe as três primeiras luzes.'
         : _finished
-            ? 'Você chegou ao nível ' + _level.toString() + '. Tente superar seu recorde!'
+            ? 'Você chegou ao nível $_level. Tente superar seu recorde!'
             : _showing
                 ? 'Observe a sequência e memorize a ordem.'
                 : _betweenRounds
