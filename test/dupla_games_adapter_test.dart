@@ -13,14 +13,22 @@ import 'package:mansao_dos_segredos/multiplayer/room.dart';
 
 void main() {
   group('Sintonia', () {
-    test('é exclusivo para duas pessoas e limita a sala', () {
+    test('aceita até oito participantes e limita a sala', () {
       final adapter = SintoniaAdapter();
       final (:room, :guest) = makeDuoRoom(adapter);
       expect(room.minPlayers, 2);
-      expect(room.maxPlayers, 2);
+      expect(room.maxPlayers, 8);
       expect(room.canStart, isTrue);
-      expect(room.join(name: 'Caio', code: 'DUO2').errorCode, 'sala_cheia');
-      expect(room.start(room.host.id).ok, isTrue);
+      for (var index = 3; index <= 8; index++) {
+        expect(room.join(name: 'Pessoa $index', code: 'DUO2').ok, isTrue);
+      }
+      expect(room.join(name: 'Pessoa 9', code: 'DUO2').errorCode, 'sala_cheia');
+      // Limpe os convidados extras antes de começar, usando uma sala nova de teste.
+      final playable = Room(code: 'DUP3', hostName: 'Ana', adapter: SintoniaAdapter());
+      final second = playable.join(name: 'Bia', code: 'DUP3').player!;
+      playable.setReady(second.id, true);
+      expect(playable.start(playable.host.id).ok, isTrue);
+      expect(room.start(room.host.id).ok, isFalse);
       adapter.dispose();
     });
 
