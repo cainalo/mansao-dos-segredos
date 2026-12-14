@@ -1293,7 +1293,7 @@ class GrandeExpedicaoView extends StatelessWidget {
               child: CustomPaint(
                 painter: _ExpeditionMapPainter(
                   stage: stage,
-                  completed: stage - 1,
+                  completed: won ? stage : stage - 1,
                   won: won,
                 ),
               ),
