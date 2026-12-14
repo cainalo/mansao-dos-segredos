@@ -25,6 +25,8 @@ const quizBank = <String, List<_QuizQ>>{
     QuizQuestion('Qual destes animais é um marsupial?', ['Lêmure', 'Coala', 'Lontra', 'Panda'], 1, 'O coala é um marsupial australiano.'),
     QuizQuestion('Em qual país fica Machu Picchu?', ['Chile', 'Bolívia', 'Peru', 'Equador'], 2, 'A cidadela inca fica no Peru.'),
     QuizQuestion('Qual é o símbolo químico do ouro?', ['Ag', 'Au', 'Fe', 'Go'], 1, 'Au vem do latim aurum.'),
+    QuizQuestion('Quantos minutos há em duas horas e meia?', ['120', '135', '150', '180'], 2, 'Duas horas são 120 minutos; mais meia hora soma 30.'),
+    QuizQuestion('Qual instrumento mede a pressão atmosférica?', ['Higrômetro', 'Barômetro', 'Anemômetro', 'Sismógrafo'], 1, 'O barômetro mede a pressão atmosférica.')
   ],
   'História': [
     QuizQuestion('Qual cidade foi a capital do Império Bizantino?', ['Atenas', 'Roma', 'Constantinopla', 'Alexandria'], 2, 'Constantinopla foi o centro político bizantino.'),
@@ -32,6 +34,9 @@ const quizBank = <String, List<_QuizQ>>{
     QuizQuestion('Qual civilização construiu Machu Picchu?', ['Maia', 'Asteca', 'Inca', 'Olmeca'], 2, 'A cidade foi construída pelos incas.'),
     QuizQuestion('Qual documento inglês limitou o poder do rei em 1215?', ['Bill of Rights', 'Magna Carta', 'Petição de Direito', 'Édito de Nantes'], 1, 'A Magna Carta foi selada em 1215.'),
     QuizQuestion('Qual faraó teve seu túmulo encontrado quase intacto em 1922?', ['Ramsés II', 'Tutancâmon', 'Quéops', 'Akhenaton'], 1, 'O túmulo de Tutancâmon foi descoberto por Howard Carter.'),
+    QuizQuestion('Qual cidade foi destruída pela erupção do Vesúvio em 79 d.C.?', ['Atenas', 'Pompeia', 'Cartago', 'Esparta'], 1, 'Pompeia ficou soterrada pelas cinzas e materiais vulcânicos.'),
+    QuizQuestion('Quem foi o primeiro imperador romano?', ['Júlio César', 'Augusto', 'Nero', 'Constantino'], 1, 'Otávio Augusto tornou-se o primeiro imperador romano.'),
+    QuizQuestion('Em qual país começou a Revolução Industrial?', ['França', 'Alemanha', 'Inglaterra', 'Itália'], 2, 'A Revolução Industrial começou na Inglaterra no século XVIII.')
   ],
   'Ciência': [
     QuizQuestion('Qual planeta possui o dia mais longo do Sistema Solar?', ['Marte', 'Vênus', 'Júpiter', 'Mercúrio'], 1, 'Vênus gira muito lentamente em torno do próprio eixo.'),
@@ -39,6 +44,9 @@ const quizBank = <String, List<_QuizQ>>{
     QuizQuestion('Qual é a velocidade aproximada da luz no vácuo?', ['30 mil km/s', '150 mil km/s', '300 mil km/s', '1 milhão km/s'], 2, 'A luz percorre cerca de 300 mil quilômetros por segundo.'),
     QuizQuestion('Qual partícula tem carga elétrica negativa?', ['Próton', 'Nêutron', 'Elétron', 'Fóton'], 2, 'O elétron possui carga negativa.'),
     QuizQuestion('Como se chama a passagem do sólido diretamente ao gasoso?', ['Fusão', 'Sublimação', 'Condensação', 'Solidificação'], 1, 'Sublimação é a passagem direta para o estado gasoso.'),
+    QuizQuestion('Qual é o gás mais abundante na atmosfera terrestre?', ['Oxigênio', 'Nitrogênio', 'Dióxido de carbono', 'Hidrogênio'], 1, 'O nitrogênio representa aproximadamente 78% da atmosfera.'),
+    QuizQuestion('Qual é a unidade de medida da corrente elétrica?', ['Volt', 'Watt', 'Ampère', 'Ohm'], 2, 'A corrente elétrica é medida em ampères.'),
+    QuizQuestion('Como se chama o centro de um átomo?', ['Íon', 'Núcleo', 'Molécula', 'Elétron'], 1, 'O núcleo concentra prótons e nêutrons.')
   ],
   'Geografia': [
     QuizQuestion('Qual é o país com maior extensão territorial?', ['Canadá', 'China', 'Rússia', 'Estados Unidos'], 2, 'A Rússia é o maior país em área territorial.'),
@@ -46,6 +54,9 @@ const quizBank = <String, List<_QuizQ>>{
     QuizQuestion('Em qual continente está o deserto do Atacama?', ['África', 'Ásia', 'América do Sul', 'Oceania'], 2, 'O Atacama fica no norte do Chile.'),
     QuizQuestion('Qual rio atravessa a cidade de Paris?', ['Reno', 'Sena', 'Tâmisa', 'Danúbio'], 1, 'O rio Sena atravessa Paris.'),
     QuizQuestion('Qual cordilheira separa, em grande parte, a Europa da Ásia?', ['Alpes', 'Andes', 'Urais', 'Himalaia'], 2, 'Os montes Urais são uma referência tradicional dessa divisão.'),
+    QuizQuestion('Qual é a capital do Canadá?', ['Toronto', 'Vancouver', 'Ottawa', 'Montreal'], 2, 'Ottawa é a capital federal do Canadá.'),
+    QuizQuestion('Qual linha imaginária divide a Terra em hemisférios Norte e Sul?', ['Trópico de Câncer', 'Meridiano de Greenwich', 'Linha do Equador', 'Círculo Polar Ártico'], 2, 'A Linha do Equador está à mesma distância dos polos.'),
+    QuizQuestion('Em qual oceano ficam as ilhas Maldivas?', ['Atlântico', 'Índico', 'Pacífico', 'Ártico'], 1, 'As Maldivas ficam no oceano Índico.')
   ],
   'Cultura e artes': [
     QuizQuestion('Quem pintou A Noite Estrelada?', ['Monet', 'Van Gogh', 'Picasso', 'Dalí'], 1, 'A obra foi pintada por Vincent van Gogh em 1889.'),
@@ -53,6 +64,9 @@ const quizBank = <String, List<_QuizQ>>{
     QuizQuestion('Em qual cidade fica o Museu do Louvre?', ['Roma', 'Madri', 'Paris', 'Viena'], 2, 'O Louvre fica em Paris, na França.'),
     QuizQuestion('Qual escritor criou Dom Quixote?', ['Cervantes', 'Dante', 'Camões', 'Boccaccio'], 0, 'Miguel de Cervantes publicou a obra em duas partes.'),
     QuizQuestion('Qual movimento artístico é associado a Claude Monet?', ['Cubismo', 'Impressionismo', 'Surrealismo', 'Barroco'], 1, 'Monet foi um dos principais nomes do Impressionismo.'),
+    QuizQuestion('Qual instrumento musical possui 88 teclas na configuração tradicional?', ['Acordeão', 'Piano', 'Órgão portátil', 'Cravo'], 1, 'O piano moderno padrão possui 88 teclas.'),
+    QuizQuestion('Qual dança brasileira tem forte ligação com a cultura afro-brasileira e a capoeira?', ['Frevo', 'Maracatu', 'Samba de roda', 'Baião'], 2, 'O samba de roda é uma manifestação tradicional do Recôncavo Baiano.'),
+    QuizQuestion('Qual técnica artística utiliza pequenas peças coloridas para formar imagens?', ['Gravura', 'Mosaico', 'Afresco', 'Colagem digital'], 1, 'O mosaico organiza pequenas peças para compor uma imagem.')
   ],
 
   'Literatura': [
