@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../multiplayer/dupla_games_adapter.dart';
 import '../multiplayer/group_games_adapter.dart';
+import '../multiplayer/party_adapters.dart';
 import '../multiplayer/drawing_games_adapter.dart';
 import '../services/app_update_service.dart';
 
@@ -439,6 +440,42 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   painter: _TelephonePosterPainter(),
                   accent: const Color(0xFFE7B7FF),
                   onTap: () => _open(context, MultiplayerEntryScreen(adapter: TelefoneDesenhadoAdapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'BLEFE  /  OBSERVAÇÃO  /  VOTAÇÃO',
+                  title: 'Infiltrado',
+                  detail: 'Descubra quem recebeu uma palavra diferente.',
+                  players: '4–12 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF54274F), Color(0xFF8B375D), Color(0xFFB45A61)],
+                  painter: _InfiltradoPosterPainter(),
+                  accent: const Color(0xFFFFD66B),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: InfiltradoAdapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'COOPERAÇÃO  /  RITMO',
+                  title: 'Contagem Silenciosa',
+                  detail: 'Contem juntos sem combinar a próxima pessoa.',
+                  players: '2–12 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF164E67), Color(0xFF247A86), Color(0xFF259E91)],
+                  painter: _CountPosterPainter(),
+                  accent: const Color(0xFFBDF8E7),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: ContagemSilenciosaAdapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'HISTÓRIA  /  IMAGINAÇÃO',
+                  title: 'História em Cadeia',
+                  detail: 'Cada pessoa acrescenta um trecho à aventura.',
+                  players: '3–12 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF50366E), Color(0xFF8356A5), Color(0xFFB05D91)],
+                  painter: _StoryPosterPainter(),
+                  accent: const Color(0xFFE7B7FF),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: HistoriaEmCadeiaAdapter())),
                 ),
                 const SizedBox(height: 16),
                 const SizedBox(height: 19),
@@ -1171,6 +1208,89 @@ class _TelephonePosterPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     canvas.drawLine(centers[0], centers[1], p);
     canvas.drawLine(centers[1], centers[2], p);
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _InfiltradoPosterPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..isAntiAlias = true;
+    final center = Offset(size.width * 0.82, size.height * 0.48);
+    p.color = const Color(0xFFFFD66B);
+    canvas.drawCircle(center, 44, p);
+    p.color = const Color(0xFF54274F);
+    canvas.drawOval(Rect.fromCenter(center: center.translate(-14, 0), width: 14, height: 20), p);
+    canvas.drawOval(Rect.fromCenter(center: center.translate(14, 0), width: 14, height: 20), p);
+    p.color = const Color(0xFF21183E);
+    canvas.drawCircle(center.translate(-14, 0), 5, p);
+    canvas.drawCircle(center.translate(14, 0), 5, p);
+    p.color = Colors.white.withValues(alpha: 0.18);
+    canvas.drawCircle(center.translate(0, 0), 58, p);
+    p
+      ..color = const Color(0xFFFFD66B)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+    canvas.drawArc(Rect.fromCircle(center: center, radius: 65), -2.5, 1.4, false, p);
+    canvas.drawArc(Rect.fromCircle(center: center, radius: 65), 0.8, 1.3, false, p);
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _CountPosterPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..isAntiAlias = true;
+    final centers = [Offset(size.width * 0.66, size.height * 0.42), Offset(size.width * 0.83, size.height * 0.42), Offset(size.width * 0.92, size.height * 0.68)];
+    const labels = ['1', '2', '3'];
+    final colors = [const Color(0xFFBDF8E7), const Color(0xFFFFD66B), const Color(0xFFFFF5E6)];
+    for (var i = 0; i < centers.length; i++) {
+      p.color = colors[i];
+      canvas.drawCircle(centers[i], 28, p);
+      final tp = TextPainter(
+        text: TextSpan(text: labels[i], style: const TextStyle(color: Color(0xFF164E67), fontSize: 28, fontWeight: FontWeight.w900)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, centers[i] - Offset(tp.width / 2, tp.height / 2));
+    }
+    p
+      ..color = Colors.white.withValues(alpha: 0.35)
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke;
+    canvas.drawArc(Rect.fromCenter(center: Offset(size.width * 0.81, size.height * 0.48), width: 185, height: 155), -2.7, 2.7, false, p);
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _StoryPosterPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..isAntiAlias = true;
+    canvas.save();
+    canvas.translate(size.width * 0.79, size.height * 0.45);
+    canvas.rotate(-0.1);
+    p.color = const Color(0xFFFFF5E6);
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-70, -55, 124, 100), const Radius.circular(13)), p);
+    p.color = const Color(0xFF50366E);
+    for (var i = 0; i < 4; i++) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-54, -34 + i * 19, 90 - i * 8, 5), const Radius.circular(3)), p);
+    }
+    canvas.restore();
+    p.color = const Color(0xFFE7B7FF);
+    canvas.drawCircle(Offset(size.width * 0.91, size.height * 0.17), 7, p);
+    p.color = const Color(0xFFFFD66B);
+    canvas.drawCircle(Offset(size.width * 0.62, size.height * 0.72), 5, p);
+    p
+      ..color = Colors.white.withValues(alpha: 0.65)
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke;
+    final path = Path()
+      ..moveTo(size.width * 0.65, size.height * 0.27)
+      ..quadraticBezierTo(size.width * 0.88, size.height * 0.1, size.width * 0.94, size.height * 0.36);
+    canvas.drawPath(path, p);
   }
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
