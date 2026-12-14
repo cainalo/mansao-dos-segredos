@@ -274,7 +274,7 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                     ),
                   ],
                 ),
-                const UpdateNotice(),
+                _updatePanel(),
                 const SizedBox(height: 20),
                 Row(
                   children: [
