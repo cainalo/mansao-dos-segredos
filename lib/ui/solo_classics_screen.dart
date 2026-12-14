@@ -606,9 +606,16 @@ class _SoloRpgScreenState extends State<SoloRpgScreen> {
     ['Guardião Oco', 'Cripta de Marfim', '76', '16'],
     ['Cavaleiro da Brasa', 'Fortaleza do Eclipse', '110', '19'],
   ];
+  static const _chapterStories = [
+    'A névoa cobre a estrada de Valedorn. Carroças abandonadas indicam que os viajantes foram surpreendidos. Ao longe, uma figura recolhe os pertences dos desaparecidos.',
+    'No Bosque dos Sussurros, galhos se movem sem vento. Um uivo percorre a mata e dois olhos de vidro surgem entre as árvores. A trilha atrás de você desaparece.',
+    'Sob a cripta de Marfim, inscrições antigas descrevem um guardião que não reconhece os vivos. A porta se fecha quando você atravessa o salão.',
+    'A Fortaleza do Eclipse está em chamas. O cavaleiro que governa as muralhas aguarda diante do portão, protegido por uma armadura incandescente.',
+  ];
   String? _class;
   int _chapter = 0, _hp = 100, _energy = 5, _enemyHp = 42, _xp = 0, _gold = 0, _potions = 2;
-  bool _won = false, _lost = false;
+  int _battleBeat = 0;
+  bool _won = false, _lost = false, _guarding = false;
   String _log = 'Escolha sua classe para começar a aventura.';
 
   int get _maxHp => _class == 'Guardião' ? 125 : _class == 'Arcanista' ? 90 : 105;
@@ -639,6 +646,8 @@ class _SoloRpgScreenState extends State<SoloRpgScreen> {
         _xp = (data['xp'] as num?)?.toInt() ?? 0;
         _gold = (data['gold'] as num?)?.toInt() ?? 0;
         _potions = (data['potions'] as num?)?.toInt() ?? 2;
+        _battleBeat = (data['battleBeat'] as num?)?.toInt() ?? 0;
+        _guarding = data['guarding'] == true;
         _won = data['won'] == true;
         _lost = data['lost'] == true;
         _log = data['log'] as String? ?? _log;
@@ -653,6 +662,7 @@ class _SoloRpgScreenState extends State<SoloRpgScreen> {
     await prefs.setString('turmora_classic_rpg', jsonEncode({
       'class': _class, 'chapter': _chapter, 'hp': _hp, 'energy': _energy,
       'enemy': _enemyHp, 'xp': _xp, 'gold': _gold, 'potions': _potions,
+      'battleBeat': _battleBeat, 'guarding': _guarding,
       'won': _won, 'lost': _lost, 'log': _log,
     }));
   }
@@ -663,6 +673,7 @@ class _SoloRpgScreenState extends State<SoloRpgScreen> {
       _hp = hero == 'Guardião' ? 125 : hero == 'Arcanista' ? 90 : 105;
       _energy = hero == 'Arcanista' ? 8 : 5;
       _enemyHp = 42; _xp = 0; _gold = 0; _potions = 2;
+      _battleBeat = 0; _guarding = false;
       _won = false; _lost = false;
       _log = 'Você chega à estrada de Valedorn. Um inimigo bloqueia a passagem.';
     });
@@ -675,33 +686,65 @@ class _SoloRpgScreenState extends State<SoloRpgScreen> {
     setState(() {
       var damage = 0;
       if (kind == 'potion') {
-        if (_potions <= 0 || _hp >= _maxHp) return;
+        if (_potions <= 0 || _hp >= _maxHp) {
+          _log = 'Você não tem poções disponíveis ou já está com a vida completa.';
+          return;
+        }
         final heal = min(38, _maxHp - _hp);
         _hp += heal;
         _potions--;
-        _log = 'A poção recuperou ' + heal.toString() + ' pontos de vida.';
+        _log = 'Você quebrou o selo da poção e recuperou ' + heal.toString() + ' pontos de vida.';
+      } else if (kind == 'guard') {
+        _guarding = true;
+        _energy = min(_maxEnergy, _energy + 2);
+        _log = 'Você ergueu a guarda. O próximo golpe será amortecido e sua energia se recompõe.';
       } else {
         if (kind == 'special') {
-          if (_energy < _specialCost) return;
+          if (_energy < _specialCost) {
+            _log = 'Energia insuficiente. Use um ataque básico ou recupere energia defendendo.';
+            return;
+          }
           _energy -= _specialCost;
           damage = _specialDamage + Random().nextInt(7);
+          _log = _class == 'Arcanista'
+              ? 'Você desenhou um selo arcano no ar. A explosão atingiu o inimigo.'
+              : _class == 'Guardião'
+                  ? 'Você avançou com um golpe pesado de escudo e espada.'
+                  : 'Você encontrou uma abertura e executou um ataque preciso.';
         } else {
           damage = _basicDamage + Random().nextInt(7);
           _energy = min(_maxEnergy, _energy + 1);
+          _log = _class == 'Arcanista'
+              ? 'Você lançou um projétil de energia contra o inimigo.'
+              : _class == 'Guardião'
+                  ? 'Você avançou protegendo o flanco e atingiu o inimigo.'
+                  : 'Você disparou rapidamente e recuou para uma posição segura.';
         }
         _enemyHp = max(0, _enemyHp - damage);
-        _log = 'Seu golpe causou ' + damage.toString() + ' de dano.';
+        _log += ' Dano causado: ' + damage.toString() + '.';
       }
+      _battleBeat++;
       if (_enemyHp <= 0) {
         _won = true;
-        _xp += 35 + (_chapter * 20);
-        _gold += 12 + (_chapter * 9);
-        _log += ' ' + enemy[0] + ' foi derrotado!';
+        _guarding = false;
+        final xpReward = 35 + (_chapter * 20);
+        final goldReward = 12 + (_chapter * 9);
+        _xp += xpReward;
+        _gold += goldReward;
+        _log += ' ' + enemy[0] + ' caiu. Você recebeu ' + xpReward.toString() +
+            ' XP e ' + goldReward.toString() + ' moedas.';
       } else {
-        final received = max(4, int.parse(enemy[3]) - Random().nextInt(4));
+        final rawDamage = max(4, int.parse(enemy[3]) - Random().nextInt(4));
+        final received = _guarding ? max(2, (rawDamage / 2).ceil()) : rawDamage;
         _hp = max(0, _hp - received);
-        _log += ' O inimigo respondeu e causou ' + received.toString() + ' de dano.';
-        if (_hp <= 0) _lost = true;
+        _log += _guarding
+            ? ' O inimigo contra-atacou, mas sua guarda reduziu o dano para ' + received.toString() + '.'
+            : ' O inimigo contra-atacou e causou ' + received.toString() + ' de dano.';
+        _guarding = false;
+        if (_hp <= 0) {
+          _lost = true;
+          _log += ' Sua visão escurece. A aventura termina aqui.';
+        }
       }
     });
     await _save();
@@ -715,7 +758,9 @@ class _SoloRpgScreenState extends State<SoloRpgScreen> {
       _hp = min(_maxHp, _hp + 20);
       _energy = min(_maxEnergy, _energy + 2);
       _won = false;
-      _log = 'Você avançou até ' + _enemies[_chapter][1] + '.';
+      _guarding = false;
+      _battleBeat++;
+      _log = _chapterStories[_chapter];
     });
     await _save();
   }
@@ -723,7 +768,7 @@ class _SoloRpgScreenState extends State<SoloRpgScreen> {
   Future<void> _reset() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('turmora_classic_rpg');
-    if (mounted) setState(() { _class = null; _chapter = 0; _hp = 100; _energy = 5; _enemyHp = 42; _xp = 0; _gold = 0; _potions = 2; _won = false; _lost = false; });
+    if (mounted) setState(() { _class = null; _chapter = 0; _hp = 100; _energy = 5; _enemyHp = 42; _xp = 0; _gold = 0; _potions = 2; _battleBeat = 0; _guarding = false; _won = false; _lost = false; });
   }
 
   @override
