@@ -1,7 +1,7 @@
 name: mansao_dos_segredos
 description: "Turmora — uma plataforma de jogos para jogar junto."
 publish_to: 'none'
-version: 1.7.0+9
+version: 1.8.0+10
 
 environment:
   sdk: ^3.14.2
@@ -9,6 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  http: ^1.2.2
+  package_info_plus: ^8.0.2
+  url_launcher: ^6.3.0
   material_ui: ^1.1.0
   mobile_scanner: ^7.5.1
   qr_flutter: ^4.1.0
