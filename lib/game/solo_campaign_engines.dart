@@ -272,7 +272,8 @@ class DossierCaseEngine {
             (correctSuspectChoice ? 15 : 0) +
             (correctMotiveChoice ? 10 : 0) +
             (correctMethodChoice ? 10 : 0))
-        .clamp(0, 100);
+        .clamp(0, 100)
+        .toInt();
 
     final missed = <String>[];
     if (!correctSuspectChoice) missed.add('Identificação do responsável');
