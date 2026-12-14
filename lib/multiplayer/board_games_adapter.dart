@@ -1580,6 +1580,7 @@ class GrandeExpedicaoAdapter extends GameAdapter {
   int _supplies = startingSupplies;
   int _compasses = startingCompasses;
   int _preparedBonus = 0;
+  int _relics = 0;
   int _lastDie = 0;
   int _lastBonus = 0;
   int _lastTarget = 0;
@@ -1600,7 +1601,7 @@ class GrandeExpedicaoAdapter extends GameAdapter {
   bool get isFinished => _phase != 'playing';
 
   String get _currentId => _players[_currentIndex].id;
-  Map<String, Object> get _encounter => encounters[_stage];
+  Map<String, Object> get _encounter => encounters[_stage.clamp(0, encounters.length - 1).toInt()];
 
   void _advancePlayer() {
     _currentIndex = (_currentIndex + 1) % _players.length;
@@ -1615,6 +1616,7 @@ class GrandeExpedicaoAdapter extends GameAdapter {
     _supplies = startingSupplies;
     _compasses = startingCompasses;
     _preparedBonus = 0;
+    _relics = 0;
     _lastDie = 0;
     _lastBonus = 0;
     _lastTarget = 0;
@@ -1628,7 +1630,7 @@ class GrandeExpedicaoAdapter extends GameAdapter {
   Map<String, Object?> viewFor(String playerId) => {
     'gameId': gameId,
     'phase': _phase,
-    'stage': _stage + 1,
+    'stage': (_stage + 1).clamp(1, encounters.length),
     'totalStages': encounters.length,
     'stageName': _encounter['name'],
     'region': _encounter['region'],
@@ -1638,6 +1640,7 @@ class GrandeExpedicaoAdapter extends GameAdapter {
     'health': _health,
     'maxHealth': maxHealth,
     'supplies': _supplies,
+    'relics': _relics,
     'compasses': _compasses,
     'preparedBonus': _preparedBonus,
     'hasPrepared': _preparedBonus > 0,
@@ -1688,7 +1691,7 @@ class GrandeExpedicaoAdapter extends GameAdapter {
       if (_health >= maxHealth) return 'A equipe já está com a vitalidade completa.';
       if (_supplies < 2) return 'A equipe não tem provisões suficientes para descansar.';
       _supplies -= 2;
-      _health = (_health + 2).clamp(0, maxHealth);
+      _health = (_health + 2).clamp(0, maxHealth).toInt();
       _preparedBonus = 0;
       _result = _players[_currentIndex].name + ' organizou um descanso. A equipe recuperou vitalidade.';
       _advancePlayer();
@@ -1713,25 +1716,21 @@ class GrandeExpedicaoAdapter extends GameAdapter {
       _preparedBonus = 0;
 
       if (total >= target) {
+        _relics += route == 'daring' ? 2 : 1;
         _stage++;
         _result = encounter['success'] as String;
-        if (route == 'daring') {
-          _result += ' A rota ousada rendeu uma relíquia adicional.';
-        }
-        if (route == 'daring') {
-          _winnerText = null;
-        }
+        _result += route == 'daring' ? ' A rota ousada rendeu duas relíquias.' : ' A equipe recuperou uma relíquia.';
         if (_stage >= encounters.length) {
           _phase = 'won';
           _winnerText = 'A expedição foi concluída';
-          _result = 'A equipe recuperou o artefato e regressou em segurança.';
+          _result = 'A equipe recuperou o artefato e regressou em segurança com ' + _relics.toString() + ' relíquias.';
         } else if (_supplies <= 0) {
           _phase = 'lost';
           _winnerText = 'A equipe ficou sem provisões';
           _result += ' Sem provisões para continuar, a expedição foi encerrada.';
         }
       } else {
-        _health = (_health - 1).clamp(0, maxHealth);
+        _health = (_health - 1).clamp(0, maxHealth).toInt();
         _result = encounter['failure'] as String;
         if (_health <= 0 || _supplies <= 0) {
           _phase = 'lost';
