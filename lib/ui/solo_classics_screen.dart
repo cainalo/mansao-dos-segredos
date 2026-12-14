@@ -440,7 +440,7 @@ class _QuizQuestionScenePainter extends CustomPainter {
       const colors = [Color(0xFFE97B70), Color(0xFFFFD477), Color(0xFF78C7B7), Color(0xFF9D8BE0), Color(0xFF8DC1E0)];
       for (var i = 0; i < colors.length; i++) {
         final a = -2.8 + i * .75;
-        canvas.drawCircle(Offset(cx + math.cos(a) * 24, cy + math.sin(a) * 24), 8, Paint()..color = colors[i]);
+        canvas.drawCircle(Offset(cx + cos(a) * 24, cy + sin(a) * 24), 8, Paint()..color = colors[i]);
       }
       p.color = const Color(0xFFB98C59);
       p.strokeWidth = 7;
