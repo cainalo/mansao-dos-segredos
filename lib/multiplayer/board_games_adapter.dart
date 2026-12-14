@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'room.dart';
 import '../game/quiz_content.dart';
+import '../game/word_content.dart';
 
 /// Caçada de movimento oculto: um fugitivo tenta escapar enquanto os
 /// investigadores coordenam posições e rotas numa cidade compacta.
@@ -1885,5 +1886,127 @@ class QuizClassicoAdapter extends GameAdapter {
       return null;
     }
     return 'Ação desconhecida.';
+  }
+}
+
+
+/// Forca cooperativa: os participantes compartilham a palavra e tentam
+/// resolvê-la antes de esgotar as oito tentativas da equipe.
+class ForcaCooperativaAdapter extends GameAdapter {
+  ForcaCooperativaAdapter({Random? random}) : _random = random ?? Random.secure();
+
+  final Random _random;
+  static const int maxMistakes = 8;
+
+  late List<RoomPlayer> _players;
+  late WordPuzzle _puzzle;
+  final Set<String> _usedLetters = {};
+  final Map<String, int> _scores = {};
+  int _mistakes = 0;
+  int _turnIndex = 0;
+  String _phase = 'playing';
+  String _result = 'A palavra está escondida. A equipe deve descobrir uma letra por vez.';
+
+  @override
+  String get gameId => 'forca-cooperativa';
+  @override
+  String get title => 'Forca Cooperativa';
+  @override
+  int get minPlayers => 2;
+  @override
+  int get maxPlayers => 8;
+  @override
+  bool get isFinished => _phase == 'finished';
+
+  String get _currentId => _players[_turnIndex].id;
+  String get _word => _puzzle.word;
+
+  @override
+  void start(List<RoomPlayer> players) {
+    _players = List<RoomPlayer>.from(players);
+    _puzzle = wordBank[_random.nextInt(wordBank.length)];
+    _usedLetters.clear();
+    _scores
+      ..clear()
+      ..addEntries(_players.map((player) => MapEntry(player.id, 0)));
+    _mistakes = 0;
+    _turnIndex = 0;
+    _phase = 'playing';
+    _result = 'A palavra está escondida. A equipe deve descobrir uma letra por vez.';
+  }
+
+  @override
+  Map<String, Object?> viewFor(String playerId) {
+    final visible = _word.split('').map((letter) => _usedLetters.contains(letter) ? letter : '').toList();
+    final done = isFinished;
+    return {
+      'gameId': gameId,
+      'phase': _phase,
+      'category': _puzzle.category,
+      'hint': _puzzle.hint,
+      'maskedWord': visible,
+      'wordLength': _word.length,
+      'usedLetters': _usedLetters.toList()..sort(),
+      'mistakes': _mistakes,
+      'maxMistakes': maxMistakes,
+      'remainingMistakes': maxMistakes - _mistakes,
+      'currentPlayerId': _currentId,
+      'currentPlayerName': _players[_turnIndex].name,
+      'isMyTurn': !done && _currentId == playerId,
+      'canGuess': !done && _currentId == playerId,
+      'result': _result,
+      'answer': done ? _word : null,
+      'won': done && _word.split('').every(_usedLetters.contains),
+      'players': [
+        for (final player in _players)
+          {
+            'id': player.id,
+            'name': player.name,
+            'score': _scores[player.id] ?? 0,
+            'isMe': player.id == playerId,
+            'isCurrent': player.id == _currentId && !done,
+          },
+      ],
+    };
+  }
+
+  @override
+  String? handleAction(String playerId, Map<String, Object?> action) {
+    if (isFinished) return 'A palavra já foi revelada.';
+    if (!_players.any((player) => player.id == playerId)) return 'Você não está nesta partida.';
+    if (_currentId != playerId) return 'Aguarde sua vez de escolher uma letra.';
+    if (action['kind'] != 'guess') return 'Ação desconhecida.';
+
+    final raw = action['letter'];
+    if (raw is! String || raw.length != 1 || !RegExp(r'^[A-Z]$').hasMatch(raw)) {
+      return 'Escolha uma letra de A a Z.';
+    }
+    if (_usedLetters.contains(raw)) return 'Essa letra já foi tentada.';
+
+    _usedLetters.add(raw);
+    final occurrences = _word.split('').where((letter) => letter == raw).length;
+    if (occurrences > 0) {
+      final points = occurrences * 2;
+      _scores[playerId] = (_scores[playerId] ?? 0) + points;
+      _result = _players.firstWhere((player) => player.id == playerId).name +
+          ' acertou! A letra aparece ' + occurrences.toString() +
+          (occurrences == 1 ? ' vez.' : ' vezes.') +
+          ' +' + points.toString() + ' pontos.';
+      if (_word.split('').every(_usedLetters.contains)) {
+        _phase = 'finished';
+        _result += ' A equipe descobriu a palavra!';
+      }
+    } else {
+      _mistakes++;
+      _result = _players.firstWhere((player) => player.id == playerId).name +
+          ' tentou ' + raw + ', mas a letra não aparece na palavra.';
+      if (_mistakes >= maxMistakes) {
+        _phase = 'finished';
+        _result += ' As tentativas terminaram.';
+      }
+    }
+
+    if (!isFinished) _turnIndex = (_turnIndex + 1) % _players.length;
+    return null;
   }
 }
