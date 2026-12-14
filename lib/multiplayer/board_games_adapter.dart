@@ -6,6 +6,7 @@ library;
 import 'dart:math';
 
 import 'room.dart';
+import '../game/quiz_content.dart';
 
 /// Caçada de movimento oculto: um fugitivo tenta escapar enquanto os
 /// investigadores coordenam posições e rotas numa cidade compacta.
@@ -1740,6 +1741,147 @@ class GrandeExpedicaoAdapter extends GameAdapter {
         }
       }
       if (!isFinished) _advancePlayer();
+      return null;
+    }
+    return 'Ação desconhecida.';
+  }
+}
+
+
+/// Quiz de conhecimento competitivo: todos recebem a mesma pergunta,
+/// respondem em seus celulares e veem a correção quando a sala inteira votar.
+class QuizClassicoAdapter extends GameAdapter {
+  QuizClassicoAdapter({Random? random}) : _random = random ?? Random.secure();
+
+  final Random _random;
+  static const int totalRounds = 10;
+
+  late List<RoomPlayer> _players;
+  late List<MapEntry<String, QuizQuestion>> _deck;
+  final Map<String, int> _scores = {};
+  final Map<String, int> _streaks = {};
+  final Map<String, int> _answers = {};
+  int _round = 0;
+  String _phase = 'answering';
+  String _result = 'Prepare-se para a primeira pergunta.';
+
+  @override
+  String get gameId => 'quiz-classico';
+  @override
+  String get title => 'Quiz Clássico';
+  @override
+  int get minPlayers => 2;
+  @override
+  int get maxPlayers => 8;
+  @override
+  bool get isFinished => _phase == 'finished';
+
+  MapEntry<String, QuizQuestion> get _currentQuestion => _deck[_round];
+
+  @override
+  void start(List<RoomPlayer> players) {
+    _players = List<RoomPlayer>.from(players);
+    final all = <MapEntry<String, QuizQuestion>>[
+      for (final entry in quizBank.entries)
+        for (final question in entry.value)
+          MapEntry(entry.key, question),
+    ]..shuffle(_random);
+    _deck = all.take(totalRounds).toList();
+    _scores
+      ..clear()
+      ..addEntries(_players.map((player) => MapEntry(player.id, 0)));
+    _streaks
+      ..clear()
+      ..addEntries(_players.map((player) => MapEntry(player.id, 0)));
+    _answers.clear();
+    _round = 0;
+    _phase = 'answering';
+    _result = 'A primeira pergunta está no ar. Respondam antes que a sala revele a correção.';
+  }
+
+  @override
+  Map<String, Object?> viewFor(String playerId) {
+    final reveal = _phase == 'reveal' || _phase == 'finished';
+    final question = _currentQuestion.value;
+    final me = _players.firstWhere((player) => player.id == playerId);
+    final submitted = _answers.containsKey(playerId);
+    return {
+      'gameId': gameId,
+      'phase': _phase,
+      'round': _round + 1,
+      'totalRounds': totalRounds,
+      'category': _currentQuestion.key,
+      'prompt': question.prompt,
+      'options': question.options,
+      'isMyTurn': _phase == 'answering' && !submitted,
+      'hasAnswered': submitted,
+      'myAnswer': _answers[playerId],
+      'correctAnswer': reveal ? question.answer : null,
+      'fact': reveal ? question.fact : null,
+      'isHost': me.isHost,
+      'canAdvance': me.isHost && reveal && !isFinished,
+      'result': _result,
+      'players': [
+        for (final player in _players)
+          {
+            'id': player.id,
+            'name': player.name,
+            'score': _scores[player.id] ?? 0,
+            'streak': _streaks[player.id] ?? 0,
+            'hasAnswered': _answers.containsKey(player.id),
+            'answer': reveal ? _answers[player.id] : null,
+            'correct': reveal ? _answers[player.id] == question.answer : null,
+            'isMe': player.id == playerId,
+          },
+      ],
+    };
+  }
+
+  @override
+  String? handleAction(String playerId, Map<String, Object?> action) {
+    if (!_players.any((player) => player.id == playerId)) {
+      return 'Você não está nesta partida.';
+    }
+    if (isFinished) return 'A partida já terminou.';
+
+    if (action['kind'] == 'answer') {
+      if (_phase != 'answering') return 'Aguarde a revelação da resposta.';
+      if (_answers.containsKey(playerId)) return 'Você já respondeu esta pergunta.';
+      final selected = action['choice'];
+      if (selected is! int || selected < 0 || selected >= _currentQuestion.value.options.length) {
+        return 'Escolha uma alternativa válida.';
+      }
+      _answers[playerId] = selected;
+      if (selected == _currentQuestion.value.answer) {
+        final streak = _streaks[playerId] ?? 0;
+        _scores[playerId] = (_scores[playerId] ?? 0) + 100 + min(75, streak * 25);
+        _streaks[playerId] = streak + 1;
+      } else {
+        _streaks[playerId] = 0;
+      }
+      if (_answers.length == _players.length) {
+        _phase = 'reveal';
+        _result = 'Todos responderam. A resposta correta foi revelada.';
+      } else {
+        _result = _players.firstWhere((player) => player.id == playerId).name +
+            ' enviou a resposta. Aguardando os demais jogadores.';
+      }
+      return null;
+    }
+
+    if (action['kind'] == 'advance') {
+      final player = _players.firstWhere((entry) => entry.id == playerId);
+      if (!player.isHost) return 'Somente o anfitrião pode avançar a rodada.';
+      if (_phase != 'reveal') return 'Todos precisam responder antes de avançar.';
+      if (_round + 1 >= totalRounds) {
+        _phase = 'finished';
+        _result = 'As dez perguntas foram concluídas. Confira a classificação final.';
+        return null;
+      }
+      _round++;
+      _answers.clear();
+      _phase = 'answering';
+      _result = 'Nova pergunta! Todos podem responder novamente.';
       return null;
     }
     return 'Ação desconhecida.';
