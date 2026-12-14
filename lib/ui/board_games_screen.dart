@@ -46,6 +46,8 @@ Widget buildBoardGameView({
       return Mansao13View(view: view, onAction: onAction);
     case 'quiz-classico':
       return QuizClassicoView(view: view, onAction: onAction);
+    case 'forca-cooperativa':
+      return ForcaCooperativaView(view: view, onAction: onAction);
     case 'perfil-secreto':
       return PerfilSecretoView(view: view, onAction: onAction);
     case 'imperio-urbano':
@@ -1810,6 +1812,227 @@ class _ImperioUrbanoViewState extends State<ImperioUrbanoView> {
       default: return 'ESPECIAL';
     }
   }
+}
+
+
+
+class ForcaCooperativaView extends StatelessWidget {
+  const ForcaCooperativaView({super.key, required this.view, required this.onAction});
+  final Map<String, Object?> view;
+  final void Function(Map<String, Object?> action) onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    final players = _boardMaps(view['players']);
+    final visible = (view['maskedWord'] as List?)?.map((value) => value?.toString() ?? '').toList() ?? const <String>[];
+    final used = (view['usedLetters'] as List?)?.whereType<String>().toSet() ?? <String>{};
+    final mistakes = _boardInt(view['mistakes']);
+    final maxMistakes = _boardInt(view['maxMistakes'], 8);
+    final finished = view['phase'] == 'finished';
+    final won = view['won'] == true;
+    final isMyTurn = view['isMyTurn'] == true;
+    final scorePlayers = _boardMaps(players)..sort((a, b) => _boardInt(b['score']).compareTo(_boardInt(a['score'])));
+
+    return _BoardScaffold(
+      title: 'Forca Cooperativa',
+      eyebrow: 'Palavras e estratégia · 2–8 jogadores',
+      trailing: _BoardTag('Equipe unida'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _BoardPanel(
+            accent: const Color(0xFF8FB9E4),
+            child: Row(
+              children: [
+                const Icon(Icons.groups_rounded, color: Color(0xFF8FB9E4), size: 27),
+                const SizedBox(width: 9),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(finished ? (won ? 'Palavra descoberta!' : 'As tentativas terminaram') :
+                      (isMyTurn ? 'Sua vez de escolher' : 'Vez de ' + _boardString(view['currentPlayerName'])),
+                      style: const TextStyle(color: _boardPaper, fontSize: 16, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 3),
+                    const Text('Todos tentam descobrir a mesma palavra, alternando as letras.',
+                      style: TextStyle(color: _boardMuted, fontSize: 10, height: 1.35)),
+                  ],
+                )),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            padding: const EdgeInsets.all(8),
+            child: SizedBox(
+              height: 118,
+              child: CustomPaint(
+                size: const Size(double.infinity, 118),
+                painter: _GroupHangmanPainter(mistakes: mistakes, maxMistakes: maxMistakes),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    _BoardTag(_boardString(view['category'])),
+                    const Spacer(),
+                    Text('ERROS $mistakes / $maxMistakes',
+                      style: TextStyle(color: mistakes >= maxMistakes - 2 ? const Color(0xFFE58E80) : _boardMuted, fontSize: 8, fontWeight: FontWeight.w900)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(_boardString(view['hint']), style: const TextStyle(color: _boardPaper, fontSize: 12, height: 1.4)),
+                const SizedBox(height: 15),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 4,
+                  runSpacing: 9,
+                  children: [
+                    for (final letter in visible)
+                      SizedBox(
+                        width: 25,
+                        child: Container(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: _boardGold, width: 2))),
+                          child: Text(letter, textAlign: TextAlign.center,
+                            style: const TextStyle(color: _boardPaper, fontSize: 17, fontWeight: FontWeight.w900)),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (!finished) ...[
+            _BoardPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('ESCOLHA UMA LETRA', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 6,
+                    children: [
+                      for (final letter in alphabet.split(''))
+                        Material(
+                          color: used.contains(letter) ? const Color(0xFF35465C) : const Color(0xFF293C52),
+                          borderRadius: BorderRadius.circular(7),
+                          child: InkWell(
+                            onTap: isMyTurn && !used.contains(letter)
+                                ? () => onAction({'kind': 'guess', 'letter': letter})
+                                : null,
+                            borderRadius: BorderRadius.circular(7),
+                            child: SizedBox(
+                              width: 34,
+                              height: 36,
+                              child: Center(child: Text(letter,
+                                style: TextStyle(
+                                  color: used.contains(letter) ? _boardMuted : _boardPaper,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                ))),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    isMyTurn ? 'Cada letra aparece uma única vez. Letras repetidas ficam bloqueadas.' :
+                      'Aguarde sua vez. A equipe compartilha as tentativas.',
+                    style: const TextStyle(color: _boardMuted, fontSize: 9, height: 1.35),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            _BoardPanel(
+              accent: won ? const Color(0xFF8EBE91) : const Color(0xFFE58E80),
+              child: Column(
+                children: [
+                  Icon(won ? Icons.emoji_events_rounded : Icons.lightbulb_rounded,
+                    color: won ? _boardGold : const Color(0xFFE58E80), size: 40),
+                  const SizedBox(height: 5),
+                  Text(_boardString(view['answer']), style: const TextStyle(color: _boardPaper, fontSize: 23, fontWeight: FontWeight.w900)),
+                  Text(_boardString(view['result']), textAlign: TextAlign.center,
+                    style: const TextStyle(color: _boardMuted, fontSize: 10, height: 1.4)),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('PONTUAÇÃO DA EQUIPE', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                const SizedBox(height: 8),
+                for (final player in scorePlayers)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Row(
+                      children: [
+                        Icon(player['isCurrent'] == true ? Icons.radio_button_checked : Icons.circle_outlined,
+                          color: player['isCurrent'] == true ? _boardGold : _boardMuted, size: 14),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_boardString(player['name']),
+                          style: const TextStyle(color: _boardPaper, fontSize: 10, fontWeight: FontWeight.w800))),
+                        Text(_boardInt(player['score']).toString() + ' pts',
+                          style: const TextStyle(color: _boardGold, fontSize: 10, fontWeight: FontWeight.w900)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          _BoardPanel(child: Text(_boardString(view['result']),
+            style: const TextStyle(color: _boardMuted, fontSize: 10, height: 1.4))),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupHangmanPainter extends CustomPainter {
+  const _GroupHangmanPainter({required this.mistakes, required this.maxMistakes});
+  final int mistakes;
+  final int maxMistakes;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final wood = Paint()..color = const Color(0xFFB98C59)..strokeWidth = 5..strokeCap = StrokeCap.round;
+    final line = Paint()..color = const Color(0xFFE9DCC6)..strokeWidth = 3..strokeCap = StrokeCap.round;
+    final x = size.width * .32, base = size.height * .85;
+    canvas.drawLine(Offset(x - 40, base), Offset(x + 35, base), wood);
+    canvas.drawLine(Offset(x, base), Offset(x, 15), wood);
+    canvas.drawLine(Offset(x, 15), Offset(size.width * .6, 15), wood);
+    canvas.drawLine(Offset(size.width * .6, 15), Offset(size.width * .6, 28), wood);
+    if (mistakes >= 1) canvas.drawCircle(Offset(size.width * .6, 41), 11, line..style = PaintingStyle.stroke);
+    if (mistakes >= 2) canvas.drawLine(Offset(size.width * .6, 52), Offset(size.width * .6, 78), line);
+    if (mistakes >= 3) canvas.drawLine(Offset(size.width * .6, 59), Offset(size.width * .56, 75), line);
+    if (mistakes >= 4) canvas.drawLine(Offset(size.width * .6, 59), Offset(size.width * .64, 75), line);
+    if (mistakes >= 5) canvas.drawLine(Offset(size.width * .6, 77), Offset(size.width * .56, 99), line);
+    if (mistakes >= 6) canvas.drawLine(Offset(size.width * .6, 77), Offset(size.width * .64, 99), line);
+    if (mistakes >= 7) {
+      canvas.drawCircle(Offset(size.width * .6, 20), 17, Paint()..color = const Color(0xFFE17C67).withValues(alpha: .15));
+    }
+    for (var i = 0; i < maxMistakes; i++) {
+      canvas.drawCircle(Offset(size.width * .79 + (i % 4) * 16, 39 + (i ~/ 4) * 17), 4,
+        Paint()..color = i < mistakes ? const Color(0xFFE17C67) : const Color(0xFF617389));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GroupHangmanPainter oldDelegate) =>
+      oldDelegate.mistakes != mistakes || oldDelegate.maxMistakes != maxMistakes;
 }
 
 
