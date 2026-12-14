@@ -244,8 +244,8 @@ class CidadeDormeView extends StatelessWidget {
                 ] else
                   _CityWaitingMessage(
                     icon: view['hasVoted'] == true
-                        ? Icons.check_circle_rounded
-                        : Icons.person_off_rounded,
+                        ? Icons.check_circle
+                        : Icons.person_off,
                     title: view['hasVoted'] == true
                         ? 'Voto registrado'
                         : 'Você não participa desta votação',
@@ -296,7 +296,7 @@ class CidadeDormeView extends StatelessWidget {
                   const SizedBox(height: 5),
                   TurmoraOutlineButton(
                     label: 'Não levar ninguém',
-                    icon: Icons.check_rounded,
+                    icon: Icons.check,
                     onPressed: () => onAction({'kind': 'tiro_cacador'}),
                   ),
                 ] else
