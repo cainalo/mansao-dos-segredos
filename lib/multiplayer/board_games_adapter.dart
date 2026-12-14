@@ -1486,3 +1486,262 @@ class ImperioUrbanoAdapter extends GameAdapter {
     return 'Ação desconhecida.';
   }
 }
+
+
+/// Aventura cooperativa em oito etapas. A equipe compartilha vida,
+/// provisões e bússolas; todos vencem ou perdem juntos.
+class GrandeExpedicaoAdapter extends GameAdapter {
+  GrandeExpedicaoAdapter({Random? random}) : _random = random ?? Random.secure();
+
+  final Random _random;
+  static const int maxHealth = 8;
+  static const int startingSupplies = 12;
+  static const int startingCompasses = 2;
+
+  static const List<Map<String, Object>> encounters = [
+    {
+      'name': 'A trilha das árvores antigas',
+      'region': 'Floresta de Nym',
+      'story': 'A mata fechada esconde a trilha original. Marcas antigas surgem entre as raízes e a neblina muda de direção.',
+      'challenge': 'Encontrar a passagem antes que a noite caia.',
+      'difficulty': 3,
+      'success': 'Vocês encontraram uma passagem protegida pelas árvores. A equipe avançou sem se perder.',
+      'failure': 'A trilha termina num terreno alagado. A equipe perde tempo e alguns suprimentos.',
+    },
+    {
+      'name': 'A travessia do Rio Cinzento',
+      'region': 'Rio Cinzento',
+      'story': 'A correnteza aumentou durante a madrugada. A antiga ponte está partida e as pedras submersas são escorregadias.',
+      'challenge': 'Atravessar o rio com todo o equipamento.',
+      'difficulty': 4,
+      'success': 'Uma travessia bem coordenada levou todos à outra margem.',
+      'failure': 'A correnteza arrastou parte das provisões e a equipe precisou recuar.',
+    },
+    {
+      'name': 'O observatório esquecido',
+      'region': 'Colinas de Arkan',
+      'story': 'No alto das colinas, um observatório abandonado guarda mapas celestes e mecanismos enferrujados.',
+      'challenge': 'Reativar o mecanismo que revela a rota.',
+      'difficulty': 4,
+      'success': 'O mecanismo voltou a funcionar e revelou uma rota segura até as ruínas.',
+      'failure': 'O mecanismo travou e uma descarga atingiu o grupo durante a tentativa.',
+    },
+    {
+      'name': 'A garganta de pedra',
+      'region': 'Desfiladeiro Rubro',
+      'story': 'Paredões estreitos deixam pouco espaço para manobrar. O vento sopra forte e há sinais de deslizamento recente.',
+      'challenge': 'Passar pelo desfiladeiro sem perder a carga.',
+      'difficulty': 5,
+      'success': 'A equipe encontrou apoio firme nas rochas e atravessou o desfiladeiro.',
+      'failure': 'Pedras se soltaram do paredão. A equipe escapou, mas saiu ferida.',
+    },
+    {
+      'name': 'As galerias submersas',
+      'region': 'Templo das Marés',
+      'story': 'Corredores inundados levam ao interior do templo. Inscrições indicam que a água sobe em ciclos.',
+      'challenge': 'Abrir a comporta no momento certo.',
+      'difficulty': 4,
+      'success': 'A comporta se abriu e revelou o caminho para a câmara central.',
+      'failure': 'A água subiu antes da hora e obrigou todos a voltar para uma área seca.',
+    },
+    {
+      'name': 'A câmara dos símbolos',
+      'region': 'Templo das Marés',
+      'story': 'Quatro símbolos estão gravados na porta de bronze. O padrão parece misturar astronomia e antigas rotas marítimas.',
+      'challenge': 'Interpretar os símbolos e destrancar a porta.',
+      'difficulty': 5,
+      'success': 'Os símbolos formaram uma sequência coerente. A porta se abriu sem disparar as armadilhas.',
+      'failure': 'O mecanismo acionou uma defesa antiga e a equipe teve de se proteger.',
+    },
+    {
+      'name': 'O guardião de obsidiana',
+      'region': 'Câmara Central',
+      'story': 'Uma figura de pedra protege o artefato. Ela desperta quando a equipe se aproxima do pedestal.',
+      'challenge': 'Superar o guardião e alcançar o artefato.',
+      'difficulty': 5,
+      'success': 'A equipe encontrou o ponto fraco do guardião e recuperou o artefato.',
+      'failure': 'O guardião bloqueou a passagem. A equipe recuou, ferida, mas ainda pode tentar novamente.',
+    },
+    {
+      'name': 'O caminho de volta',
+      'region': 'Rota de Retorno',
+      'story': 'O artefato está seguro, mas a expedição precisa atravessar a última passagem antes que a tempestade alcance o vale.',
+      'challenge': 'Concluir a jornada e regressar em segurança.',
+      'difficulty': 4,
+      'success': 'A equipe regressou com o artefato e concluiu a expedição.',
+      'failure': 'A tempestade fechou a passagem. A equipe precisa reunir forças para uma última tentativa.',
+    },
+  ];
+
+  late List<RoomPlayer> _players;
+  int _currentIndex = 0;
+  int _stage = 0;
+  int _health = maxHealth;
+  int _supplies = startingSupplies;
+  int _compasses = startingCompasses;
+  int _preparedBonus = 0;
+  int _lastDie = 0;
+  int _lastBonus = 0;
+  int _lastTarget = 0;
+  String _lastRoute = '';
+  String _phase = 'playing';
+  String _result = 'A equipe está pronta. Escolham como enfrentar cada etapa.';
+  String? _winnerText;
+
+  @override
+  String get gameId => 'grande-expedicao';
+  @override
+  String get title => 'A Grande Expedição';
+  @override
+  int get minPlayers => 2;
+  @override
+  int get maxPlayers => 6;
+  @override
+  bool get isFinished => _phase != 'playing';
+
+  String get _currentId => _players[_currentIndex].id;
+  Map<String, Object> get _encounter => encounters[_stage];
+
+  void _advancePlayer() {
+    _currentIndex = (_currentIndex + 1) % _players.length;
+  }
+
+  @override
+  void start(List<RoomPlayer> players) {
+    _players = List<RoomPlayer>.from(players);
+    _currentIndex = 0;
+    _stage = 0;
+    _health = maxHealth;
+    _supplies = startingSupplies;
+    _compasses = startingCompasses;
+    _preparedBonus = 0;
+    _lastDie = 0;
+    _lastBonus = 0;
+    _lastTarget = 0;
+    _lastRoute = '';
+    _phase = 'playing';
+    _result = 'A equipe está pronta. Escolham como enfrentar cada etapa.';
+    _winnerText = null;
+  }
+
+  @override
+  Map<String, Object?> viewFor(String playerId) => {
+    'gameId': gameId,
+    'phase': _phase,
+    'stage': _stage + 1,
+    'totalStages': encounters.length,
+    'stageName': _encounter['name'],
+    'region': _encounter['region'],
+    'story': _encounter['story'],
+    'challenge': _encounter['challenge'],
+    'difficulty': _encounter['difficulty'],
+    'health': _health,
+    'maxHealth': maxHealth,
+    'supplies': _supplies,
+    'compasses': _compasses,
+    'preparedBonus': _preparedBonus,
+    'hasPrepared': _preparedBonus > 0,
+    'lastDie': _lastDie,
+    'lastBonus': _lastBonus,
+    'lastTarget': _lastTarget,
+    'lastRoute': _lastRoute,
+    'isMyTurn': _currentId == playerId && !isFinished,
+    'canExplore': _currentId == playerId && !isFinished && _supplies > 0,
+    'canRest': _currentId == playerId && !isFinished && _health < maxHealth && _supplies >= 2,
+    'canPrepare': _currentId == playerId && !isFinished && _compasses > 0 && _preparedBonus == 0,
+    'currentPlayerName': _players[_currentIndex].name,
+    'result': _result,
+    'winnerText': _winnerText,
+    'players': [
+      for (final player in _players)
+        {
+          'id': player.id,
+          'name': player.name,
+          'isMe': player.id == playerId,
+          'isCurrent': player.id == _currentId,
+        },
+    ],
+    'routeLog': [
+      for (var index = 0; index < _stage; index++)
+        {'name': encounters[index]['name'], 'completed': true},
+      if (_phase == 'playing')
+        {'name': _encounter['name'], 'completed': false},
+    ],
+  };
+
+  @override
+  String? handleAction(String playerId, Map<String, Object?> action) {
+    if (isFinished) return 'A expedição já terminou.';
+    if (!_players.any((player) => player.id == playerId)) return 'Você não está nesta expedição.';
+    if (_currentId != playerId) return 'Aguarde sua vez de decidir pela equipe.';
+
+    final kind = action['kind'];
+    if (kind == 'prepare') {
+      if (_compasses <= 0 || _preparedBonus > 0) return 'Não há outra bússola disponível agora.';
+      _compasses--;
+      _preparedBonus = 2;
+      _result = _players[_currentIndex].name + ' preparou a bússola. O próximo teste recebe +2.';
+      return null;
+    }
+
+    if (kind == 'rest') {
+      if (_health >= maxHealth) return 'A equipe já está com a vitalidade completa.';
+      if (_supplies < 2) return 'A equipe não tem provisões suficientes para descansar.';
+      _supplies -= 2;
+      _health = (_health + 2).clamp(0, maxHealth);
+      _preparedBonus = 0;
+      _result = _players[_currentIndex].name + ' organizou um descanso. A equipe recuperou vitalidade.';
+      _advancePlayer();
+      return null;
+    }
+
+    if (kind == 'explore') {
+      if (_supplies <= 0) return 'A equipe ficou sem provisões.';
+      final route = action['route'];
+      if (route != 'safe' && route != 'daring') return 'Escolha uma rota válida.';
+      final encounter = _encounter;
+      final baseDifficulty = encounter['difficulty'] as int;
+      final target = baseDifficulty + (route == 'daring' ? 2 : 0);
+      final bonus = _preparedBonus;
+      final die = _random.nextInt(6) + 1;
+      final total = die + bonus;
+      _supplies--;
+      _lastDie = die;
+      _lastBonus = bonus;
+      _lastTarget = target;
+      _lastRoute = route as String;
+      _preparedBonus = 0;
+
+      if (total >= target) {
+        _stage++;
+        _result = encounter['success'] as String;
+        if (route == 'daring') {
+          _result += ' A rota ousada rendeu uma relíquia adicional.';
+        }
+        if (route == 'daring') {
+          _winnerText = null;
+        }
+        if (_stage >= encounters.length) {
+          _phase = 'won';
+          _winnerText = 'A expedição foi concluída';
+          _result = 'A equipe recuperou o artefato e regressou em segurança.';
+        } else if (_supplies <= 0) {
+          _phase = 'lost';
+          _winnerText = 'A equipe ficou sem provisões';
+          _result += ' Sem provisões para continuar, a expedição foi encerrada.';
+        }
+      } else {
+        _health = (_health - 1).clamp(0, maxHealth);
+        _result = encounter['failure'] as String;
+        if (_health <= 0 || _supplies <= 0) {
+          _phase = 'lost';
+          _winnerText = _health <= 0 ? 'A equipe não resistiu' : 'A equipe ficou sem provisões';
+          _result += ' A expedição chegou ao fim.';
+        }
+      }
+      if (!isFinished) _advancePlayer();
+      return null;
+    }
+    return 'Ação desconhecida.';
+  }
+}
