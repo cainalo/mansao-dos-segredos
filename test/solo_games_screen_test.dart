@@ -34,7 +34,7 @@ void main() {
     expect(find.text('A morte no arquivo'), findsOneWidget);
     expect(find.text('Portaria e controle de acesso'), findsOneWidget);
     expect(find.text('Helena Vilar'), findsNWidgets(2));
-    expect(find.text('Relações entre evidências'), findsOneWidget);
+    expect(find.text('RELAÇÕES ENTRE EVIDÊNCIAS'), findsOneWidget);
     expect(find.text('APRESENTAR ACUSAÇÃO'), findsOneWidget);
   });
 
