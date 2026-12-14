@@ -506,54 +506,78 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   onTap: () => _open(context, MultiplayerEntryScreen(adapter: HistoriaEmCadeiaAdapter())),
                 ),
 
-            const SizedBox(height: 12),
-            _BoardGameShortcut(
-              title: 'Rastro Sombrio',
-              subtitle: 'Uma equipe persegue um fugitivo que conhece a cidade.',
-              players: '2–6 JOGADORES',
-              icon: Icons.route_rounded,
-              onTap: () => _open(context, MultiplayerEntryScreen(adapter: RastroSombrioAdapter())),
-            ),
-            const SizedBox(height: 9),
-            _BoardGameShortcut(
-              title: 'Territórios',
-              subtitle: 'Distribua tropas, ataque fronteiras e conquiste regiões.',
-              players: '2–5 JOGADORES',
-              icon: Icons.public_rounded,
-              onTap: () => _open(context, MultiplayerEntryScreen(adapter: TerritoriosAdapter())),
-            ),
-            const SizedBox(height: 9),
-            _BoardGameShortcut(
-              title: 'Mansão 13',
-              subtitle: 'Investigue suspeitos, salas e objetos sem revelar suas cartas.',
-              players: '3–6 JOGADORES',
-              icon: Icons.manage_search_rounded,
-              onTap: () => _open(context, MultiplayerEntryScreen(adapter: Mansao13Adapter())),
-            ),
-            const SizedBox(height: 9),
-            _BoardGameShortcut(
-              title: 'Perfil Secreto',
-              subtitle: 'Descubra pessoas, lugares e objetos com pistas que valem cada vez menos.',
-              players: '2–8 JOGADORES',
-              icon: Icons.psychology_alt_rounded,
-              onTap: () => _open(context, MultiplayerEntryScreen(adapter: PerfilSecretoAdapter())),
-            ),
-            const SizedBox(height: 9),
-            _BoardGameShortcut(
-              title: 'Império Urbano',
-              subtitle: 'Compre propriedades, cobre aluguéis e construa uma fortuna.',
-              players: '2–6 JOGADORES',
-              icon: Icons.account_balance_rounded,
-              onTap: () => _open(context, MultiplayerEntryScreen(adapter: ImperioUrbanoAdapter())),
-            ),
-            const SizedBox(height: 9),
-            _BoardGameShortcut(
-              title: 'A Grande Expedição',
-              subtitle: 'Uma equipe explora ruínas, enfrenta desafios e administra recursos.',
-              players: '2–6 JOGADORES · COOPERATIVO',
-              icon: Icons.explore_rounded,
-              onTap: () => _open(context, MultiplayerEntryScreen(adapter: GrandeExpedicaoAdapter())),
-            ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'PERSEGUIÇÃO  /  ESTRATÉGIA',
+                  title: 'Rastro Sombrio',
+                  detail: 'Uma cidade inteira. Um fugitivo. Uma caçada.',
+                  players: '2–6 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF17284B), Color(0xFF304A79), Color(0xFF6B4B81)],
+                  painter: _BoardGameScenePainter(kind: 0),
+                  accent: const Color(0xFFFFD477),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: RastroSombrioAdapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'CONQUISTA  /  TÁTICA',
+                  title: 'Territórios',
+                  detail: 'Comande exércitos e redesenhe as fronteiras.',
+                  players: '2–5 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF174C4A), Color(0xFF287B68), Color(0xFFB18A49)],
+                  painter: _BoardGameScenePainter(kind: 1),
+                  accent: const Color(0xFFFFD477),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: TerritoriosAdapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'INVESTIGAÇÃO  /  DEDUÇÃO',
+                  title: 'Mansão 13',
+                  detail: 'Um caso impossível. Cartas, suspeitos e segredos.',
+                  players: '3–6 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF342B4F), Color(0xFF67405E), Color(0xFF9B6457)],
+                  painter: _BoardGameScenePainter(kind: 2),
+                  accent: const Color(0xFFFFD477),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: Mansao13Adapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'CONHECIMENTO  /  PISTAS',
+                  title: 'Perfil Secreto',
+                  detail: 'Leia as pistas. Descubra quem está por trás do mistério.',
+                  players: '2–8 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF4A3568), Color(0xFF7B4D91), Color(0xFFB36B83)],
+                  painter: _BoardGameScenePainter(kind: 3),
+                  accent: const Color(0xFFEBC7FF),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: PerfilSecretoAdapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'ECONOMIA  /  NEGÓCIOS',
+                  title: 'Império Urbano',
+                  detail: 'Construa seu império, propriedade por propriedade.',
+                  players: '2–6 JOGADORES',
+                  height: 225,
+                  colors: const [Color(0xFF68411F), Color(0xFF9A632B), Color(0xFFB68B49)],
+                  painter: _BoardGameScenePainter(kind: 4),
+                  accent: const Color(0xFFFFE08A),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: ImperioUrbanoAdapter())),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'AVENTURA  /  COOPERAÇÃO',
+                  title: 'A Grande Expedição',
+                  detail: 'Explore ruínas antigas e atravesse o desconhecido.',
+                  players: '2–6 JOGADORES · COOPERATIVO',
+                  height: 225,
+                  colors: const [Color(0xFF1D574D), Color(0xFF367A62), Color(0xFF9B8751)],
+                  painter: _BoardGameScenePainter(kind: 5),
+                  accent: const Color(0xFFFFD477),
+                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: GrandeExpedicaoAdapter())),
+                ),
 
                 const SizedBox(height: 16),
                 const SizedBox(height: 19),
@@ -1453,42 +1477,143 @@ class _StoryPosterPainter extends CustomPainter {
 }
 
 
-class _BoardGameShortcut extends StatelessWidget {
-  const _BoardGameShortcut({required this.title, required this.subtitle, required this.players, required this.icon, required this.onTap});
-  final String title, subtitle, players;
-  final IconData icon;
-  final VoidCallback onTap;
+
+class _BoardGameScenePainter extends CustomPainter {
+  _BoardGameScenePainter({required this.kind});
+  final int kind;
+
+  void _hero(Canvas canvas, Offset point, Color outfit, Color skin, {double scale = 1, bool cloak = false}) {
+    final p = Paint()..isAntiAlias = true;
+    p.color = const Color(0x29000000);
+    canvas.drawOval(Rect.fromCenter(center: Offset(point.dx, point.dy + 42 * scale), width: 42 * scale, height: 9 * scale), p);
+    if (cloak) {
+      p.color = outfit.withValues(alpha: .65);
+      final cape = Path()
+        ..moveTo(point.dx - 12 * scale, point.dy + 5 * scale)
+        ..lineTo(point.dx + 13 * scale, point.dy + 5 * scale)
+        ..lineTo(point.dx + 25 * scale, point.dy + 41 * scale)
+        ..lineTo(point.dx - 23 * scale, point.dy + 41 * scale)..close();
+      canvas.drawPath(cape, p);
+    }
+    p.color = outfit;
+    canvas.drawRRect(RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(point.dx, point.dy + 22 * scale), width: 29 * scale, height: 35 * scale),
+      Radius.circular(8 * scale)), p);
+    p.strokeWidth = 6 * scale;
+    p.strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(point.dx - 9 * scale, point.dy + 33 * scale), Offset(point.dx - 14 * scale, point.dy + 50 * scale), p);
+    canvas.drawLine(Offset(point.dx + 9 * scale, point.dy + 33 * scale), Offset(point.dx + 14 * scale, point.dy + 50 * scale), p);
+    canvas.drawLine(Offset(point.dx - 11 * scale, point.dy + 12 * scale), Offset(point.dx - 22 * scale, point.dy + 27 * scale), p);
+    canvas.drawLine(Offset(point.dx + 11 * scale, point.dy + 12 * scale), Offset(point.dx + 22 * scale, point.dy + 21 * scale), p);
+    p.color = skin;
+    canvas.drawCircle(point, 8 * scale, p);
+    p.color = const Color(0xFF493442);
+    canvas.drawArc(Rect.fromCenter(center: Offset(point.dx, point.dy - 3 * scale), width: 20 * scale, height: 14 * scale),
+      3.1, 3.2, false, Paint()..color = p.color..style = PaintingStyle.stroke..strokeWidth = 4 * scale);
+  }
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0xFF202D40),
-    borderRadius: BorderRadius.circular(15),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(15),
-      child: Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: const Color(0xFFD4AD68).withValues(alpha: .38)),
-        ),
-        child: Row(children: [
-          Container(
-            width: 48, height: 48,
-            decoration: BoxDecoration(color: const Color(0xFFD4AD68).withValues(alpha: .14), borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, color: const Color(0xFFD4AD68), size: 25),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(color: Color(0xFFF2E9D8), fontSize: 14, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 3),
-            Text(subtitle, style: const TextStyle(color: Color(0xFFAEB9C7), fontSize: 10, height: 1.3)),
-            const SizedBox(height: 5),
-            Text(players, style: const TextStyle(color: Color(0xFFD4AD68), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .8)),
-          ])),
-          const Icon(Icons.chevron_right_rounded, color: Color(0xFFAEB9C7)),
-        ]),
-      ),
-    ),
-  );
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final cx = w * .78, cy = h * .42;
+    final p = Paint()..isAntiAlias = true;
+    p.color = Colors.white.withValues(alpha: .08);
+    canvas.drawCircle(Offset(cx, cy), 82, p);
+    canvas.drawCircle(Offset(cx, cy), 60, Paint()..color = Colors.white.withValues(alpha: .045));
+
+    if (kind == 0) {
+      p.color = const Color(0xFF101D3C);
+      for (var i = 0; i < 4; i++) {
+        final x = w * (.55 + i * .105);
+        final bh = h * (.26 + (i % 2) * .13);
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, h * .66 - bh, w * .09, bh), const Radius.circular(5)), p);
+        for (var row = 0; row < 3; row++) {
+          canvas.drawRect(Rect.fromLTWH(x + 7 + (row % 2) * 9, h * .5 + row * 13, 4, 5), Paint()..color = const Color(0xFFFFD477));
+        }
+      }
+      _hero(canvas, Offset(w * .76, h * .34), const Color(0xFFE0B85C), const Color(0xFFE6B995), scale: .9);
+      _hero(canvas, Offset(w * .94, h * .51), const Color(0xFF344B73), const Color(0xFFC99A7E), scale: .68, cloak: true);
+      p.color = const Color(0xFFFFD477);
+      canvas.drawCircle(Offset(w * .9, h * .2), 17, p);
+      canvas.drawCircle(Offset(w * .91, h * .18), 17, Paint()..color = const Color(0xFF304A79));
+      p..color = const Color(0xFFFFD477)..style = PaintingStyle.stroke..strokeWidth = 3;
+      canvas.drawArc(Rect.fromCircle(center: Offset(w * .7, h * .72), radius: 22), .2, 2.5, false, p);
+    } else if (kind == 1) {
+      final map = Path()
+        ..moveTo(w * .56, h * .3)..lineTo(w * .73, h * .15)..lineTo(w * .93, h * .28)
+        ..lineTo(w * .99, h * .56)..lineTo(w * .81, h * .83)..lineTo(w * .62, h * .73)
+        ..lineTo(w * .51, h * .51)..close();
+      canvas.drawPath(map, Paint()..color = const Color(0xFFB6A16A).withValues(alpha: .75));
+      p..color = const Color(0xFF356A59)..style = PaintingStyle.stroke..strokeWidth = 3;
+      for (var i = 0; i < 3; i++) {
+        canvas.drawLine(Offset(w * (.62 + i * .1), h * .28), Offset(w * (.58 + i * .12), h * .68), p);
+      }
+      p.style = PaintingStyle.fill;
+      _hero(canvas, Offset(w * .77, h * .34), const Color(0xFFB54D42), const Color(0xFFDBAF88), scale: .88, cloak: true);
+      p.color = const Color(0xFFFFD477);
+      canvas.drawLine(Offset(w * .9, h * .45), Offset(w * .95, h * .12), p..strokeWidth = 3);
+      final flag = Path()..moveTo(w * .95, h * .12)..lineTo(w * .99, h * .17)..lineTo(w * .95, h * .23)..close();
+      canvas.drawPath(flag, Paint()..color = const Color(0xFFD35E4E));
+    } else if (kind == 2) {
+      final mansion = Path()
+        ..moveTo(w * .54, h * .45)..lineTo(w * .76, h * .18)..lineTo(w * .97, h * .45)
+        ..lineTo(w * .94, h * .84)..lineTo(w * .57, h * .84)..close();
+      canvas.drawPath(mansion, Paint()..color = const Color(0xFF261F39));
+      p.color = const Color(0xFFD5B982);
+      canvas.drawRect(Rect.fromLTWH(w * .71, h * .56, w * .08, h * .28), p);
+      for (var i = 0; i < 3; i++) {
+        canvas.drawRect(Rect.fromLTWH(w * (.62 + i * .1), h * .48, w * .04, h * .08), Paint()..color = const Color(0xFFFFD477));
+      }
+      _hero(canvas, Offset(w * .79, h * .37), const Color(0xFF4E627C), const Color(0xFFE3BA99), scale: .8, cloak: true);
+      p..color = const Color(0xFFFFE6A9)..style = PaintingStyle.stroke..strokeWidth = 5;
+      canvas.drawCircle(Offset(w * .95, h * .64), 18, p);
+      canvas.drawLine(Offset(w * .96, h * .78), Offset(w * .99, h * .87), p);
+    } else if (kind == 3) {
+      p.color = const Color(0xFFFFE9C8);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * .64, h * .22, w * .28, h * .53), const Radius.circular(10)), p);
+      p.color = const Color(0xFF684B78);
+      for (var i = 0; i < 4; i++) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * .68, h * (.32 + i * .09), w * (.19 - i * .015), 4), const Radius.circular(3)), p);
+      }
+      _hero(canvas, Offset(w * .77, h * .46), const Color(0xFF9B5C8E), const Color(0xFFDAAB8A), scale: .68);
+      p..color = const Color(0xFFFFE9C8)..style = PaintingStyle.stroke..strokeWidth = 3;
+      canvas.drawCircle(Offset(w * .92, h * .43), 21, p);
+      canvas.drawLine(Offset(w * .94, h * .59), Offset(w * .99, h * .68), p);
+      canvas.drawCircle(Offset(w * .91, h * .2), 7, Paint()..color = const Color(0xFFFFD477));
+      canvas.drawCircle(Offset(w * .59, h * .63), 6, Paint()..color = const Color(0xFF9FD3CF));
+    } else if (kind == 4) {
+      for (var i = 0; i < 4; i++) {
+        final x = w * (.55 + i * .105);
+        final bh = h * (.27 + (i % 2) * .13);
+        p.color = const Color(0xFF43301F);
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, h * .82 - bh, w * .09, bh), const Radius.circular(4)), p);
+        for (var row = 0; row < 3; row++) {
+          canvas.drawRect(Rect.fromLTWH(x + 7 + (row % 2) * 9, h * .59 - bh * .1 + row * 13, 4, 5), Paint()..color = const Color(0xFFFFD477));
+        }
+      }
+      _hero(canvas, Offset(w * .78, h * .35), const Color(0xFF4F745F), const Color(0xFFE2B28B), scale: .78);
+      p.color = const Color(0xFFFFD477);
+      canvas.drawCircle(Offset(w * .93, h * .65), 16, p);
+      canvas.drawCircle(Offset(w * .93, h * .65), 10, Paint()..color = const Color(0xFF9A632B));
+    } else {
+      final mountain = Path()
+        ..moveTo(w * .55, h * .66)..lineTo(w * .73, h * .16)..lineTo(w * .93, h * .66)..close();
+      canvas.drawPath(mountain, Paint()..color = const Color(0xFF1C433C));
+      final snow = Path()
+        ..moveTo(w * .69, h * .28)..lineTo(w * .73, h * .16)..lineTo(w * .78, h * .29)..lineTo(w * .74, h * .26)..close();
+      canvas.drawPath(snow, Paint()..color = const Color(0xFFE5DCC6));
+      p.color = const Color(0xFFB79A69);
+      canvas.drawRect(Rect.fromLTWH(w * .81, h * .49, w * .15, h * .34), p);
+      for (var i = 0; i < 3; i++) {
+        final x = w * (.55 + i * .12);
+        final tree = Path()..moveTo(x, h * .75)..lineTo(x + 12, h * .49)..lineTo(x + 24, h * .75)..close();
+        canvas.drawPath(tree, Paint()..color = const Color(0xFF6E8B61));
+      }
+      _hero(canvas, Offset(w * .69, h * .39), const Color(0xFFB45B45), const Color(0xFFD9AA87), scale: .7, cloak: true);
+      _hero(canvas, Offset(w * .9, h * .45), const Color(0xFFD3A34D), const Color(0xFFCC9B7B), scale: .66);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BoardGameScenePainter oldDelegate) => oldDelegate.kind != kind;
 }
