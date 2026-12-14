@@ -515,6 +515,9 @@ class StopDaTurmaAdapter extends GameAdapter {
           } else {
             _round++;
             _submissions.clear();
+            _drafts
+              ..clear()
+              ..addEntries(_players.map((id) => MapEntry(id, {for (final category in categories) category: ''})));
             _continued.clear();
             _stopperId = null;
             _letter = _drawLetter();
