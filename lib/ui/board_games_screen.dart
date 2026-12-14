@@ -2,6 +2,8 @@
 /// entre os celulares dos participantes.
 library;
 
+// ignore_for_file: prefer_interpolation_to_compose_strings
+
 import 'package:material_ui/material_ui.dart';
 
 Map<String, Object?> _boardMap(Object? value) {
@@ -93,7 +95,7 @@ class _BoardScaffold extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (trailing != null) trailing!,
+                  ?trailing,
                 ],
               ),
             ),
@@ -2121,9 +2123,3 @@ class _BoardChoice extends StatelessWidget {
       );
 }
 
-String _winnerName(List<Map<String, Object?>> players, String id) {
-  for (final player in players) {
-    if (player['id'] == id) return _boardString(player['name']);
-  }
-  return 'Comandante';
-}
