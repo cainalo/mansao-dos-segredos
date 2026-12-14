@@ -1,7 +1,7 @@
 name: mansao_dos_segredos
 description: "Turmora — experiências individuais e jogos para grupos."
 publish_to: 'none'
-version: 2.1.0+15
+version: 2.1.1+16
 
 environment:
   sdk: ^3.14.2
