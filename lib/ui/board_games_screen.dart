@@ -46,6 +46,8 @@ Widget buildBoardGameView({
       return PerfilSecretoView(view: view, onAction: onAction);
     case 'imperio-urbano':
       return ImperioUrbanoView(view: view, onAction: onAction);
+    case 'grande-expedicao':
+      return GrandeExpedicaoView(view: view, onAction: onAction);
     default:
       return const SizedBox.shrink();
   }
@@ -1095,6 +1097,280 @@ class _Mansao13ViewState extends State<Mansao13View> {
   }
 }
 
+
+
+class GrandeExpedicaoView extends StatelessWidget {
+  const GrandeExpedicaoView({super.key, required this.view, required this.onAction});
+  final Map<String, Object?> view;
+  final void Function(Map<String, Object?> action) onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final players = _boardMaps(view['players']);
+    final stage = _boardInt(view['stage'], 1);
+    final totalStages = _boardInt(view['totalStages'], 8);
+    final health = _boardInt(view['health']);
+    final maxHealth = _boardInt(view['maxHealth'], 8);
+    final supplies = _boardInt(view['supplies']);
+    final compasses = _boardInt(view['compasses']);
+    final difficulty = _boardInt(view['difficulty']);
+    final bonus = _boardInt(view['preparedBonus']);
+    final isMyTurn = view['isMyTurn'] == true;
+    final canExplore = view['canExplore'] == true;
+    final canRest = view['canRest'] == true;
+    final canPrepare = view['canPrepare'] == true;
+    final won = view['phase'] == 'won';
+    final finished = view['phase'] == 'won' || view['phase'] == 'lost';
+
+    return _BoardScaffold(
+      title: 'A Grande Expedição',
+      eyebrow: 'Aventura cooperativa · 2–6 jogadores',
+      trailing: _BoardTag('Etapa ' + stage.toString() + ' / ' + totalStages.toString()),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _BoardPanel(
+            accent: const Color(0xFF8EBE91),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  won ? 'A equipe conseguiu!' : (finished ? 'A expedição terminou' :
+                    (isMyTurn ? 'Sua decisão' : 'Vez de ' + _boardString(view['currentPlayerName']))),
+                  style: const TextStyle(color: _boardPaper, fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 6),
+                const Text('Uma única equipe. Todos compartilham os mesmos recursos e vencem juntos.',
+                  style: TextStyle(color: _boardMuted, fontSize: 10, height: 1.4)),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    for (var index = 0; index < totalStages; index++)
+                      Expanded(
+                        child: Container(
+                          height: 6,
+                          margin: EdgeInsets.only(right: index == totalStages - 1 ? 0 : 4),
+                          decoration: BoxDecoration(
+                            color: index < stage ? const Color(0xFF8EBE91) : const Color(0xFF3B4B5D),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('RECURSOS DA EQUIPE', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const SizedBox(height: 9),
+                Row(
+                  children: [
+                    const Icon(Icons.favorite_rounded, color: Color(0xFFE58E80), size: 19),
+                    const SizedBox(width: 6),
+                    Text(health.toString() + ' / ' + maxHealth.toString(),
+                      style: const TextStyle(color: _boardPaper, fontSize: 11, fontWeight: FontWeight.w900)),
+                    const SizedBox(width: 14),
+                    const Icon(Icons.inventory_2_rounded, color: Color(0xFFD4AD68), size: 18),
+                    const SizedBox(width: 5),
+                    Text(supplies.toString() + ' provisões',
+                      style: const TextStyle(color: _boardPaper, fontSize: 10, fontWeight: FontWeight.w800)),
+                    const Spacer(),
+                    const Icon(Icons.auto_awesome_rounded, color: Color(0xFF8FB9E4), size: 17),
+                    const SizedBox(width: 4),
+                    Text(_boardInt(view['relics']).toString(),
+                      style: const TextStyle(color: _boardPaper, fontSize: 10, fontWeight: FontWeight.w900)),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: LinearProgressIndicator(
+                    value: maxHealth == 0 ? 0 : health / maxHealth,
+                    minHeight: 7,
+                    color: const Color(0xFF8EBE91),
+                    backgroundColor: const Color(0xFF3B4B5D),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(Icons.explore_rounded, color: Color(0xFF8FB9E4), size: 16),
+                    const SizedBox(width: 5),
+                    Text(compasses.toString() + ' bússolas',
+                      style: const TextStyle(color: _boardMuted, fontSize: 9, fontWeight: FontWeight.w800)),
+                    const Spacer(),
+                    if (bonus > 0) const _BoardTag('BÔNUS +2 ATIVO', color: Color(0xFF8EBE91)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            padding: const EdgeInsets.all(15),
+            accent: const Color(0xFF8FB9E4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.terrain_rounded, color: Color(0xFF8FB9E4), size: 23),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(_boardString(view['region']).toUpperCase(),
+                      style: const TextStyle(color: Color(0xFF8FB9E4), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.4))),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                Text(_boardString(view['stageName']),
+                  style: const TextStyle(color: _boardPaper, fontSize: 20, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 8),
+                Text(_boardString(view['story']),
+                  style: const TextStyle(color: _boardMuted, fontSize: 11, height: 1.5)),
+                const SizedBox(height: 11),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2A3B50),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('DESAFIO', style: TextStyle(color: _boardGold, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                      const SizedBox(height: 4),
+                      Text(_boardString(view['challenge']),
+                        style: const TextStyle(color: _boardPaper, fontSize: 12, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('RELATÓRIO DA EXPEDIÇÃO', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const SizedBox(height: 6),
+                Text(_boardString(view['result']), style: const TextStyle(color: _boardPaper, fontSize: 11, height: 1.45)),
+                if (_boardInt(view['lastDie']) > 0) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _BoardTag('DADO ' + _boardInt(view['lastDie']).toString()),
+                      const SizedBox(width: 6),
+                      _BoardTag('BÔNUS +' + _boardInt(view['lastBonus']).toString(), color: const Color(0xFF8FB9E4)),
+                      const SizedBox(width: 6),
+                      _BoardTag('ALVO ' + _boardInt(view['lastTarget']).toString()),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (!finished && isMyTurn) ...[
+            const SizedBox(height: 12),
+            _BoardPanel(
+              accent: const Color(0xFF8EBE91),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('ESCOLHA DO GRUPO', style: TextStyle(color: Color(0xFF8EBE91), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                  const SizedBox(height: 8),
+                  _BoardAction(
+                    label: 'Rota segura · alvo ' + difficulty.toString() + ' · 1 relíquia',
+                    enabled: canExplore,
+                    onPressed: () => onAction({'kind': 'explore', 'route': 'safe'}),
+                  ),
+                  const SizedBox(height: 7),
+                  _BoardAction(
+                    label: 'Atalho arriscado · alvo ' + (difficulty + 2).toString() + ' · 2 relíquias',
+                    secondary: true,
+                    enabled: canExplore,
+                    onPressed: () => onAction({'kind': 'explore', 'route': 'daring'}),
+                  ),
+                  if (canPrepare) ...[
+                    const SizedBox(height: 7),
+                    _BoardAction(
+                      label: 'Preparar bússola · gastar 1 e ganhar +2',
+                      secondary: true,
+                      onPressed: () => onAction({'kind': 'prepare'}),
+                    ),
+                  ],
+                  if (canRest) ...[
+                    const SizedBox(height: 7),
+                    _BoardAction(
+                      label: 'Descansar · gastar 2 provisões e recuperar 2 vitalidades',
+                      secondary: true,
+                      onPressed: () => onAction({'kind': 'rest'}),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  const Text('Cada tentativa consome 1 provisão. Se falhar, a equipe perde vitalidade; use a bússola para melhorar um teste.',
+                    style: TextStyle(color: _boardMuted, fontSize: 9, height: 1.4)),
+                ],
+              ),
+            ),
+          ] else if (!finished && !isMyTurn) ...[
+            const SizedBox(height: 12),
+            _BoardPanel(child: Text('A equipe aguarda a decisão de ' + _boardString(view['currentPlayerName']) + '.',
+              style: const TextStyle(color: _boardMuted, fontSize: 10))),
+          ],
+          if (finished) ...[
+            const SizedBox(height: 12),
+            _BoardPanel(
+              accent: won ? const Color(0xFF8EBE91) : const Color(0xFFE58E80),
+              child: Column(
+                children: [
+                  Icon(won ? Icons.emoji_events_rounded : Icons.flag_rounded,
+                    color: won ? _boardGold : const Color(0xFFE58E80), size: 42),
+                  const SizedBox(height: 6),
+                  Text(_boardString(view['winnerText']),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: _boardPaper, fontSize: 19, fontWeight: FontWeight.w900)),
+                  Text('Relíquias recuperadas: ' + _boardInt(view['relics']).toString(),
+                    style: const TextStyle(color: _boardGold, fontSize: 10, fontWeight: FontWeight.w800)),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('MEMBROS DA EXPEDIÇÃO', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                const SizedBox(height: 8),
+                for (final player in players)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Row(
+                      children: [
+                        Icon(player['isCurrent'] == true ? Icons.radio_button_checked : Icons.circle_outlined,
+                          color: player['isCurrent'] == true ? _boardGold : _boardMuted, size: 15),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_boardString(player['name']),
+                          style: TextStyle(color: player['isCurrent'] == true ? _boardPaper : _boardMuted,
+                            fontSize: 10, fontWeight: player['isCurrent'] == true ? FontWeight.w900 : FontWeight.w600))),
+                        if (player['isMe'] == true) const _BoardTag('VOCÊ', color: Color(0xFF8FB9E4)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class ImperioUrbanoView extends StatefulWidget {
   const ImperioUrbanoView({super.key, required this.view, required this.onAction});
