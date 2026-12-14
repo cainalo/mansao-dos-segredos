@@ -1099,6 +1099,128 @@ class _Mansao13ViewState extends State<Mansao13View> {
 
 
 
+
+class _ExpeditionMapPainter extends CustomPainter {
+  const _ExpeditionMapPainter({
+    required this.stage,
+    required this.completed,
+    required this.won,
+  });
+
+  final int stage;
+  final int completed;
+  final bool won;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bounds, const Radius.circular(12)),
+      Paint()..color = const Color(0xFF203A37),
+    );
+
+    final farHill = Path()
+      ..moveTo(0, size.height * .58)
+      ..quadraticBezierTo(size.width * .22, size.height * .16, size.width * .42, size.height * .53)
+      ..quadraticBezierTo(size.width * .68, size.height * .08, size.width, size.height * .43)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(farHill, Paint()..color = const Color(0xFF2C5147));
+
+    final nearHill = Path()
+      ..moveTo(0, size.height * .78)
+      ..quadraticBezierTo(size.width * .28, size.height * .45, size.width * .52, size.height * .75)
+      ..quadraticBezierTo(size.width * .78, size.height * .42, size.width, size.height * .7)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(nearHill, Paint()..color = const Color(0xFF345D4C));
+
+    final points = <Offset>[
+      Offset(size.width * .08, size.height * .73),
+      Offset(size.width * .19, size.height * .43),
+      Offset(size.width * .31, size.height * .61),
+      Offset(size.width * .43, size.height * .3),
+      Offset(size.width * .55, size.height * .56),
+      Offset(size.width * .67, size.height * .28),
+      Offset(size.width * .8, size.height * .48),
+      Offset(size.width * .93, size.height * .2),
+    ];
+
+    final trail = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var index = 1; index < points.length; index++) {
+      final previous = points[index - 1];
+      final current = points[index];
+      final middle = Offset((previous.dx + current.dx) / 2, (previous.dy + current.dy) / 2);
+      trail.quadraticBezierTo(previous.dx, previous.dy, middle.dx, middle.dy);
+    }
+    trail.lineTo(points.last.dx, points.last.dy);
+    canvas.drawPath(trail, Paint()
+      ..color = const Color(0xFFB9B79C).withValues(alpha: .7)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round);
+
+    for (var index = 0; index < points.length - 1; index++) {
+      if (index >= completed) continue;
+      final segment = Path()
+        ..moveTo(points[index].dx, points[index].dy)
+        ..lineTo(points[index + 1].dx, points[index + 1].dy);
+      canvas.drawPath(segment, Paint()
+        ..color = const Color(0xFFD6B875)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.5
+        ..strokeCap = StrokeCap.round);
+    }
+
+    final currentIndex = stage.clamp(1, points.length).toInt() - 1;
+    for (var index = 0; index < points.length; index++) {
+      final point = points[index];
+      final reached = won || index < completed;
+      final isCurrent = !won && index == currentIndex;
+      final color = reached
+          ? const Color(0xFF8EBE91)
+          : (isCurrent ? const Color(0xFFFFD27A) : const Color(0xFF8D9B8A));
+      canvas.drawCircle(point, isCurrent ? 8 : 6, Paint()..color = color);
+      canvas.drawCircle(point, isCurrent ? 11 : 9, Paint()
+        ..color = color.withValues(alpha: .2)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5);
+    }
+
+    final mountain = Path()
+      ..moveTo(size.width * .82, size.height * .34)
+      ..lineTo(size.width * .9, size.height * .08)
+      ..lineTo(size.width * .98, size.height * .34)
+      ..close();
+    canvas.drawPath(mountain, Paint()..color = const Color(0xFF9AA99B));
+    final peak = Path()
+      ..moveTo(size.width * .885, size.height * .13)
+      ..lineTo(size.width * .9, size.height * .08)
+      ..lineTo(size.width * .918, size.height * .15)
+      ..close();
+    canvas.drawPath(peak, Paint()..color = const Color(0xFFE8E1CB));
+
+    final compassCenter = Offset(size.width * .09, size.height * .18);
+    canvas.drawCircle(compassCenter, 13, Paint()
+      ..color = const Color(0xFFD6B875).withValues(alpha: .22));
+    final needle = Path()
+      ..moveTo(compassCenter.dx, compassCenter.dy - 8)
+      ..lineTo(compassCenter.dx + 4, compassCenter.dy + 5)
+      ..lineTo(compassCenter.dx, compassCenter.dy + 2)
+      ..lineTo(compassCenter.dx - 4, compassCenter.dy + 5)
+      ..close();
+    canvas.drawPath(needle, Paint()..color = const Color(0xFFD6B875));
+  }
+
+  @override
+  bool shouldRepaint(covariant _ExpeditionMapPainter oldDelegate) =>
+      oldDelegate.stage != stage ||
+      oldDelegate.completed != completed ||
+      oldDelegate.won != won;
+}
+
 class GrandeExpedicaoView extends StatelessWidget {
   const GrandeExpedicaoView({super.key, required this.view, required this.onAction});
   final Map<String, Object?> view;
@@ -1159,6 +1281,22 @@ class GrandeExpedicaoView extends StatelessWidget {
                   ],
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            padding: const EdgeInsets.all(8),
+            accent: const Color(0xFF8EBE91),
+            child: SizedBox(
+              height: 118,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _ExpeditionMapPainter(
+                  stage: stage,
+                  completed: stage - 1,
+                  won: won,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 12),
