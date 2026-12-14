@@ -1277,7 +1277,7 @@ const _wordList = [
   _WordPuzzle('PROGRAMACAO', 'Atividade de escrever instruções para computadores.', 'TECNOLOGIA'),
   _WordPuzzle('INTEROPERABILIDADE', 'Capacidade de sistemas diferentes trocarem dados e funcionarem juntos.', 'TECNOLOGIA'),
   _WordPuzzle('MINOTAURO', 'Criatura mitológica com corpo humano e cabeça de touro.', 'MITOLOGIA'),
-  _WordPuzzle('PERSÉFONE', 'Figura da mitologia grega ligada ao mundo dos mortos e às estações.', 'MITOLOGIA'),
+  _WordPuzzle('PERSEFONE', 'Figura da mitologia grega ligada ao mundo dos mortos e às estações.', 'MITOLOGIA'),
   _WordPuzzle('HERCULES', 'Herói grego conhecido por realizar doze trabalhos.', 'MITOLOGIA'),
   _WordPuzzle('ODIN', 'Principal deus associado à sabedoria na mitologia nórdica.', 'MITOLOGIA'),
 ];
