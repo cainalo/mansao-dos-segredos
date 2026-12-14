@@ -11,7 +11,6 @@ import '../multiplayer/dupla_games_adapter.dart';
 import '../services/app_update_service.dart';
 
 import '../multiplayer/cidade_dorme_adapter.dart';
-import '../multiplayer/party_adapters.dart';
 import 'brand.dart';
 import 'complete_frase_screen.dart';
 import 'join_room_screen.dart';
