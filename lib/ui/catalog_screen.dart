@@ -10,6 +10,7 @@ import 'brand.dart';
 import 'complete_frase_screen.dart';
 import 'join_room_screen.dart';
 import 'multiplayer_entry.dart';
+import 'update_notice.dart';
 
 class TurmoraCatalogApp extends StatelessWidget {
   const TurmoraCatalogApp({super.key});
@@ -89,7 +90,8 @@ class GameCatalogScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 30),
+                const UpdateNotice(),
+                const SizedBox(height: 20),
                 Row(
                   children: [
                     Container(
