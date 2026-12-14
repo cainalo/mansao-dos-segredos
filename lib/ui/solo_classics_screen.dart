@@ -8,6 +8,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../game/quiz_content.dart';
+import '../game/word_content.dart';
 
 const _sBg = Color(0xFF121927);
 const _sPanel = Color(0xFF202D40);
@@ -1233,54 +1234,7 @@ class _SmallStat extends StatelessWidget {
   ]);
 }
 
-class _WordPuzzle {
-  const _WordPuzzle(this.word, this.hint, this.category);
-  final String word, hint, category;
-}
 
-const _wordList = [
-  _WordPuzzle('FAROL', 'Torre com luz que orienta embarcações.', 'LUGARES'),
-  _WordPuzzle('MOSAICO', 'Imagem formada por pequenas peças.', 'ARTE'),
-  _WordPuzzle('BOSQUE', 'Área com muitas árvores.', 'NATUREZA'),
-  _WordPuzzle('ORBITA', 'Trajeto de um corpo ao redor de outro.', 'CIÊNCIA'),
-  _WordPuzzle('TEATRO', 'Lugar de palco, atores e plateia.', 'CULTURA'),
-  _WordPuzzle('BRONZE', 'Liga metálica de cobre e estanho.', 'MATERIAIS'),
-  _WordPuzzle('PIRATA', 'Navegador que atacava embarcações.', 'HISTÓRIA'),
-  _WordPuzzle('NEBULA', 'Nuvem de gás e poeira no espaço.', 'ASTRONOMIA'),
-  _WordPuzzle('INTERESTELAR', 'Filme de ficção científica sobre uma viagem através de um buraco de minhoca.', 'CINEMA'),
-  _WordPuzzle('GLADIADOR', 'Épico histórico ambientado no Império Romano.', 'CINEMA'),
-  _WordPuzzle('CASABLANCA', 'Clássico do cinema ambientado durante a Segunda Guerra Mundial.', 'CINEMA'),
-  _WordPuzzle('MATRIX', 'Filme em que a realidade cotidiana é uma simulação.', 'CINEMA'),
-  _WordPuzzle('METAMORFOSE', 'Romance de Franz Kafka em que Gregor Samsa acorda transformado.', 'LITERATURA'),
-  _WordPuzzle('QUIXOTE', 'Cavaleiro criado por Miguel de Cervantes.', 'LITERATURA'),
-  _WordPuzzle('ODISSEIA', 'Poema épico sobre o retorno de Ulisses para casa.', 'LITERATURA'),
-  _WordPuzzle('CAPITU', 'Personagem de olhos de ressaca em Dom Casmurro.', 'LITERATURA'),
-  _WordPuzzle('RENASCIMENTO', 'Movimento cultural europeu que valorizou a arte e a ciência clássicas.', 'HISTÓRIA'),
-  _WordPuzzle('CONSTANTINOPLA', 'Antigo nome da cidade que hoje é Istambul.', 'HISTÓRIA'),
-  _WordPuzzle('MESOPOTAMIA', 'Região histórica situada entre os rios Tigre e Eufrates.', 'HISTÓRIA'),
-  _WordPuzzle('INDEPENDENCIA', 'Condição política de um país que deixa de ser colônia.', 'HISTÓRIA'),
-  _WordPuzzle('FOTOSSINTESE', 'Processo pelo qual plantas convertem energia luminosa em energia química.', 'CIÊNCIA'),
-  _WordPuzzle('MITOCONDRIA', 'Organela celular associada à produção de ATP.', 'CIÊNCIA'),
-  _WordPuzzle('GRAVITACAO', 'Interação responsável pela atração entre corpos com massa.', 'CIÊNCIA'),
-  _WordPuzzle('ELETROMAGNETISMO', 'Área da física que estuda a relação entre eletricidade e magnetismo.', 'CIÊNCIA'),
-  _WordPuzzle('ARQUIPELAGO', 'Conjunto de ilhas próximas umas das outras.', 'GEOGRAFIA'),
-  _WordPuzzle('CORDILHEIRA', 'Conjunto extenso de montanhas ligadas entre si.', 'GEOGRAFIA'),
-  _WordPuzzle('MEDITERRANEO', 'Mar localizado entre a Europa, a África e a Ásia.', 'GEOGRAFIA'),
-  _WordPuzzle('ANTARTIDA', 'Continente que abriga o Polo Sul geográfico.', 'GEOGRAFIA'),
-  _WordPuzzle('ORNITORRINCO', 'Mamífero australiano que põe ovos e possui bico semelhante ao de pato.', 'NATUREZA'),
-  _WordPuzzle('BIODIVERSIDADE', 'Variedade de formas de vida em uma região ou no planeta.', 'NATUREZA'),
-  _WordPuzzle('BORBOLETA', 'Inseto que passa pelas fases de lagarta e crisálida.', 'NATUREZA'),
-  _WordPuzzle('IMPRESSIONISMO', 'Movimento artístico associado a Monet e às pinturas de luz e cor.', 'CULTURA'),
-  _WordPuzzle('ESCULTURA', 'Arte de criar formas tridimensionais em materiais diversos.', 'CULTURA'),
-  _WordPuzzle('CRIPTOGRAFIA', 'Técnica de proteger informações por meio de códigos.', 'TECNOLOGIA'),
-  _WordPuzzle('ALGORITMO', 'Sequência de passos para resolver um problema.', 'TECNOLOGIA'),
-  _WordPuzzle('PROGRAMACAO', 'Atividade de escrever instruções para computadores.', 'TECNOLOGIA'),
-  _WordPuzzle('INTEROPERABILIDADE', 'Capacidade de sistemas diferentes trocarem dados e funcionarem juntos.', 'TECNOLOGIA'),
-  _WordPuzzle('MINOTAURO', 'Criatura mitológica com corpo humano e cabeça de touro.', 'MITOLOGIA'),
-  _WordPuzzle('PERSEFONE', 'Figura da mitologia grega ligada ao mundo dos mortos e às estações.', 'MITOLOGIA'),
-  _WordPuzzle('HERCULES', 'Herói grego conhecido por realizar doze trabalhos.', 'MITOLOGIA'),
-  _WordPuzzle('ODIN', 'Principal deus associado à sabedoria na mitologia nórdica.', 'MITOLOGIA'),
-];
 
 class SoloWordScreen extends StatefulWidget {
   const SoloWordScreen({super.key});
@@ -1294,10 +1248,10 @@ class _SoloWordScreenState extends State<SoloWordScreen> {
   String _wordCategory = 'TODAS';
   int _round = 0, _mistakes = 0, _score = 0;
   bool _done = false, _success = false;
-  List<_WordPuzzle> get _activeWords => _wordCategory == 'TODAS'
-      ? _wordList
-      : _wordList.where((puzzle) => puzzle.category == _wordCategory).toList();
-  _WordPuzzle get _puzzle => _activeWords[_round % _activeWords.length];
+  List<WordPuzzle> get _activeWords => _wordCategory == 'TODAS'
+      ? wordBank
+      : wordBank.where((puzzle) => puzzle.category == _wordCategory).toList();
+  WordPuzzle get _puzzle => _activeWords[_round % _activeWords.length];
   static const _alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
   void _guess(String letter) {
