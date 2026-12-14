@@ -187,6 +187,8 @@ class DossierCaseEngine {
   Set<String> get inspectedScenes => Set.unmodifiable(_inspectedScenes);
   Set<String> get foundEvidence => Set.unmodifiable(_foundEvidence);
   Set<String> get interviewed => Set.unmodifiable(_interviewed);
+  Set<String> get connections => Set.unmodifiable(_connections);
+  int get connectionCount => _connections.length;
   List<CaseEvidence> get evidence => [
         for (final id in _foundEvidence) _evidence[id]!,
       ];
