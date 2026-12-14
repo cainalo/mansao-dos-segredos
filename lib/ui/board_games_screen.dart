@@ -44,6 +44,8 @@ Widget buildBoardGameView({
       return TerritoriosView(view: view, onAction: onAction);
     case 'mansao-13':
       return Mansao13View(view: view, onAction: onAction);
+    case 'quiz-classico':
+      return QuizClassicoView(view: view, onAction: onAction);
     case 'perfil-secreto':
       return PerfilSecretoView(view: view, onAction: onAction);
     case 'imperio-urbano':
@@ -1809,6 +1811,194 @@ class _ImperioUrbanoViewState extends State<ImperioUrbanoView> {
     }
   }
 }
+
+
+class QuizClassicoView extends StatelessWidget {
+  const QuizClassicoView({super.key, required this.view, required this.onAction});
+  final Map<String, Object?> view;
+  final void Function(Map<String, Object?> action) onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final players = _boardMaps(view['players'])
+      ..sort((a, b) => _boardInt(b['score']).compareTo(_boardInt(a['score'])));
+    final options = (view['options'] as List?)?.whereType<String>().toList() ?? const <String>[];
+    final round = _boardInt(view['round'], 1);
+    final total = _boardInt(view['totalRounds'], 10);
+    final phase = _boardString(view['phase']);
+    final reveal = phase == 'reveal' || phase == 'finished';
+    final finished = phase == 'finished';
+    final hasAnswered = view['hasAnswered'] == true;
+    final canAdvance = view['canAdvance'] == true;
+    final correctAnswer = view['correctAnswer'] is num ? (view['correctAnswer'] as num).toInt() : -1;
+    final myAnswer = view['myAnswer'] is num ? (view['myAnswer'] as num).toInt() : -1;
+
+    return _BoardScaffold(
+      title: 'Quiz Clássico',
+      eyebrow: 'Conhecimento e velocidade · 2–8 jogadores',
+      trailing: _BoardTag('Pergunta $round / $total'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _BoardPanel(
+            accent: const Color(0xFFE9A854),
+            child: Row(
+              children: [
+                const Icon(Icons.quiz_rounded, color: Color(0xFFFFD477), size: 30),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(finished ? 'Desafio concluído' : reveal ? 'Hora da correção' : 'Valendo pontos!',
+                        style: const TextStyle(color: _boardPaper, fontSize: 17, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      Text('Todos recebem a mesma pergunta e respondem em seus próprios celulares.',
+                        style: const TextStyle(color: _boardMuted, fontSize: 10, height: 1.35)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _BoardTag(_boardString(view['category'])),
+              const Spacer(),
+              Text('RODADA $round DE $total', style: const TextStyle(color: _boardGold, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _BoardPanel(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.lightbulb_outline_rounded, color: _boardGold, size: 18),
+                    const SizedBox(width: 6),
+                    const Text('PERGUNTA', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                    const Spacer(),
+                    Text('+' + '100 PTS', style: const TextStyle(color: _boardMuted, fontSize: 8, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+                const SizedBox(height: 11),
+                Text(_boardString(view['prompt']),
+                  style: const TextStyle(color: _boardPaper, fontSize: 17, height: 1.35, fontWeight: FontWeight.w800)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (var index = 0; index < options.length; index++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _BoardAction(
+                label: String.fromCharCode(65 + index) + '  ·  ' + options[index] +
+                    (reveal && index == correctAnswer ? '  ✓' : (reveal && index == myAnswer ? '  ×' : '')),
+                enabled: !reveal && !hasAnswered,
+                secondary: reveal ? index != correctAnswer : hasAnswered,
+                onPressed: () => onAction({'kind': 'answer', 'choice': index}),
+              ),
+            ),
+          if (hasAnswered && !reveal) ...[
+            const SizedBox(height: 2),
+            const _BoardPanel(
+              accent: Color(0xFF8EBE91),
+              child: Row(children: [
+                Icon(Icons.check_circle_rounded, color: Color(0xFF8EBE91), size: 19),
+                SizedBox(width: 8),
+                Expanded(child: Text('Resposta enviada. Aguarde os outros participantes.', style: TextStyle(color: _boardPaper, fontSize: 10))),
+              ]),
+            ),
+          ],
+          if (reveal) ...[
+            const SizedBox(height: 5),
+            _BoardPanel(
+              accent: const Color(0xFF8EBE91),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(finished ? 'RESULTADO FINAL' : 'RESPOSTA CORRETA',
+                    style: const TextStyle(color: Color(0xFF8EBE91), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                  const SizedBox(height: 5),
+                  Text(correctAnswer >= 0 && correctAnswer < options.length ? options[correctAnswer] : '',
+                    style: const TextStyle(color: _boardPaper, fontSize: 16, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 5),
+                  Text(_boardString(view['fact']), style: const TextStyle(color: _boardMuted, fontSize: 10, height: 1.4)),
+                  const SizedBox(height: 7),
+                  Text(_boardString(view['result']), style: const TextStyle(color: _boardPaper, fontSize: 10)),
+                ],
+              ),
+            ),
+            if (canAdvance) ...[
+              const SizedBox(height: 11),
+              _BoardAction(
+                label: finished ? 'Partida encerrada' : round >= total ? 'Ver classificação final' : 'Próxima pergunta',
+                enabled: !finished,
+                onPressed: () => onAction({'kind': 'advance'}),
+              ),
+            ] else if (!finished) ...[
+              const SizedBox(height: 9),
+              const _BoardPanel(child: Text('Aguarde o anfitrião liberar a próxima pergunta.',
+                style: TextStyle(color: _boardMuted, fontSize: 10))),
+            ],
+          ],
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('PLACAR DA PARTIDA', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const SizedBox(height: 8),
+                for (var index = 0; index < players.length; index++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 23, height: 23, alignment: Alignment.center,
+                          decoration: BoxDecoration(color: index == 0 ? _boardGold : const Color(0xFF35465C), borderRadius: BorderRadius.circular(7)),
+                          child: Text((index + 1).toString(), style: TextStyle(color: index == 0 ? _boardInk : _boardPaper, fontSize: 9, fontWeight: FontWeight.w900)),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_boardString(players[index]['name']),
+                          style: const TextStyle(color: _boardPaper, fontSize: 10, fontWeight: FontWeight.w800))),
+                        if (!reveal)
+                          Text(players[index]['hasAnswered'] == true ? 'ENVIADA' : 'PENSANDO',
+                            style: const TextStyle(color: _boardMuted, fontSize: 7, fontWeight: FontWeight.w900)),
+                        if (reveal && players[index]['correct'] == true)
+                          const Icon(Icons.check_circle_rounded, color: Color(0xFF8EBE91), size: 15),
+                        Text(_boardInt(players[index]['score']).toString() + ' pts',
+                          style: const TextStyle(color: _boardGold, fontSize: 10, fontWeight: FontWeight.w900)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (finished) ...[
+            const SizedBox(height: 10),
+            _BoardPanel(
+              accent: const Color(0xFF8EBE91),
+              child: Column(
+                children: [
+                  const Icon(Icons.emoji_events_rounded, color: _boardGold, size: 38),
+                  const SizedBox(height: 5),
+                  Text(players.isEmpty ? 'Partida concluída' : _boardString(players.first['name']),
+                    style: const TextStyle(color: _boardPaper, fontSize: 19, fontWeight: FontWeight.w900)),
+                  const Text('Vencedor do Quiz Clássico', style: TextStyle(color: _boardMuted, fontSize: 10)),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 
 class PerfilSecretoView extends StatefulWidget {
   const PerfilSecretoView({super.key, required this.view, required this.onAction});
