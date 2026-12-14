@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../game/quiz_content.dart';
 import '../game/word_content.dart';
+import '../multiplayer/board_games_adapter.dart';
+import 'multiplayer_entry.dart';
 
 const _sBg = Color(0xFF121927);
 const _sPanel = Color(0xFF202D40);
@@ -290,6 +292,14 @@ class _SoloQuizScreenState extends State<SoloQuizScreen> {
           const SizedBox(height: 10),
           for (final category in quizBank.keys)
             Padding(padding: const EdgeInsets.only(bottom: 8), child: _CategoryRow(label: category, onTap: () => _start(category))),
+          const SizedBox(height: 7),
+          _SoloButton(
+            label: 'Disputar online com outras pessoas',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => MultiplayerEntryScreen(adapter: QuizClassicoAdapter()),
+            )),
+          ),
+          const SizedBox(height: 9),
           Text('Recorde pessoal: $_record pontos', style: const TextStyle(color: _sMuted, fontSize: 11)),
         ] else if (finished) ...[
           const _QuizArt(),
@@ -1282,6 +1292,14 @@ class _SoloWordScreenState extends State<SoloWordScreen> {
       appBar: AppBar(backgroundColor: _sBg, foregroundColor: _sPaper, title: const Text('Palavra Oculta'),
         actions: [IconButton(onPressed: () => setState(() { _round = 0; _mistakes = 0; _score = 0; _lettersUsed.clear(); _done = false; _success = false; }), icon: const Icon(Icons.refresh_rounded))]),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
+        _SoloButton(
+          label: 'Jogar em grupo · Forca Cooperativa',
+          quiet: true,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => MultiplayerEntryScreen(adapter: ForcaCooperativaAdapter()),
+          )),
+        ),
+        const SizedBox(height: 9),
         Row(children: [
           Expanded(child: Text('RODADA ' + (_round + 1).toString(), style: const TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900))),
           DropdownButtonHideUnderline(
