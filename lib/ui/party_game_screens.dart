@@ -63,7 +63,7 @@ class CidadeDormeView extends StatelessWidget {
         _CityRoleCard(
           role: roleLabels[role] ?? role,
           description: view['description'] as String? ?? '',
-          isLadrão: role == 'ladrao',
+          isLadrao: role == 'ladrao',
           allies: (view['allies'] as List? ?? const [])
               .map((id) => players.firstWhere(
                     (player) => player['id'] == id,
@@ -497,18 +497,18 @@ class _CityRoleCard extends StatelessWidget {
   const _CityRoleCard({
     required this.role,
     required this.description,
-    required this.isLadrão,
+    required this.isLadrao,
     required this.allies,
   });
 
   final String role;
   final String description;
-  final bool isLadrão;
+  final bool isLadrao;
   final List<String> allies;
 
   @override
   Widget build(BuildContext context) {
-    final accent = isLadrão ? TurmoraColors.coral : TurmoraColors.mint;
+    final accent = isLadrao ? TurmoraColors.coral : TurmoraColors.mint;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -534,7 +534,7 @@ class _CityRoleCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(15),
             ),
             child: Icon(
-              isLadrão ? Icons.visibility_off : Icons.shield,
+              isLadrao ? Icons.visibility_off : Icons.shield,
               color: accent,
               size: 25,
             ),
