@@ -111,9 +111,14 @@ void main() {
       game.start(groupPlayers(3));
       final word = game.viewFor('p1')['word'] as String;
       expect(game.viewFor('p2')['word'], isNull);
-      final strokes = [[[0.1, 0.1], [0.4, 0.5], [0.8, 0.6]]];
+      final strokes = [
+        {'points': [[0.1, 0.1], [0.4, 0.5], [0.8, 0.6]], 'color': 0xFFE64A73, 'width': 7.5},
+      ];
       expect(game.handleAction('p1', {'kind': 'enviar_desenho', 'strokes': strokes}), isNull);
       expect(game.viewFor('p2')['strokes'], isNotEmpty);
+      final sharedStroke = (game.viewFor('p2')['strokes'] as List).first as Map;
+      expect(sharedStroke['color'], 0xFFE64A73);
+      expect(sharedStroke['width'], 7.5);
       expect(game.viewFor('p2')['word'], isNull);
       expect(game.handleAction('p2', {'kind': 'chute', 'text': word}), isNull);
       expect(game.viewFor('p2')['phase'], 'reveal');
@@ -137,7 +142,9 @@ void main() {
       expect(game.viewFor('p2')['phase'], 'draw');
       expect(Map<String, Object?>.from(game.viewFor('p2')['previousStep'] as Map)['text'], 'Um pato astronauta');
       expect(game.viewFor('p1')['previousStep'], isNull);
-      final strokes = [[[0.2, 0.2], [0.7, 0.7]]];
+      final strokes = [
+        {'points': [[0.2, 0.2], [0.7, 0.7]], 'color': 0xFF3685D6, 'width': 5.0},
+      ];
       expect(game.handleAction('p2', {'kind': 'desenhar', 'strokes': strokes}), isNull);
 
       expect(game.viewFor('p3')['phase'], 'guess');
