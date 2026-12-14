@@ -547,6 +547,14 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
               icon: Icons.account_balance_rounded,
               onTap: () => _open(context, MultiplayerEntryScreen(adapter: ImperioUrbanoAdapter())),
             ),
+            const SizedBox(height: 9),
+            _BoardGameShortcut(
+              title: 'A Grande Expedição',
+              subtitle: 'Uma equipe explora ruínas, enfrenta desafios e administra recursos.',
+              players: '2–6 JOGADORES · COOPERATIVO',
+              icon: Icons.explore_rounded,
+              onTap: () => _open(context, MultiplayerEntryScreen(adapter: GrandeExpedicaoAdapter())),
+            ),
 
                 const SizedBox(height: 16),
                 const SizedBox(height: 19),
