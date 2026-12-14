@@ -779,8 +779,23 @@ class _SoloRpgScreenState extends State<SoloRpgScreen> {
       appBar: AppBar(backgroundColor: _sBg, foregroundColor: _sPaper, title: const Text('Crônicas de Valedorn'),
         actions: [if (_class != null) IconButton(onPressed: _reset, icon: const Icon(Icons.restart_alt_rounded))]),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-        Container(height: 170, decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
-          clipBehavior: Clip.antiAlias, child: CustomPaint(painter: _RpgArtPainter(), child: const SizedBox.expand())),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 420),
+          switchInCurve: Curves.easeOutCubic,
+          child: SizedBox(
+            key: ValueKey<String>(_class == null ? 'class-select' : 'battle-' + _battleBeat.toString() + '-' + _chapter.toString()),
+            height: 178,
+            width: double.infinity,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: CustomPaint(
+                painter: _class == null
+                    ? _RpgArtPainter()
+                    : _RpgBattlePainter(heroClass: _class!, chapter: _chapter, beat: _battleBeat, guarding: _guarding),
+              ),
+            ),
+          ),
+        ),
         const SizedBox(height: 13),
         if (_class == null) ...[
           const Text('ESCOLHA SUA CLASSE', style: TextStyle(color: _sGold, fontWeight: FontWeight.w900, fontSize: 10)),
@@ -795,6 +810,24 @@ class _SoloRpgScreenState extends State<SoloRpgScreen> {
             Text(_class!.toUpperCase(), style: const TextStyle(color: _sMuted, fontSize: 8, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 9),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: const Color(0xFF29374B),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _sGold.withValues(alpha: .25)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('DIÁRIO DA JORNADA', style: TextStyle(color: _sGold, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const SizedBox(height: 5),
+                Text(_chapterStories[_chapter], style: const TextStyle(color: _sPaper, fontSize: 10, height: 1.45)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 9),
           Row(children: [
             _RpgMeter(label: 'VIDA', value: _hp.toString() + '/' + _maxHp.toString(), color: const Color(0xFFE47A73)),
             const SizedBox(width: 7),
@@ -808,7 +841,11 @@ class _SoloRpgScreenState extends State<SoloRpgScreen> {
               Text(_won ? ( _chapter == 3 ? 'A fortaleza foi libertada' : 'Inimigo derrotado') : _lost ? 'Você caiu em combate' : enemy[0],
                 style: const TextStyle(color: _sPaper, fontSize: 17, fontWeight: FontWeight.w900)),
               const SizedBox(height: 5),
-              Text(_log, style: const TextStyle(color: _sMuted, fontSize: 11, height: 1.4)),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                child: Text(_log, key: ValueKey<String>(_log),
+                  style: const TextStyle(color: _sMuted, fontSize: 11, height: 1.4)),
+              ),
               if (!_won && !_lost) ...[
                 const SizedBox(height: 12),
                 Row(children: [
@@ -826,9 +863,11 @@ class _SoloRpgScreenState extends State<SoloRpgScreen> {
           else if (_won) _SoloButton(label: 'Jogar outra aventura', onTap: _reset)
           else Row(children: [
             _RpgAction(label: 'Ataque', icon: Icons.flash_on_rounded, detail: 'Básico', tap: () => _perform('attack')),
-            const SizedBox(width: 7),
+            const SizedBox(width: 5),
             _RpgAction(label: 'Especial', icon: Icons.auto_awesome_rounded, detail: 'Gasta energia', tap: () => _perform('special')),
-            const SizedBox(width: 7),
+            const SizedBox(width: 5),
+            _RpgAction(label: 'Defender', icon: Icons.shield_rounded, detail: '+2 energia', tap: () => _perform('guard')),
+            const SizedBox(width: 5),
             _RpgAction(label: 'Poção', icon: Icons.local_drink_rounded, detail: _potions.toString() + ' restantes', tap: () => _perform('potion')),
           ]),
           const SizedBox(height: 10),
@@ -919,6 +958,153 @@ class _RpgArtPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
+
+class _RpgBattlePainter extends CustomPainter {
+  _RpgBattlePainter({required this.heroClass, required this.chapter, required this.beat, required this.guarding});
+
+  final String heroClass;
+  final int chapter;
+  final int beat;
+  final bool guarding;
+
+  void _drawHero(Canvas canvas, Size size, Offset center) {
+    final p = Paint()..isAntiAlias = true;
+    final outfit = heroClass == 'Guardião' ? const Color(0xFF557B8E)
+      : heroClass == 'Arcanista' ? const Color(0xFF8060A6) : const Color(0xFF66865D);
+    p.color = guarding ? const Color(0xFF9FD3E5).withValues(alpha: .45) : outfit.withValues(alpha: .65);
+    canvas.drawOval(Rect.fromCenter(center: center.translate(0, 53), width: 68, height: 12), p);
+    p.color = guarding ? const Color(0xFF8EC8DD) : outfit;
+    final cloak = Path()
+      ..moveTo(center.dx - 18, center.dy + 4)
+      ..lineTo(center.dx + 18, center.dy + 4)
+      ..lineTo(center.dx + 32, center.dy + 58)
+      ..lineTo(center.dx - 33, center.dy + 58)..close();
+    canvas.drawPath(cloak, p);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: center.translate(0, 26), width: 37, height: 43), const Radius.circular(10)), p);
+    p.strokeWidth = 9;
+    p.strokeCap = StrokeCap.round;
+    canvas.drawLine(center.translate(-12, 42), center.translate(-19, 65), p);
+    canvas.drawLine(center.translate(12, 42), center.translate(20, 65), p);
+    p.color = const Color(0xFFDAB18E);
+    canvas.drawCircle(center, 12, p);
+    p.color = const Color(0xFF382B38);
+    canvas.drawArc(Rect.fromCenter(center: center.translate(0, -5), width: 29, height: 22), 3.1, 3.2, false,
+      Paint()..color = p.color..style = PaintingStyle.stroke..strokeWidth = 5);
+    if (heroClass == 'Guardião') {
+      p.color = const Color(0xFFC7D1D7);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: center.translate(29, 29), width: 22, height: 36), const Radius.circular(5)), p);
+      p.color = _sGold;
+      canvas.drawLine(center.translate(24, 5), center.translate(44, -43), p..strokeWidth = 4);
+    } else if (heroClass == 'Arcanista') {
+      p.color = const Color(0xFFB9A1E6);
+      canvas.drawCircle(center.translate(34, 3), 8, p);
+      canvas.drawLine(center.translate(27, 17), center.translate(42, -35), Paint()..color = const Color(0xFFB98B65)..strokeWidth = 4..strokeCap = StrokeCap.round);
+    } else {
+      p.color = const Color(0xFFE0D2B0);
+      canvas.drawLine(center.translate(19, 18), center.translate(54, -9), p..strokeWidth = 4);
+      canvas.drawCircle(center.translate(54, -9), 5, Paint()..color = const Color(0xFFE0D2B0));
+    }
+    if (guarding) {
+      p.color = const Color(0xFFB6E9F2).withValues(alpha: .65);
+      p.style = PaintingStyle.stroke;
+      p.strokeWidth = 3;
+      canvas.drawArc(Rect.fromCircle(center: center.translate(0, 26), radius: 49), 4.1, 1.9, false, p);
+      p.style = PaintingStyle.fill;
+    }
+  }
+
+  void _drawEnemy(Canvas canvas, Size size, Offset center) {
+    final p = Paint()..isAntiAlias = true;
+    final color = chapter == 0 ? const Color(0xFF9C6459)
+      : chapter == 1 ? const Color(0xFF879B94)
+      : chapter == 2 ? const Color(0xFF9BA7B0)
+      : const Color(0xFFB95F45);
+    p.color = color.withValues(alpha: .35);
+    canvas.drawOval(Rect.fromCenter(center: center.translate(0, 53), width: 76, height: 13), p);
+    if (chapter == 1) {
+      p.color = color;
+      canvas.drawOval(Rect.fromCenter(center: center.translate(-5, 25), width: 75, height: 34), p);
+      canvas.drawCircle(center.translate(27, 4), 18, p);
+      p.strokeWidth = 8;
+      p.strokeCap = StrokeCap.round;
+      canvas.drawLine(center.translate(-25, 39), center.translate(-39, 58), p);
+      canvas.drawLine(center.translate(14, 39), center.translate(34, 56), p);
+      p.color = const Color(0xFFE7DDAE);
+      canvas.drawLine(center.translate(28, -3), center.translate(39, -19), p..strokeWidth = 5);
+      canvas.drawCircle(center.translate(32, 1), 3, Paint()..color = const Color(0xFFE56E66));
+    } else {
+      p.color = color;
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: center.translate(0, 30), width: 52, height: 53), const Radius.circular(12)), p);
+      canvas.drawCircle(center.translate(0, 0), 20, p);
+      p.strokeWidth = 10;
+      p.strokeCap = StrokeCap.round;
+      canvas.drawLine(center.translate(-17, 22), center.translate(-34, 46), p);
+      canvas.drawLine(center.translate(17, 22), center.translate(35, 45), p);
+      if (chapter == 2) {
+        p.color = const Color(0xFFE4DDD0);
+        canvas.drawCircle(center.translate(-7, 1), 4, p);
+        canvas.drawCircle(center.translate(8, 1), 4, p);
+        canvas.drawLine(center.translate(-9, 12), center.translate(9, 12), Paint()..color = const Color(0xFF443D42)..strokeWidth = 3);
+      } else {
+        p.color = const Color(0xFFFFD477);
+        canvas.drawLine(center.translate(22, 16), center.translate(41, -30), p..strokeWidth = 5);
+        final flame = Path()..moveTo(center.dx + 33, center.dy - 31)..quadraticBezierTo(center.dx + 52, center.dy - 55, center.dx + 45, center.dy - 70)..quadraticBezierTo(center.dx + 22, center.dy - 52, center.dx + 33, center.dy - 31)..close();
+        canvas.drawPath(flame, Paint()..color = const Color(0xFFE77A4D));
+      }
+    }
+    p.color = const Color(0xFFFFD477);
+    canvas.drawCircle(center.translate(-7, -1), 3, p);
+    canvas.drawCircle(center.translate(8, -1), 3, p);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..shader = LinearGradient(
+      colors: chapter == 0 ? const [Color(0xFF695244), Color(0xFF1B2734)]
+        : chapter == 1 ? const [Color(0xFF355848), Color(0xFF182531)]
+        : chapter == 2 ? const [Color(0xFF53556A), Color(0xFF1C2230)]
+        : const [Color(0xFF7C4537), Color(0xFF211D2D)],
+      begin: Alignment.topCenter, end: Alignment.bottomCenter).createShader(rect));
+
+    final moon = Paint()..color = const Color(0xFFFFDFA0).withValues(alpha: .82);
+    canvas.drawCircle(Offset(size.width * .78, size.height * .22), 24, moon);
+    final ridge = Path()
+      ..moveTo(0, size.height * .74)..lineTo(size.width * .18, size.height * .38)
+      ..lineTo(size.width * .36, size.height * .74)..lineTo(size.width * .54, size.height * .31)
+      ..lineTo(size.width * .76, size.height * .74)..lineTo(size.width, size.height * .42)
+      ..lineTo(size.width, size.height)..lineTo(0, size.height)..close();
+    canvas.drawPath(ridge, Paint()..color = const Color(0xFF202B37).withValues(alpha: .85));
+
+    final ground = Paint()..color = const Color(0xFF171F2B);
+    canvas.drawRect(Rect.fromLTWH(0, size.height * .78, size.width, size.height * .22), ground);
+
+    final heroCenter = Offset(size.width * .28, size.height * .49);
+    final enemyCenter = Offset(size.width * .75, size.height * .48);
+    _drawHero(canvas, size, heroCenter);
+    _drawEnemy(canvas, size, enemyCenter);
+
+    final slash = Paint()
+      ..color = const Color(0xFFFFE4A4).withValues(alpha: beat.isEven ? .85 : .35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    if (beat > 0 && beat.isOdd) {
+      canvas.drawArc(Rect.fromCenter(center: Offset(size.width * .53, size.height * .49), width: 58, height: 46), -.7, 1.6, false, slash);
+      canvas.drawCircle(Offset(size.width * .54, size.height * .38), 3, Paint()..color = const Color(0xFFFFD477));
+      canvas.drawCircle(Offset(size.width * .58, size.height * .53), 2.5, Paint()..color = const Color(0xFFFFE9C2));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RpgBattlePainter oldDelegate) =>
+      oldDelegate.heroClass != heroClass ||
+      oldDelegate.chapter != chapter ||
+      oldDelegate.beat != beat ||
+      oldDelegate.guarding != guarding;
+}
+
 
 class SoloMemoryScreen extends StatefulWidget {
   const SoloMemoryScreen({super.key});
