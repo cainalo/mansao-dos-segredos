@@ -441,7 +441,7 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   players: '2–8 JOGADORES',
                   height: 225,
                   colors: const [Color(0xFF5F2E36), Color(0xFFBD6757), Color(0xFF80516B)],
-                  painter: _BoardGameScenePainter(kind: 3),
+                  painter: _BoardGameScenePainter(kind: 6),
                   accent: const Color(0xFFFFD477),
                   onTap: () => _open(context, MultiplayerEntryScreen(adapter: ForcaCooperativaAdapter())),
                 ),
@@ -1619,7 +1619,7 @@ class _BoardGameScenePainter extends CustomPainter {
       p.color = const Color(0xFFFFD477);
       canvas.drawCircle(Offset(w * .93, h * .65), 16, p);
       canvas.drawCircle(Offset(w * .93, h * .65), 10, Paint()..color = const Color(0xFF9A632B));
-    } else {
+    } else if (kind == 5) {
       final mountain = Path()
         ..moveTo(w * .55, h * .66)..lineTo(w * .73, h * .16)..lineTo(w * .93, h * .66)..close();
       canvas.drawPath(mountain, Paint()..color = const Color(0xFF1C433C));
@@ -1635,6 +1635,24 @@ class _BoardGameScenePainter extends CustomPainter {
       }
       _hero(canvas, Offset(w * .69, h * .39), const Color(0xFFB45B45), const Color(0xFFD9AA87), scale: .7, cloak: true);
       _hero(canvas, Offset(w * .9, h * .45), const Color(0xFFD3A34D), const Color(0xFFCC9B7B), scale: .66);
+    } else {
+      p.color = const Color(0xFF795637);
+      canvas.drawLine(Offset(w * .62, h * .84), Offset(w * .62, h * .15), p..strokeWidth = 6..strokeCap = StrokeCap.round);
+      canvas.drawLine(Offset(w * .62, h * .15), Offset(w * .9, h * .15), p);
+      canvas.drawLine(Offset(w * .9, h * .15), Offset(w * .9, h * .25), p);
+      p.color = const Color(0xFFE9DCC6);
+      canvas.drawCircle(Offset(w * .9, h * .34), 12, p..style = PaintingStyle.stroke..strokeWidth = 3);
+      canvas.drawLine(Offset(w * .9, h * .46), Offset(w * .9, h * .64), p..style = PaintingStyle.stroke);
+      canvas.drawLine(Offset(w * .9, h * .5), Offset(w * .85, h * .59), p);
+      canvas.drawLine(Offset(w * .9, h * .5), Offset(w * .95, h * .59), p);
+      canvas.drawLine(Offset(w * .9, h * .64), Offset(w * .86, h * .75), p);
+      canvas.drawLine(Offset(w * .9, h * .64), Offset(w * .94, h * .75), p);
+      p..color = const Color(0xFFFFD477)..style = PaintingStyle.fill;
+      for (var i = 0; i < 5; i++) {
+        canvas.drawRRect(RRect.fromRectAndRadius(
+          Rect.fromLTWH(w * (.55 + i * .085), h * .72, 20, 24), const Radius.circular(4)), p);
+      }
+      _hero(canvas, Offset(w * .72, h * .38), const Color(0xFFB95D66), const Color(0xFFDDB08C), scale: .72, cloak: true);
     }
   }
 
