@@ -228,9 +228,7 @@ class TerritoriosAdapter extends GameAdapter {
   void start(List<RoomPlayer> players) {
     _players = List<RoomPlayer>.from(players);
     _owners = List<int?>.generate(
-      territoryNames.length,
-      (index) => index < players.length * 2 ? index % players.length : null,
-    );
+      territoryNames.length, (index) => index % players.length);
     _troops = List<int>.generate(
       territoryNames.length,
       (index) => _owners[index] == null ? 1 : 2,

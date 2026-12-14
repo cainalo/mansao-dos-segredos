@@ -1,6 +1,9 @@
 /// Catálogo visual da Turmora, com partidas individuais e multiplayer.
 library;
 
+import 'solo_classics_screen.dart';
+import 'board_games_screen.dart';
+import '../multiplayer/board_games_adapter.dart';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +19,7 @@ import 'brand.dart';
 import 'complete_frase_screen.dart';
 import 'join_room_screen.dart';
 import 'multiplayer_entry.dart';
-import 'solo_games_screen.dart';
+
 
 class TurmoraCatalogApp extends StatelessWidget {
   const TurmoraCatalogApp({super.key});
@@ -320,7 +323,7 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                 ),
                 const SizedBox(height: 23),
                 _SoloModeEntry(
-                  onTap: () => _open(context, const SoloGamesScreen()),
+                  onTap: () => _open(context, const SoloClassicsScreen()),
                 ),
                 const SizedBox(height: 25),
                 Row(
@@ -503,6 +506,32 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   accent: const Color(0xFFE7B7FF),
                   onTap: () => _open(context, MultiplayerEntryScreen(adapter: HistoriaEmCadeiaAdapter())),
                 ),
+
+            const SizedBox(height: 12),
+            _BoardGameShortcut(
+              title: 'Rastro Sombrio',
+              subtitle: 'Uma equipe persegue um fugitivo que conhece a cidade.',
+              players: '2–6 JOGADORES',
+              icon: Icons.route_rounded,
+              onTap: () => _open(context, MultiplayerEntryScreen(adapter: RastroSombrioAdapter())),
+            ),
+            const SizedBox(height: 9),
+            _BoardGameShortcut(
+              title: 'Territórios',
+              subtitle: 'Distribua tropas, ataque fronteiras e conquiste regiões.',
+              players: '2–5 JOGADORES',
+              icon: Icons.public_rounded,
+              onTap: () => _open(context, MultiplayerEntryScreen(adapter: TerritoriosAdapter())),
+            ),
+            const SizedBox(height: 9),
+            _BoardGameShortcut(
+              title: 'Mansão 13',
+              subtitle: 'Investigue suspeitos, salas e objetos sem revelar suas cartas.',
+              players: '3–6 JOGADORES',
+              icon: Icons.manage_search_rounded,
+              onTap: () => _open(context, MultiplayerEntryScreen(adapter: Mansao13Adapter())),
+            ),
+
                 const SizedBox(height: 16),
                 const SizedBox(height: 19),
                 Material(
@@ -1398,4 +1427,45 @@ class _StoryPosterPainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+
+class _BoardGameShortcut extends StatelessWidget {
+  const _BoardGameShortcut({required this.title, required this.subtitle, required this.players, required this.icon, required this.onTap});
+  final String title, subtitle, players;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xFF202D40),
+    borderRadius: BorderRadius.circular(15),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: const Color(0xFFD4AD68).withValues(alpha: .38)),
+        ),
+        child: Row(children: [
+          Container(
+            width: 48, height: 48,
+            decoration: BoxDecoration(color: const Color(0xFFD4AD68).withValues(alpha: .14), borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, color: const Color(0xFFD4AD68), size: 25),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(color: Color(0xFFF2E9D8), fontSize: 14, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 3),
+            Text(subtitle, style: const TextStyle(color: Color(0xFFAEB9C7), fontSize: 10, height: 1.3)),
+            const SizedBox(height: 5),
+            Text(players, style: const TextStyle(color: Color(0xFFD4AD68), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .8)),
+          ])),
+          const Icon(Icons.chevron_right_rounded, color: Color(0xFFAEB9C7)),
+        ]),
+      ),
+    ),
+  );
 }

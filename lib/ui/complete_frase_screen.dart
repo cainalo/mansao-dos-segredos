@@ -13,6 +13,7 @@
 /// votos e pódio — sempre puláveis e sem atrasar o fluxo.
 library;
 
+import 'board_games_screen.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -58,6 +59,11 @@ Widget buildRoomGameView({
   required bool isHost,
 }) {
   switch (view['gameId']) {
+    case 'rastro-sombrio':
+    case 'territorios':
+    case 'mansao-13':
+      return buildBoardGameView(view: view, onAction: onAction);
+
     case 'complete-a-frase':
       return CompleteFraseView(view: view, onAction: onAction, isHost: isHost);
     case 'cidade-dorme':
