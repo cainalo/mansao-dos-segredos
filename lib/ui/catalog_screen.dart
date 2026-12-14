@@ -531,6 +531,14 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
               icon: Icons.manage_search_rounded,
               onTap: () => _open(context, MultiplayerEntryScreen(adapter: Mansao13Adapter())),
             ),
+            const SizedBox(height: 9),
+            _BoardGameShortcut(
+              title: 'Perfil Secreto',
+              subtitle: 'Descubra pessoas, lugares e objetos com pistas que valem cada vez menos.',
+              players: '2–8 JOGADORES',
+              icon: Icons.psychology_alt_rounded,
+              onTap: () => _open(context, MultiplayerEntryScreen(adapter: PerfilSecretoAdapter())),
+            ),
 
                 const SizedBox(height: 16),
                 const SizedBox(height: 19),
