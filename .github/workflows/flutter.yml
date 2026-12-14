@@ -82,6 +82,24 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
           "$AAPT" dump badging "$APK" | grep "package: name='br.com.mansaodossegredos.mansao_dos_segredos'"
           "$APKSIGNER" verify --print-certs "$APK"
+          CERT_SHA256=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
+          EXPECTED_CERT_SHA256="1be17f8851f29c2ff326a141d5570e7ed08e9d0607ce750f8725442ef59a24e8"
+          if [ "$CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::Assinatura Android mudou. APK não será publicado para evitar conflito com instalações existentes."
+            echo "Esperado: $EXPECTED_CERT_SHA256"
+            echo "Obtido:   $CERT_SHA256"
+            exit 1
+          fi
+
+          BOOTSTRAP="$RUNNER_TEMP/Turmora-bootstrap.apk"
+          unzip -p "$APK" "assets/flutter_assets/assets/installer/Turmora.apk" > "$BOOTSTRAP"
+          test -s "$BOOTSTRAP"
+          BOOTSTRAP_SHA256=$("$APKSIGNER" verify --print-certs "$BOOTSTRAP" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
+          if [ "$BOOTSTRAP_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::Assinatura do instalador offline não corresponde à assinatura oficial."
+            exit 1
+          fi
+
           unzip -l "$APK" | grep -F "assets/flutter_assets/assets/installer/Turmora.apk"
           cp "$APK" Turmora.apk
 
