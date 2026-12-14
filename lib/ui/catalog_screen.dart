@@ -188,7 +188,7 @@ class GameCatalogScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: const Icon(
-                              Icons.qr_code_scanner_rounded,
+                              Icons.qr_code_scanner,
                               color: TurmoraColors.yellow,
                               size: 22,
                             ),
@@ -219,7 +219,7 @@ class GameCatalogScreen extends StatelessWidget {
                             ),
                           ),
                           const Icon(
-                            Icons.arrow_forward_rounded,
+                            Icons.arrow_forward,
                             color: TurmoraColors.ink,
                             size: 22,
                           ),
@@ -402,7 +402,7 @@ class _GamePoster extends StatelessWidget {
                       ],
                     ),
                     child: const Icon(
-                      Icons.arrow_outward_rounded,
+                      Icons.arrow_forward,
                       color: Color(0xFF21183E),
                       size: 24,
                     ),
