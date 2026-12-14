@@ -1184,7 +1184,32 @@ class _DrawingEditorState extends State<_DrawingEditor> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              const Text(
+                'PINCEL',
+                style: TextStyle(color: TurmoraColors.muted, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1),
+              ),
+              Expanded(
+                child: Slider(
+                  value: _brushWidth,
+                  min: 2,
+                  max: 12,
+                  divisions: 5,
+                  label: _brushWidth.toStringAsFixed(0),
+                  activeColor: widget.accent,
+                  inactiveColor: TurmoraColors.border,
+                  onChanged: (value) => setState(() => _brushWidth = value),
+                ),
+              ),
+              Text(
+                _brushWidth.toStringAsFixed(0),
+                style: const TextStyle(color: TurmoraColors.paper, fontSize: 11, fontWeight: FontWeight.w900),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
           Row(
             children: [
               Expanded(
