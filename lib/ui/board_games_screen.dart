@@ -1110,7 +1110,7 @@ class _BoardChoice extends StatelessWidget {
                 borderRadius: BorderRadius.circular(9), border: Border.all(color: const Color(0xFF596D83))),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<int>(
-                value: value.clamp(0, options.length - 1),
+                value: value.clamp(0, options.length - 1).toInt(),
                 isExpanded: true,
                 dropdownColor: const Color(0xFF26384E),
                 style: const TextStyle(color: _boardPaper, fontSize: 11, fontWeight: FontWeight.w700),
