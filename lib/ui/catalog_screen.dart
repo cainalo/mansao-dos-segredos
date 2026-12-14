@@ -539,6 +539,14 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
               icon: Icons.psychology_alt_rounded,
               onTap: () => _open(context, MultiplayerEntryScreen(adapter: PerfilSecretoAdapter())),
             ),
+            const SizedBox(height: 9),
+            _BoardGameShortcut(
+              title: 'Império Urbano',
+              subtitle: 'Compre propriedades, cobre aluguéis e construa uma fortuna.',
+              players: '2–6 JOGADORES',
+              icon: Icons.account_balance_rounded,
+              onTap: () => _open(context, MultiplayerEntryScreen(adapter: ImperioUrbanoAdapter())),
+            ),
 
                 const SizedBox(height: 16),
                 const SizedBox(height: 19),
