@@ -734,3 +734,372 @@ class Mansao13Adapter extends GameAdapter {
     return 'Ação desconhecida.';
   }
 }
+
+
+/// Jogo de pistas progressivas: todos tentam identificar o mesmo perfil.
+/// Cada participante tem uma tentativa por pista; acertar cedo vale mais.
+class PerfilSecretoCard {
+  const PerfilSecretoCard({
+    required this.answer,
+    required this.category,
+    required this.clues,
+    this.aliases = const [],
+  });
+
+  final String answer;
+  final String category;
+  final List<String> clues;
+  final List<String> aliases;
+}
+
+class PerfilSecretoAdapter extends GameAdapter {
+  PerfilSecretoAdapter({Random? random}) : _random = random ?? Random.secure();
+
+  final Random _random;
+  static const int totalRounds = 5;
+
+  static const List<PerfilSecretoCard> cards = [
+    PerfilSecretoCard(
+      answer: 'Bússola',
+      category: 'Objeto',
+      aliases: ['busola'],
+      clues: [
+        'Ajudo viajantes a encontrar direções sem depender de estradas.',
+        'Minha agulha magnetizada procura uma referência constante.',
+        'Costumo indicar o norte.',
+        'Posso ser encontrada em mapas, barcos e equipamentos de aventura.',
+        'Meu nome começa com a letra B.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Saturno',
+      category: 'Espaço',
+      aliases: ['planeta saturno'],
+      clues: [
+        'Sou um mundo muito distante da superfície terrestre.',
+        'Minha composição é principalmente gasosa.',
+        'Tenho muitas luas conhecidas.',
+        'Um conjunto de anéis brilhantes é minha característica mais famosa.',
+        'Sou o sexto planeta a partir do Sol.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Abelha',
+      category: 'Animal',
+      clues: [
+        'Meu trabalho influencia diretamente a produção de alimentos.',
+        'Vivo em colônias organizadas.',
+        'Comunico a localização de recursos por movimentos.',
+        'Produzo uma substância doce que as pessoas consomem.',
+        'Sou um inseto polinizador que produz mel.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Taj Mahal',
+      category: 'Lugar',
+      aliases: ['tajmahal'],
+      clues: [
+        'Fui construído por ordem de um governante poderoso.',
+        'Minha história está ligada a uma homenagem amorosa.',
+        'Sou feito principalmente de mármore branco.',
+        'Recebo visitantes de muitos países.',
+        'Estou em Agra, na Índia.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Leonardo da Vinci',
+      category: 'Pessoa histórica',
+      aliases: ['da vinci', 'leonardo'],
+      clues: [
+        'Minha curiosidade me levou a estudar várias áreas do conhecimento.',
+        'Deixei cadernos com desenhos de máquinas e observações científicas.',
+        'Vivi durante o Renascimento.',
+        'Pintei A Última Ceia.',
+        'Sou o autor da Mona Lisa.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Polvo',
+      category: 'Animal',
+      clues: [
+        'Vivo em ambientes aquáticos e costumo me esconder em fendas.',
+        'Tenho grande capacidade de resolver problemas.',
+        'Posso mudar a cor e a textura da pele.',
+        'Tenho três corações e sangue azulado.',
+        'Tenho oito braços com ventosas.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Café',
+      category: 'Alimento',
+      clues: [
+        'Minha história envolve rotas comerciais e encontros sociais.',
+        'Sou cultivado em regiões tropicais.',
+        'Meus grãos são torrados antes de muitas formas de preparo.',
+        'Sou conhecido por conter cafeína.',
+        'Sou uma das bebidas mais consumidas no Brasil.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Cleópatra',
+      category: 'Pessoa histórica',
+      clues: [
+        'Minha vida esteve ligada a disputas políticas no Mediterrâneo.',
+        'Minha dinastia tinha origem macedônica.',
+        'Tive relações políticas com Júlio César e Marco Antônio.',
+        'Fui uma governante do Egito.',
+        'Sou a última grande rainha da dinastia ptolemaica.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Vulcão',
+      category: 'Natureza',
+      clues: [
+        'Sou uma estrutura geológica que pode permanecer inativa por muito tempo.',
+        'Minha atividade pode alterar profundamente a paisagem.',
+        'Posso liberar cinzas, gases e rochas.',
+        'O material derretido que chega à superfície é chamado lava.',
+        'Sou uma abertura na crosta terrestre associada ao magma.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Piano',
+      category: 'Música',
+      clues: [
+        'Posso ser encontrado em casas, escolas e salas de concerto.',
+        'Minha estrutura pode ser vertical ou de cauda.',
+        'Produzo sons quando mecanismos internos são acionados.',
+        'Tenho teclas brancas e pretas.',
+        'Sou um instrumento de cordas percutidas tocado com as mãos.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Lobo-guará',
+      category: 'Animal brasileiro',
+      aliases: ['lobo guara'],
+      clues: [
+        'Sou um animal típico da América do Sul.',
+        'Prefiro áreas abertas e ambientes de cerrado.',
+        'Tenho pernas longas e aparência bastante característica.',
+        'Uma fruta chamada lobeira faz parte da minha alimentação.',
+        'Sou o maior canídeo nativo da América do Sul.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Amazônia',
+      category: 'Natureza',
+      aliases: ['amazonia', 'floresta amazonica', 'floresta amazônica'],
+      clues: [
+        'Minha dimensão ultrapassa fronteiras nacionais.',
+        'Minha biodiversidade reúne inúmeras espécies.',
+        'Sou atravessada por uma das maiores redes fluviais do planeta.',
+        'Grande parte de minha extensão está no norte da América do Sul.',
+        'Sou a maior floresta tropical do mundo.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Farol',
+      category: 'Construção',
+      clues: [
+        'Minha função está ligada à segurança de quem viaja.',
+        'Sou construído em locais estratégicos da costa.',
+        'Posso ser visto a grandes distâncias durante a noite.',
+        'Emito sinais luminosos para orientar embarcações.',
+        'Fico próximo ao mar e ajudo navegadores a evitar perigos.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Brasil',
+      category: 'País',
+      clues: [
+        'Minha cultura reúne influências de muitas partes do mundo.',
+        'Tenho cinco regiões oficiais.',
+        'Sou o maior país da América do Sul.',
+        'Minha língua oficial é o português.',
+        'Minha bandeira tem as cores verde, amarelo, azul e branco.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Machado de Assis',
+      category: 'Literatura',
+      aliases: ['machado'],
+      clues: [
+        'Minha trajetória começou no Rio de Janeiro do século XIX.',
+        'Fui um dos fundadores de uma importante instituição literária brasileira.',
+        'Escrevi romances, contos, crônicas e peças.',
+        'Uma de minhas obras mais conhecidas tem um narrador chamado Brás Cubas.',
+        'Sou o autor de Dom Casmurro.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Ponte Golden Gate',
+      category: 'Lugar',
+      aliases: ['golden gate', 'ponte golden gate'],
+      clues: [
+        'Sou uma obra de engenharia localizada nos Estados Unidos.',
+        'Minha construção ajudou a conectar áreas separadas por águas.',
+        'Sou frequentemente fotografada por turistas.',
+        'Tenho uma cor alaranjada bastante reconhecível.',
+        'Atravesso o estreito que liga a baía de São Francisco ao oceano Pacífico.',
+      ],
+    ),
+  ];
+
+  late List<RoomPlayer> _players;
+  late List<PerfilSecretoCard> _deck;
+  final Map<String, int> _scores = {};
+  final Set<String> _submitted = {};
+  int _roundIndex = 0;
+  int _clueIndex = 0;
+  String? _roundWinnerId;
+  bool _roundDone = false;
+  bool _matchDone = false;
+  String _result = 'Leiam as pistas e tentem descobrir o perfil.';
+  String? _lastCorrectName;
+
+  @override
+  String get gameId => 'perfil-secreto';
+  @override
+  String get title => 'Perfil Secreto';
+  @override
+  int get minPlayers => 2;
+  @override
+  int get maxPlayers => 8;
+  @override
+  bool get isFinished => _matchDone;
+
+  PerfilSecretoCard get _currentCard => _deck[_roundIndex];
+
+  @override
+  void start(List<RoomPlayer> players) {
+    _players = List<RoomPlayer>.from(players);
+    _deck = cards.toList()..shuffle(_random);
+    _scores
+      ..clear()
+      ..addEntries(_players.map((player) => MapEntry(player.id, 0)));
+    _roundIndex = 0;
+    _clueIndex = 0;
+    _roundWinnerId = null;
+    _roundDone = false;
+    _matchDone = false;
+    _submitted.clear();
+    _result = 'Leiam as pistas e tentem descobrir o perfil.';
+    _lastCorrectName = null;
+  }
+
+  String _normalize(String value) {
+    var result = value.toLowerCase().trim();
+    const substitutions = {
+      'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a',
+      'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
+      'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i',
+      'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o',
+      'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u',
+      'ç': 'c',
+    };
+    for (final entry in substitutions.entries) {
+      result = result.replaceAll(entry.key, entry.value);
+    }
+    return result.replaceAll(RegExp(r'[^a-z0-9 ]'), '').replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  bool _matches(String guess) {
+    final candidate = _normalize(guess);
+    if (candidate == _normalize(_currentCard.answer)) return true;
+    return _currentCard.aliases.any((alias) => candidate == _normalize(alias));
+  }
+
+  @override
+  Map<String, Object?> viewFor(String playerId) {
+    final player = _players.firstWhere((entry) => entry.id == playerId);
+    return {
+      'gameId': gameId,
+      'phase': _matchDone ? 'finished' : (_roundDone ? 'round_finished' : 'playing'),
+      'round': _roundIndex + 1,
+      'totalRounds': totalRounds,
+      'category': _currentCard.category,
+      'clueNumber': _clueIndex + 1,
+      'totalClues': _currentCard.clues.length,
+      'clues': _currentCard.clues.take(_clueIndex + 1).toList(),
+      'mySubmitted': _submitted.contains(playerId),
+      'isHost': player.isHost,
+      'canAdvance': player.isHost && _roundDone && !_matchDone,
+      'answer': _roundDone ? _currentCard.answer : null,
+      'roundWinnerId': _roundWinnerId,
+      'roundWinnerName': _roundWinnerId == null
+          ? null
+          : _players.firstWhere((entry) => entry.id == _roundWinnerId).name,
+      'lastCorrectName': _lastCorrectName,
+      'result': _result,
+      'players': [
+        for (final entry in _players)
+          {
+            'id': entry.id,
+            'name': entry.name,
+            'score': _scores[entry.id] ?? 0,
+            'isMe': entry.id == playerId,
+            'submitted': _submitted.contains(entry.id),
+          },
+      ],
+    };
+  }
+
+  @override
+  String? handleAction(String playerId, Map<String, Object?> action) {
+    if (!_players.any((entry) => entry.id == playerId)) return 'Você não está nesta partida.';
+    if (isFinished) return 'A partida já terminou.';
+
+    if (action['kind'] == 'guess') {
+      if (_roundDone) return 'Esta rodada já terminou.';
+      if (_submitted.contains(playerId)) return 'Você já tentou nesta pista. Aguarde a próxima.';
+      final guess = action['answer'];
+      if (guess is! String || guess.trim().isEmpty || guess.length > 80) {
+        return 'Digite um palpite válido.';
+      }
+      _submitted.add(playerId);
+      if (_matches(guess)) {
+        _roundWinnerId = playerId;
+        final points = (_currentCard.clues.length - _clueIndex) * 10;
+        _scores[playerId] = (_scores[playerId] ?? 0) + points;
+        _roundDone = true;
+        _lastCorrectName = _players.firstWhere((entry) => entry.id == playerId).name;
+        _result = _lastCorrectName! + ' acertou e recebeu ' + points.toString() + ' pontos.';
+        return null;
+      }
+
+      _result = _players.firstWhere((entry) => entry.id == playerId).name +
+          ' já enviou um palpite nesta pista.';
+      if (_submitted.length == _players.length) {
+        if (_clueIndex + 1 >= _currentCard.clues.length) {
+          _roundDone = true;
+          _result = 'As pistas terminaram. O perfil era ' + _currentCard.answer + '.';
+        } else {
+          _clueIndex++;
+          _submitted.clear();
+          _result = 'Nova pista revelada. Agora vale menos pontos.';
+        }
+      }
+      return null;
+    }
+
+    if (action['kind'] == 'advance') {
+      final player = _players.firstWhere((entry) => entry.id == playerId);
+      if (!player.isHost) return 'Somente o anfitrião pode avançar a rodada.';
+      if (!_roundDone) return 'A rodada ainda está em andamento.';
+      if (_roundIndex + 1 >= totalRounds) {
+        _matchDone = true;
+        _result = 'Partida encerrada. Confira o placar final.';
+        return null;
+      }
+      _roundIndex++;
+      _clueIndex = 0;
+      _roundWinnerId = null;
+      _roundDone = false;
+      _submitted.clear();
+      _lastCorrectName = null;
+      _result = 'Novo perfil! A primeira pista já está disponível.';
+      return null;
+    }
+    return 'Ação desconhecida.';
+  }
+}
