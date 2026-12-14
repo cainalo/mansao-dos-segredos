@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../game/quiz_content.dart';
 
 const _sBg = Color(0xFF121927);
 const _sPanel = Color(0xFF202D40);
@@ -203,52 +204,7 @@ class _SoloCoverPainter extends CustomPainter {
   bool shouldRepaint(covariant _SoloCoverPainter oldDelegate) => oldDelegate.kind != kind;
 }
 
-class _QuizQ {
-  const _QuizQ(this.prompt, this.options, this.answer, this.fact);
-  final String prompt;
-  final List<String> options;
-  final int answer;
-  final String fact;
-}
 
-const _quizBank = <String, List<_QuizQ>>{
-  'Conhecimentos gerais': [
-    _QuizQ('Qual é o maior oceano da Terra?', ['Atlântico', 'Índico', 'Pacífico', 'Ártico'], 2, 'O Pacífico cobre a maior área entre os oceanos.'),
-    _QuizQ('Quantos lados tem um dodecágono?', ['10', '11', '12', '14'], 2, 'Dodecágono é um polígono de doze lados.'),
-    _QuizQ('Qual é a moeda oficial do Japão?', ['Won', 'Iene', 'Yuan', 'Ringgit'], 1, 'A moeda japonesa é o iene.'),
-    _QuizQ('Qual destes animais é um marsupial?', ['Lêmure', 'Coala', 'Lontra', 'Panda'], 1, 'O coala é um marsupial australiano.'),
-    _QuizQ('Em qual país fica Machu Picchu?', ['Chile', 'Bolívia', 'Peru', 'Equador'], 2, 'A cidadela inca fica no Peru.'),
-    _QuizQ('Qual é o símbolo químico do ouro?', ['Ag', 'Au', 'Fe', 'Go'], 1, 'Au vem do latim aurum.'),
-  ],
-  'História': [
-    _QuizQ('Qual cidade foi a capital do Império Bizantino?', ['Atenas', 'Roma', 'Constantinopla', 'Alexandria'], 2, 'Constantinopla foi o centro político bizantino.'),
-    _QuizQ('Em que século começou a Revolução Francesa?', ['XVII', 'XVIII', 'XIX', 'XX'], 1, 'A Revolução Francesa começou em 1789.'),
-    _QuizQ('Qual civilização construiu Machu Picchu?', ['Maia', 'Asteca', 'Inca', 'Olmeca'], 2, 'A cidade foi construída pelos incas.'),
-    _QuizQ('Qual documento inglês limitou o poder do rei em 1215?', ['Bill of Rights', 'Magna Carta', 'Petição de Direito', 'Édito de Nantes'], 1, 'A Magna Carta foi selada em 1215.'),
-    _QuizQ('Qual faraó teve seu túmulo encontrado quase intacto em 1922?', ['Ramsés II', 'Tutancâmon', 'Quéops', 'Akhenaton'], 1, 'O túmulo de Tutancâmon foi descoberto por Howard Carter.'),
-  ],
-  'Ciência': [
-    _QuizQ('Qual planeta possui o dia mais longo do Sistema Solar?', ['Marte', 'Vênus', 'Júpiter', 'Mercúrio'], 1, 'Vênus gira muito lentamente em torno do próprio eixo.'),
-    _QuizQ('Qual organela produz a maior parte do ATP celular?', ['Ribossomo', 'Lisossomo', 'Mitocôndria', 'Núcleo'], 2, 'A mitocôndria participa da respiração celular.'),
-    _QuizQ('Qual é a velocidade aproximada da luz no vácuo?', ['30 mil km/s', '150 mil km/s', '300 mil km/s', '1 milhão km/s'], 2, 'A luz percorre cerca de 300 mil quilômetros por segundo.'),
-    _QuizQ('Qual partícula tem carga elétrica negativa?', ['Próton', 'Nêutron', 'Elétron', 'Fóton'], 2, 'O elétron possui carga negativa.'),
-    _QuizQ('Como se chama a passagem do sólido diretamente ao gasoso?', ['Fusão', 'Sublimação', 'Condensação', 'Solidificação'], 1, 'Sublimação é a passagem direta para o estado gasoso.'),
-  ],
-  'Geografia': [
-    _QuizQ('Qual é o país com maior extensão territorial?', ['Canadá', 'China', 'Rússia', 'Estados Unidos'], 2, 'A Rússia é o maior país em área territorial.'),
-    _QuizQ('Qual é a capital da Nova Zelândia?', ['Auckland', 'Wellington', 'Christchurch', 'Hamilton'], 1, 'Wellington é a capital neozelandesa.'),
-    _QuizQ('Em qual continente está o deserto do Atacama?', ['África', 'Ásia', 'América do Sul', 'Oceania'], 2, 'O Atacama fica no norte do Chile.'),
-    _QuizQ('Qual rio atravessa a cidade de Paris?', ['Reno', 'Sena', 'Tâmisa', 'Danúbio'], 1, 'O rio Sena atravessa Paris.'),
-    _QuizQ('Qual cordilheira separa, em grande parte, a Europa da Ásia?', ['Alpes', 'Andes', 'Urais', 'Himalaia'], 2, 'Os montes Urais são uma referência tradicional dessa divisão.'),
-  ],
-  'Cultura e artes': [
-    _QuizQ('Quem pintou A Noite Estrelada?', ['Monet', 'Van Gogh', 'Picasso', 'Dalí'], 1, 'A obra foi pintada por Vincent van Gogh em 1889.'),
-    _QuizQ('Qual compositor escreveu As Quatro Estações?', ['Mozart', 'Bach', 'Vivaldi', 'Beethoven'], 2, 'Antonio Vivaldi compôs os quatro concertos.'),
-    _QuizQ('Em qual cidade fica o Museu do Louvre?', ['Roma', 'Madri', 'Paris', 'Viena'], 2, 'O Louvre fica em Paris, na França.'),
-    _QuizQ('Qual escritor criou Dom Quixote?', ['Cervantes', 'Dante', 'Camões', 'Boccaccio'], 0, 'Miguel de Cervantes publicou a obra em duas partes.'),
-    _QuizQ('Qual movimento artístico é associado a Claude Monet?', ['Cubismo', 'Impressionismo', 'Surrealismo', 'Barroco'], 1, 'Monet foi um dos principais nomes do Impressionismo.'),
-  ],
-};
 
 class SoloQuizScreen extends StatefulWidget {
   const SoloQuizScreen({super.key});
@@ -258,7 +214,7 @@ class SoloQuizScreen extends StatefulWidget {
 
 class _SoloQuizScreenState extends State<SoloQuizScreen> {
   String? _category;
-  List<_QuizQ> _questions = [];
+  List<QuizQuestion> _questions = [];
   int _round = 0;
   int _score = 0;
   int _streak = 0;
@@ -275,10 +231,10 @@ class _SoloQuizScreenState extends State<SoloQuizScreen> {
   }
 
   void _start(String category) {
-    final items = List<_QuizQ>.from(_quizBank[category]!)..shuffle(Random());
+    final items = List<QuizQuestion>.from(quizBank[category]!)..shuffle(Random());
     setState(() {
       _category = category;
-      _questions = items.take(5).toList();
+      _questions = items.take(8).toList();
       _round = 0;
       _score = 0;
       _streak = 0;
@@ -302,13 +258,13 @@ class _SoloQuizScreenState extends State<SoloQuizScreen> {
   }
 
   Future<void> _next() async {
-    if (_round == 4) {
+    if (_round == _questions.length - 1) {
       final prefs = await SharedPreferences.getInstance();
       if (_score > _record) {
         await prefs.setInt('turmora_quiz_record', _score);
         _record = _score;
       }
-      if (mounted) setState(() => _round = 5);
+      if (mounted) setState(() => _round = _questions.length);
       return;
     }
     setState(() {
@@ -320,7 +276,7 @@ class _SoloQuizScreenState extends State<SoloQuizScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final finished = _category != null && _round == 5;
+    final finished = _category != null && _questions.isNotEmpty && _round == _questions.length;
     final q = _category != null && !finished ? _questions[_round] : null;
     return Scaffold(
       backgroundColor: _sBg,
@@ -331,7 +287,7 @@ class _SoloQuizScreenState extends State<SoloQuizScreen> {
           const SizedBox(height: 15),
           const Text('ESCOLHA UMA CATEGORIA', style: TextStyle(color: _sGold, fontSize: 10, fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),
-          for (final category in _quizBank.keys)
+          for (final category in quizBank.keys)
             Padding(padding: const EdgeInsets.only(bottom: 8), child: _CategoryRow(label: category, onTap: () => _start(category))),
           Text('Recorde pessoal: $_record pontos', style: const TextStyle(color: _sMuted, fontSize: 11)),
         ] else if (finished) ...[
@@ -348,10 +304,10 @@ class _SoloQuizScreenState extends State<SoloQuizScreen> {
         ] else if (q != null) ...[
           Row(children: [
             Expanded(child: Text(_category!.toUpperCase(), style: const TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900))),
-            Text('QUESTÃO ' + (_round + 1).toString() + '/5', style: const TextStyle(color: _sMuted, fontSize: 9)),
+            Text('QUESTÃO ' + (_round + 1).toString() + '/' + _questions.length.toString(), style: const TextStyle(color: _sMuted, fontSize: 9)),
           ]),
           const SizedBox(height: 8),
-          LinearProgressIndicator(value: (_round + 1) / 5, backgroundColor: _sPanel, color: _sGold, minHeight: 5),
+          LinearProgressIndicator(value: (_round + 1) / _questions.length, backgroundColor: _sPanel, color: _sGold, minHeight: 5),
           const SizedBox(height: 13),
           Container(
             padding: const EdgeInsets.all(16),
@@ -382,7 +338,7 @@ class _SoloQuizScreenState extends State<SoloQuizScreen> {
                 const SizedBox(height: 5),
                 Text(q.fact, style: const TextStyle(color: _sPaper, fontSize: 11, height: 1.4)),
                 const SizedBox(height: 10),
-                _SoloButton(label: _round == 4 ? 'Ver resultado' : 'Próxima questão', onTap: _next),
+                _SoloButton(label: _round == _questions.length - 1 ? 'Ver resultado' : 'Próxima questão', onTap: _next),
               ]),
             ),
           ],
