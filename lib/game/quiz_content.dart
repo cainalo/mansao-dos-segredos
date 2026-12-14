@@ -9,15 +9,7 @@ class QuizQuestion {
   final String fact;
 }
 
-class QuizQuestion {
-  const QuizQuestion(this.prompt, this.options, this.answer, this.fact);
-  final String prompt;
-  final List<String> options;
-  final int answer;
-  final String fact;
-}
-
-const quizBank = <String, List<_QuizQ>>{
+const quizBank = <String, List<QuizQuestion>>{
   'Conhecimentos gerais': [
     QuizQuestion('Qual é o maior oceano da Terra?', ['Atlântico', 'Índico', 'Pacífico', 'Ártico'], 2, 'O Pacífico cobre a maior área entre os oceanos.'),
     QuizQuestion('Quantos lados tem um dodecágono?', ['10', '11', '12', '14'], 2, 'Dodecágono é um polígono de doze lados.'),
