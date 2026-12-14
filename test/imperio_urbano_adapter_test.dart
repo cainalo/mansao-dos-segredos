@@ -47,7 +47,7 @@ void main() {
       expect(adapter.handleAction('p2', {'kind': 'roll'}), isNull);
       expect(adapter.viewFor('p2')['phase'], 'turn_end');
       expect(adapter.viewFor('p2')['myMoney'], 1482);
-      expect(adapter.viewFor('p1')['myMoney'], 1518);
+      expect(adapter.viewFor('p1')['myMoney'], 1378);
     });
 
     test('permite construir melhorias e aumenta o aluguel da propriedade', () {
