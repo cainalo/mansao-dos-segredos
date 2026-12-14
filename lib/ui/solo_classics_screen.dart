@@ -441,7 +441,7 @@ class _QuizQuestionScenePainter extends CustomPainter {
     } else if (category == 'Geografia') {
       p.color = const Color(0xFF9BD4C0);
       canvas.drawCircle(Offset(cx, cy), 49, p..style = PaintingStyle.stroke..strokeWidth = 3);
-      p.style = PaintingStyle.stroke..strokeWidth = 1.7;
+      p..style = PaintingStyle.stroke..strokeWidth = 1.7;
       canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy), width: 24, height: 96), p);
       canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy), width: 95, height: 31), p);
       canvas.drawLine(Offset(cx - 48, cy), Offset(cx + 48, cy), p);
@@ -488,7 +488,7 @@ class _QuizQuestionScenePainter extends CustomPainter {
       canvas.drawCircle(Offset(cx, cy + 8), 20, p);
     } else if (category == 'Matemática e lógica') {
       p.color = const Color(0xFFFFD477);
-      p.style = PaintingStyle.stroke..strokeWidth = 4;
+      p..style = PaintingStyle.stroke..strokeWidth = 4;
       canvas.drawCircle(Offset(cx, cy), 42, p);
       final triangle = Path()..moveTo(cx, cy - 53)..lineTo(cx + 49, cy + 35)..lineTo(cx - 49, cy + 35)..close();
       canvas.drawPath(triangle, Paint()..color = const Color(0xFF91D3D0)..style = PaintingStyle.stroke..strokeWidth = 3);
