@@ -1,6 +1,8 @@
 /// Jogos de tabuleiro originais da Turmora: perseguição, conquista e dedução.
 library;
 
+// ignore_for_file: prefer_interpolation_to_compose_strings
+
 import 'dart:math';
 
 import 'room.dart';
@@ -598,7 +600,6 @@ class Mansao13Adapter extends GameAdapter {
   @override
   Map<String, Object?> viewFor(String playerId) {
     final current = !isFinished && _currentId == playerId;
-    final player = _players.firstWhere((entry) => entry.id == playerId);
     final matching = _phase == 'response' && _responsePlayerId == playerId
         ? _matchingCards(playerId)
         : const <String>[];
