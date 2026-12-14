@@ -228,7 +228,7 @@ class _CampaignShell extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (trailing != null) trailing!,
+                    ?trailing, 
                   ],
                 ),
               ),
@@ -246,15 +246,14 @@ class _CampaignShell extends StatelessWidget {
 }
 
 class _CampaignPanel extends StatelessWidget {
-  const _CampaignPanel({required this.child, this.accent, this.padding = const EdgeInsets.all(15)});
+  const _CampaignPanel({required this.child, this.accent});
   final Widget child;
   final Color? accent;
-  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) => Container(
         width: double.infinity,
-        padding: padding,
+        padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
           color: const Color(0xFF24201C),
           borderRadius: BorderRadius.circular(15),
@@ -393,7 +392,7 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
     });
     final message = found.isEmpty
         ? 'O local já foi examinado. Não há novos vestígios visíveis.'
-        : found.length.toString() + ' nova(s) evidência(s) adicionada(s) ao dossiê.';
+        : '${found.length} nova(s) evidência(s) adicionada(s) ao dossiê.';
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
@@ -447,7 +446,7 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('ÍNDICE DE INVESTIGAÇÃO  ' + result.score.toString() + '/100', style: const TextStyle(color: _accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+            Text('ÍNDICE DE INVESTIGAÇÃO  ${result.score}/100', style: const TextStyle(color: _accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
             const SizedBox(height: 10),
             Text(result.summary, style: const TextStyle(color: Color(0xFFE5DCCB), fontSize: 12, height: 1.5)),
             if (result.missedEvidence.isNotEmpty) ...[
@@ -455,7 +454,7 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
               const Text('PONTOS NÃO RESOLVIDOS', style: TextStyle(color: _accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
               const SizedBox(height: 5),
               for (final item in result.missedEvidence)
-                Text('• ' + item, style: const TextStyle(color: Color(0xFFBEB19D), fontSize: 10)),
+                Text('• $item', style: const TextStyle(color: Color(0xFFBEB19D), fontSize: 10)),
             ],
           ],
         ),
@@ -500,11 +499,11 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
                 const SizedBox(height: 13),
                 Row(
                   children: [
-                    Expanded(child: _CaseCounter(value: evidence.length.toString() + '/10', label: 'EVIDÊNCIAS')),
+                    Expanded(child: _CaseCounter(value: '${evidence.length}/10', label: 'EVIDÊNCIAS')),
                     const SizedBox(width: 5),
-                    Expanded(child: _CaseCounter(value: _case.interviewed.length.toString() + '/4', label: 'DEPOIMENTOS')),
+                    Expanded(child: _CaseCounter(value: '${_case.interviewed.length}/4', label: 'DEPOIMENTOS')),
                     const SizedBox(width: 5),
-                    Expanded(child: _CaseCounter(value: _case.connectionCount.toString() + '/5', label: 'LIGAÇÕES')),
+                    Expanded(child: _CaseCounter(value: '${_case.connectionCount}/5', label: 'LIGAÇÕES')),
                     const SizedBox(width: 5),
                     Expanded(child: _CaseCounter(value: _case.canAccuse ? 'LIBERADA' : 'BLOQUEADA', label: 'ACUSAÇÃO')),
                   ],
@@ -526,7 +525,7 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
             const SizedBox(height: 7),
           ],
           const SizedBox(height: 12),
-          _CampaignHeading('Quadro de evidências', trailing: evidence.length.toString() + ' REGISTRADAS'),
+          _CampaignHeading('Quadro de evidências', trailing: '${evidence.length} REGISTRADAS'),
           if (evidence.isEmpty)
             const _CampaignPanel(child: Text('Ainda não há provas no dossiê. Examine os setores da estação e registre cada vestígio.', style: TextStyle(color: Color(0xFFADA291), fontSize: 11, height: 1.45)))
           else
@@ -538,7 +537,7 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
               ),
 
           const SizedBox(height: 15),
-          _CampaignHeading('Relações entre evidências', trailing: _case.connectionCount.toString() + '/5 CONFIRMADAS'),
+          _CampaignHeading('Relações entre evidências', trailing: '${_case.connectionCount}/5 CONFIRMADAS'),
           _CampaignPanel(
             accent: _accent,
             child: Column(
@@ -586,8 +585,8 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
                   SizedBox(
                     height: 45,
                     child: OutlinedButton.icon(
-                      onPressed: !_case.completed && linkA != null && linkB != null && linkA != linkB
-                          ? () => _connectEvidence(linkA!, linkB!)
+                      onPressed: !_case.completed && linkA != linkB
+                          ? () => _connectEvidence(linkA, linkB)
                           : null,
                       icon: const Icon(Icons.account_tree_outlined, size: 17),
                       label: const Text('CONFRONTAR E REGISTRAR'),
@@ -610,7 +609,7 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
             _SuspectTile(
               name: DossierCaseEngine.suspectNames[suspect]!,
               role: DossierCaseEngine.suspectRoles[suspect]!,
-              interviewed: _case.interviewed.contains(suspect + ':versao'),
+              interviewed: _case.interviewed.contains('$suspect:versao'),
               onTap: _case.completed ? null : () => _interrogate(suspect),
             ),
             const SizedBox(height: 7),
@@ -724,7 +723,7 @@ class _EvidenceTile extends StatelessWidget {
           children: [
             Text(evidence.description, style: const TextStyle(color: Color(0xFFC0B5A4), fontSize: 10.5, height: 1.45)),
             const SizedBox(height: 9),
-            Text('RELEVÂNCIA: ' + evidence.relevance, style: const TextStyle(color: Color(0xFFE0C295), fontSize: 9.5, height: 1.4, fontWeight: FontWeight.w700)),
+            Text('RELEVÂNCIA: ${evidence.relevance}', style: const TextStyle(color: Color(0xFFE0C295), fontSize: 9.5, height: 1.4, fontWeight: FontWeight.w700)),
           ],
         ),
       );
@@ -854,7 +853,7 @@ class _ExpeditionGameScreenState extends State<_ExpeditionGameScreen> {
       title: 'Linha de Ruptura',
       subtitle: 'SOBREVIVÊNCIA  /  EXPEDIÇÃO',
       accent: _accent,
-      trailing: Text('DIA ' + game.day.toString() + '/10', style: const TextStyle(color: Color(0xFFD5C8B3), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+      trailing: Text('DIA ${game.day}/10', style: const TextStyle(color: Color(0xFFD5C8B3), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -877,7 +876,7 @@ class _ExpeditionGameScreenState extends State<_ExpeditionGameScreen> {
                     const SizedBox(width: 7),
                     Expanded(child: _FieldStat(label: 'BATERIA', value: game.batteryFound ? 'LOCALIZADA' : 'AUSENTE', icon: Icons.battery_5_bar_rounded)),
                     const SizedBox(width: 7),
-                    Expanded(child: _FieldStat(label: 'AÇÕES', value: game.actionsLeft.toString() + '/3', icon: Icons.schedule_rounded)),
+                    Expanded(child: _FieldStat(label: 'AÇÕES', value: '${game.actionsLeft}/3', icon: Icons.schedule_rounded)),
                   ],
                 ),
               ],
@@ -1043,7 +1042,7 @@ class _CouncilGameScreenState extends State<_CouncilGameScreen> {
       title: 'Conselho de Ferro',
       subtitle: 'ESTRATÉGIA  /  ADMINISTRAÇÃO',
       accent: _accent,
-      trailing: Text('ANO ' + game.year.toString() + '/8', style: const TextStyle(color: Color(0xFFD5C8B3), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+      trailing: Text('ANO ${game.year}/8', style: const TextStyle(color: Color(0xFFD5C8B3), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1060,7 +1059,7 @@ class _CouncilGameScreenState extends State<_CouncilGameScreen> {
                 const SizedBox(height: 13),
                 Row(
                   children: [
-                    Expanded(child: _FieldStat(label: 'ESTABILIDADE', value: game.stability.toString() + '/100', icon: Icons.balance_rounded)),
+                    Expanded(child: _FieldStat(label: 'ESTABILIDADE', value: '${game.stability}/100', icon: Icons.balance_rounded)),
                     const SizedBox(width: 8),
                     Expanded(child: _FieldStat(label: 'TESOURO', value: game.gold.toString(), icon: Icons.account_balance_wallet_outlined)),
                     const SizedBox(width: 8),
@@ -1094,7 +1093,7 @@ class _CouncilGameScreenState extends State<_CouncilGameScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('CRISE ' + game.year.toString().padLeft(2, '0') + '  /  DECISÃO DO CONSELHO', style: const TextStyle(color: _accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                  Text('CRISE ${game.year.toString().padLeft(2, '0')}  /  DECISÃO DO CONSELHO', style: const TextStyle(color: _accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
                   const SizedBox(height: 8),
                   Text(game.crisis.title, style: const TextStyle(color: Color(0xFFF0E8D8), fontSize: 20, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 6),
@@ -1156,7 +1155,7 @@ class _CouncilGameScreenState extends State<_CouncilGameScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF29231D),
         title: Text(choice.title, style: const TextStyle(color: Color(0xFFF0E8D8), fontWeight: FontWeight.w800)),
-        content: Text(choice.description + '\n\nOs efeitos desta decisão são permanentes nesta campanha.', style: const TextStyle(color: Color(0xFFB8B0A2), fontSize: 12, height: 1.5)),
+        content: Text('${choice.description}\n\nOs efeitos desta decisão são permanentes nesta campanha.', style: const TextStyle(color: Color(0xFFB8B0A2), fontSize: 12, height: 1.5)),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Voltar')),
           FilledButton(
@@ -1206,7 +1205,7 @@ class _DecreeCard extends StatelessWidget {
                   children: [
                     for (final effect in choice.effects.entries)
                       _EffectTag(
-                        label: (_labels[effect.key] ?? effect.key) + ' ' + (effect.value > 0 ? '+' : '') + effect.value.toString(),
+                        label: '${_labels[effect.key] ?? effect.key} ${effect.value > 0 ? '+' : ''}${effect.value}',
                         positive: effect.key == 'unrest' ? effect.value < 0 : effect.value > 0,
                       ),
                   ],
