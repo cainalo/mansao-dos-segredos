@@ -53,7 +53,7 @@ const quizBank = <String, List<_QuizQ>>{
     QuizQuestion('Em qual cidade fica o Museu do Louvre?', ['Roma', 'Madri', 'Paris', 'Viena'], 2, 'O Louvre fica em Paris, na França.'),
     QuizQuestion('Qual escritor criou Dom Quixote?', ['Cervantes', 'Dante', 'Camões', 'Boccaccio'], 0, 'Miguel de Cervantes publicou a obra em duas partes.'),
     QuizQuestion('Qual movimento artístico é associado a Claude Monet?', ['Cubismo', 'Impressionismo', 'Surrealismo', 'Barroco'], 1, 'Monet foi um dos principais nomes do Impressionismo.'),
-  ],,
+  ],
 
   'Literatura': [
     QuizQuestion('Quem escreveu Os Lusíadas?', ['Eça de Queirós', 'Luís de Camões', 'Fernando Pessoa', 'Gil Vicente'], 1, 'Luís de Camões publicou a epopeia em 1572.'),
