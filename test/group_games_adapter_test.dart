@@ -78,11 +78,11 @@ void main() {
       game.start(groupPlayers(3));
       final letter = game.viewFor('p1')['letter'] as String;
       Map<String, String> answers(String suffix) => {
-        'Nome': '$letter' + 'ana' + suffix,
-        'Cidade': '$letter' + 'cidade' + suffix,
-        'Animal': '$letter' + 'animal' + suffix,
-        'Comida': '$letter' + 'comida' + suffix,
-        'Objeto': '$letter' + 'objeto' + suffix,
+        'Nome': '${letter}ana$suffix',
+        'Cidade': '${letter}cidade$suffix',
+        'Animal': '${letter}animal$suffix',
+        'Comida': '${letter}comida$suffix',
+        'Objeto': '${letter}objeto$suffix',
       };
 
       expect(game.handleAction('p2', {'kind': 'rascunho', 'answers': answers('b')}), isNull);
