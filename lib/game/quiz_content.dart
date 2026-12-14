@@ -1,0 +1,108 @@
+/// Banco compartilhado de perguntas para partidas solo e multiplayer.
+library;
+
+class QuizQuestion {
+  const QuizQuestion(this.prompt, this.options, this.answer, this.fact);
+  final String prompt;
+  final List<String> options;
+  final int answer;
+  final String fact;
+}
+
+class QuizQuestion {
+  const QuizQuestion(this.prompt, this.options, this.answer, this.fact);
+  final String prompt;
+  final List<String> options;
+  final int answer;
+  final String fact;
+}
+
+const quizBank = <String, List<_QuizQ>>{
+  'Conhecimentos gerais': [
+    QuizQuestion('Qual é o maior oceano da Terra?', ['Atlântico', 'Índico', 'Pacífico', 'Ártico'], 2, 'O Pacífico cobre a maior área entre os oceanos.'),
+    QuizQuestion('Quantos lados tem um dodecágono?', ['10', '11', '12', '14'], 2, 'Dodecágono é um polígono de doze lados.'),
+    QuizQuestion('Qual é a moeda oficial do Japão?', ['Won', 'Iene', 'Yuan', 'Ringgit'], 1, 'A moeda japonesa é o iene.'),
+    QuizQuestion('Qual destes animais é um marsupial?', ['Lêmure', 'Coala', 'Lontra', 'Panda'], 1, 'O coala é um marsupial australiano.'),
+    QuizQuestion('Em qual país fica Machu Picchu?', ['Chile', 'Bolívia', 'Peru', 'Equador'], 2, 'A cidadela inca fica no Peru.'),
+    QuizQuestion('Qual é o símbolo químico do ouro?', ['Ag', 'Au', 'Fe', 'Go'], 1, 'Au vem do latim aurum.'),
+  ],
+  'História': [
+    QuizQuestion('Qual cidade foi a capital do Império Bizantino?', ['Atenas', 'Roma', 'Constantinopla', 'Alexandria'], 2, 'Constantinopla foi o centro político bizantino.'),
+    QuizQuestion('Em que século começou a Revolução Francesa?', ['XVII', 'XVIII', 'XIX', 'XX'], 1, 'A Revolução Francesa começou em 1789.'),
+    QuizQuestion('Qual civilização construiu Machu Picchu?', ['Maia', 'Asteca', 'Inca', 'Olmeca'], 2, 'A cidade foi construída pelos incas.'),
+    QuizQuestion('Qual documento inglês limitou o poder do rei em 1215?', ['Bill of Rights', 'Magna Carta', 'Petição de Direito', 'Édito de Nantes'], 1, 'A Magna Carta foi selada em 1215.'),
+    QuizQuestion('Qual faraó teve seu túmulo encontrado quase intacto em 1922?', ['Ramsés II', 'Tutancâmon', 'Quéops', 'Akhenaton'], 1, 'O túmulo de Tutancâmon foi descoberto por Howard Carter.'),
+  ],
+  'Ciência': [
+    QuizQuestion('Qual planeta possui o dia mais longo do Sistema Solar?', ['Marte', 'Vênus', 'Júpiter', 'Mercúrio'], 1, 'Vênus gira muito lentamente em torno do próprio eixo.'),
+    QuizQuestion('Qual organela produz a maior parte do ATP celular?', ['Ribossomo', 'Lisossomo', 'Mitocôndria', 'Núcleo'], 2, 'A mitocôndria participa da respiração celular.'),
+    QuizQuestion('Qual é a velocidade aproximada da luz no vácuo?', ['30 mil km/s', '150 mil km/s', '300 mil km/s', '1 milhão km/s'], 2, 'A luz percorre cerca de 300 mil quilômetros por segundo.'),
+    QuizQuestion('Qual partícula tem carga elétrica negativa?', ['Próton', 'Nêutron', 'Elétron', 'Fóton'], 2, 'O elétron possui carga negativa.'),
+    QuizQuestion('Como se chama a passagem do sólido diretamente ao gasoso?', ['Fusão', 'Sublimação', 'Condensação', 'Solidificação'], 1, 'Sublimação é a passagem direta para o estado gasoso.'),
+  ],
+  'Geografia': [
+    QuizQuestion('Qual é o país com maior extensão territorial?', ['Canadá', 'China', 'Rússia', 'Estados Unidos'], 2, 'A Rússia é o maior país em área territorial.'),
+    QuizQuestion('Qual é a capital da Nova Zelândia?', ['Auckland', 'Wellington', 'Christchurch', 'Hamilton'], 1, 'Wellington é a capital neozelandesa.'),
+    QuizQuestion('Em qual continente está o deserto do Atacama?', ['África', 'Ásia', 'América do Sul', 'Oceania'], 2, 'O Atacama fica no norte do Chile.'),
+    QuizQuestion('Qual rio atravessa a cidade de Paris?', ['Reno', 'Sena', 'Tâmisa', 'Danúbio'], 1, 'O rio Sena atravessa Paris.'),
+    QuizQuestion('Qual cordilheira separa, em grande parte, a Europa da Ásia?', ['Alpes', 'Andes', 'Urais', 'Himalaia'], 2, 'Os montes Urais são uma referência tradicional dessa divisão.'),
+  ],
+  'Cultura e artes': [
+    QuizQuestion('Quem pintou A Noite Estrelada?', ['Monet', 'Van Gogh', 'Picasso', 'Dalí'], 1, 'A obra foi pintada por Vincent van Gogh em 1889.'),
+    QuizQuestion('Qual compositor escreveu As Quatro Estações?', ['Mozart', 'Bach', 'Vivaldi', 'Beethoven'], 2, 'Antonio Vivaldi compôs os quatro concertos.'),
+    QuizQuestion('Em qual cidade fica o Museu do Louvre?', ['Roma', 'Madri', 'Paris', 'Viena'], 2, 'O Louvre fica em Paris, na França.'),
+    QuizQuestion('Qual escritor criou Dom Quixote?', ['Cervantes', 'Dante', 'Camões', 'Boccaccio'], 0, 'Miguel de Cervantes publicou a obra em duas partes.'),
+    QuizQuestion('Qual movimento artístico é associado a Claude Monet?', ['Cubismo', 'Impressionismo', 'Surrealismo', 'Barroco'], 1, 'Monet foi um dos principais nomes do Impressionismo.'),
+  ],,
+
+  'Literatura': [
+    QuizQuestion('Quem escreveu Os Lusíadas?', ['Eça de Queirós', 'Luís de Camões', 'Fernando Pessoa', 'Gil Vicente'], 1, 'Luís de Camões publicou a epopeia em 1572.'),
+    QuizQuestion('Quem é o autor de Fahrenheit 451?', ['George Orwell', 'Ray Bradbury', 'Aldous Huxley', 'H. G. Wells'], 1, 'Ray Bradbury publicou o romance distópico em 1953.'),
+    QuizQuestion('A Odisseia é tradicionalmente atribuída a quem?', ['Sófocles', 'Virgílio', 'Homero', 'Platão'], 2, 'A tradição atribui a Odisseia ao poeta grego Homero.'),
+    QuizQuestion('Quem escreveu O Pequeno Príncipe?', ['Júlio Verne', 'Antoine de Saint-Exupéry', 'Victor Hugo', 'Albert Camus'], 1, 'O escritor e aviador francês publicou o livro em 1943.'),
+    QuizQuestion('Quem escreveu Grande Sertão: Veredas?', ['Graciliano Ramos', 'Guimarães Rosa', 'Jorge Amado', 'José de Alencar'], 1, 'João Guimarães Rosa publicou o romance em 1956.'),
+    QuizQuestion('Qual personagem é o protagonista de Dom Casmurro?', ['Brás Cubas', 'Bentinho', 'Rubião', 'Quincas Borba'], 1, 'Bento Santiago, conhecido como Bentinho, narra a história.'),
+    QuizQuestion('Quem criou a personagem Sherlock Holmes?', ['Agatha Christie', 'Arthur Conan Doyle', 'Edgar Allan Poe', 'J. R. R. Tolkien'], 1, 'Arthur Conan Doyle criou o detetive em 1887.'),
+    QuizQuestion('Qual romance começa com a frase “Alguém devia ter caluniado Josef K.”?', ['O Processo', 'A Metamorfose', 'O Castelo', 'Crime e Castigo'], 0, 'O Processo é um romance de Franz Kafka.'),
+  ],
+  'Cinema e TV': [
+    QuizQuestion('Quem dirigiu Jurassic Park, lançado em 1993?', ['James Cameron', 'Steven Spielberg', 'George Lucas', 'Tim Burton'], 1, 'Steven Spielberg dirigiu o filme baseado no romance de Michael Crichton.'),
+    QuizQuestion('Qual estúdio produziu Toy Story?', ['DreamWorks', 'Pixar', 'Studio Ghibli', 'Illumination'], 1, 'Toy Story foi o primeiro longa-metragem totalmente feito em computação gráfica da Pixar.'),
+    QuizQuestion('Quem criou a saga Star Wars?', ['Ridley Scott', 'George Lucas', 'Christopher Nolan', 'Peter Jackson'], 1, 'George Lucas criou a franquia Star Wars.'),
+    QuizQuestion('Qual diretor japonês realizou A Viagem de Chihiro?', ['Akira Kurosawa', 'Hayao Miyazaki', 'Makoto Shinkai', 'Isao Takahata'], 1, 'Hayao Miyazaki dirigiu o filme do Studio Ghibli.'),
+    QuizQuestion('Qual filme sul-coreano venceu o Oscar de melhor filme em 2020?', ['Oldboy', 'Minari', 'Parasita', 'A Criada'], 2, 'Parasita, de Bong Joon-ho, venceu o prêmio de melhor filme.'),
+    QuizQuestion('Quem dirigiu O Poderoso Chefão?', ['Martin Scorsese', 'Francis Ford Coppola', 'Brian De Palma', 'Stanley Kubrick'], 1, 'Francis Ford Coppola dirigiu o filme de 1972.'),
+    QuizQuestion('Em qual série aparece a cidade fictícia de Hawkins?', ['Dark', 'Stranger Things', 'The Last of Us', 'Lost'], 1, 'Hawkins é a cidade central de Stranger Things.'),
+    QuizQuestion('Qual atriz interpretou Dorothy no filme O Mágico de Oz de 1939?', ['Audrey Hepburn', 'Judy Garland', 'Grace Kelly', 'Julie Andrews'], 1, 'Judy Garland interpretou Dorothy Gale.'),
+  ],
+  'Matemática e lógica': [
+    QuizQuestion('Qual é o menor número primo?', ['0', '1', '2', '3'], 2, 'O número 2 é o único número primo par.'),
+    QuizQuestion('Quanto é 15% de 200?', ['15', '20', '30', '35'], 2, 'Dez por cento de 200 é 20; cinco por cento é 10.'),
+    QuizQuestion('Qual é a raiz quadrada de 144?', ['10', '11', '12', '14'], 2, '12 multiplicado por 12 resulta em 144.'),
+    QuizQuestion('Quantos graus somam os ângulos internos de um triângulo plano?', ['90°', '180°', '270°', '360°'], 1, 'A soma dos ângulos internos de qualquer triângulo plano é 180 graus.'),
+    QuizQuestion('Qual número completa a sequência 2, 3, 5, 8, 13, ...?', ['18', '20', '21', '24'], 2, 'Na sequência de Fibonacci, cada termo é a soma dos dois anteriores.'),
+    QuizQuestion('Se todos os bloops são razzies e todos os razzies são lazzies, o que é necessariamente verdade?', ['Todo lazzie é bloop', 'Todo bloop é lazzie', 'Nenhum bloop é lazzie', 'Nenhuma conclusão'], 1, 'A relação de inclusão é transitiva: bloops pertencem ao conjunto dos lazzies.'),
+    QuizQuestion('Qual é o resultado de 7 ao quadrado?', ['14', '42', '49', '56'], 2, 'Sete ao quadrado é sete vezes sete.'),
+    QuizQuestion('Um relógio marca 3h. Qual é o menor ângulo entre os ponteiros?', ['45°', '60°', '90°', '120°'], 2, 'Às três em ponto, os ponteiros formam um ângulo reto.'),
+  ],
+  'Natureza e animais': [
+    QuizQuestion('Qual processo as plantas usam para transformar luz em energia química?', ['Fermentação', 'Fotossíntese', 'Respiração pulmonar', 'Quimiossíntese animal'], 1, 'Na fotossíntese, a energia luminosa participa da produção de açúcares.'),
+    QuizQuestion('Qual é o maior animal terrestre atualmente?', ['Rinoceronte-branco', 'Elefante-africano', 'Girafa', 'Hipopótamo'], 1, 'O elefante-africano é o maior animal terrestre vivo.'),
+    QuizQuestion('Qual mamífero é capaz de realizar voo verdadeiro?', ['Esquilo-voador', 'Morcego', 'Lêmure', 'Colugo'], 1, 'Morcegos são os únicos mamíferos com voo ativo.'),
+    QuizQuestion('Como se chama o processo pelo qual uma lagarta se transforma em borboleta?', ['Muda', 'Metamorfose', 'Hibernação', 'Polinização'], 1, 'A metamorfose completa inclui fases de larva, pupa e adulto.'),
+    QuizQuestion('Qual destes animais é conhecido por mudar de cor usando células especiais da pele?', ['Camaleão', 'Coelho', 'Capivara', 'Pinguim'], 0, 'Camaleões usam células especializadas para alterar padrões e cores da pele.'),
+    QuizQuestion('Qual bioma brasileiro é conhecido por árvores retorcidas e estação seca marcada?', ['Pampa', 'Pantanal', 'Cerrado', 'Mata de Araucárias'], 2, 'O Cerrado apresenta vegetação adaptada à sazonalidade e ao fogo.'),
+    QuizQuestion('Qual é o maior felino das Américas?', ['Puma', 'Onça-pintada', 'Jaguatirica', 'Lince'], 1, 'A onça-pintada é o maior felino das Américas.'),
+    QuizQuestion('O que as abelhas transportam entre flores durante a polinização?', ['Sementes', 'Pólen', 'Seiva', 'Clorofila'], 1, 'O transporte de pólen ajuda na reprodução de muitas plantas.'),
+  ],
+  'Esportes': [
+    QuizQuestion('Quantos jogadores de cada equipe ficam em campo no futebol?', ['9', '10', '11', '12'], 2, 'Cada equipe inicia uma partida oficial com onze jogadores em campo.'),
+    QuizQuestion('Em qual superfície é disputado tradicionalmente o torneio de Wimbledon?', ['Saibro', 'Grama', 'Quadra dura', 'Carpete'], 1, 'Wimbledon é conhecido por suas quadras de grama.'),
+    QuizQuestion('Quantos pontos vale um arremesso convertido de fora do arco no basquete?', ['1', '2', '3', '4'], 2, 'Um arremesso atrás da linha de três pontos vale três pontos.'),
+    QuizQuestion('Quantos jogadores por equipe ficam em quadra no vôlei?', ['5', '6', '7', '8'], 1, 'Cada equipe joga com seis atletas em quadra.'),
+    QuizQuestion('Qual é a distância oficial de uma maratona?', ['21,1 km', '40 km', '42,195 km', '45 km'], 2, 'A maratona tem 42,195 quilômetros.'),
+    QuizQuestion('Em qual esporte se disputa a competição chamada Tour de France?', ['Atletismo', 'Ciclismo', 'Automobilismo', 'Esqui'], 1, 'O Tour de France é uma das principais provas do ciclismo de estrada.'),
+    QuizQuestion('Quantos anéis aparecem no símbolo olímpico?', ['4', '5', '6', '7'], 1, 'O símbolo olímpico é composto por cinco anéis entrelaçados.'),
+    QuizQuestion('Qual modalidade utiliza florete, espada e sabre?', ['Arco e flecha', 'Esgrima', 'Pentatlo', 'Hóquei'], 1, 'Florete, espada e sabre são as três armas da esgrima esportiva.'),
+  ],
+};
