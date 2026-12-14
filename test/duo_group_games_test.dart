@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mansao_dos_segredos/multiplayer/dupla_games_adapter.dart';
 import 'package:mansao_dos_segredos/multiplayer/room.dart';
 
-List<RoomPlayer> group(int count) => [
+List<RoomPlayer> partyPlayers(int count) => [
   for (var i = 0; i < count; i++)
     RoomPlayer(
       id: 'p${i + 1}',
@@ -14,10 +14,10 @@ List<RoomPlayer> group(int count) => [
 ];
 
 void main() {
-  groupTest('Sintonia em grupo', () {
+  group('Sintonia em grupo', () {
     test('com quatro pessoas mantém todas as respostas privadas e pontua quem combina', () {
       final game = SintoniaAdapter();
-      final players = group(4);
+      final players = partyPlayers(4);
       game.start(players);
 
       expect(game.viewFor('p1')['phase'], 'answering');
@@ -54,7 +54,7 @@ void main() {
     });
   });
 
-  groupTest('Duelo de Pistas em grupo', () {
+  group('Duelo de Pistas em grupo', () {
     test('todos menos o autor podem tentar, com três chances individuais e rotação', () {
       final game = DueloPistasAdapter();
       final players = group(4);
@@ -86,5 +86,3 @@ void main() {
     });
   });
 }
-
-void groupTest(String description, void Function() body) => group(description, body);
