@@ -16,11 +16,20 @@ class SintoniaView extends StatelessWidget {
     final options = (view['options'] as List? ?? const []).whereType<String>().toList();
     final myAnswer = view['myAnswer'] as int?;
     final partnerAnswer = view['partnerAnswer'] as int?;
-    final matched = myAnswer != null && partnerAnswer != null && myAnswer == partnerAnswer;
+    final matchedPlayers = view['matchedPlayers'] as int? ?? 0;
+    final matched = matchedPlayers >= 2;
+    final allAnswers = (view['allAnswers'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => item.map((key, value) => MapEntry(key.toString(), value)))
+        .toList();
+    final players = (view['players'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => item.map((key, value) => MapEntry(key.toString(), value)))
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _DuoHero(eyebrow: 'COOPERATIVO · 2 JOGADORES', title: phase == 'finished' ? 'Dupla afinada!' : 'Sintonia', subtitle: 'Perguntas iguais. Escolhas independentes. Uma só sintonia.', accent: const Color(0xFF65E0C3), icon: Icons.graphic_eq),
+        _DuoHero(eyebrow: 'COOPERATIVO · 2 A 8 JOGADORES', title: phase == 'finished' ? 'Dupla afinada!' : 'Sintonia', subtitle: 'Respostas secretas. Descubram quantas pessoas pensam igual.', accent: const Color(0xFF65E0C3), icon: Icons.graphic_eq),
         const SizedBox(height: 14),
         _DuoProgress(round: view['round'] as int? ?? 1, total: view['totalRounds'] as int? ?? 6, accent: const Color(0xFF65E0C3)),
         const SizedBox(height: 14),
@@ -49,14 +58,28 @@ class SintoniaView extends StatelessWidget {
               children: [
                 Text(matched ? 'Vocês pensaram igual.' : 'Desta vez, cada um foi por um caminho.', style: const TextStyle(color: TurmoraColors.ink, fontSize: 21, fontWeight: FontWeight.w900, height: 1.12)),
                 const SizedBox(height: 14),
-                _DuoAnswerLine(label: 'VOCÊ', answer: myAnswer == null ? '—' : options[myAnswer]),
-                const SizedBox(height: 8),
-                _DuoAnswerLine(label: 'PARCEIRO', answer: partnerAnswer == null ? '—' : options[partnerAnswer]),
+                Text(
+                  matched
+                      ? '$matchedPlayers participantes escolheram a mesma opção.'
+                      : 'Ninguém coincidiu nesta pergunta.',
+                  style: const TextStyle(color: Color(0xFF655C75), fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 12),
+                for (final answer in allAnswers)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: _DuoAnswerLine(
+                      label: answer['name'] as String? ?? 'Jogador',
+                      answer: (answer['answer'] is int && (answer['answer'] as int) >= 0 && (answer['answer'] as int) < options.length)
+                          ? options[answer['answer'] as int]
+                          : '—',
+                    ),
+                  ),
               ],
             ),
           ),
           const SizedBox(height: 13),
-          _DuoScore(left: view['myScore'] as int? ?? 0, right: view['partnerScore'] as int? ?? 0, label: 'PONTOS DA DUPLA'),
+          _DuoLeaderboard(scores: players, title: 'PLACAR DO GRUPO'),
           const SizedBox(height: 15),
           if (view['canContinue'] == true)
             _DuoAction(label: 'Próxima pergunta', accent: const Color(0xFF65E0C3), onTap: () => onAction({'kind': 'continuar'}))
@@ -123,7 +146,7 @@ class _DueloPistasViewState extends State<DueloPistasView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _DuoHero(eyebrow: 'DESAFIO · 2 JOGADORES', title: phase == 'finished' ? 'Fim do duelo' : 'Duelo de Pistas', subtitle: 'Uma palavra secreta, uma pista e até três tentativas.', accent: const Color(0xFFFFC06A), icon: Icons.lightbulb_outline),
+        _DuoHero(eyebrow: 'DESAFIO · 2 A 8 JOGADORES', title: phase == 'finished' ? 'Fim do duelo' : 'Duelo de Pistas', subtitle: 'Uma palavra secreta, uma pista e até três tentativas para cada pessoa.', accent: const Color(0xFFFFC06A), icon: Icons.lightbulb_outline),
         const SizedBox(height: 14),
         _DuoProgress(round: widget.view['round'] as int? ?? 1, total: widget.view['totalRounds'] as int? ?? 6, accent: const Color(0xFFFFC06A)),
         const SizedBox(height: 14),
@@ -198,7 +221,7 @@ class _DueloPistasViewState extends State<DueloPistasView> {
             ),
           ),
           const SizedBox(height: 13),
-          _DuoScore(left: widget.view['myScore'] as int? ?? 0, right: widget.view['partnerScore'] as int? ?? 0, label: 'SEUS PONTOS  /  PARCEIRO'),
+          _DuoLeaderboard(scores: (widget.view['scores'] as List? ?? const []).whereType<Map>().map((item) => item.map((key, value) => MapEntry(key.toString(), value))).toList(), title: 'PLACAR DO GRUPO'),
           const SizedBox(height: 14),
           if (widget.view['canContinue'] == true)
             _DuoAction(label: 'Próxima rodada', accent: const Color(0xFFFFC06A), onTap: () => widget.onAction({'kind': 'continuar'}))
@@ -213,8 +236,7 @@ class _DueloPistasViewState extends State<DueloPistasView> {
               children: [
                 const Icon(Icons.emoji_events, size: 48, color: Color(0xFFB77A00)),
                 const SizedBox(height: 8),
-                Text('${widget.view['myScore'] ?? 0} × ${widget.view['partnerScore'] ?? 0}', style: const TextStyle(color: TurmoraColors.ink, fontSize: 35, fontWeight: FontWeight.w900)),
-                const Text('Você  /  Parceiro', style: TextStyle(color: Color(0xFF655C75), fontWeight: FontWeight.w800, fontSize: 12)),
+                _DuoLeaderboard(scores: (widget.view['scores'] as List? ?? const []).whereType<Map>().map((item) => item.map((key, value) => MapEntry(key.toString(), value))).toList(), title: 'PLACAR FINAL'),
               ],
             ),
           ),
@@ -378,6 +400,31 @@ class _DuoAction extends StatelessWidget {
   );
 }
 
+class _DuoLeaderboard extends StatelessWidget {
+  const _DuoLeaderboard({required this.scores, required this.title});
+  final List<Map<String, Object?>> scores;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(18), border: Border.all(color: TurmoraColors.border)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(title, style: const TextStyle(color: TurmoraColors.muted, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+      const SizedBox(height: 7),
+      for (var index = 0; index < scores.length; index++)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(children: [
+            Container(width: 23, height: 23, alignment: Alignment.center, decoration: BoxDecoration(color: TurmoraColors.yellow.withValues(alpha: 0.15), shape: BoxShape.circle), child: Text((index + 1).toString(), style: const TextStyle(color: TurmoraColors.yellow, fontSize: 10, fontWeight: FontWeight.w900))),
+            const SizedBox(width: 9),
+            Expanded(child: Text(scores[index]['name'] as String? ?? 'Jogador', style: const TextStyle(color: TurmoraColors.paper, fontSize: 12, fontWeight: FontWeight.w700))),
+            Text((scores[index]['score'] as int? ?? 0).toString(), style: const TextStyle(color: TurmoraColors.yellow, fontSize: 14, fontWeight: FontWeight.w900)),
+          ]),
+        ),
+    ]),
+  );
+}
 class _DuoWaiting extends StatelessWidget {
   const _DuoWaiting({required this.title, required this.message});
   final String title;
