@@ -76,7 +76,7 @@ class CidadeDormeView extends StatelessWidget {
           _CitySection(
             title: 'Recado reservado',
             eyebrow: 'SÓ VOCÊ PODE VER',
-            icon: Icons.mark_email_unread_rounded,
+            icon: Icons.mail_outline,
             accent: TurmoraColors.mint,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,7 +101,7 @@ class CidadeDormeView extends StatelessWidget {
         _CitySection(
           title: 'Quem está na cidade',
           eyebrow: aliveCount.toString() + ' DE ' + players.length.toString() + ' RESTANTES',
-          icon: Icons.groups_rounded,
+          icon: Icons.groups,
           accent: TurmoraColors.blue,
           child: Column(
             children: [
@@ -128,7 +128,7 @@ class CidadeDormeView extends StatelessWidget {
               children: [
                 if (view['nightSubmitted'] == true)
                   const _CityWaitingMessage(
-                    icon: Icons.lock_clock_rounded,
+                    icon: Icons.lock_outline,
                     title: 'Sua escolha está guardada',
                     message: 'Aguarde os outros participantes concluírem suas ações.',
                   )
@@ -146,7 +146,7 @@ class CidadeDormeView extends StatelessWidget {
                     _CityChoiceButton(
                       title: option['targetName'] as String? ?? 'Escolher participante',
                       subtitle: option['label'] as String? ?? 'Ação especial',
-                      icon: Icons.visibility_off_rounded,
+                      icon: Icons.visibility_off,
                       accent: const Color(0xFFB7A3FF),
                       onTap: () => onAction({
                         'kind': 'acao_noite',
@@ -156,7 +156,7 @@ class CidadeDormeView extends StatelessWidget {
                     ),
                 ] else
                   const _CityWaitingMessage(
-                    icon: Icons.bedtime_rounded,
+                    icon: Icons.bedtime,
                     title: 'Aguarde o amanhecer',
                     message: 'Seu papel não realiza uma ação nesta etapa.',
                   ),
@@ -174,7 +174,7 @@ class CidadeDormeView extends StatelessWidget {
           _CitySection(
             title: 'Discussão aberta',
             eyebrow: 'CONVERSEM ENTRE SI',
-            icon: Icons.wb_sunny_rounded,
+            icon: Icons.wb_sunny,
             accent: TurmoraColors.yellow,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -193,7 +193,7 @@ class CidadeDormeView extends StatelessWidget {
                   const SizedBox(height: 14),
                   TurmoraActionButton(
                     label: 'Abrir votação',
-                    icon: Icons.how_to_vote_rounded,
+                    icon: Icons.how_to_vote,
                     onPressed: () => onAction({'kind': 'iniciar_votacao'}),
                   ),
                 ] else
@@ -215,7 +215,7 @@ class CidadeDormeView extends StatelessWidget {
           _CitySection(
             title: 'Quem deve sair?',
             eyebrow: 'VOTO SECRETO',
-            icon: Icons.how_to_vote_rounded,
+            icon: Icons.how_to_vote,
             accent: TurmoraColors.coral,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,7 +234,7 @@ class CidadeDormeView extends StatelessWidget {
                     _CityChoiceButton(
                       title: target['name'] as String? ?? 'Participante',
                       subtitle: 'Registrar voto',
-                      icon: Icons.person_remove_alt_1_rounded,
+                      icon: Icons.person_remove_alt_1,
                       accent: TurmoraColors.coral,
                       onTap: () => onAction({
                         'kind': 'voto',
@@ -267,7 +267,7 @@ class CidadeDormeView extends StatelessWidget {
           _CitySection(
             title: 'Último movimento',
             eyebrow: 'AÇÃO DO CAÇADOR',
-            icon: Icons.bolt_rounded,
+            icon: Icons.bolt,
             accent: TurmoraColors.yellow,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -286,7 +286,7 @@ class CidadeDormeView extends StatelessWidget {
                     _CityChoiceButton(
                       title: target['name'] as String? ?? 'Participante',
                       subtitle: 'Escolher como alvo',
-                      icon: Icons.bolt_rounded,
+                      icon: Icons.bolt,
                       accent: TurmoraColors.yellow,
                       onTap: () => onAction({
                         'kind': 'tiro_cacador',
@@ -301,7 +301,7 @@ class CidadeDormeView extends StatelessWidget {
                   ),
                 ] else
                   const _CityWaitingMessage(
-                    icon: Icons.hourglass_top_rounded,
+                    icon: Icons.hourglass_empty,
                     title: 'Ação em andamento',
                     message: 'A última escolha do Caçador está sendo resolvida.',
                   ),
@@ -313,12 +313,12 @@ class CidadeDormeView extends StatelessWidget {
           _CitySection(
             title: 'Fim da partida',
             eyebrow: 'RESULTADO FINAL',
-            icon: Icons.emoji_events_rounded,
+            icon: Icons.emoji_events,
             accent: TurmoraColors.yellow,
             child: Column(
               children: [
                 Icon(
-                  Icons.emoji_events_rounded,
+                  Icons.emoji_events,
                   color: TurmoraColors.yellow,
                   size: 52,
                 ),
@@ -477,12 +477,12 @@ class _CityPhaseHero extends StatelessWidget {
               night
                   ? Icons.nightlight_round
                   : voting
-                      ? Icons.how_to_vote_rounded
+                      ? Icons.how_to_vote
                       : ended
-                          ? Icons.emoji_events_rounded
+                          ? Icons.emoji_events
                           : phase == 'hunterReaction'
-                              ? Icons.bolt_rounded
-                              : Icons.wb_sunny_rounded,
+                              ? Icons.bolt
+                              : Icons.wb_sunny,
               color: accent,
               size: 39,
             ),
@@ -534,7 +534,7 @@ class _CityRoleCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(15),
             ),
             child: Icon(
-              isLadrão ? Icons.masks_rounded : Icons.shield_moon_rounded,
+              isLadrão ? Icons.visibility_off : Icons.shield,
               color: accent,
               size: 25,
             ),
@@ -807,7 +807,7 @@ class _CityChoiceButton extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.arrow_forward_ios_rounded, color: accent, size: 14),
+                Icon(Icons.chevron_right, color: accent, size: 14),
               ],
             ),
           ),
@@ -879,7 +879,7 @@ class _CityProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fraction = total <= 0 ? 0.0 : (current / total).clamp(0.0, 1.0);
+    final fraction = total <= 0 ? 0.0 : (current / total).clamp(0.0, 1.0).toDouble();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
