@@ -49,12 +49,19 @@ jobs:
           path: ~/.android/debug.keystore
           key: mansao-dos-segredos-android-signing-v1
 
-      # Mantém a mesma cópia fora da pasta de build durante os dois APKs.
-      - name: Pin signing keystore for both APK builds
+      # Confirma a chave exata usada no último APK publicado. Se o cache
+      # não devolver essa chave, a compilação para antes de gerar um APK incompatível.
+      - name: Verify stable Android signing key
         run: |
           test -s ~/.android/debug.keystore
-          cp ~/.android/debug.keystore "$RUNNER_TEMP/turmora-signing.keystore"
-          echo "TURMORA_SIGNING_KEYSTORE=$RUNNER_TEMP/turmora-signing.keystore" >> "$GITHUB_ENV"
+          KEY_SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          EXPECTED_CERT_SHA256="1be17f8851f29c2ff326a141d5570e7ed08e9d0607ce750f8725442ef59a24e8"
+          if [ "$KEY_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::A chave de assinatura da release anterior não foi recuperada. APK não será publicado."
+            echo "Esperado: $EXPECTED_CERT_SHA256"
+            echo "Obtido:   $KEY_SHA256"
+            exit 1
+          fi
 
       - name: Dependencies
         run: flutter pub get

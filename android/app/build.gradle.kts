@@ -29,19 +29,10 @@ android {
         versionName = flutter.versionName
     }
 
-    signingConfigs {
-        create("turmoraStable") {
-            val configuredKeystore = System.getenv("TURMORA_SIGNING_KEYSTORE")
-            storeFile = file(configuredKeystore ?: "${System.getProperty("user.home")}/.android/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
-    }
-
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("turmoraStable")
+            // Usa a mesma debug.keystore restaurada e validada no workflow.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }
