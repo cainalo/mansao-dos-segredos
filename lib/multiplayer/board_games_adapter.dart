@@ -1103,3 +1103,386 @@ class PerfilSecretoAdapter extends GameAdapter {
     return 'Ação desconhecida.';
   }
 }
+
+
+/// Jogo econômico de tabuleiro: comprar propriedades, cobrar aluguel e
+/// construir melhorias. A partida termina após oito voltas de cada jogador.
+class ImperioUrbanoAdapter extends GameAdapter {
+  ImperioUrbanoAdapter({Random? random}) : _random = random ?? Random.secure();
+
+  final Random _random;
+  static const int roundsPerPlayer = 8;
+  static const int startingMoney = 1500;
+  static const int houseLimit = 3;
+  static const int houseBaseCost = 80;
+
+  static const List<String> tiles = [
+    'Saída', 'Praça das Flores', 'Mercado Velho', 'Imposto Municipal',
+    'Estação Central', 'Alameda das Artes', 'Sorte ou Azar', 'Jardim do Sol',
+    'Porto dos Ventos', 'Fundo da Cidade', 'Rua das Oficinas', 'Bairro das Palmeiras',
+    'Pedágio Urbano', 'Avenida Imperial', 'Centro Financeiro', 'Sorte ou Azar',
+    'Parque das Nações', 'Distrito das Torres', 'Banco Comunitário', 'Estação Norte',
+    'Taxa de Serviços', 'Praia do Farol', 'Cidade Histórica', 'Praça da Vitória',
+  ];
+
+  static const Map<int, Map<String, Object>> properties = {
+    1: {'price': 120, 'rent': 14, 'group': 'Bronze'},
+    2: {'price': 140, 'rent': 18, 'group': 'Bronze'},
+    4: {'price': 220, 'rent': 28, 'group': 'Estações'},
+    5: {'price': 180, 'rent': 22, 'group': 'Azul'},
+    7: {'price': 200, 'rent': 26, 'group': 'Azul'},
+    8: {'price': 240, 'rent': 30, 'group': 'Estações'},
+    10: {'price': 260, 'rent': 34, 'group': 'Verde'},
+    11: {'price': 280, 'rent': 36, 'group': 'Verde'},
+    13: {'price': 320, 'rent': 42, 'group': 'Dourado'},
+    14: {'price': 350, 'rent': 48, 'group': 'Dourado'},
+    16: {'price': 380, 'rent': 56, 'group': 'Violeta'},
+    17: {'price': 400, 'rent': 60, 'group': 'Violeta'},
+    19: {'price': 250, 'rent': 32, 'group': 'Estações'},
+    21: {'price': 440, 'rent': 66, 'group': 'Coral'},
+    22: {'price': 470, 'rent': 70, 'group': 'Coral'},
+  };
+
+  late List<RoomPlayer> _players;
+  final Map<String, int> _money = {};
+  final Map<String, int> _positions = {};
+  final Map<int, String> _owners = {};
+  final Map<int, int> _houses = {};
+  final Set<String> _bankrupt = {};
+  int _turnIndex = 0;
+  int _turnCount = 0;
+  int _diceOne = 0;
+  int _diceTwo = 0;
+  int? _pendingProperty;
+  String _phase = 'roll';
+  String _result = 'A partida começou. Lance os dados para movimentar sua peça.';
+  String? _winnerId;
+
+  @override
+  String get gameId => 'imperio-urbano';
+  @override
+  String get title => 'Império Urbano';
+  @override
+  int get minPlayers => 2;
+  @override
+  int get maxPlayers => 6;
+  @override
+  bool get isFinished => _winnerId != null;
+
+  String get _currentId => _players[_turnIndex].id;
+  int get _turnLimit => _players.length * roundsPerPlayer;
+
+  int _netWorth(String playerId) {
+    var total = _money[playerId] ?? 0;
+    for (final entry in _owners.entries) {
+      if (entry.value == playerId) {
+        final price = properties[entry.key]?['price'] as int? ?? 0;
+        total += price + (_houses[entry.key] ?? 0) * houseBaseCost;
+      }
+    }
+    return total;
+  }
+
+  List<RoomPlayer> get _activePlayers =>
+      _players.where((player) => !_bankrupt.contains(player.id)).toList();
+
+  String? _ownerName(int tile) {
+    final id = _owners[tile];
+    if (id == null) return null;
+    return _players.firstWhere((player) => player.id == id).name;
+  }
+
+  void _endByWorth() {
+    final candidates = _activePlayers.isEmpty ? _players : _activePlayers;
+    candidates.sort((a, b) => _netWorth(b.id).compareTo(_netWorth(a.id)));
+    _winnerId = candidates.first.id;
+    _phase = 'finished';
+    _result = candidates.first.name + ' venceu com patrimônio de ' +
+        _netWorth(candidates.first.id).toString() + ' moedas.';
+  }
+
+  void _bankruptPlayer(String playerId, {String? creditorId}) {
+    final remaining = _money[playerId] ?? 0;
+    if (creditorId != null && _money.containsKey(creditorId)) {
+      _money[creditorId] = (_money[creditorId] ?? 0) + remaining;
+    }
+    _money[playerId] = 0;
+    _bankrupt.add(playerId);
+    for (final tile in _owners.keys.toList()) {
+      if (_owners[tile] == playerId) {
+        if (creditorId == null) {
+          _owners.remove(tile);
+          _houses.remove(tile);
+        } else {
+          _owners[tile] = creditorId;
+        }
+      }
+    }
+    _result = _players.firstWhere((player) => player.id == playerId).name +
+        ' declarou falência e saiu da disputa.';
+    if (_activePlayers.length <= 1) {
+      _endByWorth();
+    } else {
+      _advanceTurn();
+      _phase = 'roll';
+      _pendingProperty = null;
+    }
+  }
+
+  void _advanceTurn() {
+    if (_activePlayers.isEmpty) {
+      _endByWorth();
+      return;
+    }
+    var next = _turnIndex;
+    do {
+      next = (next + 1) % _players.length;
+    } while (_bankrupt.contains(_players[next].id));
+    _turnIndex = next;
+  }
+
+  @override
+  void start(List<RoomPlayer> players) {
+    _players = List<RoomPlayer>.from(players);
+    _money
+      ..clear()
+      ..addEntries(_players.map((player) => MapEntry(player.id, startingMoney)));
+    _positions
+      ..clear()
+      ..addEntries(_players.map((player) => MapEntry(player.id, 0)));
+    _owners.clear();
+    _houses.clear();
+    _bankrupt.clear();
+    _turnIndex = 0;
+    _turnCount = 0;
+    _diceOne = 0;
+    _diceTwo = 0;
+    _pendingProperty = null;
+    _phase = 'roll';
+    _winnerId = null;
+    _result = 'A partida começou. Lance os dados para movimentar sua peça.';
+  }
+
+  @override
+  Map<String, Object?> viewFor(String playerId) {
+    final current = _currentId == playerId;
+    final assets = [
+      for (final entry in properties.entries)
+        if (_owners[entry.key] == playerId)
+          {
+            'index': entry.key,
+            'name': tiles[entry.key],
+            'houses': _houses[entry.key] ?? 0,
+            'rent': (entry.value['rent'] as int) * (1 + (_houses[entry.key] ?? 0)),
+          },
+    ];
+    return {
+      'gameId': gameId,
+      'phase': _phase,
+      'round': (_turnCount ~/ _players.length) + 1,
+      'roundLimit': roundsPerPlayer,
+      'turnCount': _turnCount,
+      'turnLimit': _turnLimit,
+      'currentPlayerId': _currentId,
+      'currentPlayerName': _players[_turnIndex].name,
+      'isMyTurn': current && !isFinished,
+      'canRoll': current && _phase == 'roll' && !isFinished,
+      'canBuy': current && _phase == 'purchase' && !isFinished,
+      'canPass': current && _phase == 'purchase' && !isFinished,
+      'canEndTurn': current && _phase == 'turn_end' && !isFinished,
+      'canBuild': current && _phase == 'turn_end' && assets.any((asset) => (asset['houses'] as int) < houseLimit),
+      'myMoney': _money[playerId] ?? 0,
+      'myNetWorth': _netWorth(playerId),
+      'myAssets': assets,
+      'pendingProperty': _pendingProperty == null ? null : {
+        'index': _pendingProperty,
+        'name': tiles[_pendingProperty!],
+        'price': properties[_pendingProperty!]!['price'],
+        'rent': properties[_pendingProperty!]!['rent'],
+      },
+      'buildCost': houseBaseCost,
+      'houseLimit': houseLimit,
+      'dice': [_diceOne, _diceTwo],
+      'result': _result,
+      'winnerId': _winnerId,
+      'winnerName': _winnerId == null ? null : _players.firstWhere((player) => player.id == _winnerId).name,
+      'tiles': [
+        for (var index = 0; index < tiles.length; index++)
+          {
+            'index': index,
+            'name': tiles[index],
+            'isProperty': properties.containsKey(index),
+            'price': properties[index]?['price'],
+            'rent': properties[index]?['rent'],
+            'group': properties[index]?['group'],
+            'ownerId': _owners[index],
+            'ownerName': _ownerName(index),
+            'houses': _houses[index] ?? 0,
+            'type': _tileType(index),
+          },
+      ],
+      'players': [
+        for (final player in _players)
+          {
+            'id': player.id,
+            'name': player.name,
+            'money': _money[player.id] ?? 0,
+            'netWorth': _netWorth(player.id),
+            'position': _positions[player.id] ?? 0,
+            'isMe': player.id == playerId,
+            'bankrupt': _bankrupt.contains(player.id),
+          },
+      ],
+    };
+  }
+
+  String _tileType(int index) {
+    if (properties.containsKey(index)) return 'property';
+    if (index == 0) return 'start';
+    if ([3, 12, 20].contains(index)) return 'tax';
+    if ([6, 15].contains(index)) return 'chance';
+    if ([9, 18, 23].contains(index)) return 'fund';
+    return 'special';
+  }
+
+  @override
+  String? handleAction(String playerId, Map<String, Object?> action) {
+    if (isFinished) return 'A partida já terminou.';
+    if (!_players.any((player) => player.id == playerId)) return 'Você não está nesta partida.';
+    if (_currentId != playerId) return 'Aguarde sua vez.';
+    if (_bankrupt.contains(playerId)) return 'Você já saiu da disputa.';
+
+    final kind = action['kind'];
+    if (kind == 'roll') {
+      if (_phase != 'roll') return 'Você já lançou os dados nesta rodada.';
+      _diceOne = _random.nextInt(6) + 1;
+      _diceTwo = _random.nextInt(6) + 1;
+      final steps = _diceOne + _diceTwo;
+      final before = _positions[playerId] ?? 0;
+      final after = (before + steps) % tiles.length;
+      if (before + steps >= tiles.length) {
+        _money[playerId] = (_money[playerId] ?? 0) + 200;
+      }
+      _positions[playerId] = after;
+      _pendingProperty = null;
+
+      if (properties.containsKey(after)) {
+        final ownerId = _owners[after];
+        if (ownerId == null) {
+          final price = properties[after]!['price'] as int;
+          if ((_money[playerId] ?? 0) >= price) {
+            _pendingProperty = after;
+            _phase = 'purchase';
+            _result = 'Você chegou a ' + tiles[after] + '. Deseja comprar esta propriedade?';
+          } else {
+            _phase = 'turn_end';
+            _result = 'Você chegou a ' + tiles[after] + ', mas não tem moedas suficientes para comprar.';
+          }
+        } else if (ownerId != playerId) {
+          final rent = (properties[after]!['rent'] as int) * (1 + (_houses[after] ?? 0));
+          if ((_money[playerId] ?? 0) < rent) {
+            _bankruptPlayer(playerId, creditorId: ownerId);
+          } else {
+            _money[playerId] = (_money[playerId] ?? 0) - rent;
+            _money[ownerId] = (_money[ownerId] ?? 0) + rent;
+            _phase = 'turn_end';
+            _result = 'Você pagou ' + rent.toString() + ' moedas de aluguel a ' +
+                _players.firstWhere((player) => player.id == ownerId).name + '.';
+          }
+        } else {
+          _phase = 'turn_end';
+          _result = 'Você chegou à sua propriedade ' + tiles[after] + '.';
+        }
+      } else if ([3, 12, 20].contains(after)) {
+        final tax = after == 3 ? 100 : (after == 12 ? 150 : 90);
+        if ((_money[playerId] ?? 0) < tax) {
+          _bankruptPlayer(playerId);
+        } else {
+          _money[playerId] = (_money[playerId] ?? 0) - tax;
+          _phase = 'turn_end';
+          _result = 'Taxa municipal: você pagou ' + tax.toString() + ' moedas.';
+        }
+      } else if ([9, 18, 23].contains(after)) {
+        final bonus = after == 9 ? 120 : (after == 18 ? 160 : 80);
+        _money[playerId] = (_money[playerId] ?? 0) + bonus;
+        _phase = 'turn_end';
+        _result = 'O fundo da cidade creditou ' + bonus.toString() + ' moedas.';
+      } else if ([6, 15].contains(after)) {
+        const events = [
+          {'amount': 120, 'message': 'Um investimento local deu certo.'},
+          {'amount': -80, 'message': 'Uma reforma emergencial pesou no orçamento.'},
+          {'amount': 180, 'message': 'Você recebeu um prêmio por inovação.'},
+          {'amount': -120, 'message': 'Uma despesa inesperada chegou.'},
+          {'amount': 60, 'message': 'Um antigo contrato rendeu dividendos.'},
+        ];
+        final event = events[_random.nextInt(events.length)];
+        final amount = event['amount'] as int;
+        if (amount < 0 && (_money[playerId] ?? 0) < -amount) {
+          _bankruptPlayer(playerId);
+        } else {
+          _money[playerId] = (_money[playerId] ?? 0) + amount;
+          _phase = 'turn_end';
+          _result = (event['message'] as String) + ' Variação: ' +
+              (amount > 0 ? '+' : '') + amount.toString() + ' moedas.';
+        }
+      } else {
+        _phase = 'turn_end';
+        _result = after == 0 ? 'Você parou na Saída.' : 'Esta casa não exige pagamento.';
+      }
+      return null;
+    }
+
+    if (kind == 'buy') {
+      if (_phase != 'purchase' || _pendingProperty == null) return 'Não há propriedade disponível para compra.';
+      final tile = _pendingProperty!;
+      final price = properties[tile]!['price'] as int;
+      if ((_money[playerId] ?? 0) < price) return 'Saldo insuficiente para comprar.';
+      _money[playerId] = (_money[playerId] ?? 0) - price;
+      _owners[tile] = playerId;
+      _houses[tile] = 0;
+      _pendingProperty = null;
+      _phase = 'turn_end';
+      _result = 'Você comprou ' + tiles[tile] + ' por ' + price.toString() + ' moedas.';
+      return null;
+    }
+
+    if (kind == 'pass') {
+      if (_phase != 'purchase' || _pendingProperty == null) return 'Não há compra pendente.';
+      _result = 'Você decidiu não comprar ' + tiles[_pendingProperty!] + '.';
+      _pendingProperty = null;
+      _phase = 'turn_end';
+      return null;
+    }
+
+    if (kind == 'build') {
+      if (_phase != 'turn_end') return 'Construa depois de resolver a casa onde parou.';
+      final tile = action['tile'];
+      if (tile is! int || _owners[tile] != playerId || !properties.containsKey(tile)) {
+        return 'Escolha uma propriedade sua.';
+      }
+      final houses = _houses[tile] ?? 0;
+      if (houses >= houseLimit) return 'Esta propriedade já atingiu o limite de melhorias.';
+      final cost = houseBaseCost + houses * 40;
+      if ((_money[playerId] ?? 0) < cost) return 'Saldo insuficiente para construir.';
+      _money[playerId] = (_money[playerId] ?? 0) - cost;
+      _houses[tile] = houses + 1;
+      _result = 'Melhoria construída em ' + tiles[tile] + '. O aluguel aumentou.';
+      return null;
+    }
+
+    if (kind == 'end_turn') {
+      if (_phase != 'turn_end') return 'Resolva a compra pendente antes de encerrar o turno.';
+      _turnCount++;
+      if (_turnCount >= _turnLimit || _activePlayers.length <= 1) {
+        _endByWorth();
+      } else {
+        _advanceTurn();
+        _phase = 'roll';
+        _pendingProperty = null;
+        _result = 'Vez de ' + _players[_turnIndex].name + '.';
+      }
+      return null;
+    }
+    return 'Ação desconhecida.';
+  }
+}
