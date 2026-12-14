@@ -1141,8 +1141,8 @@ class _DrawingEditorState extends State<_DrawingEditor> {
 }
 
 List<double> _normalPoint(Offset point, Size size) => [
-      (point.dx / size.width).clamp(0.0, 1.0),
-      (point.dy / size.height).clamp(0.0, 1.0),
+      (point.dx / size.width).clamp(0.0, 1.0).toDouble(),
+      (point.dy / size.height).clamp(0.0, 1.0).toDouble(),
     ];
 
 DrawingStrokes _cloneStrokes(DrawingStrokes source) => [
