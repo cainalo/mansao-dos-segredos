@@ -22,16 +22,25 @@ List<String> _creativeStrings(Object? value) =>
 
 DrawingStrokes _creativeStrokes(Object? value) {
   if (value is! List) return [];
-  final result = <List<List<double>>>[];
-  for (final stroke in value) {
-    if (stroke is! List) continue;
+  final result = <Map<String, Object?>>[];
+  for (final rawStroke in value) {
+    final rawPoints = rawStroke is Map ? rawStroke['points'] : rawStroke;
+    if (rawPoints is! List) continue;
     final points = <List<double>>[];
-    for (final point in stroke) {
+    for (final point in rawPoints) {
       if (point is List && point.length >= 2 && point[0] is num && point[1] is num) {
         points.add([(point[0] as num).toDouble(), (point[1] as num).toDouble()]);
       }
     }
-    if (points.isNotEmpty) result.add(points);
+    if (points.isNotEmpty) {
+      final rawColor = rawStroke is Map ? rawStroke['color'] : null;
+      final rawWidth = rawStroke is Map ? rawStroke['width'] : null;
+      result.add({
+        'points': points,
+        'color': rawColor is int ? rawColor : 0xFF292147,
+        'width': rawWidth is num ? rawWidth.toDouble() : 4.2,
+      });
+    }
   }
   return result;
 }
@@ -1071,7 +1080,20 @@ class _DrawingEditor extends StatefulWidget {
 }
 
 class _DrawingEditorState extends State<_DrawingEditor> {
+  static const _palette = [
+    0xFF292147,
+    0xFFE64A73,
+    0xFFFF8B45,
+    0xFF2F9C78,
+    0xFF3685D6,
+    0xFF8A55C7,
+    0xFF252525,
+    0xFFFFF8EB,
+  ];
+
   final DrawingStrokes _strokes = [];
+  int _currentColor = _palette.first;
+  double _brushWidth = 4.2;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -1093,44 +1115,102 @@ class _DrawingEditorState extends State<_DrawingEditor> {
                   behavior: HitTestBehavior.opaque,
                   onPanStart: (details) {
                     if (_strokes.length >= 40) return;
-                    setState(() => _strokes.add([_normalPoint(details.localPosition, size)]));
+                    setState(() {
+                      _strokes.add({
+                        'points': <List<double>>[_normalPoint(details.localPosition, size)],
+                        'color': _currentColor,
+                        'width': _brushWidth,
+                      });
+                    });
                   },
                   onPanUpdate: (details) {
                     if (_strokes.isEmpty) return;
                     final current = _strokes.last;
-                    if (current.length >= 80 || _strokes.fold<int>(0, (total, stroke) => total + stroke.length) >= 700) return;
-                    setState(() => current.add(_normalPoint(details.localPosition, size)));
+                    final points = current['points'] as List<List<double>>;
+                    final pointCount = _strokes.fold<int>(
+                      0,
+                      (total, stroke) => total + ((stroke['points'] as List?)?.length ?? 0),
+                    );
+                    if (points.length >= 80 || pointCount >= 700) return;
+                    setState(() => points.add(_normalPoint(details.localPosition, size)));
                   },
                   child: CustomPaint(
                     size: size,
-                    painter: _StrokePainter(strokes: _strokes),
+                    painter: _StrokePainter(strokes: _cloneStrokes(_strokes)),
                   ),
                 );
               },
             ),
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Text(
+                'TINTA',
+                style: TextStyle(color: TurmoraColors.muted, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final colorValue in _palette)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: InkWell(
+                            onTap: () => setState(() => _currentColor = colorValue),
+                            customBorder: const CircleBorder(),
+                            child: Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: Color(colorValue),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: _currentColor == colorValue ? TurmoraColors.yellow : Colors.white38,
+                                  width: _currentColor == colorValue ? 3 : 1,
+                                ),
+                              ),
+                              child: _currentColor == colorValue
+                                  ? Icon(Icons.check, size: 14, color: colorValue == 0xFFFFF8EB ? TurmoraColors.ink : Colors.white)
+                                  : null,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _strokes.isEmpty ? null : () => setState(_strokes.clear),
+                  onPressed: _strokes.isEmpty ? null : () => setState(_strokes.removeLast),
                   icon: const Icon(Icons.undo_rounded, size: 17),
-                  label: const Text('Apagar tudo'),
+                  label: const Text('Desfazer traço'),
                   style: OutlinedButton.styleFrom(foregroundColor: TurmoraColors.paper, side: const BorderSide(color: TurmoraColors.border)),
                 ),
               ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _strokes.isEmpty ? null : () => widget.onSubmit(_cloneStrokes(_strokes)),
-                  icon: const Icon(Icons.send_rounded, size: 17),
-                  label: Text(widget.submitLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: widget.accent,
-                    foregroundColor: TurmoraColors.ink,
-                    textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
-                  ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Apagar desenho',
+                onPressed: _strokes.isEmpty ? null : () => setState(_strokes.clear),
+                icon: const Icon(Icons.delete_outline_rounded),
+                color: TurmoraColors.coral,
+              ),
+              const SizedBox(width: 4),
+              FilledButton.icon(
+                onPressed: _strokes.isEmpty ? null : () => widget.onSubmit(_cloneStrokes(_strokes)),
+                icon: const Icon(Icons.send_rounded, size: 17),
+                label: Text(widget.submitLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+                style: FilledButton.styleFrom(
+                  backgroundColor: widget.accent,
+                  foregroundColor: TurmoraColors.ink,
+                  textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
                 ),
               ),
             ],
@@ -1145,7 +1225,15 @@ List<double> _normalPoint(Offset point, Size size) => [
     ];
 
 DrawingStrokes _cloneStrokes(DrawingStrokes source) => [
-      for (final stroke in source) [for (final point in stroke) List<double>.from(point)],
+      for (final stroke in source)
+        {
+          'points': [
+            for (final point in (stroke['points'] as List? ?? const []).whereType<List>())
+              List<double>.from(point.map((value) => (value as num).toDouble())),
+          ],
+          'color': stroke['color'] as int? ?? 0xFF292147,
+          'width': stroke['width'] as double? ?? 4.2,
+        },
     ];
 
 class _DrawingPreview extends StatelessWidget {
@@ -1178,25 +1266,44 @@ class _StrokePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF292147)
-      ..strokeWidth = 4.2
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke
       ..isAntiAlias = true;
+
     for (final stroke in strokes) {
-      if (stroke.isEmpty) continue;
-      if (stroke.length == 1) {
-        canvas.drawCircle(Offset(stroke.first[0] * size.width, stroke.first[1] * size.height), 2.4, paint..style = PaintingStyle.fill);
-        paint.style = PaintingStyle.stroke;
+      final points = (stroke['points'] as List? ?? const [])
+          .whereType<List>()
+          .where((point) => point.length >= 2)
+          .toList();
+      if (points.isEmpty) continue;
+
+      final colorValue = stroke['color'] as int? ?? 0xFF292147;
+      final widthValue = stroke['width'] as num? ?? 4.2;
+      paint
+        ..color = Color(colorValue)
+        ..strokeWidth = widthValue.toDouble()
+        ..style = PaintingStyle.stroke;
+
+      Offset toOffset(List point) => Offset(
+            (point[0] as num).toDouble() * size.width,
+            (point[1] as num).toDouble() * size.height,
+          );
+
+      if (points.length == 1) {
+        paint.style = PaintingStyle.fill;
+        canvas.drawCircle(toOffset(points.first), widthValue.toDouble() / 2, paint);
         continue;
       }
-      final path = Path()..moveTo(stroke.first[0] * size.width, stroke.first[1] * size.height);
-      for (final point in stroke.skip(1)) {
-        path.lineTo(point[0] * size.width, point[1] * size.height);
+
+      final path = Path()..moveTo(toOffset(points.first).dx, toOffset(points.first).dy);
+      for (final point in points.skip(1)) {
+        final offset = toOffset(point);
+        path.lineTo(offset.dx, offset.dy);
       }
       canvas.drawPath(path, paint);
     }
+
     final borderPaint = Paint()
       ..color = const Color(0x149A83C5)
       ..strokeWidth = 1
@@ -1211,5 +1318,5 @@ class _StrokePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _StrokePainter oldDelegate) => oldDelegate.strokes != strokes;
+  bool shouldRepaint(covariant _StrokePainter oldDelegate) => true;
 }
