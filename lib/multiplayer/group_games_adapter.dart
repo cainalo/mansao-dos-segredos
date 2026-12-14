@@ -364,6 +364,7 @@ class StopDaTurmaAdapter extends GameAdapter {
   final Map<String, String> _names = {};
   final Map<String, int> _scores = {};
   final Map<String, Map<String, String>> _submissions = {};
+  final Map<String, Map<String, String>> _drafts = {};
   final Set<String> _continued = {};
   String? _hostId;
   String? _stopperId;
@@ -402,6 +403,9 @@ class StopDaTurmaAdapter extends GameAdapter {
       ..clear()
       ..addEntries(_players.map((id) => MapEntry(id, 0)));
     _submissions.clear();
+    _drafts
+      ..clear()
+      ..addEntries(_players.map((id) => MapEntry(id, {for (final category in categories) category: ''})));
     _continued.clear();
     _stopperId = null;
     _round = 0;
@@ -415,11 +419,13 @@ class StopDaTurmaAdapter extends GameAdapter {
     final source = value is Map ? value : const {};
     return {
       for (final category in categories)
-        category: (source[category] as String? ?? '').trim().substring(
-          0,
-          min(30, (source[category] as String? ?? '').trim().length),
-        ),
+        category: _limitAnswer(source[category]),
     };
+  }
+
+  String _limitAnswer(Object? value) {
+    final text = value is String ? value.trim() : '';
+    return text.length > 30 ? text.substring(0, 30) : text;
   }
 
   String _normalise(String value) => value.toLowerCase()
@@ -460,7 +466,7 @@ class StopDaTurmaAdapter extends GameAdapter {
       'totalRounds': totalRounds,
       'letter': _letter,
       'categories': categories,
-      'myAnswers': _submissions[playerId] ?? {for (final item in categories) item: ''},
+      'myAnswers': _drafts[playerId] ?? {for (final item in categories) item: ''},
       'hasStopped': _submissions.containsKey(playerId),
       'stopperName': _stopperId == null ? null : _names[_stopperId],
       'submittedCount': _submissions.length,
@@ -482,12 +488,20 @@ class StopDaTurmaAdapter extends GameAdapter {
   String? handleAction(String playerId, Map<String, Object?> action) {
     if (!_players.contains(playerId)) return 'Você não está nesta partida.';
     switch (action['kind']) {
+      case 'rascunho':
+        if (_phase != 'writing') return 'A rodada já foi encerrada.';
+        if (_submissions.containsKey(playerId)) return 'A rodada já foi encerrada.';
+        _drafts[playerId] = _cleanAnswers(action['answers']);
+        return null;
       case 'parar':
         if (_phase != 'writing') return 'Esta rodada já foi encerrada.';
         if (_submissions.containsKey(playerId)) return 'Você já enviou suas respostas.';
-        final answers = _cleanAnswers(action['answers']);
+        final answers = _cleanAnswers(action['answers'] ?? _drafts[playerId]);
         if (categories.any((category) => answers[category]!.isEmpty)) return 'Preencha todas as categorias antes de apertar STOP.';
-        _submissions[playerId] = answers;
+        _drafts[playerId] = answers;
+        _submissions
+          ..clear()
+          ..addEntries(_players.map((id) => MapEntry(id, Map<String, String>.from(_drafts[id] ?? {for (final category in categories) category: ''}))));
         _stopperId = playerId;
         _scoreRound();
         _phase = 'reveal';
