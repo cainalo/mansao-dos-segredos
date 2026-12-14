@@ -15,6 +15,7 @@ void main() {
       'Crônicas de Valedorn',
       'Memória',
       'Palavra Oculta',
+      'Perfil Secreto',
     ]) {
       await tester.scrollUntilVisible(
         find.text(title),
