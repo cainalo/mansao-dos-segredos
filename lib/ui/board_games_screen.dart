@@ -2104,7 +2104,7 @@ class QuizClassicoView extends StatelessWidget {
                     const SizedBox(width: 6),
                     const Text('PERGUNTA', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                     const Spacer(),
-                    Text('+' + '100 PTS', style: const TextStyle(color: _boardMuted, fontSize: 8, fontWeight: FontWeight.w800)),
+                    Text('+100 PTS', style: const TextStyle(color: _boardMuted, fontSize: 8, fontWeight: FontWeight.w800)),
                   ],
                 ),
                 const SizedBox(height: 11),
