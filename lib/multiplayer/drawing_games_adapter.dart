@@ -26,7 +26,7 @@ DrawingStrokes _readStrokes(Object? raw) {
       final x = rawPoint[0];
       final y = rawPoint[1];
       if (x is! num || y is! num) continue;
-      points.add([x.toDouble().clamp(0.0, 1.0), y.toDouble().clamp(0.0, 1.0)]);
+      points.add([x.toDouble().clamp(0.0, 1.0).toDouble(), y.toDouble().clamp(0.0, 1.0).toDouble()]);
       pointCount++;
       if (pointCount >= 700) break;
     }
