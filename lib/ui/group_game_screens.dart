@@ -126,17 +126,15 @@ class _CreativeHero extends StatelessWidget {
 class _CreativePanel extends StatelessWidget {
   const _CreativePanel({
     required this.child,
-    this.padding = const EdgeInsets.all(17),
     this.accent = TurmoraColors.border,
   });
 
   final Widget child;
-  final EdgeInsets padding;
   final Color accent;
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: padding,
+        padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
           color: const Color(0xFF292147),
           borderRadius: BorderRadius.circular(22),
@@ -189,6 +187,7 @@ class _CreativeAction extends StatelessWidget {
           ),
         ),
       );
+}
 
 class _CreativeWaiting extends StatelessWidget {
   const _CreativeWaiting({required this.title, required this.message});
@@ -230,6 +229,7 @@ class _CreativeWaiting extends StatelessWidget {
           ],
         ),
       );
+}
 
 class _RoundMeter extends StatelessWidget {
   const _RoundMeter({required this.round, required this.total, required this.accent});
