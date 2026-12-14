@@ -67,6 +67,8 @@ Widget buildRoomGameView({
       return ContagemSilenciosaView(view: view, onAction: onAction);
     case 'historia-em-cadeia':
       return HistoriaEmCadeiaView(view: view, onAction: onAction);
+    case 'duelo-preferencias':
+      return DueloDePreferenciasView(view: view, onAction: onAction);
     case 'sintonia':
       return SintoniaView(view: view, onAction: onAction);
     case 'duelo-de-pistas':
