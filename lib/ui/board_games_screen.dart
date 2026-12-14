@@ -44,6 +44,8 @@ Widget buildBoardGameView({
       return Mansao13View(view: view, onAction: onAction);
     case 'perfil-secreto':
       return PerfilSecretoView(view: view, onAction: onAction);
+    case 'imperio-urbano':
+      return ImperioUrbanoView(view: view, onAction: onAction);
     default:
       return const SizedBox.shrink();
   }
@@ -1090,6 +1092,305 @@ class _Mansao13ViewState extends State<Mansao13View> {
       Icons.nights_stay_outlined, Icons.wine_bar_outlined,
     ];
     return icons[index % icons.length];
+  }
+}
+
+
+class ImperioUrbanoView extends StatefulWidget {
+  const ImperioUrbanoView({super.key, required this.view, required this.onAction});
+  final Map<String, Object?> view;
+  final void Function(Map<String, Object?> action) onAction;
+
+  @override
+  State<ImperioUrbanoView> createState() => _ImperioUrbanoViewState();
+}
+
+class _ImperioUrbanoViewState extends State<ImperioUrbanoView> {
+  int _buildChoice = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = widget.view;
+    final tiles = _boardMaps(view['tiles']);
+    final players = _boardMaps(view['players'])
+      ..sort((a, b) => _boardInt(b['netWorth']).compareTo(_boardInt(a['netWorth'])));
+    final assets = _boardMaps(view['myAssets']);
+    final current = view['isMyTurn'] == true;
+    final phase = _boardString(view['phase']);
+    final finished = phase == 'finished';
+    final canRoll = view['canRoll'] == true;
+    final canBuy = view['canBuy'] == true;
+    final canEnd = view['canEndTurn'] == true;
+    final dice = _boardInts(view['dice']);
+    final round = _boardInt(view['round'], 1);
+    final roundLimit = _boardInt(view['roundLimit'], 8);
+    final selectedAsset = assets.isEmpty ? null : assets[_buildChoice.clamp(0, assets.length - 1)];
+    final buildCost = _boardInt(view['buildCost'], 80) +
+        (_boardInt(selectedAsset?['houses']) * 40);
+
+    return _BoardScaffold(
+      title: 'Império Urbano',
+      eyebrow: 'Compra, aluguel e estratégia · 2–6 jogadores',
+      trailing: _BoardTag('Ciclo ' + round.toString() + ' / ' + roundLimit.toString()),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _BoardPanel(
+            accent: const Color(0xFF8FB9E4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(finished ? 'A cidade tem um novo magnata' :
+                        (current ? 'Seu turno' : 'Vez de ' + _boardString(view['currentPlayerName'])),
+                        style: const TextStyle(color: _boardPaper, fontSize: 17, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      Text('Seu caixa: ' + _boardInt(view['myMoney']).toString() +
+                        ' moedas · Patrimônio: ' + _boardInt(view['myNetWorth']).toString(),
+                        style: const TextStyle(color: _boardMuted, fontSize: 10)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.account_balance_rounded, color: _boardGold, size: 34),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Text('TABULEIRO DA CIDADE', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+                    const Spacer(),
+                    Text('24 CASAS', style: TextStyle(color: _boardMuted.withValues(alpha: .8), fontSize: 8, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: tiles.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
+                    childAspectRatio: .94,
+                  ),
+                  itemBuilder: (context, index) {
+                    final tile = tiles[index];
+                    final isProperty = tile['isProperty'] == true;
+                    final color = _groupColor(_boardString(tile['group']));
+                    final occupants = players.where((player) => player['position'] == index && player['bankrupt'] != true).toList();
+                    final owner = _boardString(tile['ownerName']);
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(6, 7, 6, 6),
+                      decoration: BoxDecoration(
+                        color: occupants.any((player) => player['isMe'] == true)
+                            ? const Color(0xFF4B4639)
+                            : const Color(0xFF26364B),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: occupants.isNotEmpty ? _boardGold :
+                            (isProperty ? color.withValues(alpha: .8) : const Color(0xFF46576D)),
+                          width: occupants.isNotEmpty ? 2 : 1,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: Text(index.toString().padLeft(2, '0'),
+                                style: TextStyle(color: isProperty ? color : _boardMuted, fontSize: 7, fontWeight: FontWeight.w900))),
+                              if (occupants.isNotEmpty)
+                                Text(occupants.map((p) => _boardString(p['name']).isEmpty ? '?' : _boardString(p['name']).substring(0, 1).toUpperCase()).join(),
+                                  style: const TextStyle(color: _boardGold, fontSize: 8, fontWeight: FontWeight.w900)),
+                            ],
+                          ),
+                          const Spacer(),
+                          Text(_boardString(tile['name']), maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: _boardPaper, fontSize: 8, fontWeight: FontWeight.w800, height: 1.05)),
+                          const SizedBox(height: 4),
+                          Text(
+                            isProperty
+                              ? (_boardInt(tile['price']).toString() + ' moedas')
+                              : _tileLabel(_boardString(tile['type'])),
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: isProperty ? color : _boardMuted, fontSize: 7, fontWeight: FontWeight.w700)),
+                          if (owner.isNotEmpty)
+                            Text(owner, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Color(0xFF8EBE91), fontSize: 6, fontWeight: FontWeight.w800)),
+                          if (_boardInt(tile['houses']) > 0)
+                            Text('MELHORIAS ' + _boardInt(tile['houses']).toString(),
+                              style: const TextStyle(color: _boardGold, fontSize: 6, fontWeight: FontWeight.w900)),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BoardPanel(
+            accent: const Color(0xFF8FB9E4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('ÚLTIMO ACONTECIMENTO', style: TextStyle(color: Color(0xFF8FB9E4), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                const SizedBox(height: 6),
+                Text(_boardString(view['result']), style: const TextStyle(color: _boardPaper, fontSize: 11, height: 1.4)),
+                if (dice.length == 2 && dice[0] > 0) ...[
+                  const SizedBox(height: 9),
+                  Row(
+                    children: [
+                      _BoardTag('DADO ' + dice[0].toString()),
+                      const SizedBox(width: 6),
+                      _BoardTag('DADO ' + dice[1].toString()),
+                      const SizedBox(width: 8),
+                      Text('TOTAL ' + (dice[0] + dice[1]).toString(),
+                        style: const TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900)),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (canRoll) ...[
+            const SizedBox(height: 11),
+            _BoardAction(label: 'Lançar os dados', onPressed: () => widget.onAction({'kind': 'roll'})),
+          ],
+          if (canBuy) ...[
+            const SizedBox(height: 11),
+            _BoardPanel(
+              accent: const Color(0xFF8EBE91),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('OPORTUNIDADE DE COMPRA', style: TextStyle(color: Color(0xFF8EBE91), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                  const SizedBox(height: 5),
+                  Text(_boardString(_boardMap(view['pendingProperty'])['name']),
+                    style: const TextStyle(color: _boardPaper, fontSize: 17, fontWeight: FontWeight.w900)),
+                  Text('Preço: ' + _boardInt(_boardMap(view['pendingProperty'])['price']).toString() +
+                    ' moedas · Aluguel inicial: ' + _boardInt(_boardMap(view['pendingProperty'])['rent']).toString(),
+                    style: const TextStyle(color: _boardMuted, fontSize: 10)),
+                  const SizedBox(height: 10),
+                  _BoardAction(label: 'Comprar propriedade', onPressed: () => widget.onAction({'kind': 'buy'})),
+                  const SizedBox(height: 7),
+                  _BoardAction(label: 'Passar a compra', secondary: true, onPressed: () => widget.onAction({'kind': 'pass'})),
+                ],
+              ),
+            ),
+          ],
+          if (canEnd && assets.isNotEmpty) ...[
+            const SizedBox(height: 11),
+            _BoardPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('MELHORIAS DA CIDADE', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                  const SizedBox(height: 6),
+                  _BoardChoice(
+                    label: 'Sua propriedade',
+                    value: _buildChoice,
+                    options: [
+                      for (final asset in assets)
+                        _boardString(asset['name']) + ' · nível ' + _boardInt(asset['houses']).toString(),
+                    ],
+                    onChanged: (value) => setState(() => _buildChoice = value),
+                  ),
+                  const SizedBox(height: 8),
+                  _BoardAction(
+                    label: 'Construir melhoria · ' + buildCost.toString() + ' moedas',
+                    secondary: true,
+                    enabled: view['canBuild'] == true && selectedAsset != null,
+                    onPressed: selectedAsset == null ? null : () => widget.onAction({'kind': 'build', 'tile': selectedAsset['index']}),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (canEnd) ...[
+            const SizedBox(height: 11),
+            _BoardAction(label: 'Encerrar turno', onPressed: () => widget.onAction({'kind': 'end_turn'})),
+          ] else if (!current && !finished) ...[
+            const SizedBox(height: 11),
+            _BoardPanel(child: Text('Aguarde o movimento de ' + _boardString(view['currentPlayerName']) + '.',
+              style: const TextStyle(color: _boardMuted, fontSize: 10))),
+          ],
+          const SizedBox(height: 12),
+          _BoardPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('PATRIMÔNIO DOS JOGADORES', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                const SizedBox(height: 8),
+                for (var index = 0; index < players.length; index++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 24, height: 24, alignment: Alignment.center,
+                          decoration: BoxDecoration(color: index == 0 ? _boardGold : const Color(0xFF35465C), borderRadius: BorderRadius.circular(7)),
+                          child: Text((index + 1).toString(), style: TextStyle(color: index == 0 ? _boardInk : _boardPaper, fontSize: 9, fontWeight: FontWeight.w900)),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(child: Text(_boardString(players[index]['name']) +
+                          (players[index]['bankrupt'] == true ? ' · FALÊNCIA' : ''),
+                          style: const TextStyle(color: _boardPaper, fontSize: 10, fontWeight: FontWeight.w800))),
+                        Text(_boardInt(players[index]['netWorth']).toString() + ' moedas',
+                          style: const TextStyle(color: _boardGold, fontSize: 10, fontWeight: FontWeight.w900)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (finished) ...[
+            const SizedBox(height: 11),
+            _BoardPanel(
+              accent: const Color(0xFF8EBE91),
+              child: Column(
+                children: [
+                  const Icon(Icons.emoji_events_rounded, color: _boardGold, size: 38),
+                  const SizedBox(height: 5),
+                  Text(_boardString(view['winnerName']), style: const TextStyle(color: _boardPaper, fontSize: 20, fontWeight: FontWeight.w900)),
+                  const Text('Conquistou o maior patrimônio da cidade.', style: TextStyle(color: _boardMuted, fontSize: 10)),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Color _groupColor(String group) {
+    switch (group) {
+      case 'Bronze': return const Color(0xFFD49A6A);
+      case 'Azul': return const Color(0xFF83B8E9);
+      case 'Verde': return const Color(0xFF8EBE91);
+      case 'Dourado': return _boardGold;
+      case 'Violeta': return const Color(0xFFB79BE7);
+      case 'Coral': return const Color(0xFFE58E80);
+      case 'Estações': return const Color(0xFF9BB9C6);
+      default: return _boardMuted;
+    }
+  }
+
+  String _tileLabel(String type) {
+    switch (type) {
+      case 'start': return 'SALÁRIO +200';
+      case 'tax': return 'TAXA';
+      case 'chance': return 'EVENTO';
+      case 'fund': return 'CRÉDITO';
+      default: return 'ESPECIAL';
+    }
   }
 }
 
