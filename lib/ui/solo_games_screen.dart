@@ -473,12 +473,14 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
     final String? linkA = evidenceIds.isEmpty
         ? null
         : (evidenceIds.contains(_evidenceA) ? _evidenceA! : evidenceIds.first);
-    String? linkB;
-    if (evidenceIds.length > 1) {
-      linkB = evidenceIds.contains(_evidenceB) && _evidenceB != linkA
-          ? _evidenceB!
-          : evidenceIds.firstWhere((id) => id != linkA);
-    }
+    final String? linkB = evidenceIds.length > 1
+        ? (evidenceIds.contains(_evidenceB) && _evidenceB != linkA
+            ? _evidenceB
+            : evidenceIds.firstWhere((id) => id != linkA))
+        : null;
+    final VoidCallback? connectEvidence = linkA != null && linkB != null && linkA != linkB
+        ? () => _connectEvidence(linkA, linkB)
+        : null;
     return _CampaignShell(
       title: 'Dossiê Véspera',
       subtitle: 'INVESTIGAÇÃO  /  CASO 01',
@@ -585,9 +587,7 @@ class _DossierGameScreenState extends State<_DossierGameScreen> {
                   SizedBox(
                     height: 45,
                     child: OutlinedButton.icon(
-                      onPressed: !_case.completed && linkA != linkB
-                          ? () => _connectEvidence(linkA, linkB)
-                          : null,
+                      onPressed: !_case.completed ? connectEvidence : null,
                       icon: const Icon(Icons.account_tree_outlined, size: 17),
                       label: const Text('CONFRONTAR E REGISTRAR'),
                       style: OutlinedButton.styleFrom(
