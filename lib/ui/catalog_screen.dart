@@ -2,6 +2,7 @@
 library;
 
 import 'solo_classics_screen.dart';
+import 'solo_games_screen.dart';
 import '../multiplayer/board_games_adapter.dart';
 import 'dart:io';
 
@@ -222,6 +223,75 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
     );
   }
 
+  void _showGameModePicker(
+    BuildContext context, {
+    required String gameTitle,
+    required Widget soloScreen,
+    required Widget multiplayerScreen,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        decoration: const BoxDecoration(
+          color: TurmoraColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(27)),
+          border: Border(top: BorderSide(color: TurmoraColors.border)),
+        ),
+        padding: const EdgeInsets.fromLTRB(18, 21, 18, 14),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'ESCOLHA COMO JOGAR',
+                style: TextStyle(
+                  color: TurmoraColors.yellow,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.8,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                gameTitle,
+                style: const TextStyle(
+                  color: TurmoraColors.paper,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _GameModeChoice(
+                title: 'Jogar sozinho',
+                subtitle: 'Uma partida individual, direto no aparelho.',
+                icon: Icons.person_rounded,
+                accent: TurmoraColors.mint,
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _open(context, soloScreen);
+                },
+              ),
+              const SizedBox(height: 10),
+              _GameModeChoice(
+                title: 'Jogar com pessoas',
+                subtitle: 'Crie uma sala ou entre na sala de alguém.',
+                icon: Icons.groups_rounded,
+                accent: TurmoraColors.yellow,
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _open(context, multiplayerScreen);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -321,10 +391,6 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   ),
                 ),
                 const SizedBox(height: 23),
-                _SoloModeEntry(
-                  onTap: () => _open(context, const SoloClassicsScreen()),
-                ),
-                const SizedBox(height: 25),
                 Row(
                   children: [
                     Container(
@@ -337,7 +403,7 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                     ),
                     const SizedBox(width: 9),
                     const Text(
-                      'JOGOS PARA GRUPOS',
+                      'TODOS OS JOGOS',
                       style: TextStyle(
                         color: TurmoraColors.yellow,
                         fontSize: 10,
@@ -431,7 +497,12 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   colors: const [Color(0xFF9C4C18), Color(0xFFE28B31), Color(0xFFB64D58)],
                   painter: _QuizGroupPainter(),
                   accent: const Color(0xFFFFD66B),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: QuizClassicoAdapter())),
+                  onTap: () => _showGameModePicker(
+                    context,
+                    gameTitle: 'Quiz Clássico',
+                    soloScreen: const SoloQuizScreen(),
+                    multiplayerScreen: MultiplayerEntryScreen(adapter: QuizClassicoAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
@@ -443,7 +514,12 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   colors: const [Color(0xFF5F2E36), Color(0xFFBD6757), Color(0xFF80516B)],
                   painter: _BoardGameScenePainter(kind: 6),
                   accent: const Color(0xFFFFD477),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: ForcaCooperativaAdapter())),
+                  onTap: () => _showGameModePicker(
+                    context,
+                    gameTitle: 'Palavra Oculta / Forca Cooperativa',
+                    soloScreen: const SoloWordScreen(),
+                    multiplayerScreen: MultiplayerEntryScreen(adapter: ForcaCooperativaAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
@@ -576,7 +652,12 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   colors: const [Color(0xFF4A3568), Color(0xFF7B4D91), Color(0xFFB36B83)],
                   painter: _BoardGameScenePainter(kind: 3),
                   accent: const Color(0xFFEBC7FF),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: PerfilSecretoAdapter())),
+                  onTap: () => _showGameModePicker(
+                    context,
+                    gameTitle: 'Perfil Secreto',
+                    soloScreen: const SoloProfileScreen(),
+                    multiplayerScreen: MultiplayerEntryScreen(adapter: PerfilSecretoAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
@@ -603,6 +684,66 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   onTap: () => _open(context, MultiplayerEntryScreen(adapter: GrandeExpedicaoAdapter())),
                 ),
 
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'AVENTURA  /  RPG',
+                  title: 'Crônicas de\nValedorn',
+                  detail: 'Escolha sua classe e avance por quatro capítulos.',
+                  players: 'JOGO INDIVIDUAL',
+                  height: 225,
+                  colors: const [Color(0xFF282E63), Color(0xFF5B4B91), Color(0xFF9B638F)],
+                  painter: _BoardGameScenePainter(kind: 0),
+                  accent: const Color(0xFFE7C5FF),
+                  onTap: () => _open(context, const SoloRpgScreen()),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'MEMÓRIA  /  RACIOCÍNIO',
+                  title: 'Memória',
+                  detail: 'Encontre os pares e tente superar seu recorde.',
+                  players: 'JOGO INDIVIDUAL',
+                  height: 225,
+                  colors: const [Color(0xFF126B68), Color(0xFF269A91), Color(0xFF3F718B)],
+                  painter: _StopPosterPainter(),
+                  accent: const Color(0xFFBDF8E7),
+                  onTap: () => _open(context, const SoloMemoryScreen()),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'INVESTIGAÇÃO  /  DEDUÇÃO',
+                  title: 'Dossiê Véspera',
+                  detail: 'Cruze depoimentos e evidências para resolver o caso.',
+                  players: 'CAMPANHA SOLO',
+                  height: 225,
+                  colors: const [Color(0xFF3A2C46), Color(0xFF75505C), Color(0xFFB17A59)],
+                  painter: _BoardGameScenePainter(kind: 2),
+                  accent: const Color(0xFFE9C58F),
+                  onTap: () => _open(context, soloCampaignPage(SoloCampaignKind.dossier)),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'SOBREVIVÊNCIA  /  RECURSOS',
+                  title: 'Linha de Ruptura',
+                  detail: 'Gerencie recursos e resista em uma região remota.',
+                  players: 'CAMPANHA SOLO',
+                  height: 225,
+                  colors: const [Color(0xFF174C4A), Color(0xFF287B68), Color(0xFF9B8751)],
+                  painter: _BoardGameScenePainter(kind: 5),
+                  accent: const Color(0xFFBDE6C7),
+                  onTap: () => _open(context, soloCampaignPage(SoloCampaignKind.expedition)),
+                ),
+                const SizedBox(height: 16),
+                _GamePoster(
+                  eyebrow: 'ESTRATÉGIA  /  POLÍTICA',
+                  title: 'Conselho de Ferro',
+                  detail: 'Governe uma Coroa em crise e enfrente suas consequências.',
+                  players: 'CAMPANHA SOLO',
+                  height: 225,
+                  colors: const [Color(0xFF4A3433), Color(0xFF80534A), Color(0xFFB58C5A)],
+                  painter: _BoardGameScenePainter(kind: 1),
+                  accent: const Color(0xFFFFD69A),
+                  onTap: () => _open(context, soloCampaignPage(SoloCampaignKind.council)),
+                ),
                 const SizedBox(height: 16),
                 const SizedBox(height: 19),
                 Material(
@@ -675,75 +816,58 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
 }
 
 
-class _SoloModeEntry extends StatelessWidget {
-  const _SoloModeEntry({required this.onTap});
+class _GameModeChoice extends StatelessWidget {
+  const _GameModeChoice({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accent,
+    required this.onTap,
+  });
 
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color accent;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(25);
     return Material(
-      color: const Color(0xFF1A4651),
-      borderRadius: radius,
+      color: Colors.white.withValues(alpha: 0.055),
+      borderRadius: BorderRadius.circular(17),
       child: InkWell(
         onTap: onTap,
-        borderRadius: radius,
+        borderRadius: BorderRadius.circular(17),
         child: Container(
-          height: 151,
-          padding: const EdgeInsets.fromLTRB(18, 17, 16, 17),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
           decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(color: TurmoraColors.mint.withValues(alpha: 0.62)),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF176C69), Color(0xFF1D5362), Color(0xFF30264F)],
-            ),
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(color: accent.withValues(alpha: 0.36)),
           ),
           child: Row(
             children: [
+              Container(
+                width: 43,
+                height: 43,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, color: accent, size: 23),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
-                      'SEM PRECISAR DE COMPANHIA',
-                      style: TextStyle(color: Color(0xFF8DF0CF), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1),
-                    ),
-                    const SizedBox(height: 7),
-                    const Text(
-                      'Modo Solo',
-                      style: TextStyle(color: TurmoraColors.paper, fontSize: 25, fontWeight: FontWeight.w900, height: 1),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Quatro desafios individuais, direto no seu celular.',
-                      style: TextStyle(color: Color(0xFFD7F0E9), fontSize: 10.5, height: 1.35),
-                    ),
-                    const SizedBox(height: 9),
-                    const Row(
-                      children: [
-                        Text('JOGAR AGORA', style: TextStyle(color: Color(0xFF9AF2D4), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
-                        SizedBox(width: 5),
-                        Icon(Icons.arrow_forward_rounded, color: Color(0xFF9AF2D4), size: 14),
-                      ],
-                    ),
+                    Text(title, style: const TextStyle(color: TurmoraColors.paper, fontSize: 14, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 3),
+                    Text(subtitle, style: const TextStyle(color: TurmoraColors.muted, fontSize: 10, height: 1.3)),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                width: 77,
-                height: 77,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.11),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                ),
-                child: const Icon(Icons.sports_esports_rounded, color: Color(0xFF9AF2D4), size: 43),
-              ),
+              Icon(Icons.arrow_forward_rounded, color: accent, size: 19),
             ],
           ),
         ),
