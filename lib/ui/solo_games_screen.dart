@@ -8,16 +8,11 @@ import 'brand.dart';
 
 enum SoloCampaignKind { dossier, expedition, council }
 
-Widget soloCampaignPage(SoloCampaignKind kind) {
-  switch (kind) {
-    case SoloCampaignKind.dossier:
-      return const _DossierGameScreen();
-    case SoloCampaignKind.expedition:
-      return const _ExpeditionGameScreen();
-    case SoloCampaignKind.council:
-      return const _CouncilGameScreen();
-  }
-}
+Widget soloCampaignPage(SoloCampaignKind kind) => switch (kind) {
+  SoloCampaignKind.dossier => const _DossierGameScreen(),
+  SoloCampaignKind.expedition => const _ExpeditionGameScreen(),
+  SoloCampaignKind.council => const _CouncilGameScreen(),
+};
 
 class SoloGamesScreen extends StatelessWidget {
   const SoloGamesScreen({super.key});
