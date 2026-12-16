@@ -2246,161 +2246,284 @@ class _PerfilSecretoViewState extends State<PerfilSecretoView> {
     final view = widget.view;
     final players = _boardMaps(view['players'])
       ..sort((a, b) => _boardInt(b['score']).compareTo(_boardInt(a['score'])));
-    final clues = (view['clues'] as List?)?.whereType<String>().toList() ?? const <String>[];
+    final revealed = _boardMaps(view['revealedClues']);
+    final available = _boardInts(view['availableClueNumbers']);
     final round = _boardInt(view['round'], 1);
-    final totalRounds = _boardInt(view['totalRounds'], 5);
-    final clueNumber = _boardInt(view['clueNumber'], 1);
-    final totalClues = _boardInt(view['totalClues'], 5);
+    final totalRounds = _boardInt(view['totalRounds'], 2);
+    final count = _boardInt(view['revealedClueCount']);
+    final pendingNumber = _boardInt(view['pendingClueNumber']);
+    final pendingText = _boardString(view['pendingClueText']);
+    final activeName = _boardString(view['activePlayerName']);
+    final readerName = _boardString(view['readerName']);
+    final answer = _boardString(view['answer']);
+    final imageUrl = _boardString(view['imageUrl']);
     final roundDone = view['phase'] == 'round_finished' || view['phase'] == 'finished';
     final matchDone = view['phase'] == 'finished';
-    final mySubmitted = view['mySubmitted'] == true;
+    final isReader = view['isReader'] == true;
+    final isMyTurn = view['isMyTurn'] == true;
+    final canChooseClue = view['canChooseClue'] == true;
+    final canGuess = view['canGuess'] == true;
     final canAdvance = view['canAdvance'] == true;
+    final guessPoints = (20 - count).clamp(0, 20);
+    final category = _boardString(view['category'], 'PERFIL');
+    final theme = _boardString(view['theme'], 'ARQUIVO ESPECIAL');
 
     return _BoardScaffold(
       title: 'Perfil Secreto',
-      eyebrow: 'Pistas progressivas · 2–8 jogadores',
-      trailing: _BoardTag('Rodada ' + round.toString() + ' / ' + totalRounds.toString()),
+      eyebrow: 'DEDUÇÃO · 20 PISTAS · 2–8 JOGADORES',
+      trailing: _BoardTag('RODADA ' + round.toString() + '/' + totalRounds.toString()),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _BoardPanel(
-            accent: const Color(0xFF8FB9E4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.manage_search_rounded, color: Color(0xFF8FB9E4), size: 24),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        matchDone ? 'Placar final' : (roundDone ? 'Perfil revelado' : 'Descubra o perfil'),
-                        style: const TextStyle(color: _boardPaper, fontSize: 18, fontWeight: FontWeight.w900),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  matchDone
-                      ? 'As cinco rodadas foram concluídas.'
-                      : 'Todos jogam ao mesmo tempo. Cada pessoa tem uma tentativa por pista; quanto antes acertar, mais pontos recebe.',
-                  style: const TextStyle(color: _boardMuted, fontSize: 11, height: 1.45),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    _BoardTag(_boardString(view['category'], 'Categoria')),
-                    const Spacer(),
-                    Text(
-                      clueNumber.clamp(1, totalClues).toString() + ' DE ' + totalClues.toString() + ' PISTAS',
-                      style: const TextStyle(color: _boardGold, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1),
-                    ),
-                  ],
-                ),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(17, 17, 17, 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(21),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF17243A), Color(0xFF263951), Color(0xFF4A3D4B)],
+              ),
+              border: Border.all(color: const Color(0xFFD3B16F).withValues(alpha: .55)),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: .25), blurRadius: 22, offset: const Offset(0, 10)),
+                BoxShadow(color: const Color(0xFFD3B16F).withValues(alpha: .09), blurRadius: 28, spreadRadius: 1),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-          _BoardPanel(
-            padding: const EdgeInsets.fromLTRB(14, 15, 14, 13),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Stack(
               children: [
-                Row(
-                  children: [
-                    const Text('DOSSIÊ', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-                    const Spacer(),
-                    Text('VALOR MÁXIMO: 50 PTS', style: TextStyle(color: _boardMuted.withValues(alpha: .85), fontSize: 8, fontWeight: FontWeight.w800)),
-                  ],
+                Positioned(
+                  right: -7,
+                  top: -11,
+                  child: Icon(Icons.fingerprint_rounded, size: 102, color: Colors.white.withValues(alpha: .055)),
                 ),
-                const SizedBox(height: 12),
-                Row(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (var index = 0; index < totalClues; index++)
-                      Expanded(
-                        child: Container(
-                          height: 5,
-                          margin: EdgeInsets.only(right: index == totalClues - 1 ? 0 : 5),
-                          decoration: BoxDecoration(
-                            color: index < clues.length ? _boardGold : const Color(0xFF39485B),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 13),
-                for (var index = 0; index < clues.length; index++)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(11),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF26364B),
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(color: index == clues.length - 1 ? _boardGold.withValues(alpha: .65) : const Color(0xFF405169)),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
                       children: [
                         Container(
-                          width: 25,
-                          height: 25,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: _boardGold.withValues(alpha: .16), borderRadius: BorderRadius.circular(8)),
-                          child: Text((index + 1).toString(), style: const TextStyle(color: _boardGold, fontSize: 10, fontWeight: FontWeight.w900)),
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFD3B16F).withValues(alpha: .15),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFFD3B16F).withValues(alpha: .4)),
+                          ),
+                          child: Text(category, style: const TextStyle(color: Color(0xFFF0D79F), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
                         ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Text(clues[index], style: const TextStyle(color: _boardPaper, fontSize: 11, height: 1.4)),
-                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(theme, textAlign: TextAlign.right,
+                          style: const TextStyle(color: Color(0xFFB8C3D0), fontSize: 8, fontWeight: FontWeight.w800, letterSpacing: 1.1))),
                       ],
                     ),
-                  ),
-                if (roundDone) ...[
-                  const SizedBox(height: 4),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF3E5A4C),
-                      borderRadius: BorderRadius.circular(11),
+                    const SizedBox(height: 17),
+                    Text(
+                      matchDone ? 'Arquivo encerrado' : (roundDone ? 'Mistério resolvido' : (isReader ? 'Você é o mediador' : (isMyTurn ? 'Sua vez de jogar' : 'Aguarde sua vez'))),
+                      style: const TextStyle(color: Color(0xFFF4EBDD), fontSize: 23, fontWeight: FontWeight.w900, height: 1.08),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 7),
+                    Text(
+                      matchDone
+                          ? 'Cada participante já mediou uma carta.'
+                          : (roundDone
+                              ? 'O perfil foi revelado. Confira a pontuação desta carta.'
+                              : (isReader
+                                  ? 'Leia a pista escolhida pelo jogador da vez. Sua resposta fica protegida neste aparelho.'
+                                  : (isMyTurn
+                                      ? 'Escolha um número ainda livre. Uma pista por vez; quanto menos usar, mais você pontua.'
+                                      : 'O mediador é ' + readerName + '. A próxima jogada é de ' + activeName + '.')),
+                      style: const TextStyle(color: Color(0xFFC4CED8), fontSize: 11, height: 1.45),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
                       children: [
-                        const Text('RESPOSTA DO PERFIL', style: TextStyle(color: Color(0xFFB8E0BE), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
-                        const SizedBox(height: 5),
-                        Text(_boardString(view['answer']), style: const TextStyle(color: _boardPaper, fontSize: 19, fontWeight: FontWeight.w900)),
-                        if (_boardString(view['roundWinnerName']).isNotEmpty)
-                          Text('Acertou primeiro: ' + _boardString(view['roundWinnerName']), style: const TextStyle(color: Color(0xFFB8E0BE), fontSize: 10)),
-                        Text(_boardString(view['result']), style: const TextStyle(color: _boardPaper, fontSize: 10, height: 1.4)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('PISTAS REVELADAS', style: TextStyle(color: Color(0xFFB8C3D0), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                              const SizedBox(height: 5),
+                              Text(count.toString() + ' / 20', style: const TextStyle(color: Color(0xFFFFD98C), fontSize: 18, fontWeight: FontWeight.w900)),
+                            ],
+                          ),
+                        ),
+                        if (!roundDone && !isReader)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              const Text('SE ACERTAR AGORA', style: TextStyle(color: Color(0xFFB8C3D0), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                              const SizedBox(height: 5),
+                              Text(guessPoints.toString() + ' PTS', style: const TextStyle(color: Color(0xFFFFD98C), fontSize: 18, fontWeight: FontWeight.w900)),
+                            ],
+                          ),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 11),
+                    Row(
+                      children: [
+                        for (var index = 0; index < 20; index++)
+                          Expanded(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 240),
+                              height: 5,
+                              margin: EdgeInsets.only(right: index == 19 ? 0 : 3),
+                              decoration: BoxDecoration(
+                                color: index < count ? const Color(0xFFFFD98C) : Colors.white.withValues(alpha: .13),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          if (!roundDone) ...[
-            const SizedBox(height: 12),
+          const SizedBox(height: 13),
+          if (pendingNumber > 0)
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              switchInCurve: Curves.easeOutCubic,
+              child: Container(
+                key: ValueKey('clue-' + pendingNumber.toString()),
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF2E9D8),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFD0B57D), width: 1.2),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: .22), blurRadius: 16, offset: const Offset(0, 7)),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.article_rounded, color: Color(0xFF725A39), size: 17),
+                        const SizedBox(width: 7),
+                        const Text('PISTA REVELADA', style: TextStyle(color: Color(0xFF725A39), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+                        const Spacer(),
+                        Text('#' + pendingNumber.toString().padLeft(2, '0'),
+                          style: const TextStyle(color: Color(0xFF725A39), fontSize: 10, fontWeight: FontWeight.w900)),
+                      ],
+                    ),
+                    const SizedBox(height: 11),
+                    Text(pendingText, style: const TextStyle(color: Color(0xFF263243), fontSize: 15, height: 1.42, fontWeight: FontWeight.w700)),
+                    if (!roundDone && !isReader && !isMyTurn)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text('Palpite de ' + activeName + ' em andamento',
+                          style: const TextStyle(color: Color(0xFF806E55), fontSize: 9, fontWeight: FontWeight.w800)),
+                      ),
+                  ],
+                ),
+              ),
+            )
+          else
             _BoardPanel(
-              accent: const Color(0xFF8FB9E4),
+              accent: const Color(0xFFD3B16F),
+              child: Row(
+                children: [
+                  const Icon(Icons.lightbulb_outline_rounded, color: Color(0xFFD3B16F), size: 21),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(
+                    isReader ? 'Aguarde a pessoa da vez escolher um número de pista.' : 'Ainda não há pista aberta. Escolha um número para começar.',
+                    style: const TextStyle(color: _boardPaper, fontSize: 11, height: 1.4),
+                  )),
+                ],
+              ),
+            ),
+          const SizedBox(height: 12),
+          if (!roundDone && isReader)
+            _BoardPanel(
+              accent: const Color(0xFFD3B16F),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('SEU PALPITE', style: TextStyle(color: Color(0xFF8FB9E4), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                  const Text('SUA CARTA · NÃO MOSTRE A RESPOSTA', style: TextStyle(color: Color(0xFFD3B16F), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                  const SizedBox(height: 7),
+                  Text(answer, style: const TextStyle(color: _boardPaper, fontSize: 19, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 5),
+                  const Text('Leia somente a pista escolhida. Cada pista lida vale 1 ponto para você; quem acertar recebe os pontos que sobraram.',
+                    style: TextStyle(color: _boardMuted, fontSize: 10, height: 1.45)),
+                ],
+              ),
+            ),
+          if (!roundDone && canChooseClue) ...[
+            const SizedBox(height: 12),
+            _BoardPanel(
+              accent: const Color(0xFFD3B16F),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('ESCOLHA UMA PISTA', style: TextStyle(color: Color(0xFFD3B16F), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                  const SizedBox(height: 5),
+                  const Text('Os números podem ser escolhidos em qualquer ordem. Cada um só pode ser usado uma vez.',
+                    style: TextStyle(color: _boardMuted, fontSize: 10, height: 1.4)),
+                  const SizedBox(height: 12),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: available.length,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 5,
+                      crossAxisSpacing: 7,
+                      mainAxisSpacing: 7,
+                      childAspectRatio: 1.45,
+                    ),
+                    itemBuilder: (context, index) {
+                      final number = available[index];
+                      return Material(
+                        color: const Color(0xFF2C3B50),
+                        borderRadius: BorderRadius.circular(9),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(9),
+                          onTap: () => widget.onAction({'kind': 'reveal_clue', 'number': number}),
+                          child: Container(
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(color: const Color(0xFFD3B16F).withValues(alpha: .5)),
+                              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .14), blurRadius: 5, offset: const Offset(0, 2))],
+                            ),
+                            child: Text(number.toString().padLeft(2, '0'),
+                              style: const TextStyle(color: Color(0xFFFFD98C), fontSize: 13, fontWeight: FontWeight.w900)),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (!roundDone && canGuess) ...[
+            const SizedBox(height: 12),
+            _BoardPanel(
+              accent: const Color(0xFF9AC7B1),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('QUAL É O PERFIL?', style: TextStyle(color: Color(0xFF9AC7B1), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                   const SizedBox(height: 7),
                   TextField(
                     controller: _guessController,
                     textCapitalization: TextCapitalization.sentences,
                     textInputAction: TextInputAction.done,
+                    maxLength: 80,
                     onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => _sendGuess(mySubmitted),
+                    onSubmitted: (_) => _sendGuess(),
                     style: const TextStyle(color: _boardPaper, fontSize: 13, fontWeight: FontWeight.w700),
                     decoration: InputDecoration(
-                      hintText: 'Quem ou o que está descrito?',
+                      hintText: 'Digite seu palpite',
                       hintStyle: const TextStyle(color: _boardMuted, fontSize: 11),
+                      counterText: '',
                       filled: true,
                       fillColor: const Color(0xFF26364B),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
@@ -2409,62 +2532,165 @@ class _PerfilSecretoViewState extends State<PerfilSecretoView> {
                   ),
                   const SizedBox(height: 9),
                   _BoardAction(
-                    label: mySubmitted ? 'Palpite enviado · aguarde' : 'Enviar palpite',
-                    enabled: !mySubmitted && _guessController.text.trim().isNotEmpty,
-                    onPressed: () => _sendGuess(mySubmitted),
+                    label: 'Confirmar palpite',
+                    enabled: _guessController.text.trim().isNotEmpty,
+                    onPressed: _sendGuess,
                   ),
                   const SizedBox(height: 6),
-                  const Text('Não há penalidade por errar, mas você só pode tentar uma vez em cada pista.',
-                      style: TextStyle(color: _boardMuted, fontSize: 9, height: 1.4)),
+                  const Text('Uma tentativa por turno. Se errar, a vez passa para a próxima pessoa.',
+                    style: TextStyle(color: _boardMuted, fontSize: 9, height: 1.4)),
                 ],
               ),
             ),
-          ] else if (canAdvance) ...[
-            const SizedBox(height: 12),
-            _BoardAction(
-              label: round >= totalRounds ? 'Encerrar partida' : 'Próximo perfil',
-              onPressed: () => widget.onAction({'kind': 'advance'}),
-            ),
-          ] else if (roundDone && !matchDone) ...[
-            const SizedBox(height: 10),
-            _BoardPanel(child: Text('Aguarde o anfitrião iniciar o próximo perfil.',
-                style: const TextStyle(color: _boardMuted, fontSize: 10))),
           ],
-          const SizedBox(height: 12),
+          if (!roundDone && !isReader && !isMyTurn)
+            _BoardPanel(
+              child: Row(
+                children: [
+                  const Icon(Icons.hourglass_top_rounded, color: _boardGold, size: 19),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(
+                    pendingNumber > 0
+                        ? 'Aguardando ' + activeName + ' enviar o palpite.'
+                        : 'Agora é a vez de ' + activeName + ' escolher uma pista.',
+                    style: const TextStyle(color: _boardMuted, fontSize: 10, height: 1.4),
+                  )),
+                ],
+              ),
+            ),
+          if (revealed.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Theme(
+                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                  childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  collapsedBackgroundColor: const Color(0xFF1B293D),
+                  backgroundColor: const Color(0xFF1B293D),
+                  collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  iconColor: _boardGold,
+                  collapsedIconColor: _boardGold,
+                  title: Text('HISTÓRICO · ' + revealed.length.toString() + ' PISTAS',
+                    style: const TextStyle(color: _boardPaper, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                  children: [
+                    for (final clue in revealed)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: const Color(0xFF26364B), borderRadius: BorderRadius.circular(9)),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(_boardInt(clue['number']).toString().padLeft(2, '0'),
+                              style: const TextStyle(color: _boardGold, fontSize: 10, fontWeight: FontWeight.w900)),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(_boardString(clue['text']),
+                              style: const TextStyle(color: _boardPaper, fontSize: 10, height: 1.4))),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (roundDone) ...[
+            const SizedBox(height: 12),
+            _BoardPanel(
+              accent: const Color(0xFF9AC7B1),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('PERFIL REVELADO', style: TextStyle(color: Color(0xFF9AC7B1), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                  const SizedBox(height: 5),
+                  Text(answer, style: const TextStyle(color: _boardPaper, fontSize: 22, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 6),
+                  Text(_boardString(view['result']), style: const TextStyle(color: _boardMuted, fontSize: 10, height: 1.45)),
+                  if (imageUrl.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(13),
+                      child: Image.network(
+                        imageUrl,
+                        width: double.infinity,
+                        height: 165,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          height: 90,
+                          color: const Color(0xFF26364B),
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.image_not_supported_outlined, color: _boardMuted, size: 25),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    const Text('IMAGEM DE REFERÊNCIA · APARECE APÓS A RESPOSTA',
+                      style: TextStyle(color: _boardMuted, fontSize: 7, fontWeight: FontWeight.w800, letterSpacing: .8)),
+                  ],
+                ],
+              ),
+            ),
+            if (canAdvance) ...[
+              const SizedBox(height: 12),
+              _BoardAction(
+                label: round >= totalRounds ? 'Ver resultado final' : 'Próximo perfil',
+                onPressed: () => widget.onAction({'kind': 'advance'}),
+              ),
+            ] else if (!matchDone) ...[
+              const SizedBox(height: 10),
+              _BoardPanel(child: Text('Aguarde o anfitrião iniciar a próxima carta.',
+                style: const TextStyle(color: _boardMuted, fontSize: 10))),
+            ],
+          ],
+          const SizedBox(height: 13),
           _BoardPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('CLASSIFICAÇÃO', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                const Text('PONTUAÇÃO DA MESA', style: TextStyle(color: _boardGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                 const SizedBox(height: 8),
                 for (var index = 0; index < players.length; index++)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: 9),
                     child: Row(
                       children: [
                         Container(
-                          width: 23,
-                          height: 23,
+                          width: 25,
+                          height: 25,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: index == 0 ? _boardGold : const Color(0xFF35465C),
-                            borderRadius: BorderRadius.circular(7),
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Text((index + 1).toString(), style: TextStyle(color: index == 0 ? _boardInk : _boardPaper, fontSize: 9, fontWeight: FontWeight.w900)),
+                          child: Text((index + 1).toString(),
+                            style: TextStyle(color: index == 0 ? _boardInk : _boardPaper, fontSize: 9, fontWeight: FontWeight.w900)),
                         ),
                         const SizedBox(width: 9),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(_boardString(players[index]['name']), style: const TextStyle(color: _boardPaper, fontSize: 11, fontWeight: FontWeight.w800)),
-                              if (!roundDone)
-                                Text(players[index]['submitted'] == true ? 'PALPITE ENVIADO' : 'AGUARDANDO',
-                                  style: TextStyle(color: players[index]['submitted'] == true ? const Color(0xFF8EBE91) : _boardMuted, fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                              Text(_boardString(players[index]['name']),
+                                style: const TextStyle(color: _boardPaper, fontSize: 11, fontWeight: FontWeight.w800)),
+                              if (!matchDone)
+                                Text(
+                                  players[index]['isReader'] == true
+                                      ? 'MEDIADOR'
+                                      : (players[index]['isActive'] == true ? 'NA VEZ' : 'PARTICIPANTE'),
+                                  style: TextStyle(
+                                    color: players[index]['isReader'] == true ? _boardGold : _boardMuted,
+                                    fontSize: 7,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: .7,
+                                  ),
+                                ),
                             ],
                           ),
                         ),
-                        Text(_boardInt(players[index]['score']).toString() + ' pts', style: const TextStyle(color: _boardGold, fontSize: 11, fontWeight: FontWeight.w900)),
+                        Text(_boardInt(players[index]['score']).toString() + ' pts',
+                          style: const TextStyle(color: _boardGold, fontSize: 11, fontWeight: FontWeight.w900)),
                       ],
                     ),
                   ),
@@ -2474,7 +2700,7 @@ class _PerfilSecretoViewState extends State<PerfilSecretoView> {
           if (matchDone) ...[
             const SizedBox(height: 11),
             _BoardPanel(
-              accent: const Color(0xFF8EBE91),
+              accent: const Color(0xFF9AC7B1),
               child: Column(
                 children: [
                   const Icon(Icons.emoji_events_rounded, color: _boardGold, size: 38),
@@ -2482,6 +2708,8 @@ class _PerfilSecretoViewState extends State<PerfilSecretoView> {
                   Text(players.isEmpty ? 'Partida encerrada' : _boardString(players.first['name']),
                     style: const TextStyle(color: _boardPaper, fontSize: 18, fontWeight: FontWeight.w900)),
                   const Text('Vencedor da classificação final', style: TextStyle(color: _boardMuted, fontSize: 10)),
+                  const SizedBox(height: 5),
+                  Text(_boardString(view['result']), style: const TextStyle(color: _boardMuted, fontSize: 9)),
                 ],
               ),
             ),
@@ -2491,8 +2719,8 @@ class _PerfilSecretoViewState extends State<PerfilSecretoView> {
     );
   }
 
-  void _sendGuess(bool alreadySubmitted) {
-    if (alreadySubmitted || _guessController.text.trim().isEmpty) return;
+  void _sendGuess() {
+    if (_guessController.text.trim().isEmpty) return;
     widget.onAction({'kind': 'guess', 'answer': _guessController.text.trim()});
     _guessController.clear();
     setState(() {});
