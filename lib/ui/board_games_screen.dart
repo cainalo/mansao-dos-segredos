@@ -2334,7 +2334,7 @@ class _PerfilSecretoViewState extends State<PerfilSecretoView> {
                                   ? 'Leia a pista escolhida pelo jogador da vez. Sua resposta fica protegida neste aparelho.'
                                   : (isMyTurn
                                       ? 'Escolha um número ainda livre. Uma pista por vez; quanto menos usar, mais você pontua.'
-                                      : 'O mediador é ' + readerName + '. A próxima jogada é de ' + activeName + '.')),
+                                      : 'O mediador é ' + readerName + '. A próxima jogada é de ' + activeName + '.'))),
                       style: const TextStyle(color: Color(0xFFC4CED8), fontSize: 11, height: 1.45),
                     ),
                     const SizedBox(height: 16),
