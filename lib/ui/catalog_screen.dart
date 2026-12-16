@@ -485,7 +485,12 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   colors: const [Color(0xFF9C4C18), Color(0xFFE28B31), Color(0xFFB64D58)],
                   painter: _QuizGroupPainter(),
                   accent: const Color(0xFFFFD66B),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: QuizEmEquipeAdapter())),
+                  onTap: () => _showGameModePicker(
+                    context,
+                    gameTitle: 'Quiz em Equipe',
+                    soloScreen: const SoloQuizScreen(),
+                    multiplayerScreen: MultiplayerEntryScreen(adapter: QuizEmEquipeAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
