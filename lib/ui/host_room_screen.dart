@@ -298,38 +298,6 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   }
 }
 
-class _InstallMissingNotice extends StatelessWidget {
-  const _InstallMissingNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    return const TurmoraPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Instalação offline indisponível',
-            style: TextStyle(
-              color: TurmoraColors.paper,
-              fontWeight: FontWeight.w800,
-              fontSize: 16,
-            ),
-          ),
-          SizedBox(height: 8),
-          Text(
-            'Este build não contém o APK para compartilhar pela rede local. O QR de entrada na sala continua funcionando.',
-            style: TextStyle(
-              color: TurmoraColors.muted,
-              height: 1.4,
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _HostAddressNotice extends StatelessWidget {
   const _HostAddressNotice();
 
