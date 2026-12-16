@@ -1285,7 +1285,7 @@ class _SoloProfileScreenState extends State<SoloProfileScreen> {
         _record = _score;
       }
       if (!mounted) return;
-      setState(() => _round = 5);
+      setState(() => _round = 8);
       return;
     }
     setState(() {
