@@ -7,6 +7,7 @@ import '../multiplayer/board_games_adapter.dart';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../multiplayer/dupla_games_adapter.dart';
 import '../multiplayer/group_games_adapter.dart';
@@ -217,6 +218,52 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
     );
   }
 
+  static const String _downloadPageUrl = 'https://github.com/cainalo/mansao-dos-segredos/releases/latest';
+
+  void _showDownloadQr() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: TurmoraColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('BAIXAR A TURMORA', style: TextStyle(
+                color: TurmoraColors.yellow, fontSize: 10,
+                fontWeight: FontWeight.w900, letterSpacing: 1.7,
+              )),
+              const SizedBox(height: 8),
+              const Text('Compartilhe o aplicativo', textAlign: TextAlign.center,
+                style: TextStyle(color: TurmoraColors.paper, fontSize: 21, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 7),
+              const Text('A pessoa aponta a câmera para este código e abre a página da versão mais recente.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: TurmoraColors.muted, fontSize: 11, height: 1.45)),
+              const SizedBox(height: 17),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                child: QrImageView(data: _downloadPageUrl, size: 218, backgroundColor: Colors.white),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Fechar'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _open(BuildContext context, Widget screen) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => screen),
@@ -312,17 +359,14 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                       compact: true,
                     ),
                     const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
+                    GestureDetector(
+                      onTap: _showDownloadQr,
+                      child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.07),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: TurmoraColors.border,
-                        ),
+                        border: Border.all(color: TurmoraColors.border),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
@@ -344,6 +388,7 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                           ),
                         ],
                       ),
+                    ),
                     ),
                   ],
                 ),
