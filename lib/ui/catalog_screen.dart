@@ -372,13 +372,13 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.sports_esports_rounded,
+                            Icons.qr_code_2_rounded,
                             color: TurmoraColors.mint,
                             size: 14,
                           ),
                           SizedBox(width: 7),
                           Text(
-                            'SOLO + GRUPO',
+                            'BAIXAR APP',
                             style: TextStyle(
                               color: TurmoraColors.paper,
                               fontSize: 9,
