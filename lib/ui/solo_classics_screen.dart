@@ -1278,7 +1278,7 @@ class _SoloProfileScreenState extends State<SoloProfileScreen> {
   }
 
   Future<void> _nextRound() async {
-    if (_round == 4) {
+    if (_round == 7) {
       final prefs = await SharedPreferences.getInstance();
       if (_score > _record) {
         await prefs.setInt('turmora_profile_record', _score);
@@ -1377,7 +1377,7 @@ class _SoloProfileScreenState extends State<SoloProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final finished = _round >= 5;
+    final finished = _round >= 8;
     return Scaffold(
       backgroundColor: _sBg,
       appBar: AppBar(
@@ -1414,7 +1414,7 @@ class _SoloProfileScreenState extends State<SoloProfileScreen> {
             ] else ...[
               Row(
                 children: [
-                  Expanded(child: Text('PERFIL ' + (_round + 1).toString() + ' / 5',
+                  Expanded(child: Text('PERFIL ' + (_round + 1).toString() + ' / 8',
                     style: const TextStyle(color: _sGold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1))),
                   Text('PONTUAÇÃO  ' + _score.toString(), style: const TextStyle(color: _sMuted, fontSize: 9, fontWeight: FontWeight.w900)),
                 ],
@@ -1581,7 +1581,7 @@ class _SoloProfileScreenState extends State<SoloProfileScreen> {
                 _SoloButton(label: _clueIndex == 19 ? 'Revelar resposta' : 'Revelar próxima pista', onTap: _nextClue),
               ],
               if (_roundDone) ...[
-                _SoloButton(label: _round == 4 ? 'Ver resultado final' : 'Próximo perfil', onTap: _nextRound),
+                _SoloButton(label: _round == 7 ? 'Ver resultado final' : 'Próximo perfil', onTap: _nextRound),
               ],
               const SizedBox(height: 9),
               AnimatedSwitcher(
