@@ -47,6 +47,7 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
   AppUpdate? _availableUpdate;
   File? _downloadedUpdate;
   bool _checkingUpdate = true;
+  bool _updateNoticeShown = false;
   bool _downloadingUpdate = false;
   bool _installPermissionRequired = false;
   double _downloadProgress = 0;
@@ -69,6 +70,33 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
         _installPermissionRequired = false;
         _checkingUpdate = false;
       });
+      if (update != null && !_updateNoticeShown) {
+        _updateNoticeShown = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              backgroundColor: TurmoraColors.surface,
+              title: const Text('Nova atualização disponível', style: TextStyle(color: TurmoraColors.paper, fontWeight: FontWeight.w900)),
+              content: Text(
+                '${update.releaseName} está pronta para baixar. A atualização será instalada por cima da versão atual, preservando seus dados.',
+                style: const TextStyle(color: TurmoraColors.muted, height: 1.45),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Depois')),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                    _downloadUpdate();
+                  },
+                  child: const Text('Baixar agora'),
+                ),
+              ],
+            ),
+          );
+        });
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
