@@ -739,18 +739,22 @@ class Mansao13Adapter extends GameAdapter {
 }
 
 
-/// Jogo de pistas progressivas: todos tentam identificar o mesmo perfil.
-/// Cada participante tem uma tentativa por pista; acertar cedo vale mais.
+/// Carta de Perfil: uma categoria clássica, um tema editorial e vinte pistas
+/// que vão do enigmático ao específico.
 class PerfilSecretoCard {
   const PerfilSecretoCard({
     required this.answer,
     required this.category,
+    required this.theme,
+    required this.imageUrl,
     required this.clues,
     this.aliases = const [],
   });
 
   final String answer;
   final String category;
+  final String theme;
+  final String imageUrl;
   final List<String> clues;
   final List<String> aliases;
 }
@@ -759,191 +763,757 @@ class PerfilSecretoAdapter extends GameAdapter {
   PerfilSecretoAdapter({Random? random}) : _random = random ?? Random.secure();
 
   final Random _random;
-  static const int totalRounds = 5;
+  static const int cluesPerCard = 20;
+  static const int totalRounds = 8;
 
+  /// Baralho autoral da Turmora. Cada carta tem vinte pistas progressivas.
+  /// As imagens só são reveladas depois da resolução para não entregar a resposta.
   static const List<PerfilSecretoCard> cards = [
     PerfilSecretoCard(
-      answer: 'Bússola',
-      category: 'Objeto',
+      answer: 'Bússola', category: 'COISA', theme: 'NAVEGAÇÃO',
+      imageUrl: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=85',
       aliases: ['busola'],
       clues: [
-        'Ajudo viajantes a encontrar direções sem depender de estradas.',
-        'Minha agulha magnetizada procura uma referência constante.',
-        'Costumo indicar o norte.',
-        'Posso ser encontrada em mapas, barcos e equipamentos de aventura.',
+        'Fui criada para reduzir a incerteza de quem precisa escolher um caminho.',
+        'Meu funcionamento está ligado a uma propriedade física da natureza.',
+        'Posso ser útil mesmo quando referências visuais desaparecem.',
+        'Sou pequena o bastante para acompanhar alguém em uma viagem.',
+        'Não preciso conhecer o destino para indicar uma direção.',
+        'Minha leitura costuma ser combinada com um mapa.',
+        'Sou especialmente útil longe de ruas e placas.',
+        'Tenho uma parte móvel que procura uma orientação constante.',
+        'O campo magnético terrestre influencia meu funcionamento.',
+        'Posso ajudar caminhantes, navegadores e exploradores.',
+        'Meu mostrador costuma trazer pontos cardeais.',
+        'Uma agulha é uma das minhas peças mais conhecidas.',
+        'A agulha costuma ficar apoiada sobre um eixo.',
+        'Em muitos modelos, uma cápsula protege o mecanismo.',
+        'Também posso aparecer dentro de relógios e instrumentos de orientação.',
+        'O norte é a referência mais conhecida que costumo indicar.',
         'Meu nome começa com a letra B.',
+        'Sou um instrumento de orientação.',
+        'Minha agulha aponta para o norte magnético.',
+        'Sou a bússola.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Saturno',
-      category: 'Espaço',
+      answer: 'Saturno', category: 'LUGAR', theme: 'ASTRONOMIA',
+      imageUrl: 'https://images.unsplash.com/photo-1614732484003-ef9881555dc3?auto=format&fit=crop&w=1200&q=85',
       aliases: ['planeta saturno'],
       clues: [
-        'Sou um mundo muito distante da superfície terrestre.',
-        'Minha composição é principalmente gasosa.',
-        'Tenho muitas luas conhecidas.',
-        'Um conjunto de anéis brilhantes é minha característica mais famosa.',
+        'Meu ambiente seria hostil para uma pessoa sem proteção extrema.',
+        'Faço parte de um sistema que gira em torno de uma estrela.',
+        'Minha aparência muda conforme a luz e o ângulo de observação.',
+        'Sou muito maior que o planeta onde vive a humanidade.',
+        'Minha atmosfera apresenta faixas e tempestades.',
+        'Não possuo uma superfície sólida como a da Terra.',
+        'Sou composto principalmente por elementos leves.',
+        'Tenho uma família numerosa de satélites naturais.',
+        'Algumas de minhas luas despertam interesse na busca por ambientes habitáveis.',
+        'Uma delas se chama Titã.',
+        'Outra lua famosa minha é Encélado.',
+        'Minha densidade média é menor que a da água.',
+        'Um sistema de anéis me torna facilmente reconhecível.',
+        'Esses anéis são formados por incontáveis fragmentos de gelo e rocha.',
+        'Sou o segundo maior planeta do Sistema Solar.',
+        'Meu nome vem de uma divindade da mitologia romana.',
+        'Júpiter é o planeta que fica antes de mim.',
+        'Urano é o planeta que fica depois de mim.',
         'Sou o sexto planeta a partir do Sol.',
+        'Sou Saturno.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Abelha',
-      category: 'Animal',
+      answer: 'Abelha', category: 'COISA', theme: 'NATUREZA',
+      imageUrl: 'https://images.unsplash.com/photo-1587049352851-8d4e89133924?auto=format&fit=crop&w=1200&q=85',
       clues: [
-        'Meu trabalho influencia diretamente a produção de alimentos.',
-        'Vivo em colônias organizadas.',
-        'Comunico a localização de recursos por movimentos.',
-        'Produzo uma substância doce que as pessoas consomem.',
-        'Sou um inseto polinizador que produz mel.',
+        'Minha existência tem impacto muito maior do que meu tamanho sugere.',
+        'Minha atividade ajuda a manter diversos ecossistemas.',
+        'Vivo em uma sociedade com divisão de tarefas.',
+        'Minha comunicação pode indicar onde encontrar alimento.',
+        'Algumas espécies constroem estruturas com células repetidas.',
+        'A organização do meu grupo é estudada por cientistas.',
+        'Meu corpo é dividido em cabeça, tórax e abdômen.',
+        'Tenho antenas e seis pernas.',
+        'Meu grupo inclui espécies solitárias e espécies sociais.',
+        'Sou atraída por flores e por recursos que elas oferecem.',
+        'O pólen pode ficar preso ao meu corpo durante uma visita.',
+        'Ao visitar outra flor, posso transportar esse pólen.',
+        'Minha colônia pode ter uma rainha e muitas operárias.',
+        'Algumas de nós produzem cera para construir o ninho.',
+        'O mel é um alimento associado ao trabalho de certas espécies.',
+        'Posso ter listras em tons de amarelo e preto.',
+        'Meu ferrão é usado como defesa por algumas espécies.',
+        'Sou um inseto importante para a polinização.',
+        'Produzo mel e vivo em colônias organizadas.',
+        'Sou a abelha.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Taj Mahal',
-      category: 'Lugar',
+      answer: 'Taj Mahal', category: 'LUGAR', theme: 'ARQUITETURA',
+      imageUrl: 'https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1200&q=85',
       aliases: ['tajmahal'],
       clues: [
-        'Fui construído por ordem de um governante poderoso.',
-        'Minha história está ligada a uma homenagem amorosa.',
-        'Sou feito principalmente de mármore branco.',
-        'Recebo visitantes de muitos países.',
-        'Estou em Agra, na Índia.',
+        'Sou uma construção criada para preservar uma memória.',
+        'Minha história está ligada a uma família governante.',
+        'Minha composição combina arquitetura, paisagismo e ornamentação.',
+        'Fui planejado para impressionar também pela simetria.',
+        'Meu conjunto inclui jardins geométricos e canais de água.',
+        'Minha construção mobilizou artesãos de diferentes regiões.',
+        'Tenho inscrições e detalhes decorativos em minha superfície.',
+        'Minha cúpula central domina a silhueta do conjunto.',
+        'Quatro torres esguias aparecem nos cantos da plataforma principal.',
+        'Sou associado ao período do Império Mogol.',
+        'Fui encomendado por Shah Jahan.',
+        'Minha construção começou no século XVII.',
+        'Minha história é frequentemente contada como uma homenagem à esposa do imperador.',
+        'O nome da mulher lembrada por mim era Mumtaz Mahal.',
+        'Fui erguido às margens de um grande rio do norte da Índia.',
+        'Minha cidade é Agra.',
+        'O mármore branco é meu material mais conhecido.',
+        'Sou um mausoléu monumental.',
+        'Sou considerado uma das grandes obras da arquitetura mogol.',
+        'Sou o Taj Mahal.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Leonardo da Vinci',
-      category: 'Pessoa histórica',
-      aliases: ['da vinci', 'leonardo'],
+      answer: 'Leonardo da Vinci', category: 'PESSOA', theme: 'ARTE E CIÊNCIA',
+      imageUrl: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['leonardo', 'da vinci'],
       clues: [
-        'Minha curiosidade me levou a estudar várias áreas do conhecimento.',
-        'Deixei cadernos com desenhos de máquinas e observações científicas.',
-        'Vivi durante o Renascimento.',
-        'Pintei A Última Ceia.',
-        'Sou o autor da Mona Lisa.',
+        'Minha curiosidade atravessou fronteiras entre áreas que hoje parecem separadas.',
+        'Registrei observações sobre natureza, anatomia e máquinas.',
+        'Meus cadernos misturam desenhos, cálculos e ideias inacabadas.',
+        'Trabalhei para diferentes cortes e patronos.',
+        'Estudei proporções do corpo humano.',
+        'Desenhei projetos de máquinas voadoras muito antes da aviação moderna.',
+        'Minha produção inclui pinturas, estudos e projetos de engenharia.',
+        'Nasci em uma pequena localidade da região da Toscana.',
+        'Vivi durante o Renascimento italiano.',
+        'Fui também escultor, arquiteto e inventor.',
+        'Um de meus estudos mais conhecidos mostra um homem em duas posições geométricas.',
+        'Esse desenho ficou conhecido como Homem Vitruviano.',
+        'Pintei uma obra mural em um convento de Milão.',
+        'Essa obra representa uma refeição bíblica com Jesus e seus apóstolos.',
+        'A obra é conhecida como A Última Ceia.',
+        'Passei meus últimos anos na França.',
+        'Minha pintura mais famosa mostra uma mulher com sorriso discreto.',
+        'Essa pintura está exposta no Museu do Louvre.',
+        'Pintei a Mona Lisa.',
+        'Sou Leonardo da Vinci.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Polvo',
-      category: 'Animal',
+      answer: 'Polvo', category: 'COISA', theme: 'VIDA MARINHA',
+      imageUrl: 'https://images.unsplash.com/photo-1545670723-196ed0954986?auto=format&fit=crop&w=1200&q=85',
       clues: [
-        'Vivo em ambientes aquáticos e costumo me esconder em fendas.',
-        'Tenho grande capacidade de resolver problemas.',
-        'Posso mudar a cor e a textura da pele.',
-        'Tenho três corações e sangue azulado.',
-        'Tenho oito braços com ventosas.',
+        'Tenho um corpo flexível e consigo explorar espaços muito estreitos.',
+        'Sou um animal conhecido por sua inteligência.',
+        'Posso aprender observando e resolvendo problemas.',
+        'Minha pele muda de aparência para comunicação e camuflagem.',
+        'Consigo alterar a textura do corpo para me confundir com o ambiente.',
+        'Uso jatos de água para me deslocar rapidamente.',
+        'Quando ameaçado, posso liberar uma nuvem escura.',
+        'Tenho um sistema nervoso bastante distribuído pelo corpo.',
+        'Grande parte dos meus neurônios está nos braços.',
+        'Meu sangue utiliza hemocianina, que contém cobre.',
+        'Por isso, meu sangue pode ter coloração azulada.',
+        'Tenho três corações.',
+        'Não possuo esqueleto interno rígido.',
+        'Sou um molusco, mas não tenho concha externa visível.',
+        'Posso abrir potes e manipular objetos com precisão.',
+        'Cada um dos meus braços possui ventosas.',
+        'Costumo viver no fundo do mar.',
+        'Tenho oito braços.',
+        'Sou um cefalópode de corpo arredondado e oito braços.',
+        'Sou o polvo.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Café',
-      category: 'Alimento',
+      answer: 'Café', category: 'COISA', theme: 'GASTRONOMIA',
+      imageUrl: 'https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=1200&q=85',
       clues: [
-        'Minha história envolve rotas comerciais e encontros sociais.',
-        'Sou cultivado em regiões tropicais.',
-        'Meus grãos são torrados antes de muitas formas de preparo.',
-        'Sou conhecido por conter cafeína.',
-        'Sou uma das bebidas mais consumidas no Brasil.',
+        'Minha história atravessa rotas comerciais e encontros sociais.',
+        'Sou cultivado em regiões de clima tropical e subtropical.',
+        'A forma como sou preparado altera bastante meu sabor.',
+        'Minha matéria-prima cresce em arbustos ou pequenas árvores.',
+        'Os frutos que me originam são conhecidos como cerejas.',
+        'Cada fruto costuma conter duas sementes.',
+        'A torra transforma profundamente aroma, cor e sabor.',
+        'Posso ser preparado por infusão, pressão ou filtragem.',
+        'Tenho presença marcante em cafeterias e cozinhas.',
+        'Minha bebida contém cafeína em quantidade variável.',
+        'Sou associado a momentos de pausa e conversa.',
+        'Minha produção tem grande importância econômica no Brasil.',
+        'Minhas plantas pertencem ao gênero Coffea.',
+        'Duas espécies muito conhecidas são arábica e robusta.',
+        'Meus grãos são torrados antes de serem moídos em muitos métodos.',
+        'Posso ser servido como espresso, coado ou filtrado.',
+        'Minha bebida costuma ser escura e aromática.',
+        'Sou uma das bebidas mais consumidas no mundo.',
+        'Costumo ser servido quente em uma xícara.',
+        'Sou o café.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Cleópatra',
-      category: 'Pessoa histórica',
+      answer: 'Cleópatra', category: 'PESSOA', theme: 'HISTÓRIA ANTIGA',
+      imageUrl: 'https://images.unsplash.com/photo-1539650116574-75c0c6d73f6e?auto=format&fit=crop&w=1200&q=85',
       clues: [
-        'Minha vida esteve ligada a disputas políticas no Mediterrâneo.',
+        'Minha trajetória foi marcada por alianças e disputas de poder.',
+        'Minha família governava uma região estratégica do Mediterrâneo.',
+        'Minha corte reunia tradições locais e influências estrangeiras.',
+        'Aprendi a usar a diplomacia para proteger meu reino.',
         'Minha dinastia tinha origem macedônica.',
-        'Tive relações políticas com Júlio César e Marco Antônio.',
-        'Fui uma governante do Egito.',
-        'Sou a última grande rainha da dinastia ptolemaica.',
+        'Fui educada em uma cultura que valorizava a erudição.',
+        'Minha política envolveu Roma, a maior potência da época.',
+        'Tive um filho com um dos homens mais poderosos de Roma.',
+        'Esse filho foi chamado Cesarião.',
+        'Minha relação com Marco Antônio influenciou guerras romanas.',
+        'Minha vida terminou após a derrota de uma aliança militar.',
+        'Minha morte ocorreu em 30 antes da era comum.',
+        'Pertencia à dinastia ptolemaica.',
+        'Governei o Egito durante o período helenístico.',
+        'Fui uma das últimas soberanas independentes do Egito antigo.',
+        'Minha imagem foi retratada em moedas e esculturas.',
+        'Júlio César foi um dos meus aliados romanos.',
+        'Marco Antônio foi meu parceiro político e pessoal.',
+        'Fui rainha do Egito.',
+        'Sou Cleópatra.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Vulcão',
-      category: 'Natureza',
+      answer: 'Vulcão', category: 'COISA', theme: 'GEOCIÊNCIAS',
+      imageUrl: 'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=85',
       clues: [
-        'Sou uma estrutura geológica que pode permanecer inativa por muito tempo.',
-        'Minha atividade pode alterar profundamente a paisagem.',
-        'Posso liberar cinzas, gases e rochas.',
-        'O material derretido que chega à superfície é chamado lava.',
-        'Sou uma abertura na crosta terrestre associada ao magma.',
+        'Sou uma estrutura natural capaz de transformar paisagens.',
+        'Posso permanecer em silêncio por períodos muito longos.',
+        'Minha atividade está ligada à dinâmica interna de um planeta.',
+        'Costumo ocorrer em regiões de encontro ou separação de placas tectônicas.',
+        'Também posso surgir sobre pontos quentes no interior de uma placa.',
+        'Uma erupção pode liberar gases, fragmentos e material derretido.',
+        'O material expelido pode formar novas rochas.',
+        'Minhas cinzas podem afetar o transporte aéreo e a agricultura.',
+        'Algumas de minhas erupções são explosivas; outras são mais fluidas.',
+        'Minha estrutura pode apresentar uma abertura chamada cratera.',
+        'O material derretido que permanece no interior é chamado magma.',
+        'Quando esse material chega à superfície, recebe outro nome.',
+        'Esse material na superfície é chamado lava.',
+        'Posso formar cones e grandes caldeiras.',
+        'O Vesúvio é um exemplo famoso na Itália.',
+        'O Etna também fica na Itália.',
+        'O Kilauea está no Havaí.',
+        'Minha atividade pode criar ilhas e montanhas.',
+        'Sou uma abertura da crosta terrestre associada à saída de magma.',
+        'Sou um vulcão.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Piano',
-      category: 'Música',
+      answer: 'Piano', category: 'COISA', theme: 'MÚSICA',
+      imageUrl: 'https://images.unsplash.com/photo-1520523839897-bd0b52f945a0?auto=format&fit=crop&w=1200&q=85',
       clues: [
-        'Posso ser encontrado em casas, escolas e salas de concerto.',
-        'Minha estrutura pode ser vertical ou de cauda.',
-        'Produzo sons quando mecanismos internos são acionados.',
-        'Tenho teclas brancas e pretas.',
-        'Sou um instrumento de cordas percutidas tocado com as mãos.',
+        'Sou usado tanto para apresentações quanto para estudo individual.',
+        'Posso assumir um papel melódico, harmônico ou rítmico.',
+        'Minha construção combina madeira, metal e mecanismos de precisão.',
+        'Existem versões grandes e versões compactas para ambientes menores.',
+        'Minha sonoridade pode preencher uma sala de concertos.',
+        'Uma sequência de teclas permite produzir diferentes alturas.',
+        'O toque do músico influencia a intensidade do som.',
+        'Meu mecanismo transforma o movimento dos dedos em impacto sobre cordas.',
+        'Martelos internos atingem cordas esticadas.',
+        'Um conjunto de pedais altera a sustentação e a cor do som.',
+        'Posso ter estrutura vertical ou horizontal.',
+        'A versão horizontal é conhecida como piano de cauda.',
+        'A versão vertical é comum em casas e salas de aula.',
+        'Minhas teclas são organizadas em padrões repetidos.',
+        'As teclas naturais costumam ser brancas.',
+        'As teclas alteradas costumam ser pretas.',
+        'Tenho oitavas que se repetem ao longo do teclado.',
+        'Sou um instrumento de cordas percutidas.',
+        'Costumo ser tocado com as duas mãos diante de um teclado.',
+        'Sou o piano.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Lobo-guará',
-      category: 'Animal brasileiro',
+      answer: 'Lobo-guará', category: 'COISA', theme: 'FAUNA BRASILEIRA',
+      imageUrl: 'https://images.unsplash.com/photo-1549366021-9f761d450615?auto=format&fit=crop&w=1200&q=85',
       aliases: ['lobo guara'],
       clues: [
-        'Sou um animal típico da América do Sul.',
-        'Prefiro áreas abertas e ambientes de cerrado.',
-        'Tenho pernas longas e aparência bastante característica.',
-        'Uma fruta chamada lobeira faz parte da minha alimentação.',
+        'Sou um animal de hábitos discretos e geralmente solitários.',
+        'Minha presença está associada a ambientes abertos da América do Sul.',
+        'Tenho pernas longas que facilitam a movimentação entre capins altos.',
+        'Minha dieta é variada e inclui frutos e pequenos animais.',
+        'Uma fruta nativa tem meu nome popular.',
+        'Sou importante para a dispersão de sementes.',
+        'Costumo ser mais ativo no fim da tarde e à noite.',
+        'Tenho orelhas grandes e focinho alongado.',
+        'Minha pelagem mistura tons avermelhados, pretos e claros.',
+        'Uma crina escura acompanha parte do meu pescoço.',
+        'Não sou uma raposa, apesar da aparência lembrá-la para algumas pessoas.',
+        'Também não sou um lobo verdadeiro do gênero Canis.',
         'Sou o maior canídeo nativo da América do Sul.',
+        'Meu habitat mais associado é o Cerrado.',
+        'Posso ser encontrado também em outros biomas sul-americanos.',
+        'A lobeira é um fruto bastante associado à minha alimentação.',
+        'Meu nome popular começa com a palavra lobo.',
+        'Tenho pernas muito compridas em relação ao corpo.',
+        'Sou um canídeo brasileiro de pelagem avermelhada.',
+        'Sou o lobo-guará.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Amazônia',
-      category: 'Natureza',
+      answer: 'Amazônia', category: 'LUGAR', theme: 'BIOGEOGRAFIA',
+      imageUrl: 'https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?auto=format&fit=crop&w=1200&q=85',
       aliases: ['amazonia', 'floresta amazonica', 'floresta amazônica'],
       clues: [
-        'Minha dimensão ultrapassa fronteiras nacionais.',
-        'Minha biodiversidade reúne inúmeras espécies.',
-        'Sou atravessada por uma das maiores redes fluviais do planeta.',
-        'Grande parte de minha extensão está no norte da América do Sul.',
-        'Sou a maior floresta tropical do mundo.',
+        'Minha extensão influencia o clima de áreas muito distantes.',
+        'Sou um território de grande diversidade ecológica.',
+        'Minha rede de rios sustenta comunidades humanas e inúmeras espécies.',
+        'Minha vegetação participa do ciclo global da água.',
+        'Minha área se espalha por diferentes países.',
+        'Meu nome também identifica uma grande bacia hidrográfica.',
+        'Abrigo espécies que ainda não foram descritas pela ciência.',
+        'Tenho áreas de várzea, igapó e terra firme.',
+        'O rio Negro é um de meus grandes afluentes.',
+        'O encontro de águas é um fenômeno famoso em minha região.',
+        'Minha biodiversidade inclui milhares de espécies de plantas.',
+        'Sou atravessada por rios de enorme volume de água.',
+        'Grande parte de minha área fica no norte da América do Sul.',
+        'Meu território brasileiro abrange vários estados.',
+        'O estado do Amazonas concentra uma parte importante de mim.',
+        'A cidade de Manaus está localizada em minha região.',
+        'Meu nome é associado a uma floresta tropical úmida.',
+        'Sou a maior floresta tropical do planeta.',
+        'O rio Amazonas atravessa minha bacia.',
+        'Sou a Amazônia.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Farol',
-      category: 'Construção',
+      answer: 'Farol', category: 'COISA', theme: 'MAR E NAVEGAÇÃO',
+      imageUrl: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=85',
       clues: [
-        'Minha função está ligada à segurança de quem viaja.',
-        'Sou construído em locais estratégicos da costa.',
-        'Posso ser visto a grandes distâncias durante a noite.',
-        'Emito sinais luminosos para orientar embarcações.',
-        'Fico próximo ao mar e ajudo navegadores a evitar perigos.',
+        'Minha função é orientar pessoas que se deslocam em ambientes de risco.',
+        'Costumo ficar em pontos expostos a grandes distâncias.',
+        'Sou uma construção que pode resistir a vento e maresia.',
+        'Minha presença ajuda a reconhecer a costa.',
+        'Posso marcar a entrada de portos e canais.',
+        'Meu sinal precisa ser reconhecível à distância.',
+        'Durante o dia, minha estrutura também serve como referência visual.',
+        'À noite, minha luz torna-se especialmente importante.',
+        'Meu alcance depende da altura, da potência e das condições atmosféricas.',
+        'Posso emitir sinais em ritmos diferentes.',
+        'Cartas náuticas registram minha localização.',
+        'Minha função está ligada à segurança marítima.',
+        'Costumo ser instalado em ilhas, costões e entradas de baías.',
+        'Muitos de meus exemplares têm uma torre.',
+        'Em meu topo pode existir uma lanterna protegida por vidro.',
+        'Minha luz gira ou pisca em intervalos determinados.',
+        'Embarcações usam meu sinal para reconhecer perigos e caminhos.',
+        'Sou uma torre de sinalização luminosa.',
+        'Ajudo navegadores a localizar a costa durante a noite.',
+        'Sou um farol.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Brasil',
-      category: 'País',
+      answer: 'Brasil', category: 'LUGAR', theme: 'GEOGRAFIA E CULTURA',
+      imageUrl: 'https://images.unsplash.com/photo-1483729558449-99ef09a8c325?auto=format&fit=crop&w=1200&q=85',
       clues: [
-        'Minha cultura reúne influências de muitas partes do mundo.',
-        'Tenho cinco regiões oficiais.',
+        'Meu território reúne grandes contrastes ambientais e culturais.',
+        'Tenho fronteiras terrestres com quase todos os países de uma região continental.',
+        'Minha população fala predominantemente uma língua de origem europeia.',
+        'Sou conhecido por uma grande diversidade musical e gastronômica.',
+        'Meu território inclui florestas, campos, serras e extensa costa.',
+        'Tenho cinco grandes regiões administrativas.',
+        'Minha bandeira reúne verde, amarelo, azul e branco.',
+        'Minha capital atual foi planejada e inaugurada no século XX.',
+        'Minha moeda oficial é o real.',
+        'Sou uma república federativa.',
+        'Tenho 26 estados e um Distrito Federal.',
+        'O português é minha língua oficial.',
+        'O rio Amazonas atravessa parte de meu território.',
+        'A Amazônia ocupa uma porção importante de minha área.',
+        'Minha costa se estende pelo oceano Atlântico.',
+        'Minha maior cidade é São Paulo.',
+        'Minha capital é Brasília.',
         'Sou o maior país da América do Sul.',
-        'Minha língua oficial é o português.',
-        'Minha bandeira tem as cores verde, amarelo, azul e branco.',
+        'Fui colonizado por Portugal.',
+        'Sou o Brasil.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Machado de Assis',
-      category: 'Literatura',
+      answer: 'Machado de Assis', category: 'PESSOA', theme: 'LITERATURA BRASILEIRA',
+      imageUrl: 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?auto=format&fit=crop&w=1200&q=85',
       aliases: ['machado'],
       clues: [
-        'Minha trajetória começou no Rio de Janeiro do século XIX.',
-        'Fui um dos fundadores de uma importante instituição literária brasileira.',
-        'Escrevi romances, contos, crônicas e peças.',
-        'Uma de minhas obras mais conhecidas tem um narrador chamado Brás Cubas.',
-        'Sou o autor de Dom Casmurro.',
+        'Minha obra observa contradições da sociedade com ironia e sutileza.',
+        'Escrevi em diferentes gêneros ao longo de uma carreira extensa.',
+        'Minha trajetória começou em condições sociais desfavoráveis.',
+        'Trabalhei como tipógrafo e colaborador de jornais.',
+        'Minha literatura acompanha a transformação do Brasil no século XIX.',
+        'Sou conhecido por narradores pouco confiáveis e observadores.',
+        'Meu estilo explora a ambiguidade das relações humanas.',
+        'Também escrevi contos, crônicas, poemas e peças.',
+        'Nasci no Rio de Janeiro em 1839.',
+        'Fui um dos principais nomes do Realismo brasileiro.',
+        'Uma de minhas obras apresenta um narrador que tenta justificar suas próprias lembranças.',
+        'Esse narrador acredita que foi traído por sua esposa.',
+        'A personagem feminina desse romance se chama Capitu.',
+        'O romance é Dom Casmurro.',
+        'Outra obra começa com a narração de um defunto-autor.',
+        'Essa obra é Memórias Póstumas de Brás Cubas.',
+        'Ajudei a fundar uma instituição literária em 1897.',
+        'Fui o primeiro presidente da Academia Brasileira de Letras.',
+        'Sou considerado um dos maiores escritores da língua portuguesa.',
+        'Sou Machado de Assis.',
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Ponte Golden Gate',
-      category: 'Lugar',
-      aliases: ['golden gate', 'ponte golden gate'],
+      answer: 'Ponte Golden Gate', category: 'LUGAR', theme: 'ENGENHARIA',
+      imageUrl: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['golden gate', 'golden gate bridge'],
       clues: [
-        'Sou uma obra de engenharia localizada nos Estados Unidos.',
-        'Minha construção ajudou a conectar áreas separadas por águas.',
-        'Sou frequentemente fotografada por turistas.',
-        'Tenho uma cor alaranjada bastante reconhecível.',
-        'Atravesso o estreito que liga a baía de São Francisco ao oceano Pacífico.',
+        'Sou uma obra de engenharia que se tornou símbolo de uma cidade.',
+        'Minha estrutura foi projetada para vencer um vão sobre águas abertas.',
+        'Minha construção enfrentou ventos fortes e correntes marítimas.',
+        'Sou atravessada por veículos, ciclistas e pedestres.',
+        'Minha silhueta aparece em filmes, fotografias e cartões-postais.',
+        'Fui inaugurada na década de 1930.',
+        'Minha estrutura principal utiliza cabos suspensos.',
+        'Minhas torres sustentam enormes cabos de aço.',
+        'Minha cor foi escolhida para melhorar a visibilidade na paisagem costeira.',
+        'Sou frequentemente envolta por neblina.',
+        'Ligo a cidade a uma região ao norte da baía.',
+        'Minha travessia permite observar o oceano Pacífico.',
+        'Minha construção começou em 1933.',
+        'Fui aberta ao tráfego em 1937.',
+        'Meu nome faz referência a um estreito próximo.',
+        'O estreito é chamado Golden Gate.',
+        'Fico no estado da Califórnia.',
+        'Minha cidade mais associada é São Francisco.',
+        'Tenho uma cor internacionalmente conhecida como laranja-alaranjado.',
+        'Sou a Ponte Golden Gate.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Santos Dumont', category: 'PESSOA', theme: 'AVIAÇÃO',
+      imageUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['alberto santos dumont', 'santos-dumont'],
+      clues: [
+        'Minha curiosidade levou-me a experimentar máquinas mais leves que o ar.',
+        'Minha trajetória foi marcada por demonstrações públicas de engenharia.',
+        'Passei parte importante da vida adulta na França.',
+        'Desenvolvi balões dirigíveis antes de me dedicar a outro tipo de aeronave.',
+        'Uma de minhas máquinas recebeu o nome de um número.',
+        'O número fazia referência ao modelo de dirigível.',
+        'Também criei um pequeno avião com estrutura leve.',
+        'Minhas experiências aconteceram no início do século XX.',
+        'Fui fotografado em demonstrações diante de multidões.',
+        'Minha invenção mais famosa realizou um voo público em Paris.',
+        'O voo ocorreu em 1906.',
+        'A aeronave percorreu uma distância superior a duzentos metros.',
+        'O aparelho era conhecido como 14-bis.',
+        'Minha cidade natal fica em Minas Gerais.',
+        'Nasci em 1873.',
+        'Minha família trabalhava com café.',
+        'Sou frequentemente chamado de Pai da Aviação no Brasil.',
+        'Meu primeiro nome era Alberto.',
+        'Meu sobrenome é ligado a uma cidade mineira que hoje leva meu nome.',
+        'Sou Santos Dumont.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Cristo Redentor', category: 'LUGAR', theme: 'MONUMENTOS',
+      imageUrl: 'https://images.unsplash.com/photo-1516307365426-bea591f05011?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['cristo'],
+      clues: [
+        'Sou um monumento que se tornou referência visual de uma metrópole.',
+        'Minha posição elevada permite que eu seja visto de muitos pontos.',
+        'Minha silhueta é associada a uma mensagem de acolhimento.',
+        'Minha construção mobilizou artistas e engenheiros.',
+        'Fui inaugurado na primeira metade do século XX.',
+        'Minha estrutura combina concreto armado e revestimento em pedra-sabão.',
+        'Meus braços estão abertos em direção à paisagem.',
+        'Fico em uma montanha dentro de um parque nacional.',
+        'A montanha recebe o nome de Corcovado.',
+        'Minha inauguração aconteceu em 1931.',
+        'Minha altura total, incluindo o pedestal, é de quase quarenta metros.',
+        'Sou uma das imagens mais conhecidas do turismo brasileiro.',
+        'Fui concebido como símbolo religioso cristão.',
+        'A figura representada é Jesus Cristo.',
+        'Minha vista alcança a Baía de Guanabara.',
+        'Estou localizado no Rio de Janeiro.',
+        'Fui projetado por Heitor da Silva Costa, com colaboração artística de Paul Landowski.',
+        'Sou uma estátua monumental no alto do Corcovado.',
+        'Meus braços estão abertos sobre a cidade do Rio de Janeiro.',
+        'Sou o Cristo Redentor.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: '1969', category: 'ANO', theme: 'CONQUISTA ESPACIAL',
+      imageUrl: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['mil novecentos e sessenta e nove'],
+      clues: [
+        'Fui marcado por acontecimentos que mudaram a cultura popular.',
+        'Uma grande mudança tecnológica ganhou destaque internacional.',
+        'A música e os movimentos sociais tiveram forte presença em meu período.',
+        'Uma missão tripulada entrou para a história da exploração espacial.',
+        'Um festival de música reuniu milhares de pessoas nos Estados Unidos.',
+        'O Concorde realizou seu primeiro voo de teste.',
+        'A internet ainda não existia como serviço público, mas redes precursoras estavam em desenvolvimento.',
+        'O primeiro voo de um Boeing 747 aconteceu durante meu período.',
+        'O festival de Woodstock ocorreu em agosto.',
+        'Uma missão da NASA levou seres humanos até a Lua.',
+        'Essa missão recebeu o nome Apollo 11.',
+        'A missão foi lançada em julho.',
+        'O módulo lunar pousou no Mar da Tranquilidade.',
+        'Neil Armstrong foi o primeiro ser humano a pisar na superfície lunar.',
+        'Buzz Aldrin também caminhou na Lua durante a missão.',
+        'Michael Collins permaneceu em órbita lunar no módulo de comando.',
+        'A chegada à Lua foi transmitida para milhões de pessoas.',
+        'O pouso lunar aconteceu em 20 de julho.',
+        'A missão Apollo 11 trouxe os primeiros seres humanos que caminharam na Lua.',
+        'Sou o ano de 1969.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Código QR', category: 'DIGITAL', theme: 'TECNOLOGIA',
+      imageUrl: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['qr code', 'codigo qr', 'quick response code'],
+      clues: [
+        'Fui criado para tornar a leitura de informações mais rápida.',
+        'Posso representar dados de diferentes tipos.',
+        'Minha aparência é formada por módulos claros e escuros.',
+        'Posso ser impresso em papel, tela ou embalagem.',
+        'Sou utilizado em campanhas, pagamentos e controle de acesso.',
+        'Minha leitura costuma ser feita por uma câmera.',
+        'Posso guardar um endereço de internet.',
+        'Também posso conter texto ou outros dados.',
+        'Minha leitura é feita por aplicativos ou pelo próprio sistema da câmera.',
+        'Tenho padrões que ajudam o leitor a reconhecer minha orientação.',
+        'Três grandes marcadores quadrados costumam aparecer nos meus cantos.',
+        'Fui desenvolvido no Japão na década de 1990.',
+        'Minha criação é associada à empresa Denso Wave.',
+        'Fui criado inicialmente para rastrear peças na indústria automotiva.',
+        'Meu nome vem da expressão inglesa Quick Response.',
+        'Sou uma evolução bidimensional dos códigos de barras tradicionais.',
+        'Posso direcionar uma pessoa para uma página de download.',
+        'Meu desenho costuma ser quadrado e composto por pequenos blocos.',
+        'Uma câmera pode me escanear para abrir um link.',
+        'Sou o código QR.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Marie Curie', category: 'PESSOA', theme: 'CIÊNCIA',
+      imageUrl: 'https://images.unsplash.com/photo-1580136608260-65c6b5d9c1bb?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['marie sklodowska curie', 'madame curie'],
+      clues: [
+        'Minha carreira científica exigiu persistência em uma época de barreiras sociais.',
+        'Trabalhei com fenômenos que não podem ser observados diretamente pelos sentidos.',
+        'Minha pesquisa teve consequências importantes para a medicina.',
+        'Colaborei com meu marido em investigações científicas.',
+        'Minha formação começou na Polônia e continuou na França.',
+        'Estudei na Universidade de Paris, conhecida como Sorbonne.',
+        'Minhas experiências envolveram minerais que emitiam radiação.',
+        'Criei métodos para separar substâncias radioativas.',
+        'Meu trabalho contribuiu para o desenvolvimento da física nuclear.',
+        'Ajudei a identificar dois elementos químicos.',
+        'Um deles recebeu nome inspirado em minha terra natal.',
+        'Esse elemento é o polônio.',
+        'O outro elemento foi chamado rádio.',
+        'Recebi o Nobel de Física em 1903.',
+        'Recebi também o Nobel de Química em 1911.',
+        'Fui a primeira mulher a receber um Prêmio Nobel.',
+        'Sou a única pessoa a receber Nobel em duas áreas científicas distintas.',
+        'Meu sobrenome de nascimento era Sklodowska.',
+        'Minha filha Irène também recebeu um Prêmio Nobel.',
+        'Sou Marie Curie.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Machu Picchu', category: 'LUGAR', theme: 'ARQUEOLOGIA',
+      imageUrl: 'https://images.unsplash.com/photo-1526392060635-9d6019884377?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['machupicchu'],
+      clues: [
+        'Sou um conjunto arquitetônico integrado a uma paisagem montanhosa.',
+        'Minha localização dificultou o acesso durante séculos.',
+        'Minhas construções mostram grande domínio de técnicas de pedra.',
+        'Terraços agrícolas fazem parte de minha paisagem.',
+        'Minha estrutura foi planejada para lidar com chuvas e encostas.',
+        'Não utilizo argamassa em muitas de minhas paredes.',
+        'Minhas pedras foram encaixadas com grande precisão.',
+        'Fui construído em uma região de grande altitude.',
+        'Minha história está ligada ao Império Inca.',
+        'Minha função exata ainda é discutida por pesquisadores.',
+        'Fui abandonado durante o período da conquista espanhola.',
+        'O explorador Hiram Bingham ajudou a divulgar minha existência internacionalmente em 1911.',
+        'Fico na cordilheira dos Andes.',
+        'Estou no atual território do Peru.',
+        'Minha região fica próxima ao vale do rio Urubamba.',
+        'Sou acessível a partir da cidade de Cusco.',
+        'Sou conhecido como uma antiga cidade inca.',
+        'Meu nome é frequentemente traduzido como montanha velha.',
+        'Sou uma das imagens mais reconhecidas do Peru.',
+        'Sou Machu Picchu.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Telefone', category: 'COISA', theme: 'INVENÇÕES',
+      imageUrl: 'https://images.unsplash.com/photo-1512428559087-560fa5ceab42?auto=format&fit=crop&w=1200&q=85',
+      clues: [
+        'Minha função aproximou pessoas que estavam distantes.',
+        'Minha evolução transformou a forma como a sociedade se comunica.',
+        'Meus primeiros modelos dependiam de fios e infraestrutura fixa.',
+        'Posso transmitir voz em tempo real.',
+        'Minha invenção envolveu experimentos com eletricidade e som.',
+        'Durante muito tempo, fui associado a um aparelho instalado em uma residência.',
+        'As chamadas eram realizadas por centrais e operadores em meus primeiros sistemas.',
+        'O disco giratório marcou uma fase importante da minha história.',
+        'Depois, teclas substituíram o disco em muitos modelos.',
+        'A mobilidade ampliou muito minhas possibilidades.',
+        'As redes celulares permitiram que eu fosse levado no bolso.',
+        'Hoje posso reunir câmera, mensagens, mapas e aplicativos.',
+        'Minha versão inteligente é usada para acessar a internet.',
+        'Minha tela pode ser sensível ao toque.',
+        'Posso funcionar com chip ou eSIM.',
+        'Meu antepassado doméstico costumava ficar sobre uma mesa ou preso à parede.',
+        'Alexander Graham Bell é associado à minha história inicial.',
+        'Meu nome deriva de palavras gregas ligadas a som e distância.',
+        'Sirvo para fazer ligações.',
+        'Sou o telefone.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Internet', category: 'DIGITAL', theme: 'TECNOLOGIA',
+      imageUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['rede mundial de computadores', 'world wide web'],
+      clues: [
+        'Sou uma infraestrutura que conecta sistemas espalhados pelo planeta.',
+        'Não pertenço a uma única empresa ou governo.',
+        'Permito a troca de dados entre dispositivos distantes.',
+        'Minha história começou com projetos de pesquisa em redes.',
+        'Utilizo protocolos para que máquinas diferentes consigam se comunicar.',
+        'Posso funcionar por cabos, fibras ópticas, satélites e redes sem fio.',
+        'Mensagens, arquivos e chamadas podem circular por mim.',
+        'Serviços de vídeo e música dependem de minha infraestrutura.',
+        'O correio eletrônico foi um dos meus primeiros usos populares.',
+        'A World Wide Web é um serviço que funciona sobre mim.',
+        'Não sou a mesma coisa que um navegador.',
+        'Meu funcionamento depende de roteadores e endereçamento.',
+        'O protocolo TCP/IP é fundamental para minha comunicação.',
+        'A ARPANET foi uma rede precursora importante.',
+        'Minha expansão comercial transformou o cotidiano a partir dos anos 1990.',
+        'Permito acessar sites, serviços e conteúdos digitais.',
+        'Conecto computadores, celulares e servidores.',
+        'Meu nome em português costuma ser usado no feminino.',
+        'Sem mim, muitos aplicativos conectados não funcionariam.',
+        'Sou a internet.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Torre Eiffel', category: 'LUGAR', theme: 'ARQUITETURA',
+      imageUrl: 'https://images.unsplash.com/photo-1511739001486-6bfe10ce785f?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['eiffel', 'torre de eiffel'],
+      clues: [
+        'Fui concebida para uma exposição internacional.',
+        'Minha estrutura foi criticada por parte dos artistas de minha época.',
+        'Minha construção utilizou milhares de peças metálicas.',
+        'Minha silhueta domina uma paisagem urbana bastante visitada.',
+        'Tenho plataformas em diferentes alturas.',
+        'Elevadores ajudam visitantes a chegar aos níveis superiores.',
+        'Minha estrutura pode se expandir e contrair com a temperatura.',
+        'Fui construída para a Exposição Universal de 1889.',
+        'Meu projeto foi desenvolvido por uma empresa de engenharia ligada a Gustave Eiffel.',
+        'Minha construção durou pouco mais de dois anos.',
+        'Fui inaugurada em 31 de março de 1889.',
+        'Durante muitos anos fui a estrutura mais alta do mundo feita pelo ser humano.',
+        'Minha altura ultrapassa trezentos metros, contando a antena.',
+        'Sou feita principalmente de ferro pudlado.',
+        'Minha pintura recebe manutenção periódica.',
+        'Fico próxima ao rio Sena.',
+        'Estou no Champ de Mars.',
+        'Minha cidade é Paris.',
+        'Meu nome homenageia o engenheiro Gustave Eiffel.',
+        'Sou a Torre Eiffel.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Mona Lisa', category: 'COISA', theme: 'ARTES VISUAIS',
+      imageUrl: 'https://images.unsplash.com/photo-1577083552431-6e5fd01aa342?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['la gioconda', 'gioconda'],
+      clues: [
+        'Sou uma obra de arte que desperta debates há séculos.',
+        'Minha expressão é um dos elementos mais estudados de minha composição.',
+        'Minha paisagem de fundo parece distante e pouco definida.',
+        'A técnica utilizada cria transições suaves entre luz e sombra.',
+        'Minha figura principal está sentada e olha em direção ao observador.',
+        'Minha identidade está associada a uma mulher da Itália renascentista.',
+        'A pintura foi realizada sobre uma placa de madeira.',
+        'Meu suporte é feito de álamo.',
+        'Minha composição utiliza a técnica do sfumato.',
+        'Minha autoria é atribuída a um artista que também estudava engenharia e anatomia.',
+        'Esse artista viveu entre os séculos XV e XVI.',
+        'A obra pode ter sido iniciada por volta de 1503.',
+        'Meu nome alternativo é La Gioconda.',
+        'Sou frequentemente associada a Lisa Gherardini.',
+        'Minha pintura foi levada para a França.',
+        'Fui exposta no Museu do Louvre.',
+        'Meu retrato ficou famoso por um sorriso discreto.',
+        'Meu autor é Leonardo da Vinci.',
+        'Sou um dos retratos mais conhecidos da história da arte.',
+        'Sou a Mona Lisa.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: '1500', category: 'ANO', theme: 'HISTÓRIA DO BRASIL',
+      imageUrl: 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['mil e quinhentos'],
+      clues: [
+        'Fui um marco de mudanças nas relações entre continentes.',
+        'Meu período histórico está associado às grandes navegações europeias.',
+        'Uma expedição portuguesa cruzou o oceano Atlântico em meu ano.',
+        'A viagem tinha como destino as rotas comerciais do Oriente.',
+        'A expedição era comandada por Pedro Álvares Cabral.',
+        'A frota partiu de Lisboa em março.',
+        'A chegada à costa americana aconteceu em abril.',
+        'O primeiro contato ocorreu em uma região que hoje pertence à Bahia.',
+        'A carta de Pero Vaz de Caminha descreveu parte dos acontecimentos.',
+        'A frota portuguesa encontrou povos indígenas que já habitavam o território.',
+        'O episódio passou a integrar a narrativa da formação do Brasil colonial.',
+        'A chegada portuguesa ocorreu em 22 de abril.',
+        'O local é associado ao atual município de Porto Seguro.',
+        'A expedição tomou posse da terra em nome da Coroa portuguesa.',
+        'O território foi inicialmente chamado Ilha de Vera Cruz.',
+        'O evento é conhecido como chegada dos portugueses ao Brasil.',
+        'O comandante da expedição era Pedro Álvares Cabral.',
+        'O acontecimento ocorreu no início do século XVI.',
+        'Sou lembrado pela chegada portuguesa ao território que viria a ser o Brasil.',
+        'Sou o ano de 1500.',
+      ],
+    ),
+    PerfilSecretoCard(
+      answer: 'Cataratas do Iguaçu', category: 'LUGAR', theme: 'NATUREZA',
+      imageUrl: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=1200&q=85',
+      aliases: ['cataratas iguacu', 'iguacu'],
+      clues: [
+        'Sou uma paisagem natural formada por água em movimento.',
+        'Minha força pode ser ouvida antes mesmo de ser vista de perto.',
+        'Minha região abriga grande biodiversidade.',
+        'Meu conjunto possui dezenas de quedas de diferentes alturas.',
+        'Minha vazão muda bastante conforme as chuvas.',
+        'Uma parte importante de mim está protegida por parques nacionais.',
+        'Sou reconhecida como patrimônio natural de grande importância.',
+        'Meu nome tem origem em uma língua indígena.',
+        'A palavra que me nomeia está associada a água grande.',
+        'Sou formada pelo rio Iguaçu.',
+        'Meu conjunto fica na fronteira entre dois países sul-americanos.',
+        'O lado brasileiro está no estado do Paraná.',
+        'O lado argentino fica na província de Misiones.',
+        'A cidade brasileira mais associada a mim é Foz do Iguaçu.',
+        'Uma de minhas quedas mais famosas é a Garganta do Diabo.',
+        'A Garganta do Diabo é uma queda em formato de ferradura.',
+        'Sou um dos principais destinos turísticos do Paraná.',
+        'O rio que me forma deságua no rio Paraná.',
+        'Sou uma das maiores sequências de quedas dágua do mundo.',
+        'Sou as Cataratas do Iguaçu.',
       ],
     ),
   ];
@@ -951,14 +1521,20 @@ class PerfilSecretoAdapter extends GameAdapter {
   late List<RoomPlayer> _players;
   late List<PerfilSecretoCard> _deck;
   final Map<String, int> _scores = {};
-  final Set<String> _submitted = {};
+  final Set<int> _revealedClues = {};
+  final List<int> _revealedClueOrder = [];
   int _roundIndex = 0;
-  int _clueIndex = 0;
+  int _activePlayerIndex = 0;
+  int? _pendingClueIndex;
   String? _roundWinnerId;
   bool _roundDone = false;
   bool _matchDone = false;
-  String _result = 'Leiam as pistas e tentem descobrir o perfil.';
-  String? _lastCorrectName;
+  String _result = 'A primeira pessoa escolhe uma pista. O mediador lê e os palpites seguem em ordem.';
+
+  int get _readerIndex => _roundIndex % _players.length;
+  RoomPlayer get _reader => _players[_readerIndex];
+  RoomPlayer get _activePlayer => _players[_activePlayerIndex];
+  PerfilSecretoCard get _currentCard => _deck[_roundIndex];
 
   @override
   String get gameId => 'perfil-secreto';
@@ -971,23 +1547,25 @@ class PerfilSecretoAdapter extends GameAdapter {
   @override
   bool get isFinished => _matchDone;
 
-  PerfilSecretoCard get _currentCard => _deck[_roundIndex];
-
   @override
   void start(List<RoomPlayer> players) {
+    if (players.length < minPlayers || players.length > maxPlayers) {
+      throw ArgumentError('Perfil Secreto precisa de 2 a 8 participantes.');
+    }
     _players = List<RoomPlayer>.from(players);
     _deck = cards.toList()..shuffle(_random);
     _scores
       ..clear()
       ..addEntries(_players.map((player) => MapEntry(player.id, 0)));
     _roundIndex = 0;
-    _clueIndex = 0;
+    _activePlayerIndex = 1 % _players.length;
+    _pendingClueIndex = null;
     _roundWinnerId = null;
     _roundDone = false;
     _matchDone = false;
-    _submitted.clear();
-    _result = 'Leiam as pistas e tentem descobrir o perfil.';
-    _lastCorrectName = null;
+    _revealedClues.clear();
+    _revealedClueOrder.clear();
+    _result = 'O mediador é ' + _reader.name + '. ' + _activePlayer.name + ', escolha a primeira pista.';
   }
 
   String _normalize(String value) {
@@ -1012,27 +1590,59 @@ class PerfilSecretoAdapter extends GameAdapter {
     return _currentCard.aliases.any((alias) => candidate == _normalize(alias));
   }
 
+  void _advanceGuesser() {
+    var next = (_activePlayerIndex + 1) % _players.length;
+    while (next == _readerIndex) {
+      next = (next + 1) % _players.length;
+    }
+    _activePlayerIndex = next;
+  }
+
   @override
   Map<String, Object?> viewFor(String playerId) {
     final player = _players.firstWhere((entry) => entry.id == playerId);
+    final isReader = playerId == _reader.id;
+    final isMyTurn = !_roundDone && playerId == _activePlayer.id;
+    final canChooseClue = isMyTurn && _pendingClueIndex == null;
+    final canGuess = isMyTurn && _pendingClueIndex != null;
+    final canSeeAnswer = isReader || _roundDone;
+    final revealed = [
+      for (final clueIndex in _revealedClueOrder)
+        {
+          'number': clueIndex + 1,
+          'text': _currentCard.clues[clueIndex],
+        },
+    ];
+    final available = [
+      for (var number = 1; number <= cluesPerCard; number++)
+        if (!_revealedClues.contains(number - 1)) number,
+    ];
     return {
       'gameId': gameId,
       'phase': _matchDone ? 'finished' : (_roundDone ? 'round_finished' : 'playing'),
       'round': _roundIndex + 1,
-      'totalRounds': totalRounds,
+      'totalRounds': _players.length,
       'category': _currentCard.category,
-      'clueNumber': _clueIndex + 1,
-      'totalClues': _currentCard.clues.length,
-      'clues': _currentCard.clues.take(_clueIndex + 1).toList(),
-      'mySubmitted': _submitted.contains(playerId),
-      'isHost': player.isHost,
+      'theme': _currentCard.theme,
+      'totalClues': cluesPerCard,
+      'revealedClueCount': _revealedClueOrder.length,
+      'revealedClues': revealed,
+      'availableClueNumbers': available,
+      'pendingClueNumber': _pendingClueIndex == null ? 0 : _pendingClueIndex! + 1,
+      'pendingClueText': _pendingClueIndex == null ? null : _currentCard.clues[_pendingClueIndex!],
+      'isReader': isReader,
+      'readerName': _reader.name,
+      'isMyTurn': isMyTurn,
+      'canChooseClue': canChooseClue,
+      'canGuess': canGuess,
+      'activePlayerName': _roundDone ? '' : _activePlayer.name,
       'canAdvance': player.isHost && _roundDone && !_matchDone,
-      'answer': _roundDone ? _currentCard.answer : null,
+      'answer': canSeeAnswer ? _currentCard.answer : null,
+      'imageUrl': _roundDone ? _currentCard.imageUrl : null,
       'roundWinnerId': _roundWinnerId,
       'roundWinnerName': _roundWinnerId == null
           ? null
           : _players.firstWhere((entry) => entry.id == _roundWinnerId).name,
-      'lastCorrectName': _lastCorrectName,
       'result': _result,
       'players': [
         for (final entry in _players)
@@ -1041,7 +1651,8 @@ class PerfilSecretoAdapter extends GameAdapter {
             'name': entry.name,
             'score': _scores[entry.id] ?? 0,
             'isMe': entry.id == playerId,
-            'submitted': _submitted.contains(entry.id),
+            'isReader': entry.id == _reader.id,
+            'isActive': !_roundDone && entry.id == _activePlayer.id,
           },
       ],
     };
@@ -1052,61 +1663,83 @@ class PerfilSecretoAdapter extends GameAdapter {
     if (!_players.any((entry) => entry.id == playerId)) return 'Você não está nesta partida.';
     if (isFinished) return 'A partida já terminou.';
 
+    if (action['kind'] == 'reveal_clue') {
+      if (_roundDone) return 'Este perfil já foi encerrado.';
+      if (playerId == _reader.id) return 'O mediador não escolhe pistas nem envia palpites.';
+      if (playerId != _activePlayer.id) return 'Aguarde sua vez de escolher uma pista.';
+      if (_pendingClueIndex != null) return 'Envie seu palpite para liberar a próxima vez.';
+      final rawNumber = action['number'];
+      if (rawNumber is! num || rawNumber < 1 || rawNumber > cluesPerCard || rawNumber % 1 != 0) {
+        return 'Escolha uma pista entre 1 e 20.';
+      }
+      final clueIndex = rawNumber.toInt() - 1;
+      if (_revealedClues.contains(clueIndex)) return 'Essa pista já foi revelada. Escolha outra.';
+      _revealedClues.add(clueIndex);
+      _revealedClueOrder.add(clueIndex);
+      _pendingClueIndex = clueIndex;
+      _result = 'Pista ' + rawNumber.toInt().toString() + ' revelada. ' + _activePlayer.name + ', envie seu palpite.';
+      return null;
+    }
+
     if (action['kind'] == 'guess') {
-      if (_roundDone) return 'Esta rodada já terminou.';
-      if (_submitted.contains(playerId)) return 'Você já tentou nesta pista. Aguarde a próxima.';
+      if (_roundDone) return 'Este perfil já foi encerrado.';
+      if (playerId == _reader.id) return 'O mediador não pode adivinhar a própria carta.';
+      if (playerId != _activePlayer.id) return 'Aguarde a vez de ' + _activePlayer.name + '.';
+      if (_pendingClueIndex == null) return 'Escolha uma pista antes de enviar um palpite.';
       final guess = action['answer'];
       if (guess is! String || guess.trim().isEmpty || guess.length > 80) {
         return 'Digite um palpite válido.';
       }
-      _submitted.add(playerId);
+
+      final readerName = _reader.name;
+      final revealedCount = _revealedClueOrder.length;
       if (_matches(guess)) {
+        final winner = _players.firstWhere((entry) => entry.id == playerId);
+        final winnerPoints = cluesPerCard - revealedCount;
+        _scores[_reader.id] = (_scores[_reader.id] ?? 0) + revealedCount;
+        _scores[playerId] = (_scores[playerId] ?? 0) + winnerPoints;
         _roundWinnerId = playerId;
-        final points = (_currentCard.clues.length - _clueIndex) * 10;
-        _scores[playerId] = (_scores[playerId] ?? 0) + points;
         _roundDone = true;
-        _lastCorrectName = _players.firstWhere((entry) => entry.id == playerId).name;
-        _result = _lastCorrectName! + ' acertou e recebeu ' + points.toString() + ' pontos.';
+        _result = winner.name + ' acertou com ' + revealedCount.toString() +
+            ' pistas e recebeu ' + winnerPoints.toString() + ' pontos. ' +
+            readerName + ', mediador, recebeu ' + revealedCount.toString() + ' pontos.';
         return null;
       }
 
-      _result = _players.firstWhere((entry) => entry.id == playerId).name +
-          ' já enviou um palpite nesta pista.';
-      if (_submitted.length == _players.length) {
-        if (_clueIndex + 1 >= _currentCard.clues.length) {
-          _roundDone = true;
-          _result = 'As pistas terminaram. O perfil era ' + _currentCard.answer + '.';
-        } else {
-          _clueIndex++;
-          _submitted.clear();
-          _result = 'Nova pista revelada. Agora vale menos pontos.';
-        }
+      _pendingClueIndex = null;
+      _advanceGuesser();
+      if (_revealedClueOrder.length == cluesPerCard) {
+        _scores[_reader.id] = (_scores[_reader.id] ?? 0) + cluesPerCard;
+        _roundDone = true;
+        _result = 'As vinte pistas foram usadas. ' + readerName + ' recebe 20 pontos como mediador.';
+      } else {
+        _result = 'O palpite não confere. A vez passa para ' + _activePlayer.name + '.';
       }
       return null;
     }
 
     if (action['kind'] == 'advance') {
       final player = _players.firstWhere((entry) => entry.id == playerId);
-      if (!player.isHost) return 'Somente o anfitrião pode avançar a rodada.';
+      if (!player.isHost) return 'Somente o anfitrião pode avançar o perfil.';
       if (!_roundDone) return 'A rodada ainda está em andamento.';
-      if (_roundIndex + 1 >= totalRounds) {
+      if (_roundIndex + 1 >= _players.length) {
         _matchDone = true;
-        _result = 'Partida encerrada. Confira o placar final.';
+        _result = 'Todos já foram mediadores. Confira a classificação final.';
         return null;
       }
       _roundIndex++;
-      _clueIndex = 0;
+      _activePlayerIndex = (_readerIndex + 1) % _players.length;
+      _pendingClueIndex = null;
       _roundWinnerId = null;
       _roundDone = false;
-      _submitted.clear();
-      _lastCorrectName = null;
-      _result = 'Novo perfil! A primeira pista já está disponível.';
+      _revealedClues.clear();
+      _revealedClueOrder.clear();
+      _result = 'O mediador agora é ' + _reader.name + '. ' + _activePlayer.name + ', escolha uma pista.';
       return null;
     }
     return 'Ação desconhecida.';
   }
 }
-
 
 /// Jogo econômico de tabuleiro: comprar propriedades, cobrar aluguel e
 /// construir melhorias. A partida termina após oito voltas de cada jogador.
