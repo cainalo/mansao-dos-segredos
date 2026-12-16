@@ -1,5 +1,4 @@
-/// Tela do anfitrião: cria a sala na rede Wi-Fi, mostra os QR codes
-/// (baixar o jogo e entrar na sala), o lobby e o início da partida.
+/// Tela do anfitrião: cria a sala na rede Wi-Fi e mostra apenas o QR de entrada na partida.
 library;
 
 import 'dart:async';
@@ -255,30 +254,16 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
           const SizedBox(height: 16),
           if (_hostIp.isEmpty)
             const _HostAddressNotice()
-          else ...[
-            if (server.hasInstallerApk)
-              _QrCard(
-                title: '1 · Instalar a Turmora',
-                subtitle: 'Escaneie com a câmera. A página e o APK são servidos por este celular, sem internet.',
-                data: installUrl(
-                  host: _hostIp,
-                  code: room.code,
-                  port: server.actualPort,
-                ),
-              )
-            else
-              const _InstallMissingNotice(),
-            const SizedBox(height: 12),
+          else
             _QrCard(
-              title: '2 · Entrar na sala',
-              subtitle: 'No app Turmora: “Entrar na sala” → escanear. Manual: IP $_hostIp, código ${room.code}',
+              title: 'Entrar na partida',
+              subtitle: 'Este é o único QR code desta tela: ele conecta cada participante à sala atual. IP $_hostIp · código ${room.code}',
               data: joinUrl(
                 host: _hostIp,
                 code: room.code,
                 port: server.actualPort,
               ),
             ),
-          ],
           const SizedBox(height: 18),
           LobbyView(
             lobby: room.lobbyJson(),
