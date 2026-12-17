@@ -11,6 +11,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import 'motion.dart';
 import 'theme.dart';
 
 enum TransitionVideo {
@@ -108,13 +109,17 @@ class _VideoTransitionState extends State<VideoTransition> {
         children: [
           const ColoredBox(color: MansaoColors.background),
           if (_ready && !_failed)
-            FittedBox(
-              fit: BoxFit.cover,
-              clipBehavior: Clip.hardEdge,
-              child: SizedBox(
-                width: _controller.value.size.width,
-                height: _controller.value.size.height,
-                child: VideoPlayer(_controller),
+            AnimatedOpacity(
+              opacity: _ready ? 1 : 0,
+              duration: TurmoraMotion.micro,
+              child: FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox(
+                  width: _controller.value.size.width,
+                  height: _controller.value.size.height,
+                  child: VideoPlayer(_controller),
+                ),
               ),
             )
           else
@@ -139,17 +144,19 @@ class _VideoTransitionState extends State<VideoTransition> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text(
-                    widget.title,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: 'serif',
-                      fontSize: 38,
-                      letterSpacing: 1.2,
-                      color: MansaoColors.goldLight,
-                      shadows: [
-                        Shadow(color: Colors.black, blurRadius: 18),
-                      ],
+                  TurmoraEntrance(
+                    index: 1,
+                    offsetY: 16,
+                    child: Text(
+                      widget.title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 38,
+                        letterSpacing: 1.2,
+                        color: MansaoColors.goldLight,
+                        shadows: [Shadow(color: Colors.black, blurRadius: 18)],
+                      ),
                     ),
                   ),
                   if (widget.subtitle != null) ...[
@@ -161,16 +168,14 @@ class _VideoTransitionState extends State<VideoTransition> {
                         fontFamily: 'serif',
                         fontSize: 16.5,
                         color: MansaoColors.ivory,
-                        shadows: [
-                          Shadow(color: Colors.black, blurRadius: 12),
-                        ],
+                        shadows: [Shadow(color: Colors.black, blurRadius: 12)],
                       ),
                     ),
                   ],
                   const SizedBox(height: 26),
                   const GlassPill(
                     icon: Icons.touch_app,
-                    label: 'Toque para continuar',
+                    label: 'Toque para pular',
                   ),
                 ],
               ),
@@ -238,13 +243,17 @@ class _AmbientVideoBackgroundState extends State<AmbientVideoBackground> {
           opacity: const AlwaysStoppedAnimation(0.5),
         ),
         if (_ready)
-          FittedBox(
-            fit: BoxFit.cover,
-            clipBehavior: Clip.hardEdge,
-            child: SizedBox(
-              width: _controller.value.size.width,
-              height: _controller.value.size.height,
-              child: VideoPlayer(_controller),
+          AnimatedOpacity(
+            opacity: _ready ? 1 : 0,
+            duration: const Duration(milliseconds: 600),
+            child: FittedBox(
+              fit: BoxFit.cover,
+              clipBehavior: Clip.hardEdge,
+              child: SizedBox(
+                width: _controller.value.size.width,
+                height: _controller.value.size.height,
+                child: VideoPlayer(_controller),
+              ),
             ),
           ),
         DecoratedBox(

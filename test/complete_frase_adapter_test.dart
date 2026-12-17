@@ -62,9 +62,9 @@ void main() {
 
       for (final player in room.players) {
         final v = adapter.viewFor(player.id);
-        final alvo = (v['respostas'] as List)
-            .cast<Map>()
-            .firstWhere((r) => r['minha'] != true)['id'];
+        final alvo = (v['respostas'] as List).cast<Map>().firstWhere(
+          (r) => r['minha'] != true,
+        )['id'];
         expect(
           room.act(player.id, {'kind': 'voto', 'respostaId': alvo}).ok,
           isTrue,
@@ -85,6 +85,21 @@ void main() {
       expect(room.phase, RoomPhase.playing);
       expect(adapter.viewFor(room.host.id)['fase'], 'escrita');
       expect(adapter.viewFor(room.host.id)['rodada'], 1);
+      adapter.dispose();
+    });
+
+    test('ação com tipo inesperado vira erro, não exceção', () {
+      final (:room, :adapter) = makeRoom();
+      expect(room.start(room.host.id).ok, isTrue);
+      expect(
+        room.act(room.host.id, {'kind': 'resposta', 'texto': 123}).ok,
+        isFalse,
+      );
+      expect(
+        room.act(room.host.id, {'kind': 'voto', 'respostaId': 42}).ok,
+        isFalse,
+      );
+      expect(adapter.viewFor(room.host.id)['fase'], 'escrita');
       adapter.dispose();
     });
 

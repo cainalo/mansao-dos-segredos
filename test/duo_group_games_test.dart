@@ -25,7 +25,13 @@ void main() {
       expect(game.viewFor('p1')['allAnswers'], isEmpty);
 
       for (final entry in const [('p1', 0), ('p2', 0), ('p3', 1), ('p4', 1)]) {
-        expect(game.handleAction(entry.$1, {'kind': 'responder', 'choice': entry.$2}), isNull);
+        expect(
+          game.handleAction(entry.$1, {
+            'kind': 'responder',
+            'choice': entry.$2,
+          }),
+          isNull,
+        );
       }
 
       final reveal = game.viewFor('p1');
@@ -45,7 +51,12 @@ void main() {
     });
 
     test('limita a sala a oito participantes', () {
-      final room = Room(code: 'SINT', hostName: 'Host', adapter: SintoniaAdapter(), maxPlayers: 8);
+      final room = Room(
+        code: 'SINT',
+        hostName: 'Host',
+        adapter: SintoniaAdapter(),
+        maxPlayers: 8,
+      );
       for (var i = 2; i <= 8; i++) {
         expect(room.join(name: 'Jogador $i', code: 'SINT').ok, isTrue);
       }
@@ -65,18 +76,46 @@ void main() {
       expect(game.viewFor('p3')['word'], isNull);
       expect(game.viewFor('p4')['word'], isNull);
 
-      expect(game.handleAction('p1', {'kind': 'pista', 'text': 'Pista criativa para o grupo'}), isNull);
+      expect(
+        game.handleAction('p1', {
+          'kind': 'pista',
+          'text': 'Pista criativa para o grupo',
+        }),
+        isNull,
+      );
       for (final guess in ['erro um', 'erro dois', 'erro tres']) {
-        expect(game.handleAction('p2', {'kind': 'chute', 'text': guess}), isNull);
+        expect(
+          game.handleAction('p2', {'kind': 'chute', 'text': guess}),
+          isNull,
+        );
       }
       expect(game.viewFor('p3')['phase'], 'guess');
-      expect(game.handleAction('p2', {'kind': 'chute', 'text': 'quarta tentativa'}), isNotNull);
-      expect(game.handleAction('p3', {'kind': 'chute', 'text': 'palpite errado'}), isNull);
-      expect(game.handleAction('p4', {'kind': 'chute', 'text': secret}), isNull);
+      expect(
+        game.handleAction('p2', {'kind': 'chute', 'text': 'quarta tentativa'}),
+        isNotNull,
+      );
+      expect(
+        game.handleAction('p3', {'kind': 'chute', 'text': 'palpite errado'}),
+        isNull,
+      );
+      expect(
+        game.handleAction('p4', {'kind': 'chute', 'text': secret}),
+        isNull,
+      );
+      // A rodada não é corrida: p3 ainda tem tentativas e continua jogando.
+      expect(game.viewFor('p3')['phase'], 'guess');
+      expect(
+        game.handleAction('p3', {'kind': 'chute', 'text': 'outro erro'}),
+        isNull,
+      );
+      expect(
+        game.handleAction('p3', {'kind': 'chute', 'text': 'mais um erro'}),
+        isNull,
+      );
       expect(game.viewFor('p2')['phase'], 'reveal');
       expect(game.viewFor('p4')['winnerName'], 'Jogador 4');
-      expect(game.viewFor('p4')['myScore'], 2);
-      expect(game.viewFor('p1')['myScore'], 1);
+      expect(game.viewFor('p4')['myScore'], 3);
+      expect(game.viewFor('p1')['myScore'], 2);
 
       for (final player in players) {
         expect(game.handleAction(player.id, {'kind': 'continuar'}), isNull);

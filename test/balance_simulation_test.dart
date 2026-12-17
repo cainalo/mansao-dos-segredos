@@ -21,9 +21,9 @@ int _pick(Random random, List<int> values) =>
     values[random.nextInt(values.length)];
 
 List<int> _availablePlayers(Game game, int except) => [
-      for (var i = 0; i < game.players.length; i++)
-        if (i != except && !game.players[i].ghost) i,
-    ];
+  for (var i = 0; i < game.players.length; i++)
+    if (i != except && !game.players[i].ghost) i,
+];
 
 NightAction _guestAction(
   Game game,
@@ -40,10 +40,7 @@ NightAction _guestAction(
     );
   }
 
-  final hints = <int>{
-    ...privateRoomHints,
-    ?publicRoomHint,
-  };
+  final hints = <int>{...privateRoomHints, ?publicRoomHint};
   final room = hints.isNotEmpty && random.nextDouble() < 0.65
       ? _pick(random, hints.toList())
       : random.nextInt(rooms.length);
@@ -65,9 +62,7 @@ _SimulationResult _simulateMatch({
     seed: seed,
   );
 
-  final privateRoomHints = [
-    for (var i = 0; i < playerCount; i++) <int>{},
-  ];
+  final privateRoomHints = [for (var i = 0; i < playerCount; i++) <int>{}];
   final lastDetectiveTarget = <int, int>{};
   int? publiclySuspectedPlayer;
   int? latestPublicRoomHint;
@@ -97,13 +92,11 @@ _SimulationResult _simulateMatch({
       final player = game.players[i];
 
       if (i == game.truthThief) {
-        final destinations =
-            game.reachable(game.thiefRoom, game.thiefMoveAllowance).toList();
+        final destinations = game
+            .reachable(game.thiefRoom, game.thiefMoveAllowance)
+            .toList();
         final destination = _pick(random, destinations);
-        actions[i] = NightAction(
-          ActionType.mover,
-          targetRoom: destination,
-        );
+        actions[i] = NightAction(ActionType.mover, targetRoom: destination);
         continue;
       }
 
@@ -112,8 +105,7 @@ _SimulationResult _simulateMatch({
       switch (player.role) {
         case Role.detetive:
           var targets = _availablePlayers(game, i);
-          if (targets.length > 1 &&
-              lastDetectiveTarget.containsKey(i)) {
+          if (targets.length > 1 && lastDetectiveTarget.containsKey(i)) {
             targets = targets
                 .where((target) => target != lastDetectiveTarget[i])
                 .toList();
@@ -149,10 +141,7 @@ _SimulationResult _simulateMatch({
             latestPublicRoomHint,
           );
         case Role.mordomo:
-          final hints = <int>{
-            ...privateRoomHints[i],
-            ?latestPublicRoomHint,
-          };
+          final hints = <int>{...privateRoomHints[i], ?latestPublicRoomHint};
           actions[i] = NightAction(
             ActionType.vigiarComodo,
             targetRoom: hints.isNotEmpty && random.nextBool()
@@ -184,8 +173,11 @@ _SimulationResult _simulateMatch({
           );
         case Role.vidente:
           final targets = _availablePlayers(game, i)
-              .where((target) => game.players[target].cards.any(
-                  (card) => !game.publishedCards.contains(card.label)))
+              .where(
+                (target) => game.players[target].cards.any(
+                  (card) => !game.publishedCards.contains(card.label),
+                ),
+              )
               .toList();
           if (!player.usedVision && targets.isNotEmpty) {
             actions[i] = NightAction(
@@ -221,8 +213,11 @@ _SimulationResult _simulateMatch({
           }
         case Role.colecionador:
           final targets = _availablePlayers(game, i)
-              .where((target) => game.players[target].cards.any(
-                  (card) => !game.publishedCards.contains(card.label)))
+              .where(
+                (target) => game.players[target].cards.any(
+                  (card) => !game.publishedCards.contains(card.label),
+                ),
+              )
               .toList();
           if (!player.usedCollection && targets.isNotEmpty) {
             actions[i] = NightAction(
@@ -263,10 +258,12 @@ _SimulationResult _simulateMatch({
       if (action == null) continue;
       final messages = game.players[i].inbox;
       if (action.type == ActionType.investigarJogador) {
-        final foundSuspicion =
-            messages.any((message) => message.contains('é SUSPEITO'));
-        final foundInnocence =
-            messages.any((message) => message.contains('parece inocente'));
+        final foundSuspicion = messages.any(
+          (message) => message.contains('é SUSPEITO'),
+        );
+        final foundInnocence = messages.any(
+          (message) => message.contains('parece inocente'),
+        );
         if (foundSuspicion) {
           publiclySuspectedPlayer = action.targetPlayer;
         } else if (foundInnocence &&
@@ -314,14 +311,13 @@ _SimulationResult _simulateMatch({
     if (game.isLastNight) {
       // O ladrão escolhe primeiro um destino possível na fuga. Depois, os
       // investigadores cercam com as informações públicas e privadas que têm.
-      final destinations =
-          game.reachable(game.thiefRoom, 2).toList();
+      final destinations = game.reachable(game.thiefRoom, 2).toList();
       final thiefChoice = _pick(random, destinations);
       final guards = <int, int>{};
       for (var i = 0; i < playerCount; i++) {
         if (i == game.truthThief || game.players[i].ghost) continue;
-        final useHint = latestPublicRoomHint != null &&
-            random.nextDouble() < 0.60;
+        final useHint =
+            latestPublicRoomHint != null && random.nextDouble() < 0.60;
         guards[i] = useHint
             ? latestPublicRoomHint
             : random.nextInt(rooms.length);
@@ -332,8 +328,11 @@ _SimulationResult _simulateMatch({
     }
   }
 
-  expect(game.over, isTrue,
-      reason: 'A partida não terminou: $playerCount jogadores, $nights noites.');
+  expect(
+    game.over,
+    isTrue,
+    reason: 'A partida não terminou: $playerCount jogadores, $nights noites.',
+  );
   expect(
     game.endReason,
     isNotEmpty,
@@ -342,12 +341,12 @@ _SimulationResult _simulateMatch({
   final ending = game.endReason.contains('votação expulsou')
       ? 'votação'
       : game.endReason.contains('encurralado')
-          ? 'cerco'
-          : game.endReason.contains('acusação perfeita')
-              ? 'acusação'
-              : game.endReason.contains('perseguição final')
-                  ? 'perseguição'
-                  : 'fuga';
+      ? 'cerco'
+      : game.endReason.contains('acusação perfeita')
+      ? 'acusação'
+      : game.endReason.contains('perseguição final')
+      ? 'perseguição'
+      : 'fuga';
   return _SimulationResult(
     investigatorsWon: game.investigatorsWon,
     rounds: roundsPlayed,
@@ -388,16 +387,15 @@ void main() {
               final result = _simulateMatch(
                 playerCount: players,
                 nights: nights,
-                seed: 2026121300 +
+                seed:
+                    2026121300 +
                     players * 100000 +
                     nights * 10000 +
                     sample +
                     (scenario.label == 'mesa casual' ? 0 : 5000000),
                 suspectVoteProbability: scenario.suspectVoteProbability,
-                detectivePlayerProbability:
-                    scenario.detectivePlayerProbability,
-                uninformedVoteProbability:
-                    scenario.uninformedVoteProbability,
+                detectivePlayerProbability: scenario.detectivePlayerProbability,
+                uninformedVoteProbability: scenario.uninformedVoteProbability,
               );
               if (result.investigatorsWon) {
                 investigatorWins++;

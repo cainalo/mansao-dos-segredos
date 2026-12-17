@@ -1,13 +1,14 @@
 name: mansao_dos_segredos
 description: "Turmora — experiências individuais e jogos para grupos."
 publish_to: 'none'
-version: 2.2.0+19
+version: 2.4.0+21
 environment:
   sdk: ^3.14.2
 
 dependencies:
   flutter:
     sdk: flutter
+  audioplayers: ^6.8.1
   material_ui: ^1.1.0
   package_info_plus: ^10.2.2
   mobile_scanner: ^7.5.1
@@ -29,6 +30,24 @@ flutter:
     - assets/images/retrato-dama.webp
     - assets/images/retrato-cavalheiro.webp
     - assets/images/complete-frase/
+    - assets/images/cidade-dorme/
+    - assets/images/stop-da-turma/
+    - assets/images/quiz/
+    - assets/images/mimica-relampago/
+    - assets/images/desenho-relampago/
+    - assets/images/infiltrado/
+    - assets/images/solo-dossie/
+    - assets/images/solo-linha/
+    - assets/images/solo-conselho/
+    - assets/images/solo-memoria/
+    - assets/images/valedorn/
     - assets/videos/
     - assets/videos/complete-frase/
+    - assets/videos/cidade-dorme/
+    - assets/videos/stop-da-turma/
+    - assets/videos/quiz/
+    - assets/videos/mimica-relampago/
+    - assets/videos/desenho-relampago/
+    - assets/videos/infiltrado/
     - assets/installer/
+    - assets/audio/

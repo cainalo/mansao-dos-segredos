@@ -47,18 +47,24 @@ String answerIdOf(CompleteFraseGame game, String viewer, {required bool mine}) {
 
 void main() {
   group('banco de frases', () {
-    test('pelo menos 120 frases, únicas e em todas as categorias', () {
-      expect(frasePrompts.length, greaterThanOrEqualTo(120));
+    test('pelo menos 150 frases, únicas e em todas as categorias', () {
+      expect(frasePrompts.length, greaterThanOrEqualTo(150));
       final textos = frasePrompts.map((p) => p.texto).toSet();
       expect(textos.length, frasePrompts.length);
       for (final categoria in fraseCategorias) {
         expect(
           frasePrompts.where((p) => p.categoria == categoria).length,
-          greaterThanOrEqualTo(15),
+          greaterThanOrEqualTo(25),
           reason: categoria,
         );
       }
-      expect(roboRespostas.length, greaterThanOrEqualTo(20));
+      // Toda frase é um começo aberto, pronto para o cartaz.
+      for (final prompt in frasePrompts) {
+        expect(prompt.texto.endsWith('…'), isTrue, reason: prompt.texto);
+        expect(fraseCategorias, contains(prompt.categoria));
+      }
+      expect(roboRespostas.length, greaterThanOrEqualTo(30));
+      expect(roboRespostas.toSet().length, roboRespostas.length);
     });
   });
 
@@ -251,6 +257,151 @@ void main() {
         ),
         throwsArgumentError,
       );
+    });
+  });
+
+  group('complete a frase: balanceamento', () {
+    test('resposta é normalizada para o cartaz', () {
+      final game = makeGame();
+      expect(game.submitAnswer('p1', '  …porque   sim,\n ué  ', _t0), isNull);
+      expect(game.viewFor('p1', _t0)['minhaResposta'], 'porque sim, ué');
+      expect(game.submitAnswer('p2', '...', _t0), isNotNull);
+    });
+
+    test('só a melhor resposta do robô pontua na rodada', () {
+      final game = makeGame();
+      game.submitAnswer('p1', 'minha resposta', _t0);
+      final depois = _t0.add(const Duration(seconds: 61));
+      game.tick(depois);
+      // As três respostas que não são do p1 são do robô.
+      final view = game.viewFor('p1', depois);
+      final doRobo = (view['respostas'] as List)
+          .cast<Map>()
+          .where((r) => r['minha'] != true)
+          .map((r) => r['id'] as String)
+          .toList();
+      expect(doRobo.length, 3);
+      game.vote('p1', doRobo[0], depois);
+      game.vote('p2', doRobo[1], depois);
+      game.vote('p3', doRobo[1], depois);
+      game.vote('p4', doRobo[0], depois);
+      expect(game.phase, FrasePhase.resultados);
+      // Duas respostas do robô empatadas com 2 votos: só uma soma
+      // (2 x 100 + 50 de bônus), não as duas.
+      expect(game.robotScore, 250);
+      final resultados = (game.viewFor('p1', depois)['resultados'] as List)
+          .cast<Map>();
+      final pontuaram = resultados
+          .where((r) => r['roboPontuou'] == true)
+          .toList();
+      expect(pontuaram.length, 1);
+      final semPontos = resultados.where(
+        (r) =>
+            r['robo'] == true &&
+            r['roboPontuou'] != true &&
+            (r['votos'] as int) > 0,
+      );
+      expect(semPontos.length, 1);
+      expect(semPontos.first['pontos'], 0);
+    });
+
+    test('rodada final vale pontos em dobro', () {
+      final game = makeGame(); // 2 rodadas
+      expect(game.viewFor('p1', _t0)['rodadaFinal'], isFalse);
+      game.forceAdvance('p1', _t0); // escrita -> votação
+      game.forceAdvance('p1', _t0); // votação -> resultados
+      game.forceAdvance('p1', _t0); // resultados -> rodada 2
+      expect(game.round, 2);
+      expect(game.isFinalRound, isTrue);
+      final view = game.viewFor('p1', _t0);
+      expect(view['rodadaFinal'], isTrue);
+      expect(view['multiplicadorPontos'], 2);
+      answerAll(game);
+      final doP2 = answerIdOf(game, 'p2', mine: true);
+      final doP1 = answerIdOf(game, 'p1', mine: true);
+      game.vote('p1', doP2, _t0);
+      game.vote('p3', doP2, _t0);
+      game.vote('p4', doP2, _t0);
+      game.vote('p2', doP1, _t0);
+      expect(game.playerById('p2')!.score, (3 * 100 + 50) * 2);
+      expect(game.playerById('p1')!.score, 100 * 2);
+    });
+
+    test('partida de uma rodada só não tem dobro', () {
+      final game = makeGame(
+        config: const FraseConfig(
+          rounds: 1,
+          writeSeconds: 60,
+          voteSeconds: 30,
+          resultsSeconds: 15,
+        ),
+      );
+      expect(game.isFinalRound, isFalse);
+      expect(game.pointsMultiplier, 1);
+    });
+
+    test('turma grande ganha tempo extra de votação e resultados', () {
+      final game = makeGame(players: 12);
+      answerAll(game);
+      // 30s + 2s por jogador acima de 6 = 42s.
+      expect(game.secondsLeft(_t0), 42);
+      expect(game.viewFor('p1', _t0)['tempoDaFase'], 42);
+      game.forceAdvance('p1', _t0);
+      // 15s + 2s por jogador acima de 4 (teto +16s) = 31s.
+      expect(game.secondsLeft(_t0), 31);
+    });
+
+    test('configuração absurda é presa a limites jogáveis', () {
+      final game = CompleteFraseGame(
+        players: const [
+          (id: 'p1', name: 'A'),
+          (id: 'p2', name: 'B'),
+          (id: 'p3', name: 'C'),
+        ],
+        hostId: 'p1',
+        config: const FraseConfig(
+          rounds: 0,
+          writeSeconds: -5,
+          voteSeconds: 9999,
+          resultsSeconds: -1,
+        ),
+      );
+      expect(game.config.rounds, 1);
+      expect(game.config.writeSeconds, 0);
+      expect(game.config.voteSeconds, 300);
+      expect(game.config.resultsSeconds, 0);
+      expect(FraseConfig.fromJson(const {'rounds': 99}).sanitized().rounds, 20);
+    });
+
+    test('ninguém pontuou: sem vencedor no pódio', () {
+      final game = makeGame(
+        config: const FraseConfig(
+          rounds: 1,
+          writeSeconds: 60,
+          voteSeconds: 30,
+          resultsSeconds: 15,
+        ),
+      );
+      game.forceAdvance('p1', _t0);
+      game.forceAdvance('p1', _t0);
+      game.forceAdvance('p1', _t0);
+      expect(game.phase, FrasePhase.fim);
+      expect(game.winnerNames, isEmpty);
+      expect(game.viewFor('p1', _t0)['vencedores'], isEmpty);
+    });
+
+    test('placar empatado fica em ordem alfabética', () {
+      final game = CompleteFraseGame(
+        players: const [
+          (id: 'p1', name: 'Zeca'),
+          (id: 'p2', name: 'Ana'),
+          (id: 'p3', name: 'Bia'),
+        ],
+        hostId: 'p1',
+        random: Random(7),
+      )..start(_t0);
+      final placar = (game.viewFor('p1', _t0)['placar'] as List).cast<Map>();
+      expect(placar.map((e) => e['nome']).toList(), ['Ana', 'Bia', 'Zeca']);
     });
   });
 
