@@ -4,6 +4,7 @@ library;
 import 'solo_classics_screen.dart';
 import 'solo_games_screen.dart';
 import '../multiplayer/board_games_adapter.dart';
+
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -18,9 +19,9 @@ import '../services/app_update_service.dart';
 import '../multiplayer/cidade_dorme_adapter.dart';
 import 'brand.dart';
 import 'complete_frase_screen.dart';
+import 'game_guide.dart';
 import 'join_room_screen.dart';
 import 'multiplayer_entry.dart';
-
 
 class TurmoraCatalogApp extends StatelessWidget {
   const TurmoraCatalogApp({super.key});
@@ -60,7 +61,10 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
   }
 
   Future<void> _checkForUpdates() async {
-    setState(() { _checkingUpdate = true; _updateError = null; });
+    setState(() {
+      _checkingUpdate = true;
+      _updateError = null;
+    });
     try {
       final update = await _updateService.checkForUpdate();
       if (!mounted) return;
@@ -78,13 +82,25 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
             context: context,
             builder: (dialogContext) => AlertDialog(
               backgroundColor: TurmoraColors.surface,
-              title: const Text('Nova atualização disponível', style: TextStyle(color: TurmoraColors.paper, fontWeight: FontWeight.w900)),
+              title: const Text(
+                'Nova atualização disponível',
+                style: TextStyle(
+                  color: TurmoraColors.paper,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
               content: Text(
                 '${update.releaseName} está pronta para baixar. A atualização será instalada por cima da versão atual, preservando seus dados.',
-                style: const TextStyle(color: TurmoraColors.muted, height: 1.45),
+                style: const TextStyle(
+                  color: TurmoraColors.muted,
+                  height: 1.45,
+                ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Depois')),
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Depois'),
+                ),
                 FilledButton(
                   onPressed: () {
                     Navigator.of(dialogContext).pop();
@@ -109,7 +125,11 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
   Future<void> _downloadUpdate() async {
     final update = _availableUpdate;
     if (update == null) return;
-    setState(() { _downloadingUpdate = true; _downloadProgress = 0; _updateError = null; });
+    setState(() {
+      _downloadingUpdate = true;
+      _downloadProgress = 0;
+      _updateError = null;
+    });
     try {
       final file = await _updateService.downloadApk(
         update,
@@ -142,12 +162,15 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
       final result = await _updateService.installApk(file);
       if (!mounted) return;
       setState(() {
-        _installPermissionRequired = result == ApkInstallResult.permissionRequired;
+        _installPermissionRequired =
+            result == ApkInstallResult.permissionRequired;
         _updateError = null;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() { _updateError = 'Não foi possível abrir o instalador. Tente novamente.'; });
+      setState(() {
+        _updateError = 'Não foi possível abrir o instalador. Tente novamente.';
+      });
     }
   }
 
@@ -155,31 +178,74 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
     if (_checkingUpdate) {
       return const Padding(
         padding: EdgeInsets.only(top: 14),
-        child: Row(children: [
-          SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2, color: TurmoraColors.mint)),
-          SizedBox(width: 9),
-          Text('Verificando atualizações...', style: TextStyle(color: TurmoraColors.muted, fontSize: 11)),
-        ]),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 13,
+              height: 13,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: TurmoraColors.mint,
+              ),
+            ),
+            SizedBox(width: 9),
+            Text(
+              'Verificando atualizações...',
+              style: TextStyle(color: TurmoraColors.muted, fontSize: 11),
+            ),
+          ],
+        ),
       );
     }
     if (_availableUpdate == null && _updateError == null) {
       return Padding(
         padding: const EdgeInsets.only(top: 13),
-        child: Row(children: [
-          const Icon(Icons.check_circle_outline, color: TurmoraColors.mint, size: 15),
-          const SizedBox(width: 7),
-          const Expanded(child: Text('Aplicativo atualizado', style: TextStyle(color: TurmoraColors.muted, fontSize: 11))),
-          GestureDetector(onTap: _checkForUpdates, child: const Text('Verificar', style: TextStyle(color: TurmoraColors.mint, fontSize: 11, fontWeight: FontWeight.w900))),
-        ]),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.check_circle_outline,
+              color: TurmoraColors.mint,
+              size: 15,
+            ),
+            const SizedBox(width: 7),
+            const Expanded(
+              child: Text(
+                'Aplicativo atualizado',
+                style: TextStyle(color: TurmoraColors.muted, fontSize: 11),
+              ),
+            ),
+            GestureDetector(
+              onTap: _checkForUpdates,
+              child: const Text(
+                'Verificar',
+                style: TextStyle(
+                  color: TurmoraColors.mint,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        ),
       );
     }
     if (_availableUpdate == null) {
       return Padding(
         padding: const EdgeInsets.only(top: 13),
-        child: Row(children: [
-          const Expanded(child: Text('Não foi possível verificar atualizações.', style: TextStyle(color: TurmoraColors.muted, fontSize: 11))),
-          TextButton(onPressed: _checkForUpdates, child: const Text('Tentar novamente')),
-        ]),
+        child: Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Não foi possível verificar atualizações.',
+                style: TextStyle(color: TurmoraColors.muted, fontSize: 11),
+              ),
+            ),
+            TextButton(
+              onPressed: _checkForUpdates,
+              child: const Text('Tentar novamente'),
+            ),
+          ],
+        ),
       );
     }
     final update = _availableUpdate!;
@@ -187,8 +253,10 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
     final actionLabel = _downloadingUpdate
         ? 'Baixando ${(_downloadProgress * 100).round()}%'
         : _downloadedUpdate != null
-            ? (_installPermissionRequired ? 'Concluir instalação' : 'Instalar atualização')
-            : 'Baixar atualização · $sizeMb MB';
+        ? (_installPermissionRequired
+              ? 'Concluir instalação'
+              : 'Instalar atualização')
+        : 'Baixar atualização · $sizeMb MB';
     return Container(
       margin: const EdgeInsets.only(top: 17),
       padding: const EdgeInsets.all(15),
@@ -196,57 +264,122 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
         color: const Color(0xFF253B49),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: TurmoraColors.mint.withValues(alpha: 0.55)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 16, offset: const Offset(0, 7))],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          const Icon(Icons.system_update_alt, color: TurmoraColors.mint, size: 22),
-          const SizedBox(width: 9),
-          const Expanded(child: Text('ATUALIZAÇÃO DISPONÍVEL', style: TextStyle(color: TurmoraColors.mint, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
-          Text(update.version, style: const TextStyle(color: TurmoraColors.paper, fontSize: 11, fontWeight: FontWeight.w900)),
-        ]),
-        const SizedBox(height: 8),
-        Text(update.releaseName, style: const TextStyle(color: TurmoraColors.paper, fontSize: 15, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 4),
-        Text(
-          _downloadedUpdate == null
-              ? 'Baixe o APK aqui e depois abra o instalador do Android. Seus dados e salas salvas serão preservados.'
-              : _installPermissionRequired
-                  ? 'Permita que a Turmora instale aplicativos nesta tela de configuração. Depois volte e toque em Concluir instalação.'
-                  : 'Download concluído. A atualização está pronta para ser instalada.',
-          style: const TextStyle(color: TurmoraColors.muted, fontSize: 11, height: 1.4),
-        ),
-        if (_downloadingUpdate) ...[
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(value: _downloadProgress, minHeight: 7, color: TurmoraColors.mint, backgroundColor: Colors.white.withValues(alpha: 0.13)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.16),
+            blurRadius: 16,
+            offset: const Offset(0, 7),
           ),
         ],
-        if (_updateError != null) ...[
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.system_update_alt,
+                color: TurmoraColors.mint,
+                size: 22,
+              ),
+              const SizedBox(width: 9),
+              const Expanded(
+                child: Text(
+                  'ATUALIZAÇÃO DISPONÍVEL',
+                  style: TextStyle(
+                    color: TurmoraColors.mint,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+              Text(
+                update.version,
+                style: const TextStyle(
+                  color: TurmoraColors.paper,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
-          Text(_updateError!, style: const TextStyle(color: TurmoraColors.coral, fontSize: 11)),
-        ],
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 48,
-          child: FilledButton.icon(
-            onPressed: _downloadingUpdate ? null : (_downloadedUpdate == null ? _downloadUpdate : _installUpdate),
-            icon: Icon(_downloadedUpdate == null ? Icons.download_rounded : Icons.install_mobile),
-            label: Text(actionLabel),
-            style: FilledButton.styleFrom(
-              backgroundColor: TurmoraColors.mint,
-              foregroundColor: TurmoraColors.ink,
-              textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          Text(
+            update.releaseName,
+            style: const TextStyle(
+              color: TurmoraColors.paper,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
             ),
           ),
-        ),
-      ]),
+          const SizedBox(height: 4),
+          Text(
+            _downloadedUpdate == null
+                ? 'Baixe o APK aqui e depois abra o instalador do Android. Seus dados e salas salvas serão preservados.'
+                : _installPermissionRequired
+                ? 'Permita que a Turmora instale aplicativos nesta tela de configuração. Depois volte e toque em Concluir instalação.'
+                : 'Download concluído. A atualização está pronta para ser instalada.',
+            style: const TextStyle(
+              color: TurmoraColors.muted,
+              fontSize: 11,
+              height: 1.4,
+            ),
+          ),
+          if (_downloadingUpdate) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: _downloadProgress,
+                minHeight: 7,
+                color: TurmoraColors.mint,
+                backgroundColor: Colors.white.withValues(alpha: 0.13),
+              ),
+            ),
+          ],
+          if (_updateError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _updateError!,
+              style: const TextStyle(color: TurmoraColors.coral, fontSize: 11),
+            ),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 48,
+            child: FilledButton.icon(
+              onPressed: _downloadingUpdate
+                  ? null
+                  : (_downloadedUpdate == null
+                        ? _downloadUpdate
+                        : _installUpdate),
+              icon: Icon(
+                _downloadedUpdate == null
+                    ? Icons.download_rounded
+                    : Icons.install_mobile,
+              ),
+              label: Text(actionLabel),
+              style: FilledButton.styleFrom(
+                backgroundColor: TurmoraColors.mint,
+                foregroundColor: TurmoraColors.ink,
+                textStyle: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  static const String _downloadPageUrl = 'https://github.com/cainalo/mansao-dos-segredos/releases/latest';
+  static const String _downloadPageUrl =
+      'https://github.com/cainalo/mansao-dos-segredos/releases/latest';
 
   void _showDownloadQr() {
     showDialog<void>(
@@ -259,22 +392,47 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('BAIXAR A TURMORA', style: TextStyle(
-                color: TurmoraColors.yellow, fontSize: 10,
-                fontWeight: FontWeight.w900, letterSpacing: 1.7,
-              )),
+              const Text(
+                'BAIXAR A TURMORA',
+                style: TextStyle(
+                  color: TurmoraColors.yellow,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.7,
+                ),
+              ),
               const SizedBox(height: 8),
-              const Text('Compartilhe o aplicativo', textAlign: TextAlign.center,
-                style: TextStyle(color: TurmoraColors.paper, fontSize: 21, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 7),
-              const Text('A pessoa aponta a câmera para este código e abre a página da versão mais recente.',
+              const Text(
+                'Compartilhe o aplicativo',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: TurmoraColors.muted, fontSize: 11, height: 1.45)),
+                style: TextStyle(
+                  color: TurmoraColors.paper,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 7),
+              const Text(
+                'A pessoa aponta a câmera para este código e abre a página da versão mais recente.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: TurmoraColors.muted,
+                  fontSize: 11,
+                  height: 1.45,
+                ),
+              ),
               const SizedBox(height: 17),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-                child: QrImageView(data: _downloadPageUrl, size: 218, backgroundColor: Colors.white),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: QrImageView(
+                  data: _downloadPageUrl,
+                  size: 218,
+                  backgroundColor: Colors.white,
+                ),
               ),
               const SizedBox(height: 14),
               SizedBox(
@@ -294,7 +452,28 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
 
   void _open(BuildContext context, Widget screen) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => screen),
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 380),
+        reverseTransitionDuration: const Duration(milliseconds: 280),
+        pageBuilder: (_, _, _) => screen,
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.045),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -390,33 +569,36 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                     GestureDetector(
                       onTap: _showDownloadQr,
                       child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.07),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: TurmoraColors.border),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.qr_code_2_rounded,
-                            color: TurmoraColors.mint,
-                            size: 14,
-                          ),
-                          SizedBox(width: 7),
-                          Text(
-                            'BAIXAR APP',
-                            style: TextStyle(
-                              color: TurmoraColors.paper,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.1,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.07),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: TurmoraColors.border),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.qr_code_2_rounded,
+                              color: TurmoraColors.mint,
+                              size: 14,
                             ),
-                          ),
-                        ],
+                            SizedBox(width: 7),
+                            Text(
+                              'BAIXAR APP',
+                              style: TextStyle(
+                                color: TurmoraColors.paper,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.1,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                     ),
                   ],
                 ),
@@ -488,6 +670,7 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                 ),
                 const SizedBox(height: 13),
                 _GamePoster(
+                  guideSlug: 'cidade-dorme',
                   eyebrow: 'MISTÉRIO  /  DEDUÇÃO',
                   title: 'Cidade\nDorme',
                   detail: 'Descubra em quem confiar.',
@@ -507,6 +690,7 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'ultima-palavra',
                   eyebrow: 'CRIATIVIDADE  /  VOTAÇÃO',
                   title: 'Última palavra\nda frase',
                   detail: 'Complete. Surpreenda. Conquiste votos.',
@@ -519,308 +703,483 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
                   ],
                   painter: _PhraseBubblesPainter(),
                   accent: const Color(0xFFFFD65A),
-                  onTap: () => _open(
-                    context,
-                    const CompleteFraseSetupScreen(),
-                  ),
+                  onTap: () => _open(context, const CompleteFraseSetupScreen()),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'sintonia',
                   eyebrow: 'COOPERATIVO  /  SINTONIA',
                   title: 'Sintonia',
                   detail: 'Descubram quantas escolhas combinam.',
                   players: '2–8 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF087D86), Color(0xFF13A89B), Color(0xFF2D7F91)],
+                  colors: const [
+                    Color(0xFF087D86),
+                    Color(0xFF13A89B),
+                    Color(0xFF2D7F91),
+                  ],
                   painter: _SintoniaPainter(),
                   accent: const Color(0xFFFFD66B),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: SintoniaAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: SintoniaAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'duelo-de-pistas',
                   eyebrow: 'COMPETITIVO  /  ADIVINHAÇÃO',
                   title: 'Duelo de Pistas',
                   detail: 'Dê pistas. O grupo tenta descobrir.',
                   players: '2–8 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF813C21), Color(0xFFC05D31), Color(0xFF8A3C56)],
+                  colors: const [
+                    Color(0xFF813C21),
+                    Color(0xFFC05D31),
+                    Color(0xFF8A3C56),
+                  ],
                   painter: _PistasPainter(),
                   accent: const Color(0xFFFFD078),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: DueloPistasAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: DueloPistasAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'quiz-em-equipe',
                   eyebrow: 'EQUIPES  /  CONHECIMENTO',
                   title: 'Quiz em Equipe',
                   detail: 'Disputa de conhecimento em tempo real.',
                   players: '2–12 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF9C4C18), Color(0xFFE28B31), Color(0xFFB64D58)],
+                  colors: const [
+                    Color(0xFF9C4C18),
+                    Color(0xFFE28B31),
+                    Color(0xFFB64D58),
+                  ],
                   painter: _QuizGroupPainter(),
                   accent: const Color(0xFFFFD66B),
                   onTap: () => _showGameModePicker(
                     context,
                     gameTitle: 'Quiz em Equipe',
                     soloScreen: const SoloQuizScreen(),
-                    multiplayerScreen: MultiplayerEntryScreen(adapter: QuizEmEquipeAdapter()),
+                    multiplayerScreen: MultiplayerEntryScreen(
+                      adapter: QuizEmEquipeAdapter(),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'quiz-classico',
                   eyebrow: 'QUIZ  /  DISPUTA INDIVIDUAL',
                   title: 'Quiz Clássico',
-                  detail: 'Dez perguntas. Cada pessoa responde no próprio celular.',
+                  detail:
+                      'Dez perguntas. Cada pessoa responde no próprio celular.',
                   players: '2–8 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF9C4C18), Color(0xFFE28B31), Color(0xFFB64D58)],
+                  colors: const [
+                    Color(0xFF9C4C18),
+                    Color(0xFFE28B31),
+                    Color(0xFFB64D58),
+                  ],
                   painter: _QuizGroupPainter(),
                   accent: const Color(0xFFFFD66B),
                   onTap: () => _showGameModePicker(
                     context,
                     gameTitle: 'Quiz Clássico',
                     soloScreen: const SoloQuizScreen(),
-                    multiplayerScreen: MultiplayerEntryScreen(adapter: QuizClassicoAdapter()),
+                    multiplayerScreen: MultiplayerEntryScreen(
+                      adapter: QuizClassicoAdapter(),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'forca-cooperativa',
                   eyebrow: 'PALAVRAS  /  COOPERAÇÃO',
                   title: 'Forca Cooperativa',
                   detail: 'A equipe divide as letras e as tentativas.',
                   players: '2–8 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF5F2E36), Color(0xFFBD6757), Color(0xFF80516B)],
+                  colors: const [
+                    Color(0xFF5F2E36),
+                    Color(0xFFBD6757),
+                    Color(0xFF80516B),
+                  ],
                   painter: _BoardGameScenePainter(kind: 6),
                   accent: const Color(0xFFFFD477),
                   onTap: () => _showGameModePicker(
                     context,
                     gameTitle: 'Palavra Oculta / Forca Cooperativa',
                     soloScreen: const SoloWordScreen(),
-                    multiplayerScreen: MultiplayerEntryScreen(adapter: ForcaCooperativaAdapter()),
+                    multiplayerScreen: MultiplayerEntryScreen(
+                      adapter: ForcaCooperativaAdapter(),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'mimica-relampago',
                   eyebrow: 'IMPROVISO  /  ADIVINHAÇÃO',
                   title: 'Mímica Relâmpago',
                   detail: 'Interprete sem falar. Faça o grupo acertar.',
                   players: '2–12 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF9B3F68), Color(0xFFD75D78), Color(0xFF7D4E92)],
+                  colors: const [
+                    Color(0xFF9B3F68),
+                    Color(0xFFD75D78),
+                    Color(0xFF7D4E92),
+                  ],
                   painter: _MimePosterPainter(),
                   accent: const Color(0xFFFFD66B),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: MimicaRelampagoAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: MimicaRelampagoAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'stop-da-turma',
                   eyebrow: 'PALAVRAS  /  VELOCIDADE',
                   title: 'Stop da Turma',
                   detail: 'Uma letra. Cinco categorias. Quem para primeiro?',
                   players: '2–12 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF176A62), Color(0xFF269A80), Color(0xFF4A9872)],
+                  colors: const [
+                    Color(0xFF176A62),
+                    Color(0xFF269A80),
+                    Color(0xFF4A9872),
+                  ],
                   painter: _StopPosterPainter(),
                   accent: const Color(0xFFB9F18B),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: StopDaTurmaAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: StopDaTurmaAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'desenho-relampago',
                   eyebrow: 'DESENHO  /  PALPITES',
                   title: 'Desenho Relâmpago',
                   detail: 'Transforme uma palavra em traços.',
                   players: '2–12 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF23539B), Color(0xFF477FCA), Color(0xFF654A9B)],
+                  colors: const [
+                    Color(0xFF23539B),
+                    Color(0xFF477FCA),
+                    Color(0xFF654A9B),
+                  ],
                   painter: _DrawingPosterPainter(),
                   accent: const Color(0xFFB9D8FF),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: DesenhoRelampagoAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: DesenhoRelampagoAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'telefone-desenhado',
                   eyebrow: 'TELEFONE  /  CRIATIVIDADE',
                   title: 'Telefone Desenhado',
                   detail: 'Frase, desenho e uma interpretação inesperada.',
                   players: '3–12 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF4F387F), Color(0xFF7757B5), Color(0xFFB05D91)],
+                  colors: const [
+                    Color(0xFF4F387F),
+                    Color(0xFF7757B5),
+                    Color(0xFFB05D91),
+                  ],
                   painter: _TelephonePosterPainter(),
                   accent: const Color(0xFFE7B7FF),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: TelefoneDesenhadoAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: TelefoneDesenhadoAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'infiltrado',
                   eyebrow: 'BLEFE  /  OBSERVAÇÃO  /  VOTAÇÃO',
                   title: 'Infiltrado',
                   detail: 'Descubra quem recebeu uma palavra diferente.',
                   players: '4–12 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF54274F), Color(0xFF8B375D), Color(0xFFB45A61)],
+                  colors: const [
+                    Color(0xFF54274F),
+                    Color(0xFF8B375D),
+                    Color(0xFFB45A61),
+                  ],
                   painter: _InfiltradoPosterPainter(),
                   accent: const Color(0xFFFFD66B),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: InfiltradoAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: InfiltradoAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'contagem-silenciosa',
                   eyebrow: 'COOPERAÇÃO  /  RITMO',
                   title: 'Contagem Silenciosa',
                   detail: 'Contem juntos sem combinar a próxima pessoa.',
                   players: '2–12 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF164E67), Color(0xFF247A86), Color(0xFF259E91)],
+                  colors: const [
+                    Color(0xFF164E67),
+                    Color(0xFF247A86),
+                    Color(0xFF259E91),
+                  ],
                   painter: _CountPosterPainter(),
                   accent: const Color(0xFFBDF8E7),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: ContagemSilenciosaAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(
+                      adapter: ContagemSilenciosaAdapter(),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'historia-em-cadeia',
                   eyebrow: 'HISTÓRIA  /  IMAGINAÇÃO',
                   title: 'História em Cadeia',
                   detail: 'Cada pessoa acrescenta um trecho à aventura.',
                   players: '3–12 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF50366E), Color(0xFF8356A5), Color(0xFFB05D91)],
+                  colors: const [
+                    Color(0xFF50366E),
+                    Color(0xFF8356A5),
+                    Color(0xFFB05D91),
+                  ],
                   painter: _StoryPosterPainter(),
                   accent: const Color(0xFFE7B7FF),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: HistoriaEmCadeiaAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: HistoriaEmCadeiaAdapter()),
+                  ),
                 ),
 
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'rastro-sombrio',
                   eyebrow: 'PERSEGUIÇÃO  /  ESTRATÉGIA',
                   title: 'Rastro Sombrio',
                   detail: 'Uma cidade inteira. Um fugitivo. Uma caçada.',
                   players: '2–6 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF17284B), Color(0xFF304A79), Color(0xFF6B4B81)],
+                  colors: const [
+                    Color(0xFF17284B),
+                    Color(0xFF304A79),
+                    Color(0xFF6B4B81),
+                  ],
                   painter: _BoardGameScenePainter(kind: 0),
                   accent: const Color(0xFFFFD477),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: RastroSombrioAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: RastroSombrioAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'territorios',
                   eyebrow: 'CONQUISTA  /  TÁTICA',
                   title: 'Territórios',
                   detail: 'Comande exércitos e redesenhe as fronteiras.',
                   players: '2–5 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF174C4A), Color(0xFF287B68), Color(0xFFB18A49)],
+                  colors: const [
+                    Color(0xFF174C4A),
+                    Color(0xFF287B68),
+                    Color(0xFFB18A49),
+                  ],
                   painter: _BoardGameScenePainter(kind: 1),
                   accent: const Color(0xFFFFD477),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: TerritoriosAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: TerritoriosAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'mansao-13',
                   eyebrow: 'INVESTIGAÇÃO  /  DEDUÇÃO',
                   title: 'Mansão 13',
                   detail: 'Um caso impossível. Cartas, suspeitos e segredos.',
                   players: '3–6 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF342B4F), Color(0xFF67405E), Color(0xFF9B6457)],
+                  colors: const [
+                    Color(0xFF342B4F),
+                    Color(0xFF67405E),
+                    Color(0xFF9B6457),
+                  ],
                   painter: _BoardGameScenePainter(kind: 2),
                   accent: const Color(0xFFFFD477),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: Mansao13Adapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: Mansao13Adapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'perfil-secreto',
                   eyebrow: 'CONHECIMENTO  /  PISTAS',
                   title: 'Perfil Secreto',
                   detail: 'Leia as pistas. Descubra quem está por trás do mistério.',
                   players: '2–8 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF4A3568), Color(0xFF7B4D91), Color(0xFFB36B83)],
+                  colors: const [
+                    Color(0xFF4A3568),
+                    Color(0xFF7B4D91),
+                    Color(0xFFB36B83),
+                  ],
                   painter: _BoardGameScenePainter(kind: 3),
                   accent: const Color(0xFFEBC7FF),
                   onTap: () => _showGameModePicker(
                     context,
                     gameTitle: 'Perfil Secreto',
                     soloScreen: const SoloProfileScreen(),
-                    multiplayerScreen: MultiplayerEntryScreen(adapter: PerfilSecretoAdapter()),
+                    multiplayerScreen: MultiplayerEntryScreen(
+                      adapter: PerfilSecretoAdapter(),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'imperio-urbano',
                   eyebrow: 'ECONOMIA  /  NEGÓCIOS',
                   title: 'Império Urbano',
                   detail: 'Construa seu império, propriedade por propriedade.',
                   players: '2–6 JOGADORES',
                   height: 225,
-                  colors: const [Color(0xFF68411F), Color(0xFF9A632B), Color(0xFFB68B49)],
+                  colors: const [
+                    Color(0xFF68411F),
+                    Color(0xFF9A632B),
+                    Color(0xFFB68B49),
+                  ],
                   painter: _BoardGameScenePainter(kind: 4),
                   accent: const Color(0xFFFFE08A),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: ImperioUrbanoAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: ImperioUrbanoAdapter()),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'grande-expedicao',
                   eyebrow: 'AVENTURA  /  COOPERAÇÃO',
                   title: 'A Grande Expedição',
                   detail: 'Explore ruínas antigas e atravesse o desconhecido.',
                   players: '2–6 JOGADORES · COOPERATIVO',
                   height: 225,
-                  colors: const [Color(0xFF1D574D), Color(0xFF367A62), Color(0xFF9B8751)],
+                  colors: const [
+                    Color(0xFF1D574D),
+                    Color(0xFF367A62),
+                    Color(0xFF9B8751),
+                  ],
                   painter: _BoardGameScenePainter(kind: 5),
                   accent: const Color(0xFFFFD477),
-                  onTap: () => _open(context, MultiplayerEntryScreen(adapter: GrandeExpedicaoAdapter())),
+                  onTap: () => _open(
+                    context,
+                    MultiplayerEntryScreen(adapter: GrandeExpedicaoAdapter()),
+                  ),
                 ),
 
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'cronicas-valedorn',
                   eyebrow: 'AVENTURA  /  RPG',
                   title: 'Crônicas de\nValedorn',
                   detail: 'Escolha sua classe e avance por quatro capítulos.',
                   players: 'JOGO INDIVIDUAL',
                   height: 225,
-                  colors: const [Color(0xFF282E63), Color(0xFF5B4B91), Color(0xFF9B638F)],
+                  colors: const [
+                    Color(0xFF282E63),
+                    Color(0xFF5B4B91),
+                    Color(0xFF9B638F),
+                  ],
                   painter: _BoardGameScenePainter(kind: 0),
                   accent: const Color(0xFFE7C5FF),
                   onTap: () => _open(context, const SoloRpgScreen()),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'memoria',
                   eyebrow: 'MEMÓRIA  /  RACIOCÍNIO',
                   title: 'Memória',
                   detail: 'Encontre os pares e tente superar seu recorde.',
                   players: 'JOGO INDIVIDUAL',
                   height: 225,
-                  colors: const [Color(0xFF126B68), Color(0xFF269A91), Color(0xFF3F718B)],
+                  colors: const [
+                    Color(0xFF126B68),
+                    Color(0xFF269A91),
+                    Color(0xFF3F718B),
+                  ],
                   painter: _StopPosterPainter(),
                   accent: const Color(0xFFBDF8E7),
                   onTap: () => _open(context, const SoloMemoryScreen()),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'dossie-vespera',
                   eyebrow: 'INVESTIGAÇÃO  /  DEDUÇÃO',
                   title: 'Dossiê Véspera',
-                  detail: 'Cruze depoimentos e evidências para resolver o caso.',
+                  detail:
+                      'Cruze depoimentos e evidências para resolver o caso.',
                   players: 'CAMPANHA SOLO',
                   height: 225,
-                  colors: const [Color(0xFF3A2C46), Color(0xFF75505C), Color(0xFFB17A59)],
+                  colors: const [
+                    Color(0xFF3A2C46),
+                    Color(0xFF75505C),
+                    Color(0xFFB17A59),
+                  ],
                   painter: _BoardGameScenePainter(kind: 2),
                   accent: const Color(0xFFE9C58F),
-                  onTap: () => _open(context, soloCampaignPage(SoloCampaignKind.dossier)),
+                  onTap: () => _open(
+                    context,
+                    soloCampaignPage(SoloCampaignKind.dossier),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'linha-de-ruptura',
                   eyebrow: 'SOBREVIVÊNCIA  /  RECURSOS',
                   title: 'Linha de Ruptura',
                   detail: 'Gerencie recursos e resista em uma região remota.',
                   players: 'CAMPANHA SOLO',
                   height: 225,
-                  colors: const [Color(0xFF174C4A), Color(0xFF287B68), Color(0xFF9B8751)],
+                  colors: const [
+                    Color(0xFF174C4A),
+                    Color(0xFF287B68),
+                    Color(0xFF9B8751),
+                  ],
                   painter: _BoardGameScenePainter(kind: 5),
                   accent: const Color(0xFFBDE6C7),
-                  onTap: () => _open(context, soloCampaignPage(SoloCampaignKind.expedition)),
+                  onTap: () => _open(
+                    context,
+                    soloCampaignPage(SoloCampaignKind.expedition),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _GamePoster(
+                  guideSlug: 'conselho-de-ferro',
                   eyebrow: 'ESTRATÉGIA  /  POLÍTICA',
                   title: 'Conselho de Ferro',
                   detail: 'Governe uma Coroa em crise e enfrente suas consequências.',
                   players: 'CAMPANHA SOLO',
                   height: 225,
-                  colors: const [Color(0xFF4A3433), Color(0xFF80534A), Color(0xFFB58C5A)],
+                  colors: const [
+                    Color(0xFF4A3433),
+                    Color(0xFF80534A),
+                    Color(0xFFB58C5A),
+                  ],
                   painter: _BoardGameScenePainter(kind: 1),
                   accent: const Color(0xFFFFD69A),
-                  onTap: () => _open(context, soloCampaignPage(SoloCampaignKind.council)),
+                  onTap: () => _open(
+                    context,
+                    soloCampaignPage(SoloCampaignKind.council),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 const SizedBox(height: 19),
@@ -893,7 +1252,6 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
   }
 }
 
-
 class _GameModeChoice extends StatelessWidget {
   const _GameModeChoice({
     required this.title,
@@ -939,9 +1297,23 @@ class _GameModeChoice extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(color: TurmoraColors.paper, fontSize: 14, fontWeight: FontWeight.w900)),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: TurmoraColors.paper,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
                     const SizedBox(height: 3),
-                    Text(subtitle, style: const TextStyle(color: TurmoraColors.muted, fontSize: 10, height: 1.3)),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: TurmoraColors.muted,
+                        fontSize: 10,
+                        height: 1.3,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -954,8 +1326,9 @@ class _GameModeChoice extends StatelessWidget {
   }
 }
 
-class _GamePoster extends StatelessWidget {
+class _GamePoster extends StatefulWidget {
   const _GamePoster({
+    required this.guideSlug,
     required this.eyebrow,
     required this.title,
     required this.detail,
@@ -967,6 +1340,7 @@ class _GamePoster extends StatelessWidget {
     required this.onTap,
   });
 
+  final String guideSlug;
   final String eyebrow;
   final String title;
   final String detail;
@@ -978,152 +1352,236 @@ class _GamePoster extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_GamePoster> createState() => _GamePosterState();
+}
+
+class _GamePosterState extends State<_GamePoster> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final eyebrow = widget.eyebrow;
+    final title = widget.title;
+    final detail = widget.detail;
+    final players = widget.players;
+    final height = widget.height;
+    final colors = widget.colors;
+    final painter = widget.painter;
+    final accent = widget.accent;
+    final guide = gameGuideBySlug(widget.guideSlug);
     final radius = BorderRadius.circular(28);
-    return Material(
-      color: colors.first,
-      borderRadius: radius,
-      child: InkWell(
-        borderRadius: radius,
-        onTap: onTap,
-        child: Container(
-          height: height,
-          decoration: BoxDecoration(
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, 26 * (1 - value)),
+          child: child,
+        ),
+      ),
+      child: AnimatedScale(
+        scale: _pressed ? 0.975 : 1,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOut,
+        child: Material(
+          color: colors.first,
+          borderRadius: radius,
+          child: InkWell(
             borderRadius: radius,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: colors,
-            ),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.15),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.25),
-                blurRadius: 22,
-                offset: const Offset(0, 11),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: radius,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CustomPaint(painter: painter),
-                Positioned(
-                  top: 16,
-                  left: 17,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.24),
-                      ),
-                    ),
-                    child: Text(
-                      eyebrow,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 8,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ),
+            onTap: widget.onTap,
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTapCancel: () => setState(() => _pressed = false),
+            child: Container(
+              height: height,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: colors,
                 ),
-                Positioned(
-                  left: 18,
-                  right: 94,
-                  bottom: 18,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 30,
-                          fontWeight: FontWeight.w900,
-                          height: 0.98,
-                          letterSpacing: -0.8,
-                          shadows: [
-                            Shadow(
-                              color: Color(0x55000000),
-                              blurRadius: 12,
-                              offset: Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        detail,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
+                border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    blurRadius: 22,
+                    offset: const Offset(0, 11),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CustomPaint(painter: painter),
+                    Positioned(
+                      top: 16,
+                      left: 17,
+                      child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 6,
+                          vertical: 7,
                         ),
                         decoration: BoxDecoration(
-                          color: accent,
+                          color: Colors.black.withValues(alpha: 0.22),
                           borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.24),
+                          ),
                         ),
                         child: Text(
-                          players,
+                          eyebrow,
                           style: const TextStyle(
-                            color: Color(0xFF20143A),
-                            fontSize: 9,
+                            color: Colors.white,
+                            fontSize: 8,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 0.9,
+                            letterSpacing: 1.2,
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  right: 17,
-                  bottom: 18,
-                  child: Container(
-                    width: 49,
-                    height: 49,
-                    decoration: BoxDecoration(
-                      color: accent,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 12,
-                          offset: const Offset(0, 5),
+                    ),
+                    Positioned(
+                      left: 18,
+                      right: 94,
+                      bottom: 18,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 30,
+                              fontWeight: FontWeight.w900,
+                              height: 0.98,
+                              letterSpacing: -0.8,
+                              shadows: [
+                                Shadow(
+                                  color: Color(0x55000000),
+                                  blurRadius: 12,
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accent,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              players,
+                              style: const TextStyle(
+                                color: Color(0xFF20143A),
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.9,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (guide != null)
+                      Positioned(
+                        top: 14,
+                        right: 14,
+                        child: Material(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          borderRadius: BorderRadius.circular(99),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(99),
+                            onTap: () => showGameGuide(
+                              context,
+                              guide,
+                              colors: colors,
+                              accent: accent,
+                              onPlay: widget.onTap,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.menu_book_rounded,
+                                    color: Colors.white,
+                                    size: 13,
+                                  ),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    'Como jogar',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      ],
+                      ),
+                    Positioned(
+                      right: 17,
+                      bottom: 18,
+                      child: Container(
+                        width: 49,
+                        height: 49,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.2),
+                              blurRadius: 12,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.arrow_forward,
+                          color: Color(0xFF21183E),
+                          size: 24,
+                        ),
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.arrow_forward,
-                      color: Color(0xFF21183E),
-                      size: 24,
-                    ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1321,11 +1779,7 @@ class _NightCityPainter extends CustomPainter {
       canvas.drawCircle(p.translate(0, -9), 5, paint);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: p.translate(0, 4),
-            width: 12,
-            height: 20,
-          ),
+          Rect.fromCenter(center: p.translate(0, 4), width: 12, height: 20),
           const Radius.circular(5),
         ),
         paint,
@@ -1408,7 +1862,6 @@ class _PhraseBubblesPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-
 class _SintoniaPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -1416,7 +1869,11 @@ class _SintoniaPainter extends CustomPainter {
     final centerY = size.height * 0.42;
     final left = Offset(size.width * 0.69, centerY);
     final right = Offset(size.width * 0.9, centerY);
-    paint..color = const Color(0xFFFFD66B).withValues(alpha: 0.8)..strokeWidth = 5..strokeCap = StrokeCap.round..style = PaintingStyle.stroke;
+    paint
+      ..color = const Color(0xFFFFD66B).withValues(alpha: 0.8)
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
     canvas.drawLine(left, right, paint);
     paint.style = PaintingStyle.fill;
     paint.color = const Color(0xFFFFD66B);
@@ -1429,10 +1886,14 @@ class _SintoniaPainter extends CustomPainter {
     paint.color = Colors.white.withValues(alpha: 0.7);
     canvas.drawCircle(Offset(size.width * 0.83, size.height * 0.19), 4, paint);
     canvas.drawCircle(Offset(size.width * 0.97, size.height * 0.57), 3, paint);
-    paint..color = Colors.white.withValues(alpha: 0.15)..style = PaintingStyle.stroke..strokeWidth = 1.5;
+    paint
+      ..color = Colors.white.withValues(alpha: 0.15)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
     canvas.drawCircle(Offset(size.width * 0.81, size.height * 0.42), 65, paint);
     canvas.drawCircle(Offset(size.width * 0.81, size.height * 0.42), 80, paint);
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -1445,25 +1906,44 @@ class _PistasPainter extends CustomPainter {
     canvas.translate(size.width * 0.82, size.height * 0.39);
     canvas.rotate(-0.12);
     paint.color = const Color(0xFFFFD078);
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-62, -48, 105, 112), const Radius.circular(14)), paint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-62, -48, 105, 112),
+        const Radius.circular(14),
+      ),
+      paint,
+    );
     paint.color = const Color(0xFF8A3C56);
     for (var i = 0; i < 3; i++) {
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-45, -24 + i * 20, 65, 5), const Radius.circular(3)), paint);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(-45, -24 + i * 20, 65, 5),
+          const Radius.circular(3),
+        ),
+        paint,
+      );
     }
-    paint..color = const Color(0xFF241A30)..style = PaintingStyle.stroke..strokeWidth = 9;
+    paint
+      ..color = const Color(0xFF241A30)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9;
     canvas.drawCircle(const Offset(30, 22), 32, paint);
-    paint..style = PaintingStyle.fill..color = const Color(0xFF241A30)..strokeWidth = 12..strokeCap = StrokeCap.round;
+    paint
+      ..style = PaintingStyle.fill
+      ..color = const Color(0xFF241A30)
+      ..strokeWidth = 12
+      ..strokeCap = StrokeCap.round;
     canvas.drawLine(const Offset(53, 46), const Offset(82, 75), paint);
     canvas.restore();
     paint.color = const Color(0xFFFFF2DD).withValues(alpha: 0.75);
     canvas.drawCircle(Offset(size.width * 0.63, size.height * 0.17), 4, paint);
     canvas.drawCircle(Offset(size.width * 0.96, size.height * 0.72), 3, paint);
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
- 
 class _QuizGroupPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -1476,10 +1956,22 @@ class _QuizGroupPainter extends CustomPainter {
     canvas.translate(w * 0.77, h * 0.43);
     canvas.rotate(-0.12);
     p.color = const Color(0xFFFFF1D5);
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-73, -54, 120, 91), const Radius.circular(12)), p);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-73, -54, 120, 91),
+        const Radius.circular(12),
+      ),
+      p,
+    );
     p.color = const Color(0xFF8C471F);
     for (var i = 0; i < 3; i++) {
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-55, -34 + i * 20, 76, 6), const Radius.circular(3)), p);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(-55, -34 + i * 20, 76, 6),
+          const Radius.circular(3),
+        ),
+        p,
+      );
     }
     p.color = const Color(0xFFE28B31);
     canvas.drawCircle(const Offset(47, -20), 19, p);
@@ -1490,6 +1982,7 @@ class _QuizGroupPainter extends CustomPainter {
     canvas.drawCircle(Offset(w * 0.91, h * 0.18), 7, p);
     canvas.drawCircle(Offset(w * 0.62, h * 0.75), 4, p);
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -1500,25 +1993,47 @@ class _MimePosterPainter extends CustomPainter {
     final p = Paint()..isAntiAlias = true;
     final center = Offset(size.width * 0.79, size.height * 0.47);
     p.color = const Color(0xFFFFD66B);
-    canvas.drawOval(Rect.fromCenter(center: center.translate(-33, 0), width: 67, height: 91), p);
+    canvas.drawOval(
+      Rect.fromCenter(center: center.translate(-33, 0), width: 67, height: 91),
+      p,
+    );
     p.color = const Color(0xFF3C1C54);
-    canvas.drawOval(Rect.fromCenter(center: center.translate(-47, -9), width: 19, height: 12), p);
-    canvas.drawOval(Rect.fromCenter(center: center.translate(-18, -9), width: 19, height: 12), p);
+    canvas.drawOval(
+      Rect.fromCenter(center: center.translate(-47, -9), width: 19, height: 12),
+      p,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: center.translate(-18, -9), width: 19, height: 12),
+      p,
+    );
     p
       ..color = const Color(0xFF3C1C54)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(Rect.fromCenter(center: center.translate(-32, 17), width: 35, height: 24), 0.15, 2.8, false, p);
+    canvas.drawArc(
+      Rect.fromCenter(center: center.translate(-32, 17), width: 35, height: 24),
+      0.15,
+      2.8,
+      false,
+      p,
+    );
     p
       ..style = PaintingStyle.fill
       ..color = const Color(0xFFFFD66B);
     canvas.drawCircle(center.translate(43, -33), 18, p);
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: center.translate(43, 5), width: 38, height: 54), const Radius.circular(16)), p);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: center.translate(43, 5), width: 38, height: 54),
+        const Radius.circular(16),
+      ),
+      p,
+    );
     p.color = const Color(0xFF3C1C54);
     canvas.drawCircle(center.translate(38, -36), 2.5, p);
     canvas.drawCircle(center.translate(49, -36), 2.5, p);
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -1532,24 +2047,48 @@ class _StopPosterPainter extends CustomPainter {
       Offset(size.width * 0.86, size.height * 0.34),
       Offset(size.width * 0.84, size.height * 0.67),
     ];
-    final colors = [const Color(0xFFFFD66B), const Color(0xFFFFF1D5), const Color(0xFFB9F18B)];
+    final colors = [
+      const Color(0xFFFFD66B),
+      const Color(0xFFFFF1D5),
+      const Color(0xFFB9F18B),
+    ];
     const letters = ['S', 'T', 'P'];
     for (var i = 0; i < centers.length; i++) {
       canvas.save();
       canvas.translate(centers[i].dx, centers[i].dy);
       canvas.rotate((i - 1) * 0.12);
       p.color = const Color(0x44000000);
-      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-29, -31, 62, 66), const Radius.circular(10)), p);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(-29, -31, 62, 66),
+          const Radius.circular(10),
+        ),
+        p,
+      );
       p.color = colors[i];
-      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-34, -36, 62, 66), const Radius.circular(10)), p);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(-34, -36, 62, 66),
+          const Radius.circular(10),
+        ),
+        p,
+      );
       final text = TextPainter(
-        text: TextSpan(text: letters[i], style: const TextStyle(color: Color(0xFF164B43), fontSize: 37, fontWeight: FontWeight.w900)),
+        text: TextSpan(
+          text: letters[i],
+          style: const TextStyle(
+            color: Color(0xFF164B43),
+            fontSize: 37,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       text.paint(canvas, Offset(-text.width / 2 - 3, -text.height / 2 - 2));
       canvas.restore();
     }
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -1565,8 +2104,22 @@ class _DrawingPosterPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     final path = Path()
       ..moveTo(size.width * 0.64, size.height * 0.63)
-      ..cubicTo(size.width * 0.70, size.height * 0.27, size.width * 0.88, size.height * 0.23, size.width * 0.89, size.height * 0.50)
-      ..cubicTo(size.width * 0.92, size.height * 0.75, size.width * 0.69, size.height * 0.81, size.width * 0.64, size.height * 0.63);
+      ..cubicTo(
+        size.width * 0.70,
+        size.height * 0.27,
+        size.width * 0.88,
+        size.height * 0.23,
+        size.width * 0.89,
+        size.height * 0.50,
+      )
+      ..cubicTo(
+        size.width * 0.92,
+        size.height * 0.75,
+        size.width * 0.69,
+        size.height * 0.81,
+        size.width * 0.64,
+        size.height * 0.63,
+      );
     canvas.drawPath(path, p);
     p
       ..style = PaintingStyle.fill
@@ -1580,8 +2133,13 @@ class _DrawingPosterPainter extends CustomPainter {
       ..color = const Color(0xFFFFF5E6)
       ..strokeWidth = 9
       ..style = PaintingStyle.stroke;
-    canvas.drawLine(Offset(size.width * 0.81, size.height * 0.62), Offset(size.width * 0.95, size.height * 0.86), p);
+    canvas.drawLine(
+      Offset(size.width * 0.81, size.height * 0.62),
+      Offset(size.width * 0.95, size.height * 0.86),
+      p,
+    );
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -1595,16 +2153,32 @@ class _TelephonePosterPainter extends CustomPainter {
       Offset(size.width * 0.82, size.height * 0.57),
       Offset(size.width * 0.91, size.height * 0.34),
     ];
-    final colors = [const Color(0xFFFFD66B), const Color(0xFFB9F18B), const Color(0xFFE7B7FF)];
+    final colors = [
+      const Color(0xFFFFD66B),
+      const Color(0xFFB9F18B),
+      const Color(0xFFE7B7FF),
+    ];
     for (var i = 0; i < centers.length; i++) {
       p.color = colors[i];
       canvas.save();
       canvas.translate(centers[i].dx, centers[i].dy);
       canvas.rotate((i - 1) * 0.16);
-      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-28, -35, 57, 70), const Radius.circular(12)), p);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(-28, -35, 57, 70),
+          const Radius.circular(12),
+        ),
+        p,
+      );
       p.color = const Color(0xFF34245D);
       for (var line = 0; line < 3; line++) {
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-17, -17 + line * 14, 33, 5), const Radius.circular(3)), p);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(-17, -17 + line * 14, 33, 5),
+            const Radius.circular(3),
+          ),
+          p,
+        );
       }
       canvas.restore();
     }
@@ -1615,6 +2189,7 @@ class _TelephonePosterPainter extends CustomPainter {
     canvas.drawLine(centers[0], centers[1], p);
     canvas.drawLine(centers[1], centers[2], p);
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -1627,8 +2202,14 @@ class _InfiltradoPosterPainter extends CustomPainter {
     p.color = const Color(0xFFFFD66B);
     canvas.drawCircle(center, 44, p);
     p.color = const Color(0xFF54274F);
-    canvas.drawOval(Rect.fromCenter(center: center.translate(-14, 0), width: 14, height: 20), p);
-    canvas.drawOval(Rect.fromCenter(center: center.translate(14, 0), width: 14, height: 20), p);
+    canvas.drawOval(
+      Rect.fromCenter(center: center.translate(-14, 0), width: 14, height: 20),
+      p,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: center.translate(14, 0), width: 14, height: 20),
+      p,
+    );
     p.color = const Color(0xFF21183E);
     canvas.drawCircle(center.translate(-14, 0), 5, p);
     canvas.drawCircle(center.translate(14, 0), 5, p);
@@ -1638,9 +2219,22 @@ class _InfiltradoPosterPainter extends CustomPainter {
       ..color = const Color(0xFFFFD66B)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3;
-    canvas.drawArc(Rect.fromCircle(center: center, radius: 65), -2.5, 1.4, false, p);
-    canvas.drawArc(Rect.fromCircle(center: center, radius: 65), 0.8, 1.3, false, p);
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: 65),
+      -2.5,
+      1.4,
+      false,
+      p,
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: 65),
+      0.8,
+      1.3,
+      false,
+      p,
+    );
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -1649,14 +2243,29 @@ class _CountPosterPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()..isAntiAlias = true;
-    final centers = [Offset(size.width * 0.66, size.height * 0.42), Offset(size.width * 0.83, size.height * 0.42), Offset(size.width * 0.92, size.height * 0.68)];
+    final centers = [
+      Offset(size.width * 0.66, size.height * 0.42),
+      Offset(size.width * 0.83, size.height * 0.42),
+      Offset(size.width * 0.92, size.height * 0.68),
+    ];
     const labels = ['1', '2', '3'];
-    final colors = [const Color(0xFFBDF8E7), const Color(0xFFFFD66B), const Color(0xFFFFF5E6)];
+    final colors = [
+      const Color(0xFFBDF8E7),
+      const Color(0xFFFFD66B),
+      const Color(0xFFFFF5E6),
+    ];
     for (var i = 0; i < centers.length; i++) {
       p.color = colors[i];
       canvas.drawCircle(centers[i], 28, p);
       final tp = TextPainter(
-        text: TextSpan(text: labels[i], style: const TextStyle(color: Color(0xFF164E67), fontSize: 28, fontWeight: FontWeight.w900)),
+        text: TextSpan(
+          text: labels[i],
+          style: const TextStyle(
+            color: Color(0xFF164E67),
+            fontSize: 28,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, centers[i] - Offset(tp.width / 2, tp.height / 2));
@@ -1665,8 +2274,19 @@ class _CountPosterPainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: 0.35)
       ..strokeWidth = 3
       ..style = PaintingStyle.stroke;
-    canvas.drawArc(Rect.fromCenter(center: Offset(size.width * 0.81, size.height * 0.48), width: 185, height: 155), -2.7, 2.7, false, p);
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset(size.width * 0.81, size.height * 0.48),
+        width: 185,
+        height: 155,
+      ),
+      -2.7,
+      2.7,
+      false,
+      p,
+    );
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -1679,10 +2299,22 @@ class _StoryPosterPainter extends CustomPainter {
     canvas.translate(size.width * 0.79, size.height * 0.45);
     canvas.rotate(-0.1);
     p.color = const Color(0xFFFFF5E6);
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-70, -55, 124, 100), const Radius.circular(13)), p);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-70, -55, 124, 100),
+        const Radius.circular(13),
+      ),
+      p,
+    );
     p.color = const Color(0xFF50366E);
     for (var i = 0; i < 4; i++) {
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-54, -34 + i * 19, 90 - i * 8, 5), const Radius.circular(3)), p);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(-54, -34 + i * 19, 90 - i * 8, 5),
+          const Radius.circular(3),
+        ),
+        p,
+      );
     }
     canvas.restore();
     p.color = const Color(0xFFE7B7FF);
@@ -1695,47 +2327,102 @@ class _StoryPosterPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     final path = Path()
       ..moveTo(size.width * 0.65, size.height * 0.27)
-      ..quadraticBezierTo(size.width * 0.88, size.height * 0.1, size.width * 0.94, size.height * 0.36);
+      ..quadraticBezierTo(
+        size.width * 0.88,
+        size.height * 0.1,
+        size.width * 0.94,
+        size.height * 0.36,
+      );
     canvas.drawPath(path, p);
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-
-
 
 class _BoardGameScenePainter extends CustomPainter {
   _BoardGameScenePainter({required this.kind});
   final int kind;
 
-  void _hero(Canvas canvas, Offset point, Color outfit, Color skin, {double scale = 1, bool cloak = false}) {
+  void _hero(
+    Canvas canvas,
+    Offset point,
+    Color outfit,
+    Color skin, {
+    double scale = 1,
+    bool cloak = false,
+  }) {
     final p = Paint()..isAntiAlias = true;
     p.color = const Color(0x29000000);
-    canvas.drawOval(Rect.fromCenter(center: Offset(point.dx, point.dy + 42 * scale), width: 42 * scale, height: 9 * scale), p);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(point.dx, point.dy + 42 * scale),
+        width: 42 * scale,
+        height: 9 * scale,
+      ),
+      p,
+    );
     if (cloak) {
       p.color = outfit.withValues(alpha: .65);
       final cape = Path()
         ..moveTo(point.dx - 12 * scale, point.dy + 5 * scale)
         ..lineTo(point.dx + 13 * scale, point.dy + 5 * scale)
         ..lineTo(point.dx + 25 * scale, point.dy + 41 * scale)
-        ..lineTo(point.dx - 23 * scale, point.dy + 41 * scale)..close();
+        ..lineTo(point.dx - 23 * scale, point.dy + 41 * scale)
+        ..close();
       canvas.drawPath(cape, p);
     }
     p.color = outfit;
-    canvas.drawRRect(RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(point.dx, point.dy + 22 * scale), width: 29 * scale, height: 35 * scale),
-      Radius.circular(8 * scale)), p);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(point.dx, point.dy + 22 * scale),
+          width: 29 * scale,
+          height: 35 * scale,
+        ),
+        Radius.circular(8 * scale),
+      ),
+      p,
+    );
     p.strokeWidth = 6 * scale;
     p.strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(point.dx - 9 * scale, point.dy + 33 * scale), Offset(point.dx - 14 * scale, point.dy + 50 * scale), p);
-    canvas.drawLine(Offset(point.dx + 9 * scale, point.dy + 33 * scale), Offset(point.dx + 14 * scale, point.dy + 50 * scale), p);
-    canvas.drawLine(Offset(point.dx - 11 * scale, point.dy + 12 * scale), Offset(point.dx - 22 * scale, point.dy + 27 * scale), p);
-    canvas.drawLine(Offset(point.dx + 11 * scale, point.dy + 12 * scale), Offset(point.dx + 22 * scale, point.dy + 21 * scale), p);
+    canvas.drawLine(
+      Offset(point.dx - 9 * scale, point.dy + 33 * scale),
+      Offset(point.dx - 14 * scale, point.dy + 50 * scale),
+      p,
+    );
+    canvas.drawLine(
+      Offset(point.dx + 9 * scale, point.dy + 33 * scale),
+      Offset(point.dx + 14 * scale, point.dy + 50 * scale),
+      p,
+    );
+    canvas.drawLine(
+      Offset(point.dx - 11 * scale, point.dy + 12 * scale),
+      Offset(point.dx - 22 * scale, point.dy + 27 * scale),
+      p,
+    );
+    canvas.drawLine(
+      Offset(point.dx + 11 * scale, point.dy + 12 * scale),
+      Offset(point.dx + 22 * scale, point.dy + 21 * scale),
+      p,
+    );
     p.color = skin;
     canvas.drawCircle(point, 8 * scale, p);
     p.color = const Color(0xFF493442);
-    canvas.drawArc(Rect.fromCenter(center: Offset(point.dx, point.dy - 3 * scale), width: 20 * scale, height: 14 * scale),
-      3.1, 3.2, false, Paint()..color = p.color..style = PaintingStyle.stroke..strokeWidth = 4 * scale);
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset(point.dx, point.dy - 3 * scale),
+        width: 20 * scale,
+        height: 14 * scale,
+      ),
+      3.1,
+      3.2,
+      false,
+      Paint()
+        ..color = p.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4 * scale,
+    );
   }
 
   @override
@@ -1745,119 +2432,318 @@ class _BoardGameScenePainter extends CustomPainter {
     final p = Paint()..isAntiAlias = true;
     p.color = Colors.white.withValues(alpha: .08);
     canvas.drawCircle(Offset(cx, cy), 82, p);
-    canvas.drawCircle(Offset(cx, cy), 60, Paint()..color = Colors.white.withValues(alpha: .045));
+    canvas.drawCircle(
+      Offset(cx, cy),
+      60,
+      Paint()..color = Colors.white.withValues(alpha: .045),
+    );
 
     if (kind == 0) {
       p.color = const Color(0xFF101D3C);
       for (var i = 0; i < 4; i++) {
         final x = w * (.55 + i * .105);
         final bh = h * (.26 + (i % 2) * .13);
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, h * .66 - bh, w * .09, bh), const Radius.circular(5)), p);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(x, h * .66 - bh, w * .09, bh),
+            const Radius.circular(5),
+          ),
+          p,
+        );
         for (var row = 0; row < 3; row++) {
-          canvas.drawRect(Rect.fromLTWH(x + 7 + (row % 2) * 9, h * .5 + row * 13, 4, 5), Paint()..color = const Color(0xFFFFD477));
+          canvas.drawRect(
+            Rect.fromLTWH(x + 7 + (row % 2) * 9, h * .5 + row * 13, 4, 5),
+            Paint()..color = const Color(0xFFFFD477),
+          );
         }
       }
-      _hero(canvas, Offset(w * .76, h * .34), const Color(0xFFE0B85C), const Color(0xFFE6B995), scale: .9);
-      _hero(canvas, Offset(w * .94, h * .51), const Color(0xFF344B73), const Color(0xFFC99A7E), scale: .68, cloak: true);
+      _hero(
+        canvas,
+        Offset(w * .76, h * .34),
+        const Color(0xFFE0B85C),
+        const Color(0xFFE6B995),
+        scale: .9,
+      );
+      _hero(
+        canvas,
+        Offset(w * .94, h * .51),
+        const Color(0xFF344B73),
+        const Color(0xFFC99A7E),
+        scale: .68,
+        cloak: true,
+      );
       p.color = const Color(0xFFFFD477);
       canvas.drawCircle(Offset(w * .9, h * .2), 17, p);
-      canvas.drawCircle(Offset(w * .91, h * .18), 17, Paint()..color = const Color(0xFF304A79));
-      p..color = const Color(0xFFFFD477)..style = PaintingStyle.stroke..strokeWidth = 3;
-      canvas.drawArc(Rect.fromCircle(center: Offset(w * .7, h * .72), radius: 22), .2, 2.5, false, p);
+      canvas.drawCircle(
+        Offset(w * .91, h * .18),
+        17,
+        Paint()..color = const Color(0xFF304A79),
+      );
+      p
+        ..color = const Color(0xFFFFD477)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3;
+      canvas.drawArc(
+        Rect.fromCircle(center: Offset(w * .7, h * .72), radius: 22),
+        .2,
+        2.5,
+        false,
+        p,
+      );
     } else if (kind == 1) {
       final map = Path()
-        ..moveTo(w * .56, h * .3)..lineTo(w * .73, h * .15)..lineTo(w * .93, h * .28)
-        ..lineTo(w * .99, h * .56)..lineTo(w * .81, h * .83)..lineTo(w * .62, h * .73)
-        ..lineTo(w * .51, h * .51)..close();
-      canvas.drawPath(map, Paint()..color = const Color(0xFFB6A16A).withValues(alpha: .75));
-      p..color = const Color(0xFF356A59)..style = PaintingStyle.stroke..strokeWidth = 3;
+        ..moveTo(w * .56, h * .3)
+        ..lineTo(w * .73, h * .15)
+        ..lineTo(w * .93, h * .28)
+        ..lineTo(w * .99, h * .56)
+        ..lineTo(w * .81, h * .83)
+        ..lineTo(w * .62, h * .73)
+        ..lineTo(w * .51, h * .51)
+        ..close();
+      canvas.drawPath(
+        map,
+        Paint()..color = const Color(0xFFB6A16A).withValues(alpha: .75),
+      );
+      p
+        ..color = const Color(0xFF356A59)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3;
       for (var i = 0; i < 3; i++) {
-        canvas.drawLine(Offset(w * (.62 + i * .1), h * .28), Offset(w * (.58 + i * .12), h * .68), p);
+        canvas.drawLine(
+          Offset(w * (.62 + i * .1), h * .28),
+          Offset(w * (.58 + i * .12), h * .68),
+          p,
+        );
       }
       p.style = PaintingStyle.fill;
-      _hero(canvas, Offset(w * .77, h * .34), const Color(0xFFB54D42), const Color(0xFFDBAF88), scale: .88, cloak: true);
+      _hero(
+        canvas,
+        Offset(w * .77, h * .34),
+        const Color(0xFFB54D42),
+        const Color(0xFFDBAF88),
+        scale: .88,
+        cloak: true,
+      );
       p.color = const Color(0xFFFFD477);
-      canvas.drawLine(Offset(w * .9, h * .45), Offset(w * .95, h * .12), p..strokeWidth = 3);
-      final flag = Path()..moveTo(w * .95, h * .12)..lineTo(w * .99, h * .17)..lineTo(w * .95, h * .23)..close();
+      canvas.drawLine(
+        Offset(w * .9, h * .45),
+        Offset(w * .95, h * .12),
+        p..strokeWidth = 3,
+      );
+      final flag = Path()
+        ..moveTo(w * .95, h * .12)
+        ..lineTo(w * .99, h * .17)
+        ..lineTo(w * .95, h * .23)
+        ..close();
       canvas.drawPath(flag, Paint()..color = const Color(0xFFD35E4E));
     } else if (kind == 2) {
       final mansion = Path()
-        ..moveTo(w * .54, h * .45)..lineTo(w * .76, h * .18)..lineTo(w * .97, h * .45)
-        ..lineTo(w * .94, h * .84)..lineTo(w * .57, h * .84)..close();
+        ..moveTo(w * .54, h * .45)
+        ..lineTo(w * .76, h * .18)
+        ..lineTo(w * .97, h * .45)
+        ..lineTo(w * .94, h * .84)
+        ..lineTo(w * .57, h * .84)
+        ..close();
       canvas.drawPath(mansion, Paint()..color = const Color(0xFF261F39));
       p.color = const Color(0xFFD5B982);
       canvas.drawRect(Rect.fromLTWH(w * .71, h * .56, w * .08, h * .28), p);
       for (var i = 0; i < 3; i++) {
-        canvas.drawRect(Rect.fromLTWH(w * (.62 + i * .1), h * .48, w * .04, h * .08), Paint()..color = const Color(0xFFFFD477));
+        canvas.drawRect(
+          Rect.fromLTWH(w * (.62 + i * .1), h * .48, w * .04, h * .08),
+          Paint()..color = const Color(0xFFFFD477),
+        );
       }
-      _hero(canvas, Offset(w * .79, h * .37), const Color(0xFF4E627C), const Color(0xFFE3BA99), scale: .8, cloak: true);
-      p..color = const Color(0xFFFFE6A9)..style = PaintingStyle.stroke..strokeWidth = 5;
+      _hero(
+        canvas,
+        Offset(w * .79, h * .37),
+        const Color(0xFF4E627C),
+        const Color(0xFFE3BA99),
+        scale: .8,
+        cloak: true,
+      );
+      p
+        ..color = const Color(0xFFFFE6A9)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5;
       canvas.drawCircle(Offset(w * .95, h * .64), 18, p);
       canvas.drawLine(Offset(w * .96, h * .78), Offset(w * .99, h * .87), p);
     } else if (kind == 3) {
       p.color = const Color(0xFFFFE9C8);
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * .64, h * .22, w * .28, h * .53), const Radius.circular(10)), p);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(w * .64, h * .22, w * .28, h * .53),
+          const Radius.circular(10),
+        ),
+        p,
+      );
       p.color = const Color(0xFF684B78);
       for (var i = 0; i < 4; i++) {
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * .68, h * (.32 + i * .09), w * (.19 - i * .015), 4), const Radius.circular(3)), p);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(
+              w * .68,
+              h * (.32 + i * .09),
+              w * (.19 - i * .015),
+              4,
+            ),
+            const Radius.circular(3),
+          ),
+          p,
+        );
       }
-      _hero(canvas, Offset(w * .77, h * .46), const Color(0xFF9B5C8E), const Color(0xFFDAAB8A), scale: .68);
-      p..color = const Color(0xFFFFE9C8)..style = PaintingStyle.stroke..strokeWidth = 3;
+      _hero(
+        canvas,
+        Offset(w * .77, h * .46),
+        const Color(0xFF9B5C8E),
+        const Color(0xFFDAAB8A),
+        scale: .68,
+      );
+      p
+        ..color = const Color(0xFFFFE9C8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3;
       canvas.drawCircle(Offset(w * .92, h * .43), 21, p);
       canvas.drawLine(Offset(w * .94, h * .59), Offset(w * .99, h * .68), p);
-      canvas.drawCircle(Offset(w * .91, h * .2), 7, Paint()..color = const Color(0xFFFFD477));
-      canvas.drawCircle(Offset(w * .59, h * .63), 6, Paint()..color = const Color(0xFF9FD3CF));
+      canvas.drawCircle(
+        Offset(w * .91, h * .2),
+        7,
+        Paint()..color = const Color(0xFFFFD477),
+      );
+      canvas.drawCircle(
+        Offset(w * .59, h * .63),
+        6,
+        Paint()..color = const Color(0xFF9FD3CF),
+      );
     } else if (kind == 4) {
       for (var i = 0; i < 4; i++) {
         final x = w * (.55 + i * .105);
         final bh = h * (.27 + (i % 2) * .13);
         p.color = const Color(0xFF43301F);
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, h * .82 - bh, w * .09, bh), const Radius.circular(4)), p);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(x, h * .82 - bh, w * .09, bh),
+            const Radius.circular(4),
+          ),
+          p,
+        );
         for (var row = 0; row < 3; row++) {
-          canvas.drawRect(Rect.fromLTWH(x + 7 + (row % 2) * 9, h * .59 - bh * .1 + row * 13, 4, 5), Paint()..color = const Color(0xFFFFD477));
+          canvas.drawRect(
+            Rect.fromLTWH(
+              x + 7 + (row % 2) * 9,
+              h * .59 - bh * .1 + row * 13,
+              4,
+              5,
+            ),
+            Paint()..color = const Color(0xFFFFD477),
+          );
         }
       }
-      _hero(canvas, Offset(w * .78, h * .35), const Color(0xFF4F745F), const Color(0xFFE2B28B), scale: .78);
+      _hero(
+        canvas,
+        Offset(w * .78, h * .35),
+        const Color(0xFF4F745F),
+        const Color(0xFFE2B28B),
+        scale: .78,
+      );
       p.color = const Color(0xFFFFD477);
       canvas.drawCircle(Offset(w * .93, h * .65), 16, p);
-      canvas.drawCircle(Offset(w * .93, h * .65), 10, Paint()..color = const Color(0xFF9A632B));
+      canvas.drawCircle(
+        Offset(w * .93, h * .65),
+        10,
+        Paint()..color = const Color(0xFF9A632B),
+      );
     } else if (kind == 5) {
       final mountain = Path()
-        ..moveTo(w * .55, h * .66)..lineTo(w * .73, h * .16)..lineTo(w * .93, h * .66)..close();
+        ..moveTo(w * .55, h * .66)
+        ..lineTo(w * .73, h * .16)
+        ..lineTo(w * .93, h * .66)
+        ..close();
       canvas.drawPath(mountain, Paint()..color = const Color(0xFF1C433C));
       final snow = Path()
-        ..moveTo(w * .69, h * .28)..lineTo(w * .73, h * .16)..lineTo(w * .78, h * .29)..lineTo(w * .74, h * .26)..close();
+        ..moveTo(w * .69, h * .28)
+        ..lineTo(w * .73, h * .16)
+        ..lineTo(w * .78, h * .29)
+        ..lineTo(w * .74, h * .26)
+        ..close();
       canvas.drawPath(snow, Paint()..color = const Color(0xFFE5DCC6));
       p.color = const Color(0xFFB79A69);
       canvas.drawRect(Rect.fromLTWH(w * .81, h * .49, w * .15, h * .34), p);
       for (var i = 0; i < 3; i++) {
         final x = w * (.55 + i * .12);
-        final tree = Path()..moveTo(x, h * .75)..lineTo(x + 12, h * .49)..lineTo(x + 24, h * .75)..close();
+        final tree = Path()
+          ..moveTo(x, h * .75)
+          ..lineTo(x + 12, h * .49)
+          ..lineTo(x + 24, h * .75)
+          ..close();
         canvas.drawPath(tree, Paint()..color = const Color(0xFF6E8B61));
       }
-      _hero(canvas, Offset(w * .69, h * .39), const Color(0xFFB45B45), const Color(0xFFD9AA87), scale: .7, cloak: true);
-      _hero(canvas, Offset(w * .9, h * .45), const Color(0xFFD3A34D), const Color(0xFFCC9B7B), scale: .66);
+      _hero(
+        canvas,
+        Offset(w * .69, h * .39),
+        const Color(0xFFB45B45),
+        const Color(0xFFD9AA87),
+        scale: .7,
+        cloak: true,
+      );
+      _hero(
+        canvas,
+        Offset(w * .9, h * .45),
+        const Color(0xFFD3A34D),
+        const Color(0xFFCC9B7B),
+        scale: .66,
+      );
     } else {
       p.color = const Color(0xFF795637);
-      canvas.drawLine(Offset(w * .62, h * .84), Offset(w * .62, h * .15), p..strokeWidth = 6..strokeCap = StrokeCap.round);
+      canvas.drawLine(
+        Offset(w * .62, h * .84),
+        Offset(w * .62, h * .15),
+        p
+          ..strokeWidth = 6
+          ..strokeCap = StrokeCap.round,
+      );
       canvas.drawLine(Offset(w * .62, h * .15), Offset(w * .9, h * .15), p);
       canvas.drawLine(Offset(w * .9, h * .15), Offset(w * .9, h * .25), p);
       p.color = const Color(0xFFE9DCC6);
-      canvas.drawCircle(Offset(w * .9, h * .34), 12, p..style = PaintingStyle.stroke..strokeWidth = 3);
-      canvas.drawLine(Offset(w * .9, h * .46), Offset(w * .9, h * .64), p..style = PaintingStyle.stroke);
+      canvas.drawCircle(
+        Offset(w * .9, h * .34),
+        12,
+        p
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+      canvas.drawLine(
+        Offset(w * .9, h * .46),
+        Offset(w * .9, h * .64),
+        p..style = PaintingStyle.stroke,
+      );
       canvas.drawLine(Offset(w * .9, h * .5), Offset(w * .85, h * .59), p);
       canvas.drawLine(Offset(w * .9, h * .5), Offset(w * .95, h * .59), p);
       canvas.drawLine(Offset(w * .9, h * .64), Offset(w * .86, h * .75), p);
       canvas.drawLine(Offset(w * .9, h * .64), Offset(w * .94, h * .75), p);
-      p..color = const Color(0xFFFFD477)..style = PaintingStyle.fill;
+      p
+        ..color = const Color(0xFFFFD477)
+        ..style = PaintingStyle.fill;
       for (var i = 0; i < 5; i++) {
-        canvas.drawRRect(RRect.fromRectAndRadius(
-          Rect.fromLTWH(w * (.55 + i * .085), h * .72, 20, 24), const Radius.circular(4)), p);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * (.55 + i * .085), h * .72, 20, 24),
+            const Radius.circular(4),
+          ),
+          p,
+        );
       }
-      _hero(canvas, Offset(w * .72, h * .38), const Color(0xFFB95D66), const Color(0xFFDDB08C), scale: .72, cloak: true);
+      _hero(
+        canvas,
+        Offset(w * .72, h * .38),
+        const Color(0xFFB95D66),
+        const Color(0xFFDDB08C),
+        scale: .72,
+        cloak: true,
+      );
     }
   }
 
   @override
-  bool shouldRepaint(covariant _BoardGameScenePainter oldDelegate) => oldDelegate.kind != kind;
+  bool shouldRepaint(covariant _BoardGameScenePainter oldDelegate) =>
+      oldDelegate.kind != kind;
 }
