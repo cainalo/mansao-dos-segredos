@@ -7,6 +7,8 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'motion.dart';
+
 class MansaoColors {
   static const background = Color(0xFF120A08);
   static const surface = Color(0xFF241610);
@@ -62,9 +64,7 @@ ThemeData mansaoTheme() {
       ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(MansaoRadius.tile),
-        side: BorderSide(
-          color: MansaoColors.gold.withValues(alpha: 0.55),
-        ),
+        side: BorderSide(color: MansaoColors.gold.withValues(alpha: 0.55)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -325,53 +325,57 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    return Opacity(
+    return AnimatedOpacity(
       opacity: enabled ? 1 : 0.45,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [MansaoColors.crimson, MansaoColors.deepRed],
-          ),
-          borderRadius: BorderRadius.circular(MansaoRadius.pill),
-          border: Border.all(color: MansaoColors.gold.withValues(alpha: 0.8)),
-          boxShadow: [
-            BoxShadow(
-              color: MansaoColors.deepRed.withValues(alpha: 0.55),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
+      duration: TurmoraMotion.micro,
+      child: TurmoraPressable(
+        enabled: enabled,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [MansaoColors.crimson, MansaoColors.deepRed],
             ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
             borderRadius: BorderRadius.circular(MansaoRadius.pill),
-            onTap: onPressed,
-            child: Container(
-              height: 58,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 20, color: MansaoColors.goldLight),
-                    const SizedBox(width: 10),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'serif',
-                        fontSize: 17.5,
-                        letterSpacing: 0.8,
-                        color: MansaoColors.ivory,
+            border: Border.all(color: MansaoColors.gold.withValues(alpha: 0.8)),
+            boxShadow: [
+              BoxShadow(
+                color: MansaoColors.deepRed.withValues(alpha: 0.55),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(MansaoRadius.pill),
+              onTap: onPressed,
+              child: Container(
+                height: 58,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 20, color: MansaoColors.goldLight),
+                      const SizedBox(width: 10),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'serif',
+                          fontSize: 17.5,
+                          letterSpacing: 0.8,
+                          color: MansaoColors.ivory,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -396,46 +400,49 @@ class GhostButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(MansaoRadius.pill),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Material(
-          color: MansaoColors.surface.withValues(alpha: 0.55),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(MansaoRadius.pill),
-            onTap: onPressed,
-            child: Container(
-              height: 54,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(MansaoRadius.pill),
-                border: Border.all(
-                  color: MansaoColors.gold.withValues(alpha: 0.45),
+    return TurmoraPressable(
+      enabled: onPressed != null,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(MansaoRadius.pill),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Material(
+            color: MansaoColors.surface.withValues(alpha: 0.55),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(MansaoRadius.pill),
+              onTap: onPressed,
+              child: Container(
+                height: 54,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(MansaoRadius.pill),
+                  border: Border.all(
+                    color: MansaoColors.gold.withValues(alpha: 0.45),
+                  ),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 19, color: MansaoColors.goldLight),
-                    const SizedBox(width: 9),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'serif',
-                        fontSize: 16.5,
-                        letterSpacing: 0.6,
-                        color: MansaoColors.goldLight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 19, color: MansaoColors.goldLight),
+                      const SizedBox(width: 9),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'serif',
+                          fontSize: 16.5,
+                          letterSpacing: 0.6,
+                          color: MansaoColors.goldLight,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -467,83 +474,100 @@ class OptionTile extends StatelessWidget {
     final borderRadius = BorderRadius.circular(MansaoRadius.tile);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: borderRadius,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: borderRadius,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Material(
-              color: (selected ? MansaoColors.deepRed : MansaoColors.surface)
-                  .withValues(alpha: selected ? 0.78 : 0.6),
-              child: InkWell(
-                borderRadius: borderRadius,
-                onTap: onTap,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 15,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: borderRadius,
-                    border: Border.all(
-                      color: MansaoColors.gold.withValues(
-                        alpha: selected ? 0.95 : 0.3,
-                      ),
-                      width: selected ? 1.8 : 1,
+      child: TurmoraPressable(
+        scale: 0.985,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: borderRadius,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: Material(
+                color: (selected ? MansaoColors.deepRed : MansaoColors.surface)
+                    .withValues(alpha: selected ? 0.78 : 0.6),
+                child: InkWell(
+                  borderRadius: borderRadius,
+                  onTap: onTap,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 15,
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      if (icon != null) ...[
-                        Icon(icon, size: 21, color: MansaoColors.goldLight),
-                        const SizedBox(width: 13),
-                      ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              style: const TextStyle(
-                                fontFamily: 'serif',
-                                fontSize: 16.5,
-                                color: MansaoColors.ivory,
-                              ),
-                            ),
-                            if (subtitle != null) ...[
-                              const SizedBox(height: 3),
+                    decoration: BoxDecoration(
+                      borderRadius: borderRadius,
+                      border: Border.all(
+                        color: MansaoColors.gold.withValues(
+                          alpha: selected ? 0.95 : 0.3,
+                        ),
+                        width: selected ? 1.8 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        if (icon != null) ...[
+                          Icon(icon, size: 21, color: MansaoColors.goldLight),
+                          const SizedBox(width: 13),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Text(
-                                subtitle!,
+                                title,
                                 style: const TextStyle(
                                   fontFamily: 'serif',
-                                  fontSize: 13.5,
-                                  height: 1.35,
-                                  color: MansaoColors.muted,
+                                  fontSize: 16.5,
+                                  color: MansaoColors.ivory,
                                 ),
                               ),
+                              if (subtitle != null) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  subtitle!,
+                                  style: const TextStyle(
+                                    fontFamily: 'serif',
+                                    fontSize: 13.5,
+                                    height: 1.35,
+                                    color: MansaoColors.muted,
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Icon(
-                        selected ? Icons.check_circle : Icons.circle_outlined,
-                        size: 22,
-                        color: selected
-                            ? MansaoColors.goldLight
-                            : MansaoColors.gold.withValues(alpha: 0.45),
-                      ),
-                    ],
+                        const SizedBox(width: 10),
+                        AnimatedSwitcher(
+                          duration: TurmoraMotion.micro,
+                          transitionBuilder: (child, animation) =>
+                              ScaleTransition(
+                                scale: animation,
+                                child: FadeTransition(
+                                  opacity: animation,
+                                  child: child,
+                                ),
+                              ),
+                          child: Icon(
+                            selected
+                                ? Icons.check_circle
+                                : Icons.circle_outlined,
+                            key: ValueKey<bool>(selected),
+                            size: 22,
+                            color: selected
+                                ? MansaoColors.goldLight
+                                : MansaoColors.gold.withValues(alpha: 0.45),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -572,40 +596,43 @@ class ChoicePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: (selected ? MansaoColors.deepRed : MansaoColors.surface)
-          .withValues(alpha: selected ? 0.85 : 0.6),
-      borderRadius: BorderRadius.circular(MansaoRadius.pill),
-      child: InkWell(
+    return TurmoraPressable(
+      scale: 0.95,
+      child: Material(
+        color: (selected ? MansaoColors.deepRed : MansaoColors.surface)
+            .withValues(alpha: selected ? 0.85 : 0.6),
         borderRadius: BorderRadius.circular(MansaoRadius.pill),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(MansaoRadius.pill),
-            border: Border.all(
-              color: MansaoColors.gold.withValues(
-                alpha: selected ? 0.95 : 0.35,
-              ),
-              width: selected ? 1.6 : 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 16, color: MansaoColors.goldLight),
-                const SizedBox(width: 7),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontFamily: 'serif',
-                  fontSize: 15,
-                  color: selected ? MansaoColors.ivory : MansaoColors.muted,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(MansaoRadius.pill),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(MansaoRadius.pill),
+              border: Border.all(
+                color: MansaoColors.gold.withValues(
+                  alpha: selected ? 0.95 : 0.35,
                 ),
+                width: selected ? 1.6 : 1,
               ),
-            ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 16, color: MansaoColors.goldLight),
+                  const SizedBox(width: 7),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: 'serif',
+                    fontSize: 15,
+                    color: selected ? MansaoColors.ivory : MansaoColors.muted,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

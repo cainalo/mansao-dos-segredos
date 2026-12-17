@@ -7,6 +7,7 @@ import '../multiplayer/room.dart';
 import 'brand.dart';
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
+import 'motion.dart';
 
 class MultiplayerEntryScreen extends StatelessWidget {
   const MultiplayerEntryScreen({super.key, this.adapter});
@@ -15,9 +16,7 @@ class MultiplayerEntryScreen extends StatelessWidget {
   final GameAdapter? adapter;
 
   void _open(BuildContext context, Widget screen) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => screen),
-    );
+    Navigator.of(context).push(turmoraRoute<void>(screen));
   }
 
   @override
@@ -42,10 +41,7 @@ class MultiplayerEntryScreen extends StatelessWidget {
                     IconButton(
                       tooltip: 'Voltar',
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(
-                        Icons.close,
-                        color: TurmoraColors.paper,
-                      ),
+                      icon: const Icon(Icons.close, color: TurmoraColors.paper),
                     ),
                   ],
                 ),
@@ -111,27 +107,31 @@ class MultiplayerEntryScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 25),
-                      _EntryChoice(
-                        number: '01',
-                        title: 'Criar uma sala',
-                        subtitle: 'Seu celular será o anfitrião',
-                        detail: 'Gere um código e mostre o QR para seus amigos entrarem.',
-                        icon: Icons.add_to_home_screen,
-                        accent: TurmoraColors.yellow,
-                        onTap: () => _open(
-                          context,
-                          HostRoomScreen(adapter: adapter),
+                      TurmoraEntrance(
+                        index: 1,
+                        child: _EntryChoice(
+                          number: '01',
+                          title: 'Criar uma sala',
+                          subtitle: 'Seu celular será o anfitrião',
+                          detail: 'Gere um código e mostre o QR para seus amigos entrarem.',
+                          icon: Icons.add_to_home_screen,
+                          accent: TurmoraColors.yellow,
+                          onTap: () =>
+                              _open(context, HostRoomScreen(adapter: adapter)),
                         ),
                       ),
                       const SizedBox(height: 14),
-                      _EntryChoice(
-                        number: '02',
-                        title: 'Entrar numa sala',
-                        subtitle: 'Você já recebeu um convite',
-                        detail: 'Leia o QR code do anfitrião ou informe o endereço e o código.',
-                        icon: Icons.qr_code_scanner,
-                        accent: TurmoraColors.mint,
-                        onTap: () => _open(context, const JoinRoomScreen()),
+                      TurmoraEntrance(
+                        index: 2,
+                        child: _EntryChoice(
+                          number: '02',
+                          title: 'Entrar numa sala',
+                          subtitle: 'Você já recebeu um convite',
+                          detail: 'Leia o QR code do anfitrião ou informe o endereço e o código.',
+                          icon: Icons.qr_code_scanner,
+                          accent: TurmoraColors.mint,
+                          onTap: () => _open(context, const JoinRoomScreen()),
+                        ),
                       ),
                       const SizedBox(height: 20),
                       Container(
@@ -210,96 +210,97 @@ class _EntryChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: TurmoraColors.surface,
-      borderRadius: BorderRadius.circular(24),
-      child: InkWell(
-        onTap: onTap,
+    return TurmoraPressable(
+      scale: 0.98,
+      child: Material(
+        color: TurmoraColors.surface,
         borderRadius: BorderRadius.circular(24),
-        child: Container(
-          padding: const EdgeInsets.all(17),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: accent.withValues(alpha: 0.4)),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                accent.withValues(alpha: 0.16),
-                TurmoraColors.surface.withValues(alpha: 0.96),
-              ],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.2),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.17),
-                      borderRadius: BorderRadius.circular(17),
-                      border: Border.all(color: accent.withValues(alpha: 0.45)),
-                    ),
-                    child: Icon(icon, color: accent, size: 26),
-                  ),
-                  const Spacer(),
-                  Text(
-                    number,
-                    style: TextStyle(
-                      color: accent.withValues(alpha: 0.8),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Icon(
-                    Icons.arrow_forward,
-                    color: accent,
-                    size: 21,
-                  ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(24),
+          child: Container(
+            padding: const EdgeInsets.all(17),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: accent.withValues(alpha: 0.4)),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  accent.withValues(alpha: 0.16),
+                  TurmoraColors.surface.withValues(alpha: 0.96),
                 ],
               ),
-              const SizedBox(height: 17),
-              Text(
-                subtitle.toUpperCase(),
-                style: TextStyle(
-                  color: accent,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.2,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
                 ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: TurmoraColors.paper,
-                  fontSize: 23,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.4,
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.17),
+                        borderRadius: BorderRadius.circular(17),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Icon(icon, color: accent, size: 26),
+                    ),
+                    const Spacer(),
+                    Text(
+                      number,
+                      style: TextStyle(
+                        color: accent.withValues(alpha: 0.8),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Icon(Icons.arrow_forward, color: accent, size: 21),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                detail,
-                style: const TextStyle(
-                  color: TurmoraColors.muted,
-                  fontSize: 12,
-                  height: 1.4,
+                const SizedBox(height: 17),
+                Text(
+                  subtitle.toUpperCase(),
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.2,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 5),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: TurmoraColors.paper,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  detail,
+                  style: const TextStyle(
+                    color: TurmoraColors.muted,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

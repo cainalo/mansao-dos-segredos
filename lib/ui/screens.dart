@@ -475,11 +475,15 @@ class _GameFlowState extends State<GameFlow> {
                   color: Colors.white.withValues(alpha: 0.08),
                   shape: const CircleBorder(),
                   child: IconButton(
-                    tooltip: vibration ? 'Vibração ligada' : 'Vibração desligada',
+                    tooltip: vibration
+                        ? 'Vibração ligada'
+                        : 'Vibração desligada',
                     onPressed: () => setState(() => vibration = !vibration),
                     icon: Icon(
                       vibration ? Icons.vibration : Icons.phone_android,
-                      color: vibration ? TurmoraColors.mint : TurmoraColors.muted,
+                      color: vibration
+                          ? TurmoraColors.mint
+                          : TurmoraColors.muted,
                     ),
                   ),
                 ),
@@ -533,8 +537,8 @@ class _GameFlowState extends State<GameFlow> {
               },
             ),
             TurmoraGameCard(
-              title: 'Complete a frase',
-              description: 'Complete prompts, revele respostas e vote.',
+              title: 'Última palavra da frase',
+              description: 'Complete a frase, conquiste votos e vença o pódio.',
               label: 'Festa · multiplayer',
               icon: Icons.format_quote,
               accent: TurmoraColors.coral,
@@ -832,9 +836,7 @@ class _GameFlowState extends State<GameFlow> {
                 _gap(8),
                 TitleText(name, size: 36),
                 _gap(16),
-                GlassCard(
-                  child: BodyText(instruction, muted: true, size: 15),
-                ),
+                GlassCard(child: BodyText(instruction, muted: true, size: 15)),
                 if (order.length > 1) ...[
                   _gap(18),
                   Center(

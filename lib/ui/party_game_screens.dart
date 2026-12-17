@@ -17,7 +17,18 @@ List<Map<String, Object?>> _maps(Object? value) {
   return value.whereType<Map>().map(_map).toList();
 }
 
-class CidadeDormeView extends StatelessWidget {
+/// Paleta própria do Cidade Dorme: pintura clássica escura, vela,
+/// vermelho profundo e dourado.
+abstract final class _CityColors {
+  static const gold = Color(0xFFD9A441);
+  static const candle = Color(0xFFF2C879);
+  static const deepRed = Color(0xFF7E1B2E);
+  static const ember = Color(0xFFE05260);
+  static const wine = Color(0xFF3A0E1C);
+  static const night = Color(0xFF160A14);
+}
+
+class CidadeDormeView extends StatefulWidget {
   const CidadeDormeView({
     super.key,
     required this.view,
@@ -28,12 +39,58 @@ class CidadeDormeView extends StatelessWidget {
   final void Function(Map<String, Object?>) onAction;
 
   @override
+  State<CidadeDormeView> createState() => _CidadeDormeViewState();
+}
+
+class _CidadeDormeViewState extends State<CidadeDormeView> {
+  /// Escolha tocada mas ainda não confirmada (evita voto/ataque acidental).
+  String? _pendingKey;
+  Map<String, Object?>? _pendingAction;
+  String _pendingLabel = '';
+  bool _roleHidden = false;
+
+  Map<String, Object?> get view => widget.view;
+
+  void _select(String key, String label, Map<String, Object?> action) {
+    setState(() {
+      _pendingKey = key;
+      _pendingLabel = label;
+      _pendingAction = action;
+    });
+  }
+
+  void _confirm() {
+    final action = _pendingAction;
+    setState(() {
+      _pendingKey = null;
+      _pendingAction = null;
+    });
+    if (action != null) widget.onAction(action);
+  }
+
+  Widget _confirmBar(String prefix) {
+    if (_pendingKey == null || !_pendingKey!.startsWith(prefix)) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 6),
+      child: TurmoraActionButton(
+        label: 'Confirmar: ' + _pendingLabel,
+        icon: Icons.check,
+        onPressed: _confirm,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final public = _map(view['public']);
     final players = _maps(public['players']);
     final phase = view['phase'] as String? ?? 'night';
     final role = view['role'] as String? ?? '';
-    final log = (public['log'] as List? ?? const []).whereType<String>().toList();
+    final log = (public['log'] as List? ?? const [])
+        .whereType<String>()
+        .toList();
     final roleLabels = {
       'ladrao': 'Ladrão',
       'detetive': 'Detetive',
@@ -45,8 +102,12 @@ class CidadeDormeView extends StatelessWidget {
     final voteTargets = _maps(view['voteTargets']);
     final nightOptions = _maps(view['nightOptions']);
     final hunterTargets = _maps(view['hunterTargets']);
-    final inbox = (view['inbox'] as List? ?? const []).whereType<String>().toList();
-    final aliveCount = players.where((player) => player['alive'] == true).length;
+    final inbox = (view['inbox'] as List? ?? const [])
+        .whereType<String>()
+        .toList();
+    final aliveCount = players
+        .where((player) => player['alive'] == true)
+        .length;
     final nightActors = view['nightActorCount'] as int? ?? 0;
     final nightSubmitted = view['nightSubmittedCount'] as int? ?? 0;
     final voteEligible = view['voteEligibleCount'] as int? ?? 0;
@@ -55,20 +116,41 @@ class CidadeDormeView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _CityPhaseHero(
-          phase: phase,
-          round: public['night']?.toString() ?? '1',
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 550),
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.04),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: _CityPhaseHero(
+            key: ValueKey(phase + (public['night']?.toString() ?? '1')),
+            phase: phase,
+            round: public['night']?.toString() ?? '1',
+            secondsLeft: view['secondsLeft'] as int?,
+          ),
         ),
         const SizedBox(height: 15),
         _CityRoleCard(
+          hidden: _roleHidden,
+          onToggleHidden: () => setState(() => _roleHidden = !_roleHidden),
           role: roleLabels[role] ?? role,
           description: view['description'] as String? ?? '',
           isLadrao: role == 'ladrao',
           allies: (view['allies'] as List? ?? const [])
-              .map((id) => players.firstWhere(
-                    (player) => player['id'] == id,
-                    orElse: () => {'name': 'Jogador'},
-                  )['name'].toString())
+              .map(
+                (id) => players
+                    .firstWhere(
+                      (player) => player['id'] == id,
+                      orElse: () => {'name': 'Jogador'},
+                    )['name']
+                    .toString(),
+              )
               .toList(),
         ),
         if (inbox.isNotEmpty) ...[
@@ -77,7 +159,7 @@ class CidadeDormeView extends StatelessWidget {
             title: 'Recado reservado',
             eyebrow: 'SÓ VOCÊ PODE VER',
             icon: Icons.mail_outline,
-            accent: TurmoraColors.mint,
+            accent: _CityColors.candle,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -100,16 +182,20 @@ class CidadeDormeView extends StatelessWidget {
         const SizedBox(height: 15),
         _CitySection(
           title: 'Quem está na cidade',
-          eyebrow: aliveCount.toString() + ' DE ' + players.length.toString() + ' RESTANTES',
+          eyebrow:
+              aliveCount.toString() +
+              ' DE ' +
+              players.length.toString() +
+              ' RESTANTES',
           icon: Icons.groups,
-          accent: TurmoraColors.blue,
+          accent: _CityColors.gold,
           child: Column(
             children: [
               for (final player in players)
                 _CityPlayerTile(
                   name: player['name'] as String? ?? 'Jogador',
                   alive: player['alive'] == true,
-                  revealedRole: player['alive'] == true
+                  revealedRole: player['alive'] == true && phase != 'ended'
                       ? null
                       : (roleLabels[player['role']] ?? 'Eliminado'),
                 ),
@@ -122,7 +208,7 @@ class CidadeDormeView extends StatelessWidget {
             title: 'A noite está acontecendo',
             eyebrow: 'AÇÕES SECRETAS',
             icon: Icons.nightlight_round,
-            accent: const Color(0xFFB7A3FF),
+            accent: _CityColors.gold,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -132,7 +218,7 @@ class CidadeDormeView extends StatelessWidget {
                     title: 'Sua escolha está guardada',
                     message: 'Aguarde os outros participantes concluírem suas ações.',
                   )
-                else if (view['nightActor'] == true && nightOptions.isNotEmpty) ...[
+                else if (view['nightActor'] == true) ...[
                   const Text(
                     'Escolha seu alvo. Esta decisão fica visível apenas no seu celular.',
                     style: TextStyle(
@@ -144,17 +230,55 @@ class CidadeDormeView extends StatelessWidget {
                   const SizedBox(height: 11),
                   for (final option in nightOptions)
                     _CityChoiceButton(
-                      title: option['targetName'] as String? ?? 'Escolher participante',
+                      title:
+                          option['targetName'] as String? ??
+                          'Escolher participante',
                       subtitle: option['label'] as String? ?? 'Ação especial',
                       icon: Icons.visibility_off,
-                      accent: const Color(0xFFB7A3FF),
-                      onTap: () => onAction({
-                        'kind': 'acao_noite',
-                        'action': option['action'],
-                        'targetId': option['targetId'],
-                      }),
+                      accent: _CityColors.gold,
+                      selected:
+                          _pendingKey ==
+                          'noite-' + option['targetId'].toString(),
+                      onTap: () => _select(
+                        'noite-' + option['targetId'].toString(),
+                        (option['label'] as String? ?? 'ação') +
+                            ' — ' +
+                            (option['targetName'] as String? ?? ''),
+                        {
+                          'kind': 'acao_noite',
+                          'action': option['action'],
+                          'targetId': option['targetId'],
+                        },
+                      ),
                     ),
-                ] else
+                  _confirmBar('noite-'),
+                  if (view['canPassNight'] == true)
+                    TurmoraOutlineButton(
+                      label:
+                          view['passNightLabel'] as String? ??
+                          'Não agir nesta noite',
+                      icon: Icons.bedtime,
+                      onPressed: () => _select(
+                        'noite-passar',
+                        (view['passNightLabel'] as String? ??
+                                'não agir nesta noite')
+                            .toLowerCase(),
+                        {'kind': 'passar_noite'},
+                      ),
+                    ),
+                ] else if (view['thiefWaitingAlly'] == true)
+                  const _CityWaitingMessage(
+                    icon: Icons.masks,
+                    title: 'Seu aliado escolhe a vítima',
+                    message: 'Um dos ladrões registra a decisão do grupo nesta noite. Combinem em silêncio.',
+                  )
+                else if (view['firstNightPeaceful'] == true)
+                  const _CityWaitingMessage(
+                    icon: Icons.bedtime,
+                    title: 'Primeira noite tranquila',
+                    message: 'Em mesa pequena ninguém é atacado na primeira noite: os ladrões só se reconhecem.',
+                  )
+                else
                   const _CityWaitingMessage(
                     icon: Icons.bedtime,
                     title: 'Aguarde o amanhecer',
@@ -165,7 +289,7 @@ class CidadeDormeView extends StatelessWidget {
                   label: 'Ações recebidas',
                   current: nightSubmitted,
                   total: nightActors,
-                  accent: const Color(0xFFB7A3FF),
+                  accent: _CityColors.gold,
                 ),
               ],
             ),
@@ -175,7 +299,7 @@ class CidadeDormeView extends StatelessWidget {
             title: 'Discussão aberta',
             eyebrow: 'CONVERSEM ENTRE SI',
             icon: Icons.wb_sunny,
-            accent: TurmoraColors.yellow,
+            accent: _CityColors.gold,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -194,8 +318,11 @@ class CidadeDormeView extends StatelessWidget {
                   TurmoraActionButton(
                     label: 'Abrir votação',
                     icon: Icons.how_to_vote,
-                    onPressed: () => onAction({'kind': 'iniciar_votacao'}),
+                    onPressed: () => _select('discussao', 'abrir a votação', {
+                      'kind': 'iniciar_votacao',
+                    }),
                   ),
+                  _confirmBar('discussao'),
                 ] else
                   const Padding(
                     padding: EdgeInsets.only(top: 11),
@@ -216,14 +343,17 @@ class CidadeDormeView extends StatelessWidget {
             title: 'Quem deve sair?',
             eyebrow: 'VOTO SECRETO',
             icon: Icons.how_to_vote,
-            accent: TurmoraColors.coral,
+            accent: _CityColors.deepRed,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (view['canVote'] == true) ...[
-                  const Text(
-                    'Escolha uma pessoa. Seu voto só será revelado quando a votação terminar.',
-                    style: TextStyle(
+                  Text(
+                    'Toque em uma pessoa e confirme. A mais votada sai, se alcançar '
+                            'pelo menos ' +
+                        (view['requiredVotesToExpel']?.toString() ?? '1') +
+                        ' voto(s); empate não elimina ninguém.',
+                    style: const TextStyle(
                       color: TurmoraColors.muted,
                       height: 1.4,
                       fontSize: 13,
@@ -233,14 +363,24 @@ class CidadeDormeView extends StatelessWidget {
                   for (final target in voteTargets)
                     _CityChoiceButton(
                       title: target['name'] as String? ?? 'Participante',
-                      subtitle: 'Registrar voto',
+                      subtitle: 'Votar para eliminar',
                       icon: Icons.person_remove_alt_1,
-                      accent: TurmoraColors.coral,
-                      onTap: () => onAction({
-                        'kind': 'voto',
-                        'targetId': target['id'],
-                      }),
+                      accent: _CityColors.ember,
+                      selected:
+                          _pendingKey == 'voto-' + target['id'].toString(),
+                      onTap: () => _select(
+                        'voto-' + target['id'].toString(),
+                        'votar em ' + (target['name'] as String? ?? ''),
+                        {'kind': 'voto', 'targetId': target['id']},
+                      ),
                     ),
+                  _confirmBar('voto-'),
+                  TurmoraOutlineButton(
+                    label: 'Abster-se',
+                    icon: Icons.do_not_disturb_on,
+                    onPressed: () =>
+                        _select('voto-abster', 'abster-se', {'kind': 'voto'}),
+                  ),
                 ] else
                   _CityWaitingMessage(
                     icon: view['hasVoted'] == true
@@ -258,7 +398,7 @@ class CidadeDormeView extends StatelessWidget {
                   label: 'Votos recebidos',
                   current: voteSubmitted,
                   total: voteEligible,
-                  accent: TurmoraColors.coral,
+                  accent: _CityColors.deepRed,
                 ),
               ],
             ),
@@ -268,7 +408,7 @@ class CidadeDormeView extends StatelessWidget {
             title: 'Último movimento',
             eyebrow: 'AÇÃO DO CAÇADOR',
             icon: Icons.bolt,
-            accent: TurmoraColors.yellow,
+            accent: _CityColors.gold,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -285,43 +425,97 @@ class CidadeDormeView extends StatelessWidget {
                   for (final target in hunterTargets)
                     _CityChoiceButton(
                       title: target['name'] as String? ?? 'Participante',
-                      subtitle: 'Escolher como alvo',
+                      subtitle: 'Levar junto',
                       icon: Icons.bolt,
-                      accent: TurmoraColors.yellow,
-                      onTap: () => onAction({
-                        'kind': 'tiro_cacador',
-                        'targetId': target['id'],
-                      }),
+                      accent: _CityColors.gold,
+                      selected:
+                          _pendingKey == 'cacador-' + target['id'].toString(),
+                      onTap: () => _select(
+                        'cacador-' + target['id'].toString(),
+                        'levar ' + (target['name'] as String? ?? ''),
+                        {'kind': 'tiro_cacador', 'targetId': target['id']},
+                      ),
                     ),
+                  _confirmBar('cacador-'),
                   const SizedBox(height: 5),
                   TurmoraOutlineButton(
                     label: 'Não levar ninguém',
                     icon: Icons.check,
-                    onPressed: () => onAction({'kind': 'tiro_cacador'}),
+                    onPressed: () => _select(
+                      'cacador-ninguem',
+                      'não levar ninguém',
+                      {'kind': 'tiro_cacador'},
+                    ),
                   ),
                 ] else
                   const _CityWaitingMessage(
                     icon: Icons.hourglass_empty,
                     title: 'Ação em andamento',
-                    message: 'A última escolha do Caçador está sendo resolvida.',
+                    message:
+                        'A última escolha do Caçador está sendo resolvida.',
                   ),
               ],
             ),
           ),
+        if ((view['lastVoteCounts'] as List? ?? const []).isNotEmpty &&
+            phase != 'voting') ...[
+          const SizedBox(height: 12),
+          _CitySection(
+            title: 'Última votação',
+            eyebrow: 'CONTAGEM PÚBLICA',
+            icon: Icons.poll,
+            accent: _CityColors.gold,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final entry in _maps(view['lastVoteCounts']))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            entry['name'] as String? ?? 'Participante',
+                            style: const TextStyle(
+                              color: TurmoraColors.paper,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          (entry['votes']?.toString() ?? '0') + ' voto(s)',
+                          style: const TextStyle(
+                            color: _CityColors.candle,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if ((view['lastVoteAbstentions'] as int? ?? 0) > 0)
+                  Text(
+                    'Abstenções: ' + view['lastVoteAbstentions'].toString(),
+                    style: const TextStyle(
+                      color: TurmoraColors.muted,
+                      fontSize: 12,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
         if (phase == 'ended') ...[
           const SizedBox(height: 12),
           _CitySection(
             title: 'Fim da partida',
             eyebrow: 'RESULTADO FINAL',
             icon: Icons.emoji_events,
-            accent: TurmoraColors.yellow,
+            accent: _CityColors.gold,
             child: Column(
               children: [
-                Icon(
-                  Icons.emoji_events,
-                  color: TurmoraColors.yellow,
-                  size: 52,
-                ),
+                Icon(Icons.emoji_events, color: _CityColors.gold, size: 52),
                 const SizedBox(height: 8),
                 Text(
                   public['winner'] == 'guests'
@@ -353,42 +547,73 @@ class CidadeDormeView extends StatelessWidget {
   }
 }
 
-class _CityPhaseHero extends StatelessWidget {
-  const _CityPhaseHero({required this.phase, required this.round});
+class _CityPhaseHero extends StatefulWidget {
+  const _CityPhaseHero({
+    super.key,
+    required this.phase,
+    required this.round,
+    this.secondsLeft,
+  });
 
   final String phase;
   final String round;
+  final int? secondsLeft;
+
+  @override
+  State<_CityPhaseHero> createState() => _CityPhaseHeroState();
+}
+
+class _CityPhaseHeroState extends State<_CityPhaseHero>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _flicker = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _flicker.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final phase = widget.phase;
+    final round = widget.round;
     final night = phase == 'night';
     final voting = phase == 'voting';
     final ended = phase == 'ended';
     final accent = night
-        ? const Color(0xFFB7A3FF)
+        ? _CityColors.gold
         : voting
-            ? TurmoraColors.coral
-            : ended
-                ? TurmoraColors.yellow
-                : TurmoraColors.mint;
+        ? _CityColors.ember
+        : ended
+        ? _CityColors.gold
+        : _CityColors.candle;
     final title = night
         ? 'A cidade dorme'
         : voting
-            ? 'Chegou a hora de votar'
-            : phase == 'hunterReaction'
-                ? 'Uma última escolha'
-                : ended
-                    ? 'A cidade decidiu'
-                    : 'A cidade acordou';
+        ? 'Chegou a hora de votar'
+        : phase == 'hunterReaction'
+        ? 'Uma última escolha'
+        : ended
+        ? 'A cidade decidiu'
+        : 'A cidade acordou';
     final subtitle = night
         ? 'Noite ' + round + ' · Silêncio na cidade'
         : voting
-            ? 'Escolha com cuidado. Seu voto é secreto.'
-            : phase == 'hunterReaction'
-                ? 'O Caçador ainda pode mudar o destino.'
-                : ended
-                    ? 'Esta rodada chegou ao fim.'
-                    : 'Conversem, investiguem e encontrem os suspeitos.';
+        ? 'Escolha com cuidado. Seu voto é secreto.'
+        : phase == 'hunterReaction'
+        ? 'O Caçador ainda pode mudar o destino.'
+        : ended
+        ? 'Esta rodada chegou ao fim.'
+        : 'Conversem, investiguem e encontrem os suspeitos.';
+    final seconds = widget.secondsLeft;
+    final countdown = seconds == null
+        ? null
+        : (seconds ~/ 60).toString() +
+              ':' +
+              (seconds % 60).toString().padLeft(2, '0');
 
     return Container(
       padding: const EdgeInsets.fromLTRB(19, 18, 16, 18),
@@ -397,7 +622,7 @@ class _CityPhaseHero extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF29204F), Color(0xFF17142F)],
+          colors: [_CityColors.wine, _CityColors.night],
         ),
         border: Border.all(color: accent.withValues(alpha: 0.4)),
         boxShadow: [
@@ -427,12 +652,12 @@ class _CityPhaseHero extends StatelessWidget {
                     night
                         ? 'FASE NOTURNA'
                         : voting
-                            ? 'VOTAÇÃO'
-                            : ended
-                                ? 'PARTIDA ENCERRADA'
-                                : phase == 'hunterReaction'
-                                    ? 'ÚLTIMA AÇÃO'
-                                    : 'FASE DIURNA',
+                        ? 'VOTAÇÃO'
+                        : ended
+                        ? 'PARTIDA ENCERRADA'
+                        : phase == 'hunterReaction'
+                        ? 'ÚLTIMA AÇÃO'
+                        : 'FASE DIURNA',
                     style: TextStyle(
                       color: accent,
                       fontSize: 9,
@@ -465,26 +690,55 @@ class _CityPhaseHero extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Container(
-            width: 70,
-            height: 82,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: accent.withValues(alpha: 0.26)),
+          AnimatedBuilder(
+            animation: _flicker,
+            builder: (context, child) => Container(
+              width: 70,
+              height: 82,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.10 + _flicker.value * 0.08),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: accent.withValues(alpha: 0.26)),
+                boxShadow: [
+                  BoxShadow(
+                    color: _CityColors.candle.withValues(
+                      alpha: 0.10 + _flicker.value * 0.22,
+                    ),
+                    blurRadius: 18 + _flicker.value * 14,
+                    spreadRadius: _flicker.value * 3,
+                  ),
+                ],
+              ),
+              child: child,
             ),
-            child: Icon(
-              night
-                  ? Icons.nightlight_round
-                  : voting
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  night
+                      ? Icons.nightlight_round
+                      : voting
                       ? Icons.how_to_vote
                       : ended
-                          ? Icons.emoji_events
-                          : phase == 'hunterReaction'
-                              ? Icons.bolt
-                              : Icons.wb_sunny,
-              color: accent,
-              size: 39,
+                      ? Icons.emoji_events
+                      : phase == 'hunterReaction'
+                      ? Icons.bolt
+                      : Icons.wb_sunny,
+                  color: accent,
+                  size: 34,
+                ),
+                if (countdown != null) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    countdown,
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
@@ -499,20 +753,24 @@ class _CityRoleCard extends StatelessWidget {
     required this.description,
     required this.isLadrao,
     required this.allies,
+    this.hidden = false,
+    this.onToggleHidden,
   });
 
   final String role;
   final String description;
   final bool isLadrao;
   final List<String> allies;
+  final bool hidden;
+  final VoidCallback? onToggleHidden;
 
   @override
   Widget build(BuildContext context) {
-    final accent = isLadrao ? TurmoraColors.coral : TurmoraColors.mint;
+    final accent = isLadrao ? _CityColors.ember : _CityColors.candle;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFF30264F),
+        color: _CityColors.wine,
         borderRadius: BorderRadius.circular(23),
         border: Border.all(color: accent.withValues(alpha: 0.55), width: 1.2),
         boxShadow: [
@@ -555,14 +813,18 @@ class _CityRoleCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  role.isEmpty ? 'Aguardando distribuição' : role,
+                  hidden
+                      ? 'Papel escondido'
+                      : role.isEmpty
+                      ? 'Aguardando distribuição'
+                      : role,
                   style: const TextStyle(
                     color: TurmoraColors.paper,
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                if (description.isNotEmpty) ...[
+                if (!hidden && description.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
                     description,
@@ -573,18 +835,27 @@ class _CityRoleCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (allies.isNotEmpty) ...[
+                if (!hidden && allies.isNotEmpty) ...[
                   const SizedBox(height: 9),
                   Text(
                     'Aliados: ' + allies.join(', '),
                     style: const TextStyle(
-                      color: TurmoraColors.coral,
+                      color: _CityColors.deepRed,
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
               ],
+            ),
+          ),
+          IconButton(
+            tooltip: hidden ? 'Mostrar meu papel' : 'Esconder meu papel',
+            onPressed: onToggleHidden,
+            icon: Icon(
+              hidden ? Icons.visibility : Icons.visibility_off,
+              color: accent,
+              size: 20,
             ),
           ),
         ],
@@ -613,7 +884,7 @@ class _CitySection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xE91F193B),
+        color: const Color(0xE9260D18),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         boxShadow: [
@@ -687,7 +958,7 @@ class _CityPlayerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = alive ? TurmoraColors.mint : TurmoraColors.coral;
+    final accent = alive ? _CityColors.candle : _CityColors.deepRed;
     final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
     return Container(
       margin: const EdgeInsets.only(bottom: 7),
@@ -756,6 +1027,7 @@ class _CityChoiceButton extends StatelessWidget {
     required this.icon,
     required this.accent,
     required this.onTap,
+    this.selected = false,
   });
 
   final String title;
@@ -763,13 +1035,14 @@ class _CityChoiceButton extends StatelessWidget {
   final IconData icon;
   final Color accent;
   final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: accent.withValues(alpha: 0.09),
+        color: accent.withValues(alpha: selected ? 0.24 : 0.09),
         borderRadius: BorderRadius.circular(15),
         child: InkWell(
           borderRadius: BorderRadius.circular(15),
@@ -778,7 +1051,10 @@ class _CityChoiceButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: accent.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: accent.withValues(alpha: selected ? 0.95 : 0.3),
+                width: selected ? 1.8 : 1,
+              ),
             ),
             child: Row(
               children: [
@@ -807,7 +1083,11 @@ class _CityChoiceButton extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: accent, size: 14),
+                Icon(
+                  selected ? Icons.check_circle : Icons.chevron_right,
+                  color: accent,
+                  size: selected ? 18 : 14,
+                ),
               ],
             ),
           ),
@@ -833,7 +1113,7 @@ class _CityWaitingMessage extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: TurmoraColors.mint, size: 22),
+        Icon(icon, color: _CityColors.candle, size: 22),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -879,7 +1159,9 @@ class _CityProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fraction = total <= 0 ? 0.0 : (current / total).clamp(0.0, 1.0).toDouble();
+    final fraction = total <= 0
+        ? 0.0
+        : (current / total).clamp(0.0, 1.0).toDouble();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -908,11 +1190,16 @@ class _CityProgress extends StatelessWidget {
         const SizedBox(height: 7),
         ClipRRect(
           borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(
-            value: fraction,
-            minHeight: 7,
-            backgroundColor: Colors.white.withValues(alpha: 0.09),
-            valueColor: AlwaysStoppedAnimation<Color>(accent),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: fraction),
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeOut,
+            builder: (context, value, _) => LinearProgressIndicator(
+              value: value,
+              minHeight: 7,
+              backgroundColor: Colors.white.withValues(alpha: 0.09),
+              valueColor: AlwaysStoppedAnimation<Color>(accent),
+            ),
           ),
         ),
       ],
@@ -921,11 +1208,7 @@ class _CityProgress extends StatelessWidget {
 }
 
 class InfiltradoView extends StatefulWidget {
-  const InfiltradoView({
-    super.key,
-    required this.view,
-    required this.onAction,
-  });
+  const InfiltradoView({super.key, required this.view, required this.onAction});
 
   final Map<String, Object?> view;
   final void Function(Map<String, Object?>) onAction;
@@ -937,6 +1220,7 @@ class InfiltradoView extends StatefulWidget {
 class _InfiltradoViewState extends State<InfiltradoView> {
   final _clueController = TextEditingController();
   final _guessController = TextEditingController();
+  bool _wordVisible = true;
 
   @override
   void dispose() {
@@ -957,8 +1241,11 @@ class _InfiltradoViewState extends State<InfiltradoView> {
       children: [
         Text(
           phase == 'finished'
-              ? 'Fim da rodada'
-              : 'Infiltrado · Rodada ' + (widget.view['round'] ?? 1).toString(),
+              ? 'Fim da partida'
+              : 'Infiltrado · Rodada ' +
+                    (widget.view['round'] ?? 1).toString() +
+                    ' de ' +
+                    (widget.view['maxRounds'] ?? '?').toString(),
           style: const TextStyle(
             color: TurmoraColors.paper,
             fontSize: 26,
@@ -970,31 +1257,54 @@ class _InfiltradoViewState extends State<InfiltradoView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                widget.view['isInfiltrator'] == true
-                    ? 'Sua palavra secreta · cuidado para não se revelar'
-                    : 'Sua palavra secreta',
-                style: const TextStyle(
-                  color: TurmoraColors.yellow,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Sua palavra secreta' +
+                          ((widget.view['category'] as String? ?? '').isEmpty
+                              ? ''
+                              : ' · ' + (widget.view['category'] as String)),
+                      style: const TextStyle(
+                        color: TurmoraColors.yellow,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: _wordVisible
+                        ? 'Esconder a palavra'
+                        : 'Mostrar a palavra',
+                    icon: Icon(
+                      _wordVisible ? Icons.visibility_off : Icons.visibility,
+                      color: TurmoraColors.muted,
+                      size: 20,
+                    ),
+                    onPressed: () =>
+                        setState(() => _wordVisible = !_wordVisible),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                widget.view['word'] as String? ?? '',
-                style: const TextStyle(
-                  color: TurmoraColors.paper,
-                  fontSize: 29,
-                  fontWeight: FontWeight.w900,
+              const SizedBox(height: 2),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                child: Text(
+                  _wordVisible
+                      ? (widget.view['word'] as String? ?? '')
+                      : '••••••••',
+                  key: ValueKey(_wordVisible),
+                  style: const TextStyle(
+                    color: TurmoraColors.paper,
+                    fontSize: 29,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
               const SizedBox(height: 5),
-              Text(
-                widget.view['isInfiltrator'] == true
-                    ? 'Sua palavra é parecida com a do grupo. Descubra a palavra deles sem ser descoberto.'
-                    : 'Todos do grupo receberam a mesma palavra. Há uma pessoa com uma palavra diferente.',
-                style: const TextStyle(
+              const Text(
+                'Quase todos receberam a mesma palavra. Uma pessoa recebeu uma palavra parecida, da mesma categoria — e nem ela sabe. Dê uma pista que prove que você sabe, sem entregar a palavra.',
+                style: TextStyle(
                   color: TurmoraColors.muted,
                   height: 1.4,
                   fontSize: 13,
@@ -1007,13 +1317,13 @@ class _InfiltradoViewState extends State<InfiltradoView> {
         if (phase == 'clues' && isAlive) ...[
           if (widget.view['canSubmitClue'] == true) ...[
             const Text(
-              'Dê uma pista curta sem falar a palavra secreta.',
+              'Dê uma pista curta (até três palavras), sem falar a palavra secreta. As pistas só aparecem quando todos enviarem.',
               style: TextStyle(color: TurmoraColors.muted, height: 1.4),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _clueController,
-              maxLength: 70,
+              maxLength: 40,
               decoration: const InputDecoration(
                 hintText: 'Sua pista',
                 counterText: '',
@@ -1031,10 +1341,23 @@ class _InfiltradoViewState extends State<InfiltradoView> {
               },
             ),
           ] else
-            const Text(
-              'Sua pista foi enviada. Aguarde os outros participantes.',
-              style: TextStyle(color: TurmoraColors.muted),
+            Text(
+              'Sua pista foi guardada em segredo. Já enviaram ' +
+                  (widget.view['cluesSubmitted'] ?? 0).toString() +
+                  ' de ' +
+                  (widget.view['aliveCount'] ?? 0).toString() +
+                  ' participantes.',
+              style: const TextStyle(color: TurmoraColors.muted, height: 1.4),
             ),
+        ],
+        if (!isAlive && phase != 'finished') ...[
+          const SizedBox(height: 12),
+          const TurmoraPanel(
+            child: Text(
+              'Você saiu nesta partida, mas pode continuar assistindo às pistas e às votações. Sem soprar, hein?',
+              style: TextStyle(color: TurmoraColors.muted, height: 1.4),
+            ),
+          ),
         ],
         if (phase == 'clues' || phase == 'votes') ...[
           const SizedBox(height: 14),
@@ -1062,13 +1385,59 @@ class _InfiltradoViewState extends State<InfiltradoView> {
                       ),
                     ),
                     if (player['clue'] != null)
-                      Text(
-                        player['clue'] as String,
+                      Flexible(
+                        child: Text(
+                          player['clue'] as String,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            color: TurmoraColors.yellow,
+                            fontSize: 12,
+                          ),
+                        ),
+                      )
+                    else if (phase == 'clues' && player['alive'] == true)
+                      Icon(
+                        player['clueSubmitted'] == true
+                            ? Icons.check_circle
+                            : Icons.hourglass_top,
+                        color: player['clueSubmitted'] == true
+                            ? TurmoraColors.mint
+                            : TurmoraColors.muted,
+                        size: 16,
+                      ),
+                  ],
+                ),
+              ),
+          ]),
+        ],
+        if ((widget.view['lastVoteTally'] as List? ?? const []).isNotEmpty &&
+            phase != 'votes') ...[
+          const SizedBox(height: 14),
+          _section('Apuração da última votação', Icons.how_to_vote, [
+            for (final entry
+                in (widget.view['lastVoteTally'] as List).whereType<Map>())
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        entry['name'] as String? ?? '',
                         style: const TextStyle(
-                          color: TurmoraColors.yellow,
-                          fontSize: 12,
+                          color: TurmoraColors.paper,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
+                    ),
+                    Text(
+                      (entry['votes'] ?? 0).toString() +
+                          ((entry['votes'] ?? 0) == 1 ? ' voto' : ' votos'),
+                      style: const TextStyle(
+                        color: TurmoraColors.yellow,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1096,9 +1465,13 @@ class _InfiltradoViewState extends State<InfiltradoView> {
                   ),
                 ),
             ] else
-              const Text(
-                'Seu voto foi registrado. Aguarde a decisão do grupo.',
-                style: TextStyle(color: TurmoraColors.muted),
+              Text(
+                'Seu voto foi registrado em segredo. Já votaram ' +
+                    (widget.view['votesSubmitted'] ?? 0).toString() +
+                    ' de ' +
+                    (widget.view['aliveCount'] ?? 0).toString() +
+                    '.',
+                style: const TextStyle(color: TurmoraColors.muted, height: 1.4),
               ),
           ]),
         ],
@@ -1112,7 +1485,9 @@ class _InfiltradoViewState extends State<InfiltradoView> {
             const SizedBox(height: 8),
             TextField(
               controller: _guessController,
-              decoration: const InputDecoration(hintText: 'Qual era a palavra do grupo?'),
+              decoration: const InputDecoration(
+                hintText: 'Qual era a palavra do grupo?',
+              ),
             ),
             const SizedBox(height: 10),
             TurmoraActionButton(
@@ -1140,9 +1515,7 @@ class _InfiltradoViewState extends State<InfiltradoView> {
             child: Column(
               children: [
                 Icon(
-                  widget.view['winner'] == 'grupo'
-                      ? Icons.groups
-                      : Icons.masks,
+                  widget.view['winner'] == 'grupo' ? Icons.groups : Icons.masks,
                   color: TurmoraColors.yellow,
                   size: 42,
                 ),
@@ -1161,15 +1534,26 @@ class _InfiltradoViewState extends State<InfiltradoView> {
                 Text(
                   widget.view['result'] as String? ?? '',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: TurmoraColors.paper, height: 1.4),
+                  style: const TextStyle(
+                    color: TurmoraColors.paper,
+                    height: 1.4,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Palavra do grupo: ' + (widget.view['groupWord'] ?? '').toString() + '\n' +
-                  'Palavra do infiltrado: ' + (widget.view['infiltratorWord'] ?? '').toString() + '\n' +
-                  'Infiltrado: ' + (widget.view['infiltratorName'] ?? '').toString(),
+                  'Palavra do grupo: ' +
+                      (widget.view['groupWord'] ?? '').toString() +
+                      '\n' +
+                      'Palavra do infiltrado: ' +
+                      (widget.view['infiltratorWord'] ?? '').toString() +
+                      '\n' +
+                      'Infiltrado: ' +
+                      (widget.view['infiltratorName'] ?? '').toString(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: TurmoraColors.muted, height: 1.5),
+                  style: const TextStyle(
+                    color: TurmoraColors.muted,
+                    height: 1.5,
+                  ),
                 ),
                 if (widget.view['isHost'] == true) ...[
                   const SizedBox(height: 14),
@@ -1210,7 +1594,11 @@ class ContagemSilenciosaView extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = view['count'] as int? ?? 0;
     final target = view['target'] as int? ?? 12;
+    final level = view['level'] as int? ?? 1;
+    final best = view['best'] as int? ?? 0;
     final finished = view['phase'] == 'finished';
+    final youCountedLast = view['youCountedLast'] == true;
+    final nearEnd = !finished && target - count <= 3 && count > 0;
     final progress = target == 0 ? 0.0 : (count / target).clamp(0.0, 1.0);
 
     return Column(
@@ -1224,16 +1612,42 @@ class ContagemSilenciosaView extends StatelessWidget {
             fontWeight: FontWeight.w900,
           ),
         ),
+        const SizedBox(height: 4),
+        Text(
+          'Nível ' +
+              level.toString() +
+              ' · contem até ' +
+              target.toString() +
+              ' sem combinar a ordem',
+          style: const TextStyle(
+            color: TurmoraColors.muted,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: 10),
         TurmoraPanel(
           child: Column(
             children: [
-              Text(
-                count.toString(),
-                style: const TextStyle(
-                  color: TurmoraColors.yellow,
-                  fontSize: 72,
-                  fontWeight: FontWeight.w900,
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                transitionBuilder: (child, animation) => ScaleTransition(
+                  scale: Tween<double>(begin: 0.6, end: 1).animate(
+                    CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeOutBack,
+                    ),
+                  ),
+                  child: FadeTransition(opacity: animation, child: child),
+                ),
+                child: Text(
+                  count.toString(),
+                  key: ValueKey(count),
+                  style: TextStyle(
+                    color: nearEnd ? TurmoraColors.coral : TurmoraColors.yellow,
+                    fontSize: 72,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
               Text(
@@ -1247,65 +1661,128 @@ class ContagemSilenciosaView extends StatelessWidget {
               const SizedBox(height: 13),
               ClipRRect(
                 borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 10,
-                  backgroundColor: Colors.white12,
-                  color: TurmoraColors.mint,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: progress),
+                  duration: const Duration(milliseconds: 420),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, value, _) => LinearProgressIndicator(
+                    value: value,
+                    minHeight: 10,
+                    backgroundColor: Colors.white12,
+                    color: nearEnd ? TurmoraColors.coral : TurmoraColors.mint,
+                  ),
                 ),
               ),
+              if (nearEnd) ...[
+                const SizedBox(height: 10),
+                const Text(
+                  'Quase lá. Respirem e sintam o ritmo da turma.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: TurmoraColors.coral,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
         const SizedBox(height: 14),
-        Text(
-          view['message'] as String? ?? '',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: TurmoraColors.paper, height: 1.4),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          child: Text(
+            view['message'] as String? ?? '',
+            key: ValueKey(view['message'] as String? ?? ''),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: TurmoraColors.paper, height: 1.4),
+          ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Text(
-          'Erros da turma: ' + (view['failures'] ?? 0).toString(),
+          'Tropeços da turma: ' +
+              (view['failures'] ?? 0).toString() +
+              (best > 0 ? ' · recorde da sessão: ' + best.toString() : ''),
           textAlign: TextAlign.center,
           style: const TextStyle(color: TurmoraColors.muted, fontSize: 13),
         ),
         const SizedBox(height: 18),
         if (!finished)
           TurmoraActionButton(
-            label: 'Enviar ' + (view['nextNumber'] ?? count + 1).toString(),
-            icon: Icons.touch_app,
-            onPressed: () => onAction({
-              'kind': 'next_number',
-              'number': view['nextNumber'] ?? count + 1,
-            }),
+            label: youCountedLast
+                ? 'Você contou o ' +
+                      count.toString() +
+                      ' — aguarde outra pessoa'
+                : 'Enviar ' + (view['nextNumber'] ?? count + 1).toString(),
+            icon: youCountedLast ? Icons.hourglass_top : Icons.touch_app,
+            onPressed: youCountedLast
+                ? null
+                : () => onAction({
+                    'kind': 'next_number',
+                    'number': view['nextNumber'] ?? count + 1,
+                  }),
           )
         else
-          TurmoraPanel(
-            child: Column(
-              children: [
-                const Icon(Icons.emoji_events, color: TurmoraColors.yellow, size: 42),
-                const SizedBox(height: 8),
-                const Text(
-                  'Desafio concluído em equipe!',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 520),
+            curve: Curves.easeOutBack,
+            builder: (context, value, child) => Opacity(
+              opacity: value.clamp(0.0, 1.0),
+              child: Transform.scale(scale: 0.92 + 0.08 * value, child: child),
+            ),
+            child: TurmoraPanel(
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.emoji_events,
                     color: TurmoraColors.yellow,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 20,
+                    size: 42,
                   ),
-                ),
-                if (view['isHost'] == true) ...[
-                  const SizedBox(height: 12),
-                  TurmoraActionButton(
-                    label: 'Tentar novamente',
-                    icon: Icons.replay,
-                    onPressed: () => onAction({'kind': 'jogar_de_novo'}),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Nível ' + level.toString() + ' concluído em equipe!',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: TurmoraColors.yellow,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 20,
+                    ),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'O próximo nível pede contar até ' +
+                        (target + 4).toString() +
+                        '.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: TurmoraColors.muted,
+                      fontSize: 13,
+                    ),
+                  ),
+                  if (view['isHost'] == true) ...[
+                    const SizedBox(height: 12),
+                    TurmoraActionButton(
+                      label: 'Subir para o nível ' + (level + 1).toString(),
+                      icon: Icons.trending_up,
+                      onPressed: () => onAction({'kind': 'jogar_de_novo'}),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'O anfitrião pode levar a turma ao próximo nível.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: TurmoraColors.muted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        if (view['lastPlayer'] != null) ...[
+        if (!finished && view['lastPlayer'] != null) ...[
           const SizedBox(height: 12),
           Text(
             'Último número: ' + (view['lastPlayer'] as String),
@@ -1313,11 +1790,23 @@ class ContagemSilenciosaView extends StatelessWidget {
             style: const TextStyle(color: TurmoraColors.muted, fontSize: 12),
           ),
         ],
+        if (!finished && view['isHost'] == true) ...[
+          const SizedBox(height: 10),
+          TextButton.icon(
+            onPressed: () => onAction({'kind': 'jogar_de_novo'}),
+            icon: const Icon(Icons.replay, size: 16),
+            label: const Text('Recomeçar este nível (anfitrião)'),
+          ),
+        ],
         const SizedBox(height: 12),
         const Text(
-          'Cada número precisa ser enviado por uma pessoa diferente da anterior. Sem combinar a ordem: só atenção e sintonia.',
+          'Se duas pessoas enviarem o mesmo número, a contagem volta ao zero. A mesma pessoa não pode contar duas vezes seguidas: só atenção e sintonia.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: TurmoraColors.muted, fontSize: 12, height: 1.4),
+          style: TextStyle(
+            color: TurmoraColors.muted,
+            fontSize: 12,
+            height: 1.4,
+          ),
         ),
       ],
     );
@@ -1352,6 +1841,14 @@ class _HistoriaEmCadeiaViewState extends State<HistoriaEmCadeiaView> {
     final story = _maps(widget.view['story']);
     final finished = widget.view['phase'] == 'finished';
     final yourTurn = widget.view['yourTurn'] == true;
+    final turn = widget.view['turn'] as int? ?? 0;
+    final maxTurns = widget.view['maxTurns'] as int? ?? 0;
+    final opening = widget.view['opening'] as String? ?? '';
+    final twist = widget.view['twist'] as String?;
+    final isFinalTurn = widget.view['isFinalTurn'] == true;
+    final upcoming =
+        (widget.view['upcoming'] as List?)?.whereType<String>().toList() ??
+        const <String>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1367,51 +1864,142 @@ class _HistoriaEmCadeiaViewState extends State<HistoriaEmCadeiaView> {
         const SizedBox(height: 8),
         Text(
           finished
-              ? 'A história ficou pronta.'
-              : 'Vez de ' + (widget.view['currentPlayer'] ?? 'um participante').toString() +
-                  ' · ' + (widget.view['turn'] ?? 0).toString() +
-                  '/' + (widget.view['maxTurns'] ?? 0).toString(),
+              ? 'A história ficou pronta. Leiam em voz alta!'
+              : 'Trecho ' +
+                    (turn + 1).toString() +
+                    ' de ' +
+                    maxTurns.toString() +
+                    ' · vez de ' +
+                    (widget.view['currentPlayer'] ?? 'um participante')
+                        .toString(),
           textAlign: TextAlign.center,
           style: const TextStyle(color: TurmoraColors.muted, height: 1.4),
         ),
+        if (!finished && maxTurns > 0) ...[
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: turn / maxTurns),
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 7,
+                backgroundColor: Colors.white12,
+                color: TurmoraColors.mint,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         TurmoraPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (story.isEmpty)
-                const Text(
-                  'Era uma vez...',
-                  style: TextStyle(
-                    color: TurmoraColors.yellow,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
+              if (finished && widget.view['storyTitle'] != null) ...[
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 560),
+                  curve: Curves.easeOutBack,
+                  builder: (context, value, child) => Opacity(
+                    opacity: value.clamp(0.0, 1.0),
+                    child: Transform.translate(
+                      offset: Offset(0, 10 * (1 - value)),
+                      child: child,
+                    ),
                   ),
-                ),
-              for (final entry in story)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        entry['name'] as String? ?? '',
-                        style: const TextStyle(
-                          color: TurmoraColors.mint,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                      const Text(
+                        'A TURMA APRESENTA',
+                        style: TextStyle(
+                          color: TurmoraColors.muted,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.4,
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 4),
                       Text(
-                        entry['text'] as String? ?? '',
+                        widget.view['storyTitle'] as String,
                         style: const TextStyle(
-                          color: TurmoraColors.paper,
-                          fontSize: 17,
-                          height: 1.4,
+                          color: TurmoraColors.yellow,
+                          fontSize: 23,
+                          fontWeight: FontWeight.w900,
+                          height: 1.2,
                         ),
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (opening.isNotEmpty) ...[
+                const Text(
+                  'ABERTURA SORTEADA',
+                  style: TextStyle(
+                    color: TurmoraColors.muted,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  opening,
+                  style: const TextStyle(
+                    color: TurmoraColors.yellow,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (story.isEmpty && !finished)
+                const Text(
+                  'Quem abre a história continua daí...',
+                  style: TextStyle(color: TurmoraColors.muted, height: 1.4),
+                ),
+              for (var index = 0; index < story.length; index++)
+                TweenAnimationBuilder<double>(
+                  key: ValueKey('trecho-$index'),
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 460),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, value, child) => Opacity(
+                    opacity: value,
+                    child: Transform.translate(
+                      offset: Offset(0, 12 * (1 - value)),
+                      child: child,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          story[index]['name'] as String? ?? '',
+                          style: const TextStyle(
+                            color: TurmoraColors.mint,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          story[index]['text'] as String? ?? '',
+                          style: const TextStyle(
+                            color: TurmoraColors.paper,
+                            fontSize: 17,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -1419,44 +2007,112 @@ class _HistoriaEmCadeiaViewState extends State<HistoriaEmCadeiaView> {
         ),
         const SizedBox(height: 14),
         if (yourTurn && !finished) ...[
-          const Text(
-            'Continue a história com uma frase ou pequeno trecho. Sua contribuição será exibida para todo mundo.',
-            style: TextStyle(color: TurmoraColors.muted, height: 1.4),
+          if (twist != null) ...[
+            TurmoraPanel(
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.auto_awesome,
+                    color: TurmoraColors.yellow,
+                    size: 24,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'CARTA SECRETA SÓ PARA VOCÊ',
+                          style: TextStyle(
+                            color: TurmoraColors.yellow,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          twist,
+                          style: const TextStyle(
+                            color: TurmoraColors.paper,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Text(
+            isFinalTurn
+                ? 'Último trecho: feche a história com um final que a turma não espera.'
+                : 'Continue a história com uma frase ou pequeno trecho — e deixe um gancho para a próxima pessoa.',
+            style: const TextStyle(color: TurmoraColors.muted, height: 1.4),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _textController,
-            maxLength: 90,
+            maxLength: 110,
             maxLines: 2,
-            decoration: const InputDecoration(
-              hintText: 'O que acontece agora?',
+            decoration: InputDecoration(
+              hintText: isFinalTurn
+                  ? 'E foi assim que tudo terminou...'
+                  : 'O que acontece agora?',
               counterText: '',
             ),
           ),
           const SizedBox(height: 9),
           TurmoraActionButton(
-            label: 'Adicionar à história',
+            label: isFinalTurn ? 'Fechar a história' : 'Adicionar à história',
             icon: Icons.edit,
             onPressed: () {
               final text = _textController.text.trim();
-              if (text.isEmpty) return;
+              if (text.length < 3) return;
               widget.onAction({'kind': 'story_word', 'text': text});
               _textController.clear();
             },
           ),
         ] else if (!finished)
-          const TurmoraPanel(
-            child: Text(
-              'Aguarde sua vez. Você verá cada contribuição assim que ela for enviada.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: TurmoraColors.muted, height: 1.4),
+          TurmoraPanel(
+            child: Column(
+              children: [
+                Text(
+                  'Aguarde sua vez. ' +
+                      (widget.view['currentPlayer'] ?? 'Alguém').toString() +
+                      ' está escrevendo o próximo trecho.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: TurmoraColors.muted,
+                    height: 1.4,
+                  ),
+                ),
+                if (upcoming.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Depois: ' + upcoming.join(' → '),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: TurmoraColors.paper,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ],
             ),
           )
         else
           TurmoraPanel(
             child: Column(
               children: [
-                const Icon(Icons.auto_stories, color: TurmoraColors.yellow, size: 40),
+                const Icon(
+                  Icons.auto_stories,
+                  color: TurmoraColors.yellow,
+                  size: 40,
+                ),
                 const SizedBox(height: 8),
                 const Text(
                   'História concluída!',
@@ -1472,6 +2128,13 @@ class _HistoriaEmCadeiaViewState extends State<HistoriaEmCadeiaView> {
                     label: 'Criar outra história',
                     icon: Icons.replay,
                     onPressed: () => widget.onAction({'kind': 'jogar_de_novo'}),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'O anfitrião pode sortear uma nova abertura.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: TurmoraColors.muted, fontSize: 12),
                   ),
                 ],
               ],
@@ -1509,5 +2172,3 @@ Widget _section(String title, IconData icon, List<Widget> children) {
     ),
   );
 }
-
-
