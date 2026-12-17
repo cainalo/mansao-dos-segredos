@@ -3,11 +3,11 @@ import 'package:mansao_dos_segredos/game/engine.dart';
 import 'package:mansao_dos_segredos/game/models.dart';
 
 Game makeGame(int count, {int seed = 42, String mapId = 'mansao'}) => Game(
-      names: [for (var i = 0; i < count; i++) 'Jogador ${i + 1}'],
-      maxNights: 5,
-      mapId: mapId,
-      seed: seed,
-    );
+  names: [for (var i = 0; i < count; i++) 'Jogador ${i + 1}'],
+  maxNights: 5,
+  mapId: mapId,
+  seed: seed,
+);
 
 int indexOfRole(Game game, Role role) =>
     game.players.indexWhere((player) => player.role == role);
@@ -19,7 +19,10 @@ void main() {
         final game = makeGame(count, seed: count);
         expect(game.players, hasLength(count));
         expect(game.players.where((p) => p.role == Role.ladrao), hasLength(1));
-        expect(game.players.where((p) => p.role == Role.detetive), hasLength(1));
+        expect(
+          game.players.where((p) => p.role == Role.detetive),
+          hasLength(1),
+        );
         expect(game.players[game.truthThief].role, Role.ladrao);
       }
     });
@@ -74,8 +77,7 @@ void main() {
       final game = makeGame(6);
       final destination = game.neighbors(game.thiefRoom).first;
       game.resolveNight({
-        game.truthThief:
-            NightAction(ActionType.mover, targetRoom: destination),
+        game.truthThief: NightAction(ActionType.mover, targetRoom: destination),
       });
       expect(game.thiefRoom, destination);
       expect(game.thiefPath.last, destination);
@@ -86,8 +88,9 @@ void main() {
       final origin = game.thiefRoom;
       final tooFar = game
           .reachable(origin, 2)
-          .where((room) =>
-              room != origin && !game.neighbors(origin).contains(room))
+          .where(
+            (room) => room != origin && !game.neighbors(origin).contains(room),
+          )
           .first;
       game.resolveNight({
         game.truthThief: NightAction(ActionType.mover, targetRoom: tooFar),
@@ -106,7 +109,9 @@ void main() {
         ),
       });
       expect(
-        game.players[detective].inbox.any((message) => message.contains('SUSPEITO')),
+        game.players[detective].inbox.any(
+          (message) => message.contains('SUSPEITO'),
+        ),
         isTrue,
       );
     });
@@ -116,14 +121,28 @@ void main() {
       final searchers = [
         for (var i = 0; i < game.players.length; i++)
           if (i != game.truthThief &&
-              [Role.guardiao, Role.jornalista, Role.cumplice, Role.testemunha,
-               Role.vidente, Role.herdeiro, Role.colecionador, Role.convidado]
-                  .contains(game.players[i].role)) i,
+              [
+                Role.guardiao,
+                Role.jornalista,
+                Role.cumplice,
+                Role.testemunha,
+                Role.vidente,
+                Role.herdeiro,
+                Role.colecionador,
+                Role.convidado,
+              ].contains(game.players[i].role))
+            i,
       ];
       expect(searchers.length, greaterThanOrEqualTo(2));
       game.resolveNight({
-        searchers[0]: NightAction(ActionType.vasculhar, targetRoom: game.thiefRoom),
-        searchers[1]: NightAction(ActionType.vasculhar, targetRoom: game.thiefRoom),
+        searchers[0]: NightAction(
+          ActionType.vasculhar,
+          targetRoom: game.thiefRoom,
+        ),
+        searchers[1]: NightAction(
+          ActionType.vasculhar,
+          targetRoom: game.thiefRoom,
+        ),
       });
       expect(game.over, isFalse);
     });
@@ -151,12 +170,18 @@ void main() {
       ];
       expect(searchers.length, greaterThanOrEqualTo(3));
       game.resolveNight({
-        searchers[0]:
-            NightAction(ActionType.vasculhar, targetRoom: game.thiefRoom),
-        searchers[1]:
-            NightAction(ActionType.vasculhar, targetRoom: game.thiefRoom),
-        searchers[2]:
-            NightAction(ActionType.vasculhar, targetRoom: game.thiefRoom),
+        searchers[0]: NightAction(
+          ActionType.vasculhar,
+          targetRoom: game.thiefRoom,
+        ),
+        searchers[1]: NightAction(
+          ActionType.vasculhar,
+          targetRoom: game.thiefRoom,
+        ),
+        searchers[2]: NightAction(
+          ActionType.vasculhar,
+          targetRoom: game.thiefRoom,
+        ),
       });
       expect(game.over, isTrue);
       expect(game.investigatorsWon, isTrue);
@@ -175,10 +200,7 @@ void main() {
           ActionType.furtarCarta,
           targetPlayer: journalist,
         ),
-        journalist: const NightAction(
-          ActionType.publicar,
-          targetRoom: 0,
-        ),
+        journalist: const NightAction(ActionType.publicar, targetRoom: 0),
       });
       expect(game.players[journalist].cards, isEmpty);
       expect(game.publishedCards, contains(card.label));
@@ -189,10 +211,7 @@ void main() {
       game.players[target].ghost = true;
       final before = game.players[target].inbox.length;
       game.resolveNight({
-        target: NightAction(
-          ActionType.vasculhar,
-          targetRoom: game.thiefRoom,
-        ),
+        target: NightAction(ActionType.vasculhar, targetRoom: game.thiefRoom),
       });
       expect(game.players[target].inbox.length, before);
     });
@@ -224,27 +243,32 @@ void main() {
       });
       expect(game.players[heir].usedHeirloom, isTrue);
       expect(
-        game.players[heir].inbox.any((message) => message.startsWith('A análise confirmou:')),
+        game.players[heir].inbox.any(
+          (message) => message.startsWith('A análise confirmou:'),
+        ),
         isTrue,
       );
     });
 
-    test('Vidente, Herdeiro e Colecionador podem explorar após gastar seu poder', () {
-      final game = makeGame(12);
-      final roles = [Role.vidente, Role.herdeiro, Role.colecionador];
-      for (final role in roles) {
-        final index = indexOfRole(game, role);
-        final player = game.players[index];
-        player.usedVision = true;
-        player.usedHeirloom = true;
-        player.usedCollection = true;
-        final room = game.neighbors(game.thiefRoom).first;
-        game.resolveNight({
-          index: NightAction(ActionType.vasculhar, targetRoom: room),
-        });
-        expect(player.inbox.length, greaterThan(0), reason: role.label);
-      }
-    });
+    test(
+      'Vidente, Herdeiro e Colecionador podem explorar após gastar seu poder',
+      () {
+        final game = makeGame(12);
+        final roles = [Role.vidente, Role.herdeiro, Role.colecionador];
+        for (final role in roles) {
+          final index = indexOfRole(game, role);
+          final player = game.players[index];
+          player.usedVision = true;
+          player.usedHeirloom = true;
+          player.usedCollection = true;
+          final room = game.neighbors(game.thiefRoom).first;
+          game.resolveNight({
+            index: NightAction(ActionType.vasculhar, targetRoom: room),
+          });
+          expect(player.inbox.length, greaterThan(0), reason: role.label);
+        }
+      },
+    );
     test('colecionador transfere uma carta não pública e avisa a vítima', () {
       final game = makeGame(12);
       final collector = indexOfRole(game, Role.colecionador);
@@ -252,53 +276,56 @@ void main() {
       final beforeTarget = game.players[target].cards.length;
       final beforeCollector = game.players[collector].cards.length;
       game.resolveNight({
-        collector: NightAction(
-          ActionType.furtarCarta,
-          targetPlayer: target,
-        ),
+        collector: NightAction(ActionType.furtarCarta, targetPlayer: target),
       });
       expect(game.players[collector].usedCollection, isTrue);
       expect(game.players[target].cards.length, beforeTarget - 1);
       expect(game.players[collector].cards.length, beforeCollector + 1);
       expect(
-        game.players[target].inbox.any((message) => message.contains('Uma carta desapareceu')),
+        game.players[target].inbox.any(
+          (message) => message.contains('Uma carta desapareceu'),
+        ),
         isTrue,
       );
     });
   });
 
   group('acusação, voto e encerramento', () {
-    test('acusação correta encerra o jogo e a incorreta não abre refutação', () {
-      final game = makeGame(6);
-      final accuser = (game.truthThief + 1) % game.players.length;
-      final wrong = game.players
-          .asMap()
-          .keys
-          .firstWhere((i) => i != game.truthThief && i != accuser);
-      final result = game.accuse(
-        accuser,
-        wrong,
-        game.truthRoom,
-        game.stolenObject,
-      );
-      expect(result.correct, isFalse);
-      expect(game.over, isFalse);
+    test(
+      'acusação correta encerra o jogo e a incorreta não abre refutação',
+      () {
+        final game = makeGame(6);
+        final accuser = (game.truthThief + 1) % game.players.length;
+        final wrong = game.players.asMap().keys.firstWhere(
+          (i) => i != game.truthThief && i != accuser,
+        );
+        final result = game.accuse(
+          accuser,
+          wrong,
+          game.truthRoom,
+          game.stolenObject,
+        );
+        expect(result.correct, isFalse);
+        expect(game.over, isFalse);
 
-      final right = game.accuse(
-        accuser,
-        game.truthThief,
-        game.truthRoom,
-        game.stolenObject,
-      );
-      expect(right.correct, isTrue);
-      expect(game.over, isTrue);
-      expect(game.investigatorsWon, isTrue);
-    });
+        final right = game.accuse(
+          accuser,
+          game.truthThief,
+          game.truthRoom,
+          game.stolenObject,
+        );
+        expect(right.correct, isTrue);
+        expect(game.over, isTrue);
+        expect(game.investigatorsWon, isTrue);
+      },
+    );
 
     test('votação sem maioria não expulsa ninguém', () {
       final game = makeGame(6);
       final target = (game.truthThief + 1) % game.players.length;
-      final voters = game.players.asMap().keys
+      final voters = game.players
+          .asMap()
+          .keys
           .where((i) => i != target && i != game.truthThief)
           .take(2)
           .toList();
@@ -327,8 +354,9 @@ void main() {
     test('perseguição final não conta o próprio ladrão como guarda', () {
       final game = makeGame(6);
       final choice = game.neighbors(game.thiefRoom).first;
-      final thiefCaughtItself =
-          game.finalChase(choice, {game.truthThief: choice});
+      final thiefCaughtItself = game.finalChase(choice, {
+        game.truthThief: choice,
+      });
       expect(thiefCaughtItself, isFalse);
       expect(game.over, isTrue);
       expect(game.investigatorsWon, isFalse);
@@ -353,6 +381,5 @@ void main() {
         ]),
       );
     });
-
   });
 }

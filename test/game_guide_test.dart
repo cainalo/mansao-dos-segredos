@@ -11,8 +11,7 @@ void main() {
       for (final guide in turmoraGameGuides) {
         expect(guide.title.trim(), isNotEmpty, reason: guide.slug);
         expect(guide.objective.trim(), isNotEmpty, reason: guide.slug);
-        expect(guide.steps.length, greaterThanOrEqualTo(3),
-            reason: guide.slug);
+        expect(guide.steps.length, greaterThanOrEqualTo(3), reason: guide.slug);
         for (final step in guide.steps) {
           expect(step.trim(), isNotEmpty, reason: guide.slug);
         }
@@ -26,8 +25,9 @@ void main() {
       expect(gameGuideBySlug('jogo-inexistente'), isNull);
     });
 
-    testWidgets('folha do guia mostra objetivo, passos e vitória',
-        (tester) async {
+    testWidgets('folha do guia mostra objetivo, passos e vitória', (
+      tester,
+    ) async {
       final guide = gameGuideBySlug('infiltrado')!;
       await tester.pumpWidget(
         MaterialApp(
@@ -53,8 +53,10 @@ void main() {
       expect(find.text('Infiltrado'), findsOneWidget);
       expect(find.text(guide.objective), findsOneWidget);
       expect(find.text(guide.steps.first), findsOneWidget);
-      expect(find.textContaining('Como vence', findRichText: true),
-          findsOneWidget);
+      expect(
+        find.textContaining('Como vence', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text('Jogar agora'), findsOneWidget);
     });
   });

@@ -40,14 +40,8 @@ void main() {
 
   group('QR code de entrada', () {
     test('QR de instalação e QR de entrada têm destinos separados', () {
-      final installation = installUrl(
-        host: '192.168.0.10',
-        code: 'abcd',
-      );
-      final joining = joinUrl(
-        host: '192.168.0.10',
-        code: 'abcd',
-      );
+      final installation = installUrl(host: '192.168.0.10', code: 'abcd');
+      final joining = joinUrl(host: '192.168.0.10', code: 'abcd');
 
       expect(Uri.parse(installation).path, '/install');
       expect(Uri.parse(installation).queryParameters['code'], 'ABCD');

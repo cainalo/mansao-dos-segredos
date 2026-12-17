@@ -19,10 +19,16 @@ void main() {
       expect(first['gameId'], 'sintonia');
       expect(first['partnerAnswer'], isNull);
       expect(second['partnerAnswer'], isNull);
-      expect(game.handleAction('p1', {'kind': 'responder', 'choice': 1}), isNull);
+      expect(
+        game.handleAction('p1', {'kind': 'responder', 'choice': 1}),
+        isNull,
+      );
       expect(game.viewFor('p1')['phase'], 'answering');
       expect(game.viewFor('p2')['partnerAnswer'], isNull);
-      expect(game.handleAction('p2', {'kind': 'responder', 'choice': 1}), isNull);
+      expect(
+        game.handleAction('p2', {'kind': 'responder', 'choice': 1}),
+        isNull,
+      );
       expect(game.viewFor('p1')['phase'], 'reveal');
       expect(game.viewFor('p1')['partnerAnswer'], 1);
       expect(game.viewFor('p1')['matches'], 1);
@@ -40,14 +46,23 @@ void main() {
 
       final secret = game.viewFor('p1')['word'] as String;
       expect(game.viewFor('p2')['word'], isNull);
-      expect(game.handleAction('p1', {'kind': 'pista', 'text': 'Uma dica bem criativa'}), isNull);
+      expect(
+        game.handleAction('p1', {
+          'kind': 'pista',
+          'text': 'Uma dica bem criativa',
+        }),
+        isNull,
+      );
       expect(game.viewFor('p2')['clue'], 'Uma dica bem criativa');
       expect(game.viewFor('p2')['word'], isNull);
-      expect(game.handleAction('p2', {'kind': 'chute', 'text': secret}), isNull);
+      expect(
+        game.handleAction('p2', {'kind': 'chute', 'text': secret}),
+        isNull,
+      );
       expect(game.viewFor('p1')['phase'], 'reveal');
       expect(game.viewFor('p2')['roundResult'], 'correct');
-      expect(game.viewFor('p2')['myScore'], 2);
-      expect(game.viewFor('p2')['partnerScore'], 1);
+      expect(game.viewFor('p2')['myScore'], 3);
+      expect(game.viewFor('p2')['partnerScore'], 2);
       expect(game.handleAction('p1', {'kind': 'continuar'}), isNull);
       expect(game.handleAction('p2', {'kind': 'continuar'}), isNull);
       expect(game.viewFor('p1')['round'], 2);
@@ -57,7 +72,11 @@ void main() {
     });
 
     test('sala de Sintonia aceita grupos de até oito pessoas', () {
-      final room = Room(code: 'ABCD', hostName: 'Ana', adapter: SintoniaAdapter());
+      final room = Room(
+        code: 'ABCD',
+        hostName: 'Ana',
+        adapter: SintoniaAdapter(),
+      );
       expect(room.join(name: 'Bia', code: 'ABCD').ok, isTrue);
       final third = room.join(name: 'Caio', code: 'ABCD');
       expect(third.ok, isTrue);

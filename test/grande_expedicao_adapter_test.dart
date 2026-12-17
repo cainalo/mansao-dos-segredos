@@ -31,7 +31,10 @@ void main() {
       adapter.start(_players());
 
       expect(adapter.viewFor('p1')['isMyTurn'], isTrue);
-      expect(adapter.handleAction('p1', {'kind': 'explore', 'route': 'safe'}), isNull);
+      expect(
+        adapter.handleAction('p1', {'kind': 'explore', 'route': 'safe'}),
+        isNull,
+      );
 
       final view = adapter.viewFor('p2');
       expect(view['supplies'], 11);
@@ -46,7 +49,10 @@ void main() {
 
       expect(adapter.handleAction('p1', {'kind': 'prepare'}), isNull);
       expect(adapter.viewFor('p1')['preparedBonus'], 2);
-      expect(adapter.handleAction('p1', {'kind': 'explore', 'route': 'safe'}), isNull);
+      expect(
+        adapter.handleAction('p1', {'kind': 'explore', 'route': 'safe'}),
+        isNull,
+      );
 
       final view = adapter.viewFor('p2');
       expect(view['lastBonus'], 2);
@@ -59,7 +65,11 @@ void main() {
       final adapter = GrandeExpedicaoAdapter(random: _FixedRandom(5));
       adapter.start(_players());
 
-      for (var stage = 0; stage < GrandeExpedicaoAdapter.encounters.length; stage++) {
+      for (
+        var stage = 0;
+        stage < GrandeExpedicaoAdapter.encounters.length;
+        stage++
+      ) {
         final playerId = stage.isEven ? 'p1' : 'p2';
         expect(
           adapter.handleAction(playerId, {'kind': 'explore', 'route': 'safe'}),

@@ -35,10 +35,7 @@ void main() {
       expect(adapter.viewFor('p1')['canRoll'], isTrue);
       expect(adapter.handleAction('p1', {'kind': 'roll'}), isNull);
       expect(adapter.viewFor('p1')['phase'], 'purchase');
-      expect(
-        (adapter.viewFor('p1')['pendingProperty'] as Map)['index'],
-        2,
-      );
+      expect((adapter.viewFor('p1')['pendingProperty'] as Map)['index'], 2);
 
       expect(adapter.handleAction('p1', {'kind': 'buy'}), isNull);
       expect(adapter.viewFor('p1')['myMoney'], 1360);
