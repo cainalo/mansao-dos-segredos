@@ -163,6 +163,50 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   @override
   Widget build(BuildContext context) {
     final server = _server;
+    // Partida em tela inteira: sem cabeçalho, padding nem moldura —
+    // só o jogo e um X discreto sobreposto.
+    if (server != null && server.room.phase != RoomPhase.lobby) {
+      return Theme(
+        data: turmoraTheme(),
+        child: Scaffold(
+          backgroundColor: TurmoraColors.background,
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: CompleteFraseView(
+                  view: server.room.adapter.viewFor(server.room.host.id),
+                  isHost: true,
+                  topInset: 56,
+                  onAction: (action) {
+                    final result = server.hostAct(action);
+                    if (!result.ok && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(result.errorMessage!)),
+                      );
+                    }
+                    setState(() {});
+                  },
+                ),
+              ),
+              SafeArea(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8, top: 4),
+                    child: IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 22),
+                      color: Colors.white.withValues(alpha: 0.75),
+                      tooltip: 'Fechar',
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Theme(
       data: turmoraTheme(),
       child: Scaffold(

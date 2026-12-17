@@ -13,8 +13,20 @@ demais entram por QR/código na mesma rede Wi-Fi. O aparelho anfitrião
 mantém o estado autoritativo e cada celular recebe apenas a informação
 autorizada para aquele participante.
 
-## Agora: Complete a frase (3.3.0+26)
+## Agora: Complete a frase (3.4.0+27)
 
+- [x] **Feedback visual + frases da turma (3.4.0)**: partida em
+      tela inteira e muito mais simples (sem moldura/card externo,
+      sem cardzinhos de etapas/confronto/apresentação nem selo no
+      topo, no máximo numerinho discreto), transição de tela
+      inteira "Confronto N" entre votações (só sai no toque,
+      relógio pausado), revelação de votos com avatar+nome de cada
+      votante junto da resposta escolhida (sem lista "fulano votou
+      em ciclano"), card da home menor e limpo (imagem ocupando o
+      card, só nome + quantidade de jogadores + botão como jogar) e
+      frases criadas pelos jogadores antes da partida (opcional,
+      sempre usadas na partida, autor não responde a própria,
+      guardadas no banco local para partidas futuras).
 - [x] **Feedback do teste real (3.3.0)**: sem apresentador (uma
       única tela de explicação por rodada, sem balão na partida),
       escrita livre entre as duas frases com botão de resposta

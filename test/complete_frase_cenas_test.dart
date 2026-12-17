@@ -375,18 +375,23 @@ void main() {
       largura: 412,
     );
 
-    // Sem overlay de chamada de votação nem apresentador: o confronto
-    // já está na tela, com os autores visíveis nos cards.
+    // Transição de tela inteira anunciando o confronto; depois do
+    // toque, a votação limpa (sem card de confronto/etapa), com os
+    // autores visíveis nos cards e só o numerinho discreto.
+    expect(find.text('Confronto 2'), findsOneWidget);
+    await tester.tap(find.text('Confronto 2'));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Continuar'), findsNothing);
     expect(find.textContaining('Turi'), findsNothing);
-    expect(find.text('CONFRONTO 2 DE 6'), findsOneWidget);
-    expect(find.text('VOTAÇÃO'), findsOneWidget);
+    expect(find.textContaining('CONFRONTO'), findsNothing);
+    expect(find.text('VOTAÇÃO'), findsNothing);
+    expect(find.text('2/6'), findsOneWidget);
     expect(find.text('Resposta de Ana'), findsOneWidget);
     expect(find.text('Resposta de Elisa'), findsOneWidget);
     expect(find.text('um par de meias furadas'), findsOneWidget);
     expect(find.text('um abraço com vale-presente vencido'), findsOneWidget);
     // Resposta pronta vem marcada no card.
-    expect(find.text('PRONTA'), findsOneWidget);
+    expect(find.text('pronta'), findsOneWidget);
 
     await _tapVisible(tester, find.text('um par de meias furadas'));
     expect(find.text('SEU VOTO'), findsOneWidget);
@@ -463,6 +468,9 @@ void main() {
       largura: 412,
     );
 
+    expect(find.text('Confronto 3'), findsOneWidget);
+    await tester.tap(find.text('Confronto 3'));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Continuar'), findsNothing);
     expect(
       find.text('Você está neste confronto — aguardando os votos'),
@@ -602,7 +610,7 @@ void main() {
       humanAvatarId: 'raposa',
       humanCorId: 'amarelo',
       config: const SoloConfig(
-        fraseConfig: FraseConfig(modo: FraseConfig.modoClassico),
+        fraseConfig: FraseConfig(modo: FraseConfig.modoClassico, criacaoFrases: false),
         botCount: 5,
       ),
       random: Random(42),
@@ -656,6 +664,7 @@ void main() {
         writeSeconds: 60,
         voteSeconds: 30,
         resultsSeconds: 15,
+        criacaoFrases: false,
       ),
       random: Random(3),
       clock: () => agora,

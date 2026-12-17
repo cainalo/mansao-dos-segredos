@@ -12,6 +12,9 @@ import 'package:mansao_dos_segredos/multiplayer/room.dart';
     writeSeconds: 600,
     voteSeconds: 600,
     resultsSeconds: 600,
+    // Estes testes jogam direto; a criação (ligada por padrão na
+    // sala) tem cobertura própria em frases_criadas_test.dart.
+    criacaoFrases: false,
   ),
 }) {
   final adapter = CompleteFraseAdapter(config: config, random: Random(3));
@@ -200,6 +203,7 @@ void main() {
           writeSeconds: 60,
           voteSeconds: 30,
           resultsSeconds: 15,
+          criacaoFrases: false,
         ),
         random: Random(3),
         clock: () => now,

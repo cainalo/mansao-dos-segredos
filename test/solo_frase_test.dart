@@ -9,7 +9,12 @@ import 'package:mansao_dos_segredos/game/solo_session.dart';
 SoloSession _session({
   int seed = 42,
   int botCount = 5,
-  FraseConfig fraseConfig = const FraseConfig(modo: 'relampago'),
+  // Criação desligada aqui: estes testes jogam direto; a criação
+  // (ligada por padrão no solo) tem cobertura em frases_criadas_test.
+  FraseConfig fraseConfig = const FraseConfig(
+    modo: 'relampago',
+    criacaoFrases: false,
+  ),
   List<String> recent = const [],
 }) {
   return SoloSession(

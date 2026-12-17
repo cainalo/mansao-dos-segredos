@@ -17,6 +17,7 @@ import '../services/app_update_service.dart';
 import '../services/sound_service.dart';
 import 'brand.dart';
 import 'complete_frase_screen.dart';
+import 'game_guide.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
 import 'sound_control.dart';
@@ -565,10 +566,10 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
                 const TurmoraEntrance(
                   index: 2,
                   child: Text(
-                    'Escolha um jogo para a noite.\nCada um no seu celular.',
+                    'Escolha um jogo para a noite.',
                     style: TextStyle(
                       color: TurmoraColors.paper,
-                      fontSize: 27,
+                      fontSize: 24,
                       fontWeight: FontWeight.w900,
                       height: 1.15,
                       letterSpacing: -0.6,
@@ -590,20 +591,23 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
                 TurmoraEntrance(
                   index: 4,
                   child: _GameCard(
+                    nome: 'Complete a frase!',
+                    jogadores: '1 a 12 jogadores',
+                    capa: 'assets/images/complete-frase/capa.webp',
                     onTap: () => _open(const CompleteFraseSetupScreen()),
-                  ),
-                ),
-                const SizedBox(height: 22),
-                const TurmoraEntrance(
-                  index: 5,
-                  child: Text(
-                    'Novos jogos chegam um de cada vez, com o mesmo capricho.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: TurmoraColors.muted,
-                      fontSize: 12,
-                      height: 1.4,
-                    ),
+                    onComoJogar: () {
+                      final guide = gameGuideBySlug('complete-a-frase');
+                      if (guide == null) return;
+                      showGameGuide(
+                        context,
+                        guide,
+                        colors: const [
+                          TurmoraColors.backgroundLight,
+                          TurmoraColors.background,
+                        ],
+                        accent: TurmoraColors.yellow,
+                      );
+                    },
                   ),
                 ),
               ],
@@ -647,197 +651,133 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// Card do Complete a frase no catálogo: capa, nome, descrição e
-/// informações do jogo. Tocar abre a tela do jogo, onde ficam criar
-/// partida, jogar sozinho, entrar na sala e como jogar.
+/// Card de um jogo no catálogo: a capa ocupa o card inteiro e só
+/// aparecem o nome do jogo e a quantidade de jogadores. Sem
+/// descrição nem chips — quem quiser entender o jogo toca no
+/// botãozinho de "como jogar" no canto; tocar no card abre a tela
+/// do jogo, onde ficam criar partida, jogar sozinho e entrar.
 class _GameCard extends StatelessWidget {
-  const _GameCard({required this.onTap});
+  const _GameCard({
+    required this.nome,
+    required this.jogadores,
+    required this.capa,
+    required this.onTap,
+    required this.onComoJogar,
+  });
 
+  final String nome;
+  final String jogadores;
+  final String capa;
   final VoidCallback onTap;
+  final VoidCallback onComoJogar;
 
   @override
   Widget build(BuildContext context) {
     return TurmoraPressable(
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(27),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(27),
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(27),
-              border: Border.all(
-                color: TurmoraColors.coral.withValues(alpha: 0.55),
-                width: 1.4,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: TurmoraColors.coral.withValues(alpha: 0.22),
-                  blurRadius: 26,
-                  offset: const Offset(0, 12),
-                ),
-              ],
+      child: Semantics(
+        button: true,
+        label: '$nome, $jogadores',
+        child: Container(
+          height: 200,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: TurmoraColors.coral.withValues(alpha: 0.45),
+              width: 1.2,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.28),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(23),
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(26),
-                  ),
-                  child: Stack(
-                    children: [
-                      Image.asset(
-                        'assets/images/complete-frase/capa.webp',
-                        height: 210,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                      ),
-                      Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black.withValues(alpha: 0.55),
-                              ],
-                              stops: const [0.45, 1],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const Positioned(
-                        left: 18,
-                        right: 18,
-                        bottom: 16,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'CRIATIVIDADE  /  VOTAÇÃO',
-                                    style: TextStyle(
-                                      color: Color(0xFFFFD65A),
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 1.6,
-                                    ),
-                                  ),
-                                  SizedBox(height: 5),
-                                  Text(
-                                    'Complete. Surpreenda. Conquiste votos.',
-                                    style: TextStyle(
-                                      color: TurmoraColors.paper,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w900,
-                                      height: 1.15,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(width: 10),
-                            Icon(
-                              Icons.play_circle_fill_rounded,
-                              color: TurmoraColors.paper,
-                              size: 38,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                Image.asset(capa, fit: BoxFit.cover),
+                // Véu só na base, para o nome ficar legível sobre a capa.
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Color(0xCC120D2B)],
+                      stops: [0.45, 1],
+                    ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Complete a frase!',
-                        style: TextStyle(
-                          color: TurmoraColors.paper,
-                          fontSize: 23,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Você recebe duas frases secretas, outra pessoa '
-                        'recebeu a mesma — e na votação é um contra um, '
-                        'com revelação de votos e pontos.',
-                        style: TextStyle(
-                          color: TurmoraColors.muted,
-                          fontSize: 13.5,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 13),
-                      const Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 15),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _InfoChip(
-                            icon: Icons.groups_rounded,
-                            label: '3–12 jogadores',
+                          Text(
+                            nome,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: TurmoraColors.paper,
+                              fontSize: 23,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.4,
+                            ),
                           ),
-                          _InfoChip(
-                            icon: Icons.phone_iphone_rounded,
-                            label: 'Cada um no seu celular',
-                          ),
-                          _InfoChip(
-                            icon: Icons.smart_toy_rounded,
-                            label: 'Tem modo sozinho',
+                          const SizedBox(height: 3),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.groups_rounded,
+                                size: 15,
+                                color: TurmoraColors.paper,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                jogadores,
+                                style: const TextStyle(
+                                  color: TurmoraColors.paper,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Material(
+                    color: Colors.black.withValues(alpha: 0.38),
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: 'Como jogar',
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 20,
+                      icon: const Icon(
+                        Icons.menu_book_rounded,
+                        color: TurmoraColors.paper,
+                      ),
+                      onPressed: onComoJogar,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _InfoChip extends StatelessWidget {
-  const _InfoChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: TurmoraColors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: TurmoraColors.mint),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              color: TurmoraColors.paper,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -12,6 +12,17 @@
 /// avança no toque, com o relógio pausado; a tela da partida fica
 /// limpa, só o jogo, sem balão explicando de novo.
 ///
+/// **Tela inteira e calma** (feedback do Cainã na 3.3.0, estímulo
+/// demais): a partida ocupa a tela toda, sem moldura/card externo,
+/// sem cardzinhos de etapas nem selos de fase; sobra um numerinho
+/// discreto de confronto e um cronômetro simples. Entre confrontos,
+/// uma tela inteira anuncia só "Confronto N" e espera o toque (com o
+/// relógio pausado pela cena), para a troca ser impossível de perder.
+/// Na revelação, o avatar de cada votante aparece junto da resposta
+/// em que votou — nada de lista "fulano votou em ciclano". Antes da
+/// rodada 1, a fase `criacao` deixa cada jogador criar (ou pular)
+/// uma frase para a turma.
+///
 /// Mecânica **um contra um**: cada jogador recebe **duas frases**
 /// secretas e pode trocar entre elas; outra pessoa (sem ninguém saber
 /// quem) recebeu a mesma frase. Botão de resposta pronta (escrita para
@@ -27,6 +38,8 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
+import '../data/complete_frase_phrases.dart' show FrasePrompt;
+import '../data/frases_criadas.dart';
 import '../game/complete_frase_engine.dart';
 import '../multiplayer/complete_frase_adapter.dart';
 import '../services/sound_service.dart';
@@ -56,6 +69,40 @@ abstract final class FraseColors {
 }
 
 const _imagens = 'assets/images/complete-frase';
+
+/// Frase criada pela turma e guardada neste aparelho, como a tela a
+/// conhece (texto + quadro escolhido).
+typedef FraseCriadaLocal = ({String texto, String quadroId});
+
+/// Store local das frases criadas pela turma
+/// (`lib/data/frases_criadas.dart`, SharedPreferences com dedupe).
+const _frasesCriadasStore = FrasesCriadasStore();
+
+/// Frases criadas guardadas neste aparelho, da mais nova para a mais
+/// antiga (para a lista do setup).
+Future<List<FraseCriadaLocal>> carregarFrasesCriadasDaTurma() async {
+  final frases = await _frasesCriadasStore.carregar();
+  return [
+    for (final frase in frases.reversed)
+      (texto: frase.texto, quadroId: frase.quadroId),
+  ];
+}
+
+/// Prompts das frases guardadas, prontos para o `frasesGuardadas` do
+/// adaptador da sala / da sessão solo (categoria "Criada pela turma").
+Future<List<FrasePrompt>> carregarPromptsFrasesCriadas() =>
+    _frasesCriadasStore.carregarPrompts();
+
+/// Guarda uma frase recém-criada neste aparelho (dedupe no store:
+/// enviar a mesma frase de novo não duplica).
+Future<void> guardarFraseCriadaDaTurma(String texto, String quadroId) async {
+  await _frasesCriadasStore.adicionar(texto, quadroId);
+}
+
+/// Apaga uma frase guardada deste aparelho.
+Future<void> apagarFraseCriadaDaTurma(FraseCriadaLocal frase) async {
+  await _frasesCriadasStore.remover(frase.texto, frase.quadroId);
+}
 
 /// Despacha a visão da sala para a tela do jogo. O Complete a frase é o
 /// único jogo do Turmora nesta fase: qualquer outra visão cai numa tela
@@ -132,10 +179,10 @@ class _FraseBackground extends StatelessWidget {
                 cacheWidth: 900,
                 opacity: AlwaysStoppedAnimation(
                   suspense
-                      ? 0.18
+                      ? 0.08
                       : celebracao
-                      ? 0.34
-                      : 0.26,
+                      ? 0.16
+                      : 0.10,
                 ),
                 errorBuilder: (context, error, stack) =>
                     const SizedBox.shrink(),
@@ -167,10 +214,10 @@ class _StagePainter extends CustomPainter {
     final suspense = light == _StageLight.suspense;
     final celebracao = light == _StageLight.celebracao;
     final beamAlpha = suspense
-        ? 0.06
+        ? 0.03
         : celebracao
-        ? 0.15
-        : 0.10;
+        ? 0.08
+        : 0.05;
 
     // Holofotes: dois laterais cruzando o palco e um central na cor da
     // fase, todos balançando devagar em fases diferentes.
@@ -358,53 +405,49 @@ class _PosterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(18);
-    return Transform.rotate(
-      angle: rotation,
-      child: AnimatedScale(
-        scale: selected ? 1.025 : 1,
-        duration: TurmoraMotion.micro,
-        curve: TurmoraMotion.curveSpring,
-        child: Opacity(
-          opacity: dimmed ? 0.55 : 1,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              boxShadow: [
-                // Sombra suave de profundidade + sombra dura de cartaz:
-                // o card flutua sobre o palco.
+    final radius = BorderRadius.circular(16);
+    // Calmo de propósito (feedback do Cainã): sem rotação de cartaz,
+    // sombra suave e borda fina — o foco é o texto, não a moldura.
+    return AnimatedScale(
+      scale: selected ? 1.01 : 1,
+      duration: TurmoraMotion.micro,
+      curve: TurmoraMotion.curveSpring,
+      child: Opacity(
+        opacity: dimmed ? 0.55 : 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.30),
+                offset: const Offset(0, 8),
+                blurRadius: 16,
+              ),
+              if (selected)
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.38),
-                  offset: const Offset(0, 12),
-                  blurRadius: 20,
+                  color: accent.withValues(alpha: 0.45),
+                  blurRadius: 16,
+                  spreadRadius: 1,
                 ),
-                BoxShadow(color: accent, offset: const Offset(6, 6)),
-                if (selected)
-                  BoxShadow(
-                    color: accent.withValues(alpha: 0.55),
-                    blurRadius: 22,
-                    spreadRadius: 2,
-                  ),
-              ],
-            ),
-            child: Material(
-              color: FraseColors.papel,
+            ],
+          ),
+          child: Material(
+            color: FraseColors.papel,
+            borderRadius: radius,
+            child: InkWell(
               borderRadius: radius,
-              child: InkWell(
-                borderRadius: radius,
-                onTap: onTap,
-                child: AnimatedContainer(
-                  duration: TurmoraMotion.micro,
-                  padding: padding,
-                  decoration: BoxDecoration(
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: selected ? accent : FraseColors.tinta,
-                      width: selected ? 4 : 3,
-                    ),
+              onTap: onTap,
+              child: AnimatedContainer(
+                duration: TurmoraMotion.micro,
+                padding: padding,
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: selected ? accent : FraseColors.tinta,
+                    width: selected ? 3 : 1.5,
                   ),
-                  child: child,
                 ),
+                child: child,
               ),
             ),
           ),
@@ -613,10 +656,10 @@ TextStyle _posterTitle(double size, {Color color = FraseColors.amarelo}) {
   );
 }
 
-/// Contagem regressiva animada: número grande pulsante + barra que
-/// esvazia e muda de cor conforme o tempo aperta.
-class _Countdown extends StatelessWidget {
-  const _Countdown({required this.seconds, required this.total});
+/// Cronômetro simples: reloginho + segundos, sem pulsar nem competir
+/// com a frase. A barra fina embaixo só mostra o tempo esvaziando.
+class _SimpleCountdown extends StatelessWidget {
+  const _SimpleCountdown({required this.seconds, required this.total});
 
   final int seconds;
   final int total;
@@ -626,66 +669,47 @@ class _Countdown extends StatelessWidget {
     final fraction = total <= 0 ? 0.0 : (seconds / total).clamp(0.0, 1.0);
     final color = seconds <= 10
         ? FraseColors.rosa
-        : seconds <= 20
-        ? FraseColors.laranja
-        : FraseColors.turquesa;
-    final reduced = TurmoraMotion.reduced(context);
+        : Colors.white.withValues(alpha: 0.75);
     return Semantics(
       label: 'Faltam $seconds segundos',
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AnimatedScale(
-            scale: reduced
-                ? 1
-                : seconds <= 5
-                ? (seconds.isEven ? 1.24 : 1.08)
-                : seconds <= 10 && seconds.isEven
-                ? 1.16
-                : 1,
-            duration: const Duration(milliseconds: 280),
-            curve: TurmoraMotion.curveSpring,
-            child: AnimatedContainer(
-              duration: TurmoraMotion.micro,
-              width: 54,
-              height: 54,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(color: FraseColors.tinta, width: 3),
-                boxShadow: const [
-                  BoxShadow(color: FraseColors.tinta, offset: Offset(3, 3)),
-                ],
-              ),
-              child: TurmoraAnimatedNumber(
-                value: seconds,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Icon(Icons.schedule_rounded, size: 15, color: color),
+              const SizedBox(width: 4),
+              Text(
+                '${seconds}s',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: color,
                 ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Container(
-              height: 16,
-              decoration: BoxDecoration(
-                color: FraseColors.papel.withValues(alpha: 0.22),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: FraseColors.tinta, width: 2.5),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: fraction),
-                  duration: const Duration(milliseconds: 950),
-                  curve: Curves.linear,
-                  builder: (context, value, _) => FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: value.clamp(0.0, 1.0),
-                    child: ColoredBox(color: color),
+          const SizedBox(height: 5),
+          Container(
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: fraction),
+                duration: const Duration(milliseconds: 950),
+                curve: Curves.linear,
+                builder: (context, value, _) => FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: value.clamp(0.0, 1.0),
+                  child: ColoredBox(
+                    color: seconds <= 10
+                        ? FraseColors.rosa
+                        : FraseColors.turquesa.withValues(alpha: 0.8),
                   ),
                 ),
               ),
@@ -697,70 +721,23 @@ class _Countdown extends StatelessWidget {
   }
 }
 
-/// Barra de progresso da turma: quantos já agiram, em cartaz.
-class _CrowdProgress extends StatelessWidget {
-  const _CrowdProgress({
-    required this.done,
-    required this.total,
-    required this.label,
-  });
+/// Linha discreta de progresso da turma ("3 de 6 respostas"), no lugar
+/// das barras e chips de status que poluíam a tela.
+class _ProgressLine extends StatelessWidget {
+  const _ProgressLine(this.text);
 
-  final int done;
-  final int total;
-  final String label;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    final fraction = total <= 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            TurmoraAnimatedNumber(
-              value: done,
-              suffix: '/$total',
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w900,
-                color: FraseColors.amarelo,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 7),
-        Container(
-          height: 12,
-          decoration: BoxDecoration(
-            color: FraseColors.papel.withValues(alpha: 0.22),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: FraseColors.tinta, width: 2.5),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: fraction),
-              duration: TurmoraMotion.swap,
-              curve: TurmoraMotion.curve,
-              builder: (context, value, _) => FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: value.clamp(0.0, 1.0),
-                child: const ColoredBox(color: FraseColors.verde),
-              ),
-            ),
-          ),
-        ),
-      ],
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        color: Colors.white.withValues(alpha: 0.75),
+      ),
     );
   }
 }
@@ -816,7 +793,7 @@ class _ConfettiPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final random = math.Random(42);
     final paint = Paint();
-    for (var i = 0; i < 56; i++) {
+    for (var i = 0; i < 34; i++) {
       final x0 = random.nextDouble();
       final speed = 0.75 + random.nextDouble() * 0.6;
       final drift = (random.nextDouble() - 0.5) * 0.16;
@@ -847,7 +824,8 @@ class _ConfettiPainter extends CustomPainter {
   bool shouldRepaint(_ConfettiPainter old) => old.t != t;
 }
 
-/// Tela de espera em cartaz (sala ainda não começou / visão inesperada).
+/// Tela de espera calma, ocupando a tela inteira (sala ainda não
+/// começou / visão inesperada): só título, uma linha e os pontinhos.
 class _WaitingPoster extends StatelessWidget {
   const _WaitingPoster({required this.title, required this.body});
 
@@ -856,55 +834,34 @@ class _WaitingPoster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: const [
-          BoxShadow(color: FraseColors.tinta, offset: Offset(7, 7)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: _FraseBackground(
-          cena: '$_imagens/cena-escrita.webp',
-          accent: FraseColors.rosa,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 26, 22, 30),
+    return _FraseBackground(
+      cena: '$_imagens/cena-escrita.webp',
+      accent: FraseColors.rosa,
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(28, 32, 28, 32),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _PosterCard(
-                  accent: FraseColors.rosa,
-                  rotation: -0.012,
-                  padding: EdgeInsets.zero,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(15),
-                    child: Image.asset(
-                      '$_imagens/capa.webp',
-                      height: 150,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
                 Text(
                   title,
                   textAlign: TextAlign.center,
                   style: _posterTitle(26),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(
                   body,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 15,
+                    height: 1.45,
                     fontWeight: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.88),
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 22),
                 const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -1122,12 +1079,43 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
     bonusMaisVotada: _bonusMaisVotada,
   );
 
-  void _criarSala() {
+  Future<void> _criarSala() async {
+    // Frases criadas pela turma guardadas neste aparelho entram no
+    // sorteio da partida (categoria "Criada pela turma").
+    final frasesGuardadas = await carregarPromptsFrasesCriadas();
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) =>
-            HostRoomScreen(adapter: CompleteFraseAdapter(config: _config)),
+            HostRoomScreen(adapter: _adapterDaSala(_config, frasesGuardadas)),
       ),
+    );
+  }
+
+  /// Adaptador da sala com as frases guardadas deste aparelho e o
+  /// callback que guarda cada frase criada na partida (de qualquer
+  /// jogador) aqui no aparelho do anfitrião, com dedupe no store.
+  CompleteFraseAdapter _adapterDaSala(
+    FraseConfig config,
+    List<FrasePrompt> frasesGuardadas,
+  ) {
+    return CompleteFraseAdapter(
+      config: config,
+      frasesGuardadas: frasesGuardadas,
+      onFraseCriada: guardarFraseCriadaDaTurma,
+    );
+  }
+
+  /// Lista simples das frases criadas guardadas, com apagar.
+  void _abrirFrasesCriadas() {
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: FraseColors.fundo,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => const _FrasesCriadasSheet(),
     );
   }
 
@@ -2048,7 +2036,23 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 6),
+                      TextButton.icon(
+                        onPressed: _abrirFrasesCriadas,
+                        icon: const Icon(
+                          Icons.lightbulb_outline_rounded,
+                          size: 18,
+                          color: FraseColors.amarelo,
+                        ),
+                        label: const Text(
+                          'Frases criadas pela turma',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: FraseColors.amarelo,
+                          ),
+                        ),
+                      ),
                       Text(
                         'Sem configurar nada: ${_modo.ritmo}, '
                         'cerca de $_estimatedMinutes min.',
@@ -2168,6 +2172,128 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                 ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Folha simples com as frases criadas pela turma guardadas neste
+/// aparelho: listar e apagar, sem poluir a tela de configuração.
+class _FrasesCriadasSheet extends StatefulWidget {
+  const _FrasesCriadasSheet();
+
+  @override
+  State<_FrasesCriadasSheet> createState() => _FrasesCriadasSheetState();
+}
+
+class _FrasesCriadasSheetState extends State<_FrasesCriadasSheet> {
+  List<FraseCriadaLocal>? _frases;
+
+  @override
+  void initState() {
+    super.initState();
+    carregarFrasesCriadasDaTurma().then((frases) {
+      if (mounted) setState(() => _frases = frases);
+    });
+  }
+
+  Future<void> _apagar(FraseCriadaLocal frase) async {
+    await apagarFraseCriadaDaTurma(frase);
+    if (!mounted) return;
+    setState(() => _frases = [...?_frases]..remove(frase));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final frases = _frases;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Frases criadas pela turma',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Guardadas neste aparelho: elas podem entrar no sorteio '
+              'das próximas partidas.',
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+                color: Colors.white.withValues(alpha: 0.8),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (frases == null)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(18),
+                  child: CircularProgressIndicator(color: FraseColors.amarelo),
+                ),
+              )
+            else if (frases.isEmpty)
+              Text(
+                'Nenhuma frase guardada ainda. Crie uma no começo da '
+                'partida e ela fica salva aqui.',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  height: 1.45,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.85),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: frases.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, i) {
+                    final frase = frases[i];
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              frase.texto,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                height: 1.35,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Apagar frase',
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: FraseColors.rosa,
+                            ),
+                            onPressed: () => _apagar(frase),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
           ],
         ),
       ),
@@ -2472,33 +2598,32 @@ class _QuadroAnnouncement extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _Sticker(
+                  Text(
                     quadro.isFinal
-                        ? 'QUADRO FINAL · VALE ${quadro.multiplicador}X'
-                        : 'QUADRO $rodada DE $totalRodadas',
-                    color: quadro.color,
-                    icon: Icons.live_tv_rounded,
+                        ? 'Rodada final · vale ${quadro.multiplicador}x'
+                        : 'Rodada $rodada de $totalRodadas',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                      color: Colors.white.withValues(alpha: 0.75),
+                    ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   TurmoraEntrance(
                     child: Container(
-                      width: 92,
-                      height: 92,
+                      width: 72,
+                      height: 72,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: quadro.color,
                         shape: BoxShape.circle,
-                        border: Border.all(color: FraseColors.tinta, width: 4),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: FraseColors.tinta,
-                            offset: Offset(5, 5),
-                          ),
-                        ],
+                        border: Border.all(color: FraseColors.tinta, width: 3),
                       ),
                       child: Icon(
                         quadro.icon,
-                        size: 46,
+                        size: 36,
                         color: quadro.isFinal
                             ? FraseColors.tinta
                             : Colors.white,
@@ -2506,13 +2631,10 @@ class _QuadroAnnouncement extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Transform.rotate(
-                    angle: -0.02,
-                    child: Text(
-                      quadro.nome.toUpperCase(),
-                      textAlign: TextAlign.center,
-                      style: _posterTitle(38),
-                    ),
+                  Text(
+                    quadro.nome.toUpperCase(),
+                    textAlign: TextAlign.center,
+                    style: _posterTitle(34),
                   ),
                   const SizedBox(height: 14),
                   _PosterCard(
@@ -2559,10 +2681,15 @@ class _QuadroAnnouncement extends StatelessWidget {
                     ),
                   ),
                   if (quadro.categoria.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    _Sticker(
-                      quadro.categoria.toUpperCase(),
-                      color: FraseColors.turquesa,
+                    const SizedBox(height: 12),
+                    Text(
+                      quadro.categoria,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white.withValues(alpha: 0.75),
+                      ),
                     ),
                   ],
                   const SizedBox(height: 22),
@@ -2582,6 +2709,83 @@ class _QuadroAnnouncement extends StatelessWidget {
   }
 }
 
+/// Transição de tela inteira entre confrontos: anuncia só
+/// "Confronto N" e espera o toque de cada jogador no seu aparelho,
+/// com o relógio pausado pela cena — assim ninguém perde que o
+/// confronto mudou (feedback do Cainã na 3.3.0).
+class _ConfrontoTransition extends StatelessWidget {
+  const _ConfrontoTransition({
+    required this.numero,
+    required this.total,
+    required this.onDone,
+  });
+
+  final int numero;
+  final int total;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Confronto $numero. Toque para continuar.',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+          onDone();
+        },
+        child: _FraseBackground(
+          cena: '$_imagens/cena-votacao.webp',
+          accent: FraseColors.turquesa,
+          light: _StageLight.suspense,
+          child: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TurmoraEntrance(
+                      child: Text(
+                        'Confronto $numero',
+                        textAlign: TextAlign.center,
+                        style: _posterTitle(44, color: Colors.white),
+                      ),
+                    ),
+                    if (total > 0) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        '$numero de $total',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white.withValues(alpha: 0.65),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 28),
+                    Text(
+                      'Toque para continuar',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: FraseColors.amarelo.withValues(alpha: 0.95),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Tela do Complete a frase durante a partida. Renderiza só a visão que o
 /// anfitrião enviou para este jogador e devolve ações pelo [onAction].
 class CompleteFraseView extends StatefulWidget {
@@ -2590,11 +2794,17 @@ class CompleteFraseView extends StatefulWidget {
     required this.view,
     required this.onAction,
     required this.isHost,
+    this.topInset = 16,
   });
 
   final Map<String, Object?> view;
   final void Function(Map<String, Object?> action) onAction;
   final bool isHost;
+
+  /// Respiro no topo do conteúdo. A partida ocupa a tela inteira; no
+  /// solo, quem chama sobrepõe o botão de sair e pede um respiro maior
+  /// para ele não cobrir o cronômetro.
+  final double topInset;
 
   @override
   State<CompleteFraseView> createState() => _CompleteFraseViewState();
@@ -2619,6 +2829,27 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   bool _quadroOverlay = false;
   int _lastRound = -1;
   int _lastPartida = -1;
+
+  /// Confrontos cuja tela de transição ("Confronto N") já foi mostrada
+  /// nesta partida/rodada: uma vez por confronto, só sai no toque e
+  /// não reaparece para o mesmo confronto quando a visão atualiza.
+  final Set<String> _shownConfrontos = {};
+  bool _confrontoOverlay = false;
+  int _confrontoOverlayNumero = 1;
+  int _confrontoOverlayTotal = 0;
+
+  /// Criação de frase (fase `criacao`, antes da rodada 1): campo,
+  /// quadro escolhido e decisão otimista local até a visão confirmar.
+  final TextEditingController _criacaoController = TextEditingController();
+  String? _criacaoQuadroId;
+  String? _criacaoErro;
+  bool _criacaoEditando = false;
+
+  /// Decisão local aguardando confirmação da visão (`jaDecidi`):
+  /// `true` = enviei frase, `false` = pulei, `null` = nada pendente.
+  bool? _criacaoPendente;
+  String _criacaoFraseLocal = '';
+  DateTime? _criacaoPendenteDesde;
 
   /// Frase em foco na escrita (0 ou 1); `null` = automático (primeira
   /// pendente, ou tela de espera quando as duas foram respondidas).
@@ -2676,6 +2907,13 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
 
   String _desafioKey(Map<String, Object?> desafio) =>
       '$_partida-$_rodada-${desafio['id']}';
+
+  /// Contrato da fase de criação: `view['criacao']` com `quadros`
+  /// ([{id, nome, regra}]), `jaDecidi`, `minhaFrase` e `prontos`/`total`.
+  Map<String, Object?> get _criacao => _mapOf(view['criacao']);
+
+  bool get _criacaoJaDecidi =>
+      _criacao['jaDecidi'] == true || _criacaoPendente != null;
 
   bool _respondido(Map<String, Object?> desafio) =>
       desafio['respondido'] == true ||
@@ -2738,7 +2976,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     _lastPartida = _partida;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ServicoDeSom.instancia.tocarAmbiente(ClimaSonoro.cartaz);
-      _maybeQuadro();
+      _maybeOverlays();
     });
   }
 
@@ -2747,30 +2985,81 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     super.didUpdateWidget(old);
     final oldFase = _strOf(old.view['fase'], 'aguardando');
     // Jogar de novo: a nova partida merece abertura e transições outra vez.
-    if ((oldFase == 'fim' && _fase == 'escrita') || _partida != _lastPartida) {
+    if ((oldFase == 'fim' && (_fase == 'escrita' || _fase == 'criacao')) ||
+        _partida != _lastPartida) {
       _lastPartida = _partida;
       _shownQuadros.clear();
+      _shownConfrontos.clear();
+      _confrontoOverlay = false;
+      _criacaoPendente = null;
+      _criacaoPendenteDesde = null;
+      _criacaoEditando = false;
+      _criacaoErro = null;
+      _criacaoController.clear();
       _resetWriting();
     }
+    // A visão confirmou (ou não) a minha decisão na criação: se o
+    // motor recusou, depois de uma folga para a ida e volta da rede a
+    // tela volta ao formulário com um aviso curto, sem travar.
+    if (_criacaoPendente != null && _fase == 'criacao') {
+      if (_criacao['jaDecidi'] == true) {
+        _criacaoPendente = null;
+        _criacaoPendenteDesde = null;
+      } else if (_criacaoPendenteDesde != null &&
+          DateTime.now().difference(_criacaoPendenteDesde!) >
+              const Duration(seconds: 5)) {
+        _criacaoPendente = null;
+        _criacaoPendenteDesde = null;
+        _criacaoErro =
+            'Não foi possível registrar. Confira a frase e tente de novo.';
+      }
+    }
+    // A fase saiu da votação com a transição ainda aberta (anfitrião
+    // forçou o avanço): a transição fecha junto, sem prender ninguém.
+    if (_fase != 'votacao') _confrontoOverlay = false;
     if (_rodada != _lastRound) {
       _lastRound = _rodada;
       if (_fase == 'escrita') _resetWriting();
     }
     _reactToChanges(old);
-    _maybeQuadro();
+    _maybeOverlays();
   }
 
-  /// Anuncia o quadro da rodada em cartaz grande, uma vez por rodada,
-  /// logo que a escrita abre (depois do vídeo, se houver).
-  void _maybeQuadro() {
-    if (!mounted || _quadroOverlay) return;
-    if (_fase != 'escrita' || _shownQuadros.contains(_rodada)) return;
-    _shownQuadros.add(_rodada);
-    ServicoDeSom.instancia.tocarCueFrase(
-      _quadro.isFinal ? CueSonoroFrase.grandeFinal : CueSonoroFrase.quadroNovo,
-    );
+  /// Telas inteiras que esperam o toque: a explicação do quadro (uma
+  /// por rodada, ao abrir a escrita) e a transição "Confronto N"
+  /// (uma por confronto, ao ele aparecer na votação). Enquanto
+  /// qualquer uma estiver aberta, a cena pausa o relógio da fase.
+  void _maybeOverlays() {
+    if (!mounted) return;
+    if (!_quadroOverlay &&
+        _fase == 'escrita' &&
+        !_shownQuadros.contains(_rodada)) {
+      _shownQuadros.add(_rodada);
+      ServicoDeSom.instancia.tocarCueFrase(
+        _quadro.isFinal
+            ? CueSonoroFrase.grandeFinal
+            : CueSonoroFrase.quadroNovo,
+      );
+      HapticFeedback.lightImpact();
+      setState(() => _quadroOverlay = true);
+      return;
+    }
+    if (_quadroOverlay || _confrontoOverlay || _fase != 'votacao') return;
+    final confronto = _confronto;
+    if (confronto.isEmpty || _mapList(confronto['respostas']).isEmpty) {
+      return;
+    }
+    final total = _intOf(confronto['total'], _intOf(view['confrontosTotal']));
+    final numero = _confrontoNumero(confronto, total);
+    final key = '$_partida-$_rodada-$numero';
+    if (_shownConfrontos.contains(key)) return;
+    _shownConfrontos.add(key);
     HapticFeedback.lightImpact();
-    setState(() => _quadroOverlay = true);
+    setState(() {
+      _confrontoOverlay = true;
+      _confrontoOverlayNumero = numero;
+      _confrontoOverlayTotal = total;
+    });
   }
 
   /// Som e háptico nos momentos certos, só nas viradas (a visão chega a
@@ -2829,6 +3118,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         controller.dispose();
       }
     }
+    _criacaoController.dispose();
     super.dispose();
   }
 
@@ -2838,14 +3128,20 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   /// durante a construção chamaria `setState` do pai no meio do
   /// build. Cena nova (chave diferente) avisa `cena_aberta` de novo,
   /// o que o motor trata como inofensivo se já estava pausado.
+  String? get _sceneKey => _quadroOverlay
+      ? 'quadro-$_rodada'
+      : _confrontoOverlay
+      ? 'confronto-$_rodada-$_confrontoOverlayNumero'
+      : null;
+
   void _syncScenePause() {
-    final sceneKey = _quadroOverlay ? 'quadro-$_rodada' : null;
+    final sceneKey = _sceneKey;
     if (sceneKey == _reportedSceneKey || _sceneSyncScheduled) return;
     _sceneSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _sceneSyncScheduled = false;
       if (!mounted) return;
-      final currentKey = _quadroOverlay ? 'quadro-$_rodada' : null;
+      final currentKey = _sceneKey;
       if (currentKey == _reportedSceneKey) return;
       _reportedSceneKey = currentKey;
       widget.onAction({
@@ -2855,6 +3151,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
     if (_fase == 'aguardando') {
       return const _WaitingPoster(
@@ -2862,122 +3159,134 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         body: 'Você recebe duas frases secretas aqui no seu celular.',
       );
     }
-    // Cena explicativa na tela = relógio da fase pausado no jogo.
+    // Cena explicativa/transição na tela = relógio da fase pausado.
     _syncScenePause();
-    // Dentro da rolagem da sala a altura é livre: a cena guiada fica
-    // com a altura da tela (botão alcançável), não a do painel inteiro.
+    // Dentro da rolagem da sala a altura é livre: a tela inteira de
+    // explicação/transição fica com a altura da tela (botão
+    // alcançável), não a do conteúdo inteiro. No solo (altura
+    // limitada), ela cobre tudo.
     final sceneHeight = MediaQuery.sizeOf(context).height * 0.92;
-    return Stack(
-      children: [
-        _panel(),
-        if (_quadroOverlay)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: sceneHeight,
-            child: _QuadroAnnouncement(
-              quadro: _quadro,
-              rodada: _rodada,
-              totalRodadas: _totalRodadas,
-              pontosPorVoto: _pontosPorVoto,
-              bonusMaisVotada: _bonusMaisVotada,
-              onDone: () {
-                if (mounted) setState(() => _quadroOverlay = false);
-              },
-            ),
-          ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final overlayHeight = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : sceneHeight;
+        return Stack(
+          children: [
+            _panel(),
+            if (_quadroOverlay)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: overlayHeight,
+                child: _QuadroAnnouncement(
+                  quadro: _quadro,
+                  rodada: _rodada,
+                  totalRodadas: _totalRodadas,
+                  pontosPorVoto: _pontosPorVoto,
+                  bonusMaisVotada: _bonusMaisVotada,
+                  onDone: () {
+                    if (mounted) setState(() => _quadroOverlay = false);
+                  },
+                ),
+              ),
+            if (_confrontoOverlay)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: overlayHeight,
+                child: _ConfrontoTransition(
+                  numero: _confrontoOverlayNumero,
+                  total: _confrontoOverlayTotal,
+                  onDone: () {
+                    if (mounted) setState(() => _confrontoOverlay = false);
+                  },
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
+  /// A partida em tela inteira: sem moldura, sem card externo, fundo
+  /// calmo e o conteúdo rolando dentro quando não cabe.
   Widget _panel() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: const [
-          BoxShadow(color: FraseColors.tinta, offset: Offset(7, 7)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: _FraseBackground(
-          cena: switch (_fase) {
-            'votacao' => '$_imagens/cena-votacao.webp',
-            'resultados' => '$_imagens/cena-resultados.webp',
-            'fim' => '$_imagens/cena-podio.webp',
-            _ => '$_imagens/cena-escrita.webp',
-          },
-          accent: _quadro.color,
-          // Luz baixa no suspense da revelação, palco aceso no pódio.
-          light: switch (_fase) {
-            'resultados' => _StageLight.suspense,
-            'fim' => _StageLight.celebracao,
-            _ => _StageLight.normal,
-          },
-          child: Stack(
-            children: [
-              if (_fase == 'fim')
-                Positioned.fill(
-                  child: _ConfettiBurst(
-                    key: ValueKey('confete-$_fase-$_rodada'),
+    return _FraseBackground(
+      cena: switch (_fase) {
+        'votacao' => '$_imagens/cena-votacao.webp',
+        'resultados' => '$_imagens/cena-resultados.webp',
+        'fim' => '$_imagens/cena-podio.webp',
+        _ => '$_imagens/cena-escrita.webp',
+      },
+      accent: _quadro.color,
+      // Luz baixa no suspense da revelação, palco aceso no pódio.
+      light: switch (_fase) {
+        'resultados' => _StageLight.suspense,
+        'fim' => _StageLight.celebracao,
+        _ => _StageLight.normal,
+      },
+      child: Stack(
+        children: [
+          if (_fase == 'fim')
+            Positioned.fill(
+              child: _ConfettiBurst(key: ValueKey('confete-$_fase-$_rodada')),
+            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final content = SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(20, widget.topInset, 20, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _header(),
+                      const SizedBox(height: 18),
+                      TurmoraAnimatedSwap(
+                        child: KeyedSubtree(
+                          key: ValueKey('fase-$_fase-$_rodada'),
+                          child: switch (_fase) {
+                            'criacao' => _criacaoScreen(),
+                            'escrita' => _writing(),
+                            'votacao' => _voting(),
+                            'resultados' => _results(),
+                            'fim' => _podium(),
+                            _ => const SizedBox.shrink(),
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final content = Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _header(),
-                        const SizedBox(height: 14),
-                        TurmoraAnimatedSwap(
-                          child: KeyedSubtree(
-                            key: ValueKey('fase-$_fase-$_rodada'),
-                            child: switch (_fase) {
-                              'escrita' => _writing(),
-                              'votacao' => _voting(),
-                              'resultados' => _results(),
-                              'fim' => _podium(),
-                              _ => const SizedBox.shrink(),
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                  // Tela cheia (solo): o conteúdo rola dentro do palco,
-                  // nada fica fora do alcance. Na sala, quem rola é a
-                  // tela da sala (altura livre aqui).
-                  if (constraints.maxHeight.isFinite) {
-                    return SingleChildScrollView(child: content);
-                  }
-                  return content;
-                },
-              ),
-            ],
+              );
+              // Tela cheia (solo): o conteúdo rola dentro da tela,
+              // nada fica fora do alcance. Na sala, quem rola é a
+              // tela da sala (altura livre aqui).
+              if (constraints.maxHeight.isFinite) {
+                return SingleChildScrollView(child: content);
+              }
+              return content;
+            },
           ),
-        ),
+        ],
       ),
     );
   }
 
+  /// Topo mínimo: onde estamos (texto pequeno e apagado) e o
+  /// cronômetro simples. Nada de selos, etapas ou nome do quadro —
+  /// isso já foi explicado na tela da rodada.
   Widget _header() {
-    final faseLabel = switch (_fase) {
-      'escrita' => 'ESCREVA!',
-      'votacao' => 'VOTE!',
-      'resultados' => 'RESULTADO',
-      'fim' => 'PÓDIO',
-      _ => 'COMPLETE A FRASE',
+    final onde = switch (_fase) {
+      'criacao' => 'Antes da rodada 1',
+      'fim' => 'Fim da partida',
+      _ => 'Rodada $_rodada de $_totalRodadas',
     };
-    final faseColor = switch (_fase) {
-      'escrita' => FraseColors.rosa,
-      'votacao' => FraseColors.turquesa,
-      'resultados' => FraseColors.laranja,
-      'fim' => FraseColors.amarelo,
-      _ => FraseColors.azul,
-    };
+    final mostrarRelogio =
+        _fase == 'criacao' || _fase == 'escrita' || _fase == 'votacao';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2985,154 +3294,48 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           children: [
             Expanded(
               child: Text(
-                'QUADRO $_rodada DE $_totalRodadas · ${_quadro.nome.toUpperCase()}',
+                onde,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.5,
-                  color: FraseColors.amarelo,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white.withValues(alpha: 0.65),
                 ),
               ),
             ),
-            _Sticker(faseLabel, color: faseColor),
+            if (view['rodadaFinal'] == true &&
+                (_fase == 'escrita' || _fase == 'votacao'))
+              Text(
+                _rodadaFinalDobro
+                    ? 'Rodada final · pontos em dobro'
+                    : 'Rodada final',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: FraseColors.amarelo,
+                ),
+              ),
           ],
         ),
-        const SizedBox(height: 12),
-        _etapaStepper(),
-        if (_fase != 'fim') ...[
-          const SizedBox(height: 14),
-          _Countdown(
+        if (mostrarRelogio) ...[
+          const SizedBox(height: 8),
+          _SimpleCountdown(
             seconds: _intOf(view['segundosRestantes']),
             total: _intOf(view['tempoDaFase']),
           ),
           if (view['relogioPausado'] == true) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
-              'Relógio pausado: aguardando a turma ler a explicação.',
+              'Relógio pausado: aguardando a turma ler.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: Colors.white.withValues(alpha: 0.85),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.white.withValues(alpha: 0.7),
               ),
             ),
           ],
-        ],
-        if (view['rodadaFinal'] == true &&
-            (_fase == 'escrita' || _fase == 'votacao')) ...[
-          const SizedBox(height: 12),
-          Transform.rotate(
-            angle: -0.01,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              decoration: BoxDecoration(
-                color: FraseColors.amarelo,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: FraseColors.tinta, width: 3),
-                boxShadow: const [
-                  BoxShadow(color: FraseColors.rosa, offset: Offset(4, 4)),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.bolt_rounded,
-                    size: 19,
-                    color: FraseColors.tinta,
-                  ),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      _rodadaFinalDobro
-                          ? 'RODADA FINAL · PONTOS EM DOBRO!'
-                          : 'RODADA FINAL · ÚLTIMA CHANCE!',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.6,
-                        color: FraseColors.tinta,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  /// Etapas do quadro, sempre visíveis: o jogador sabe onde está,
-  /// o que já passou e o que vem depois (escreva → vote → revele →
-  /// pódio). Uma ação por vez, sem tela confusa.
-  Widget _etapaStepper() {
-    const etapas = [
-      (Icons.edit_rounded, 'Escreva'),
-      (Icons.how_to_vote_rounded, 'Vote'),
-      (Icons.visibility_rounded, 'Revele'),
-      (Icons.emoji_events_rounded, 'Pódio'),
-    ];
-    final atual = switch (_fase) {
-      'votacao' => 1,
-      'resultados' => 2,
-      'fim' => 3,
-      _ => 0,
-    };
-    return Row(
-      children: [
-        for (var i = 0; i < etapas.length; i++) ...[
-          Expanded(
-            child: AnimatedContainer(
-              duration: TurmoraMotion.micro,
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(
-                color: i == atual
-                    ? FraseColors.amarelo
-                    : i < atual
-                    ? FraseColors.verde.withValues(alpha: 0.85)
-                    : FraseColors.papel.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: FraseColors.tinta, width: 2),
-                boxShadow: i == atual
-                    ? [
-                        BoxShadow(
-                          color: FraseColors.amarelo.withValues(alpha: 0.55),
-                          blurRadius: 12,
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    i < atual ? Icons.check_rounded : etapas[i].$1,
-                    size: 14,
-                    color: i <= atual ? FraseColors.tinta : Colors.white,
-                  ),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(
-                      etapas[i].$2,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        color: i <= atual ? FraseColors.tinta : Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (i < etapas.length - 1) const SizedBox(width: 6),
         ],
       ],
     );
@@ -3196,39 +3399,25 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     final quadro = _quadro;
     final texto = frase ?? quadro.prompt;
     final tema = categoria ?? quadro.categoria;
+    final rotulo = [?sticker, if (tema.isNotEmpty) tema].join(' · ');
     return _PosterCard(
       accent: quadro.color,
-      rotation: -0.01,
       padding: EdgeInsets.all(compact ? 16 : 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              if (sticker != null)
-                Flexible(child: _Sticker(sticker, color: quadro.color))
-              else if (tema.isNotEmpty)
-                Flexible(
-                  child: _Sticker(tema.toUpperCase(), color: quadro.color),
-                ),
-              if (sticker != null && tema.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: _Sticker(
-                    tema.toUpperCase(),
-                    color: FraseColors.turquesa,
-                  ),
-                ),
-              ],
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.format_quote_rounded,
-                size: 22,
-                color: FraseColors.rosa,
+          if (rotulo.isNotEmpty) ...[
+            Text(
+              rotulo,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+                color: Color(0xFF8A7FA8),
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
+            ),
+            const SizedBox(height: 8),
+          ],
           RichText(
             text: _fraseSpan(
               texto,
@@ -3241,17 +3430,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               nomeCitado: nomeCitado,
             ),
           ),
-          if (!compact) ...[
-            const SizedBox(height: 12),
-            Container(
-              height: 7,
-              width: 150,
-              decoration: BoxDecoration(
-                color: FraseColors.rosa,
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -3306,52 +3484,341 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     );
   }
 
-  Widget _statusChips({required bool voting}) {
-    final jogadores = _jogadores;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+  // --- Fase de criação: inventar uma frase para a turma (opcional) ---
+
+  /// Limite da frase criada: o da visão (`maxCaracteres`), com o
+  /// padrão combinado com o motor.
+  int get _criacaoLimite => _intOf(_criacao['maxCaracteres'], 140);
+
+  void _enviarCriacao(List<Map<String, Object?>> quadros) {
+    final texto = _criacaoController.text.trim();
+    if (texto.isEmpty) {
+      setState(() => _criacaoErro = 'Escreva uma frase ou toque em Pular.');
+      return;
+    }
+    if (texto.length > _criacaoLimite) {
+      setState(
+        () => _criacaoErro = 'A frase pode ter até $_criacaoLimite caracteres.',
+      );
+      return;
+    }
+    final quadroId =
+        _criacaoQuadroId ??
+        (quadros.isNotEmpty ? _strOf(quadros.first['id']) : '');
+    if (quadros.isNotEmpty && quadroId.isEmpty) {
+      setState(() => _criacaoErro = 'Escolha em qual quadro ela entra.');
+      return;
+    }
+    setState(() {
+      _criacaoErro = null;
+      _criacaoEditando = false;
+      _criacaoPendente = true;
+      _criacaoFraseLocal = texto;
+      _criacaoPendenteDesde = DateTime.now();
+    });
+    // Mesmo formato das outras ações desta tela ('kind'), com 'tipo'
+    // junto pelo contrato combinado com a frente do motor.
+    widget.onAction({
+      'kind': 'criar_frase',
+      'tipo': 'criar_frase',
+      'texto': texto,
+      'quadroId': quadroId,
+    });
+    _guardarFraseCriada(texto, quadroId);
+  }
+
+  void _pularCriacao() {
+    setState(() {
+      _criacaoErro = null;
+      _criacaoEditando = false;
+      _criacaoPendente = false;
+      _criacaoFraseLocal = '';
+      _criacaoPendenteDesde = DateTime.now();
+    });
+    widget.onAction({'kind': 'pular_criacao', 'tipo': 'pular_criacao'});
+  }
+
+  /// Guarda a frase criada neste aparelho, para ela poder voltar em
+  /// partidas futuras ("Frases criadas pela turma" no setup).
+  ///
+  /// A escrita passa por [guardarFraseCriadaDaTurma], o ponto único
+  /// de integração com o store de `lib/data/frases_criadas.dart`.
+  void _guardarFraseCriada(String texto, String quadroId) {
+    guardarFraseCriadaDaTurma(texto, quadroId);
+  }
+
+  /// Tela calma de criação, antes da rodada 1: explicação curta,
+  /// campo, escolha do quadro e Enviar/Pular. Depois de decidir,
+  /// mostra o que foi enviado (ou que pulou), quantos faltam e deixa
+  /// trocar enquanto nem todos decidiram.
+  Widget _criacaoScreen() {
+    final criacao = _criacao;
+    final quadros = _mapList(criacao['quadros']);
+    final prontos = _intOf(
+      criacao['prontos'] ?? criacao['quantosProntos'] ?? view['quantosProntos'],
+    );
+    final total = _intOf(
+      criacao['total'] ?? criacao['totalJogadores'],
+      _totalJogadores,
+    );
+    final minhaFraseRaw = criacao['minhaFrase'];
+    final minhaFrase = minhaFraseRaw is Map
+        ? _strOf(_mapOf(minhaFraseRaw)['texto'])
+        : _strOf(minhaFraseRaw);
+    final fraseMostrada = minhaFrase.isNotEmpty
+        ? minhaFrase
+        : _criacaoFraseLocal;
+    final decidiu = _criacaoJaDecidi;
+    final mostrarFormulario = !decidiu || _criacaoEditando;
+    // Quadro escolhido: o meu toque, senão o que a visão já traz,
+    // senão o primeiro da lista.
+    final quadroSelecionado =
+        _criacaoQuadroId ??
+        _strOf(
+          criacao['meuQuadroId'] ??
+              (minhaFraseRaw is Map ? _mapOf(minhaFraseRaw)['quadroId'] : null),
+          quadros.isNotEmpty ? _strOf(quadros.first['id']) : '',
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < jogadores.length; i++)
-          _statusChip(jogadores[i], voting: voting),
+        const Text(
+          'Crie uma frase para a turma responder',
+          style: TextStyle(
+            fontSize: 24,
+            height: 1.2,
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Opcional: se criar, ela pode entrar numa rodada desta '
+          'partida — e outra pessoa responde, não você.',
+          style: TextStyle(
+            fontSize: 14.5,
+            height: 1.4,
+            fontWeight: FontWeight.w600,
+            color: Colors.white.withValues(alpha: 0.85),
+          ),
+        ),
+        const SizedBox(height: 20),
+        if (mostrarFormulario) ...[
+          _PosterCard(
+            accent: FraseColors.turquesa,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _criacaoController,
+                  maxLength: _criacaoLimite,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) {
+                    if (_criacaoErro != null) {
+                      setState(() => _criacaoErro = null);
+                    }
+                  },
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: FraseColors.tinta,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText:
+                        'Ex.: O pior conselho para um primeiro '
+                        'encontro é…',
+                    hintStyle: TextStyle(color: Color(0xFF8A7FA8)),
+                    border: InputBorder.none,
+                  ),
+                ),
+                if (_criacaoErro != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _criacaoErro!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: FraseColors.rosa,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (quadros.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Text(
+              'Em qual quadro ela entra?',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ),
+            const SizedBox(height: 10),
+            for (final quadro in quadros) ...[
+              _criacaoQuadroOption(
+                quadro,
+                selected: _strOf(quadro['id']) == quadroSelecionado,
+              ),
+              const SizedBox(height: 8),
+            ],
+          ],
+          const SizedBox(height: 14),
+          _FraseButton(
+            label: 'Enviar frase',
+            icon: Icons.send_rounded,
+            onPressed: () => _enviarCriacao(quadros),
+          ),
+          const SizedBox(height: 10),
+          _FraseButton(
+            label: 'Pular',
+            icon: Icons.skip_next_rounded,
+            color: FraseColors.azul,
+            onPressed: _pularCriacao,
+          ),
+        ] else ...[
+          _PosterCard(
+            accent: fraseMostrada.isNotEmpty
+                ? FraseColors.verde
+                : FraseColors.turquesa,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  fraseMostrada.isNotEmpty
+                      ? 'Sua frase foi enviada:'
+                      : 'Você pulou a criação.',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: FraseColors.tinta,
+                  ),
+                ),
+                if (fraseMostrada.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    fraseMostrada,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      height: 1.3,
+                      fontWeight: FontWeight.w800,
+                      color: FraseColors.tinta,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _ProgressLine(
+            total > 0
+                ? (prontos >= total
+                      ? 'Todo mundo decidiu! A rodada 1 já vai começar.'
+                      : '$prontos de $total prontos · faltam '
+                            '${total - prontos}')
+                : 'Aguardando a turma decidir…',
+          ),
+          const SizedBox(height: 16),
+          _FraseButton(
+            label: fraseMostrada.isNotEmpty
+                ? 'Trocar a frase'
+                : 'Criar uma frase',
+            icon: Icons.edit_rounded,
+            color: FraseColors.turquesa,
+            onPressed: () => setState(() {
+              _criacaoEditando = true;
+              _criacaoErro = null;
+              if (_criacaoController.text.trim().isEmpty &&
+                  fraseMostrada.isNotEmpty) {
+                _criacaoController.text = fraseMostrada;
+              }
+            }),
+          ),
+          if (fraseMostrada.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _FraseButton(
+              label: 'Pular',
+              icon: Icons.skip_next_rounded,
+              color: FraseColors.azul,
+              onPressed: _pularCriacao,
+            ),
+          ],
+        ],
       ],
     );
   }
 
-  Widget _statusChip(Map<String, Object?> jogador, {required bool voting}) {
-    final done = voting
-        ? jogador['jaVotou'] == true
-        : jogador['jaRespondeu'] == true;
-    return AnimatedContainer(
-      duration: TurmoraMotion.micro,
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-      decoration: BoxDecoration(
-        color: done
-            ? FraseColors.verde
-            : FraseColors.papel.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: FraseColors.tinta, width: 2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _PlayerBadge.fromMap(jogador, size: 22),
-          const SizedBox(width: 6),
-          Icon(
-            done ? Icons.check_rounded : Icons.hourglass_empty_rounded,
-            size: 14,
-            color: done ? FraseColors.tinta : Colors.white,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            '${jogador['nome']}${jogador['souEu'] == true ? ' (você)' : ''}',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: done ? FraseColors.tinta : Colors.white,
+  Widget _criacaoQuadroOption(
+    Map<String, Object?> quadro, {
+    required bool selected,
+  }) {
+    final nome = _strOf(quadro['nome'], 'Quadro');
+    final regra = _strOf(quadro['regra']);
+    return Material(
+      color: selected
+          ? FraseColors.papel
+          : Colors.white.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _criacaoQuadroId = _strOf(quadro['id'])),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? FraseColors.tinta
+                  : Colors.white.withValues(alpha: 0.3),
+              width: selected ? 2 : 1,
             ),
           ),
-        ],
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                size: 20,
+                color: selected
+                    ? FraseColors.rosa
+                    : Colors.white.withValues(alpha: 0.7),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nome,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w900,
+                        color: selected ? FraseColors.tinta : Colors.white,
+                      ),
+                    ),
+                    if (regra.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        regra,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.35,
+                          fontWeight: FontWeight.w600,
+                          color: selected
+                              ? const Color(0xFF5A4E7A)
+                              : Colors.white.withValues(alpha: 0.75),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -3399,14 +3866,12 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   child: _desafioEditor(desafios, current),
                 ),
         ),
-        const SizedBox(height: 18),
-        _CrowdProgress(
-          done: totalRespostas > 0 ? enviadas : responderam,
-          total: totalRespostas > 0 ? totalRespostas : total,
-          label: 'Respostas enviadas…',
+        const SizedBox(height: 16),
+        _ProgressLine(
+          totalRespostas > 0
+              ? '$enviadas de $totalRespostas respostas enviadas'
+              : '$responderam de $total já responderam',
         ),
-        const SizedBox(height: 10),
-        _statusChips(voting: false),
         if (widget.isHost) ...[
           const SizedBox(height: 16),
           _FraseButton(
@@ -3441,40 +3906,61 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     return Row(
       children: [
         for (var i = 0; i < desafios.length; i++) ...[
-          if (i > 0) const SizedBox(width: 12),
+          if (i > 0) const SizedBox(width: 10),
           Expanded(
-            child: _PosterCard(
-              accent: _respondido(desafios[i])
-                  ? FraseColors.verde
-                  : FraseColors.rosa,
-              selected: current == i,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              onTap: () => setState(() => _writingFocus = i),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    _respondido(desafios[i])
-                        ? Icons.check_circle_rounded
-                        : Icons.edit_rounded,
-                    size: 19,
-                    color: FraseColors.tinta,
+            child: Material(
+              color: current == i
+                  ? FraseColors.papel
+                  : Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => setState(() => _writingFocus = i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
                   ),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      'Frase ${i + 1} · '
-                      '${_respondido(desafios[i]) ? 'respondida' : 'pendente'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                        color: FraseColors.tinta,
-                      ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: current == i
+                          ? FraseColors.tinta
+                          : Colors.white.withValues(alpha: 0.35),
+                      width: current == i ? 2 : 1,
                     ),
                   ),
-                ],
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        _respondido(desafios[i])
+                            ? Icons.check_circle_rounded
+                            : Icons.edit_rounded,
+                        size: 16,
+                        color: current == i
+                            ? FraseColors.tinta
+                            : Colors.white.withValues(alpha: 0.85),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Frase ${i + 1} · '
+                          '${_respondido(desafios[i]) ? 'respondida' : 'pendente'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: current == i
+                                ? FraseColors.tinta
+                                : Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -3638,12 +4124,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                           vertical: 9,
                         ),
                         decoration: BoxDecoration(
-                          color: FraseColors.amarelo.withValues(alpha: 0.35),
+                          color: FraseColors.amarelo.withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: FraseColors.tinta,
-                            width: 2,
-                          ),
                         ),
                         child: Text(
                           '$fraseLimpa ${textos.first}',
@@ -3696,7 +4178,19 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                       onPressed: () => setState(() => _writingFocus = outra),
                     ),
                   ],
-                  if (desafio['temRespostaPronta'] == true) ...[
+                  if (desafio['prontaDisponivel'] == false) ...[
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Sem resposta pronta nesta frase.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF8A7FA8),
+                      ),
+                    ),
+                  ] else if (desafio['prontaDisponivel'] == true ||
+                      desafio['temRespostaPronta'] == true) ...[
                     const SizedBox(height: 10),
                     _FraseButton(
                       label: desafio['minhaPronta'] == true
@@ -3896,11 +4390,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         ? _totalJogadores
         : votaram + faltamVotar;
     final categoria = _strOf(confronto['categoria']);
-    final etapaLabel = switch (etapa) {
-      'apresentacao' => 'APRESENTAÇÃO',
-      'revelacao' => pontosRevelados ? 'PONTOS' : 'REVELAÇÃO DOS VOTOS',
-      _ => 'VOTAÇÃO',
-    };
 
     Widget cenaButton(String label) => _FraseButton(
       label: label,
@@ -3926,20 +4415,31 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             ),
           )
         else ...[
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          // Só um numerinho discreto de onde estamos nos confrontos.
+          Row(
             children: [
-              _Sticker(
-                total > 0 ? 'CONFRONTO $numero DE $total' : 'CONFRONTO $numero',
-                color: FraseColors.turquesa,
-                icon: Icons.sports_mma_rounded,
-              ),
-              _Sticker(etapaLabel, color: FraseColors.amarelo),
-              if (itens >= 3) const _Sticker('TRIPLA', color: FraseColors.rosa),
+              if (itens >= 3)
+                Text(
+                  'rodada tripla',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white.withValues(alpha: 0.65),
+                  ),
+                ),
+              const Spacer(),
+              if (total > 0)
+                Text(
+                  '$numero/$total',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white.withValues(alpha: 0.55),
+                  ),
+                ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           TurmoraEntrance(
             key: ValueKey('frase-$numero'),
             child: _phrasePoster(
@@ -4021,14 +4521,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 ),
               ),
             ],
-            const SizedBox(height: 18),
-            _CrowdProgress(
-              done: votaram,
-              total: totalVotos,
-              label: 'Votos neste confronto…',
-            ),
-            const SizedBox(height: 10),
-            _statusChips(voting: true),
+            const SizedBox(height: 16),
+            _ProgressLine('$votaram de $totalVotos votos neste confronto'),
             if (widget.isHost) ...[
               const SizedBox(height: 16),
               _FraseButton(
@@ -4039,7 +4533,9 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               ),
             ],
           ] else ...[
-            // Revelação: quem votou em quem, um a um, depois os pontos.
+            // Revelação: o avatar de cada votante aparece junto da
+            // resposta em que votou, um a um conforme a cena avança —
+            // sem lista embaixo dizendo quem votou em quem.
             for (var i = 0; i < respostas.length; i++) ...[
               if (i > 0) ...[
                 const SizedBox(height: 8),
@@ -4052,6 +4548,13 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 itens,
                 pontosRevelados: pontosRevelados,
                 empate: confronto['empate'] == true,
+                votantes: [
+                  for (final voto in votosRevelados)
+                    if (voto['respostaId'] != null
+                        ? voto['respostaId'] == respostas[i]['id']
+                        : voto['autor'] == respostas[i]['autor'])
+                      voto,
+                ],
               ),
             ],
             const SizedBox(height: 16),
@@ -4070,44 +4573,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
                 ),
-              )
-            else
-              for (var i = 0; i < votosRevelados.length; i++)
-                TurmoraEntrance(
-                  key: ValueKey('voto-$numero-$i'),
-                  index: i,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _PosterCard(
-                      accent: FraseColors.turquesa,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.how_to_vote_rounded,
-                            size: 19,
-                            color: FraseColors.tinta,
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Text(
-                              '${votosRevelados[i]['votante']} votou em '
-                              '${votosRevelados[i]['autor']}',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: FraseColors.tinta,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+              ),
             if (pontosRevelados) ...[
               const SizedBox(height: 6),
               Text(
@@ -4170,7 +4636,14 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 ),
               ),
               if (resposta['pronta'] == true)
-                const _Sticker('RESPOSTA PRONTA', color: FraseColors.laranja),
+                const Text(
+                  'resposta pronta',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF8A7FA8),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -4180,14 +4653,15 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     );
   }
 
-  /// Resposta na revelação: autor, votos já revelados e, no fim da
-  /// cena, os pontos ganhos no confronto.
+  /// Resposta na revelação: autor, os avatares de quem votou nela
+  /// (aparecendo um a um) e, no fim da cena, os pontos do confronto.
   Widget _revelacaoCard(
     Map<String, Object?> resposta,
     int i,
     int itens, {
     required bool pontosRevelados,
     required bool empate,
+    List<Map<String, Object?>> votantes = const [],
   }) {
     final vencedora = pontosRevelados && resposta['vencedora'] == true;
     final votos = _intOf(resposta['votosRevelados']);
@@ -4223,6 +4697,23 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           ),
           const SizedBox(height: 10),
           _respostaTexto(_strOf(resposta['texto']), itens: itens),
+          if (votantes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var v = 0; v < votantes.length; v++)
+                  TurmoraEntrance(
+                    key: ValueKey(
+                      'votante-${resposta['id']}-${votantes[v]['votanteId'] ?? v}',
+                    ),
+                    index: v,
+                    child: _votanteChip(votantes[v]),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -4269,23 +4760,91 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     );
   }
 
+  /// Quem votou nesta resposta: avatar + nome, junto dela. O avatar e
+  /// a cor vêm do voto (enriquecido) ou da lista de jogadores; sem
+  /// personagem, cai na inicial do nome.
+  Widget _votanteChip(Map<String, Object?> voto) {
+    Map<String, Object?> jogador = const {};
+    for (final j in _jogadores) {
+      if (j['id'] == voto['votanteId']) {
+        jogador = j;
+        break;
+      }
+    }
+    final nome = _strOf(voto['votante'], _strOf(jogador['nome'], '?'));
+    final avatarId = _strOf(voto['avatarId'], _strOf(jogador['avatarId']));
+    final corId = _strOf(voto['corId'], _strOf(jogador['corId']));
+    return Semantics(
+      label: 'Voto de $nome',
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(5, 5, 11, 5),
+        decoration: BoxDecoration(
+          color: FraseColors.turquesa.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: FraseColors.turquesa.withValues(alpha: 0.65),
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (avatarId.isNotEmpty)
+              _PlayerBadge(
+                nome: nome,
+                avatarId: avatarId,
+                corId: corId.isEmpty ? null : corId,
+                size: 26,
+                robo: jogador['robo'] == true,
+              )
+            else
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: FraseColors.acento(nome.hashCode),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: FraseColors.tinta, width: 1.5),
+                ),
+                child: Text(
+                  nome.isEmpty ? '?' : nome[0].toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            const SizedBox(width: 7),
+            Text(
+              nome,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: FraseColors.tinta,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _vsBadge() {
     return Container(
-      width: 42,
-      height: 42,
+      width: 36,
+      height: 36,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: FraseColors.rosa,
         shape: BoxShape.circle,
-        border: Border.all(color: FraseColors.tinta, width: 3),
-        boxShadow: const [
-          BoxShadow(color: FraseColors.tinta, offset: Offset(3, 3)),
-        ],
+        border: Border.all(color: FraseColors.tinta, width: 2),
       ),
       child: const Text(
         'VS',
         style: TextStyle(
-          fontSize: 15,
+          fontSize: 13,
           fontWeight: FontWeight.w900,
           color: Colors.white,
         ),
@@ -4346,7 +4905,14 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   ),
                 ),
                 if (resposta['pronta'] == true)
-                  const _Sticker('PRONTA', color: FraseColors.laranja)
+                  const Text(
+                    'pronta',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF8A7FA8),
+                    ),
+                  )
                 else if (selected)
                   const _Sticker('SEU VOTO', icon: Icons.check_rounded),
               ],
@@ -4465,11 +5031,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   letterSpacing: 2,
                   color: FraseColors.tinta,
                 ),
-              ),
-              const Spacer(),
-              _Sticker(
-                _fase == 'fim' ? 'FINAL' : 'RODADA $_rodada',
-                color: FraseColors.azul,
               ),
             ],
           ),
@@ -4593,19 +5154,16 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 ],
               ),
               const SizedBox(height: 8),
-              Transform.rotate(
-                angle: -0.015,
-                child: Text(
-                  vencedores.length > 1
-                      ? 'EMPATE NO TOPO!'
-                      : vencedores.isEmpty
-                      ? 'NINGUÉM PONTUOU!'
-                      : robotWon
-                      ? 'O ROBÔ VENCEU!'
-                      : '${vencedores.first} VENCEU!',
-                  textAlign: TextAlign.center,
-                  style: _posterTitle(31),
-                ),
+              Text(
+                vencedores.length > 1
+                    ? 'EMPATE NO TOPO!'
+                    : vencedores.isEmpty
+                    ? 'NINGUÉM PONTUOU!'
+                    : robotWon
+                    ? 'O ROBÔ VENCEU!'
+                    : '${vencedores.first} VENCEU!',
+                textAlign: TextAlign.center,
+                style: _posterTitle(31),
               ),
               if (vencedores.length > 1) ...[
                 const SizedBox(height: 6),

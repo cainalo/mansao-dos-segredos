@@ -28,6 +28,17 @@
 /// começar, [viewFor] já expõe esses campos a partir da configuração
 /// do adaptador.
 ///
+/// **Frases criadas pelos jogadores:** na sala, a fase de criação
+/// vem **ligada por padrão** (antes da rodada 1, cada um pode
+/// inventar uma frase para um quadro da partida ou pular), salvo se
+/// a [FraseConfig] informar `criacaoFrases: false` explicitamente.
+/// Ações `criar_frase` (`texto` + `quadroId`) e `pular_criacao`; a
+/// visão expõe `view['criacao']` na fase. As frases guardadas de
+/// partidas anteriores entram pelo parâmetro `frasesGuardadas` e
+/// voltam ao sorteio; cada frase criada na sala chama
+/// [CompleteFraseAdapter.onFraseCriada] para o anfitrião guardar no
+/// aparelho dele (e já fica no banco para o jogar de novo).
+///
 /// Presença: quem cuida da rede deve chamar [setConnected] quando um
 /// jogador cair ou reconectar — desconectado não trava a fase (os
 /// conectados fecham sem ele e, se o robô estiver ligado, o Robô da
@@ -44,6 +55,7 @@ library;
 import 'dart:async';
 import 'dart:math';
 
+import '../data/complete_frase_phrases.dart';
 import '../game/complete_frase_engine.dart';
 import 'room.dart';
 
@@ -52,10 +64,29 @@ class CompleteFraseAdapter extends GameAdapter {
     this.config = const FraseConfig(),
     this._random,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+    List<FrasePrompt> frasesGuardadas = const [],
+    this.onFraseCriada,
+  }) : _clock = clock ?? DateTime.now,
+       _frasesGuardadas = [...frasesGuardadas];
 
   final FraseConfig config;
   final Random? _random;
+
+  /// Chamado quando qualquer jogador cria uma frase na sala
+  /// (inclusive ao substituir a própria; quem guarda dedupe pelo
+  /// texto+quadro, como o `FrasesCriadasStore`). É assim que o
+  /// anfitrião persiste a frase no aparelho dele.
+  final void Function(String texto, String quadroId)? onFraseCriada;
+
+  /// Frases guardadas que entram no sorteio, incluindo as criadas
+  /// nesta sala (para o jogar de novo já contar com elas).
+  final List<FrasePrompt> _frasesGuardadas;
+
+  /// Configuração efetiva: na sala a criação vem ligada por padrão,
+  /// a menos que o anfitrião tenha informado o contrário.
+  FraseConfig get configEfetiva => config.criacaoFrasesInformada
+      ? config
+      : config.copyWith(criacaoFrases: true);
 
   /// Relógio injetável: em produção é o do sistema; nos testes, um
   /// relógio falso deixa o tempo da fase determinístico.
@@ -98,8 +129,9 @@ class CompleteFraseAdapter extends GameAdapter {
     _game = CompleteFraseGame(
       players: [for (final p in players) (id: p.id, name: p.name)],
       hostId: host.id,
-      config: config,
+      config: configEfetiva,
       random: _random,
+      frasesGuardadas: _frasesGuardadas,
     );
     // Quem já entra desconectado não segura a primeira fase.
     for (final player in players) {
@@ -177,7 +209,7 @@ class CompleteFraseAdapter extends GameAdapter {
       // Antes de começar a tela já pode mostrar modo, ajustes do
       // anfitrião e o catálogo de modos, a partir da configuração
       // (resolvida/sanitizada do mesmo jeito que o motor fará).
-      final efetiva = config.sanitized();
+      final efetiva = configEfetiva.sanitized();
       return {
         'gameId': gameId,
         'fase': 'aguardando',
@@ -193,6 +225,8 @@ class CompleteFraseAdapter extends GameAdapter {
         'clima': efetiva.clima,
         'totalRodadas': efetiva.rounds,
         'roboAtivo': efetiva.roboAtivo,
+        'criacaoFrases': efetiva.criacaoFrases,
+        'criacao': null,
         'rodadaFinalDobro': efetiva.rodadaFinalDobro,
         'pontosPorVoto': efetiva.pontosPorVoto,
         'bonusMaisVotada': efetiva.bonusMaisVotada,
@@ -217,9 +251,17 @@ class CompleteFraseAdapter extends GameAdapter {
     // Ações vêm da rede: tipo inesperado vira texto vazio (erro legível
     // do motor), nunca uma exceção que derruba o anfitrião.
     final texto = action['texto'];
+    final quadroId = action['quadroId'];
     final desafioId = action['desafioId'];
     final answerId = action['answerId'] ?? action['respostaId'];
     final error = switch (action['kind']) {
+      'criar_frase' => _criarFrase(
+        playerId,
+        texto is String ? texto : '',
+        quadroId is String ? quadroId : '',
+        now,
+      ),
+      'pular_criacao' => game.skipCreation(playerId, now),
       'responder' => game.submitAnswer(
         playerId,
         desafioId is String ? desafioId : '',
@@ -260,6 +302,35 @@ class CompleteFraseAdapter extends GameAdapter {
       _lastConfronto = game.confrontoIndice;
     }
     return error;
+  }
+
+  /// Criação de frase na sala: valida no motor e, dando certo,
+  /// avisa o anfitrião para guardar no aparelho e já deixa a frase
+  /// no banco do jogar de novo (sem repetir na partida atual).
+  String? _criarFrase(
+    String playerId,
+    String texto,
+    String quadroId,
+    DateTime now,
+  ) {
+    final game = _game!;
+    final error = game.submitCreatedPrompt(playerId, texto, quadroId, now);
+    if (error != null) return error;
+    FraseCriadaPartida? criada;
+    for (final frase in game.frasesCriadas) {
+      if (frase.autorId == playerId) criada = frase;
+    }
+    if (criada != null) {
+      final prompt = FrasePrompt(
+        criada.texto,
+        CompleteFraseGame.categoriaCriada,
+        formato: criada.quadroId,
+      );
+      _frasesGuardadas.add(prompt);
+      game.registrarFrasesGuardadas([prompt]);
+      onFraseCriada?.call(criada.texto, criada.quadroId);
+    }
+    return null;
   }
 
   /// Primeiro desafio do jogador ainda sem resposta (compatibilidade

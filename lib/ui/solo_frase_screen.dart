@@ -12,7 +12,9 @@
 /// contrato da sala (`meusDesafios`, `confrontoAtual`, `responder`,
 /// `votar`). Os
 /// prompts recentes das partidas solo ficam salvos no aparelho e
-/// saem do baralho da próxima, para não parecer reprise.
+/// saem do baralho da próxima, para não parecer reprise. As frases
+/// criadas pela turma guardadas no aparelho também são carregadas
+/// para a partida (categoria "Criada pela turma").
 library;
 
 import 'dart:async';
@@ -20,6 +22,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/complete_frase_phrases.dart' show FrasePrompt;
 import '../game/complete_frase_engine.dart';
 import '../game/solo_session.dart';
 import '../services/sound_service.dart';
@@ -71,6 +74,7 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
   Future<void> _start() async {
     ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
     final recent = await _loadRecentPrompts();
+    final frasesGuardadas = await carregarPromptsFrasesCriadas();
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -82,6 +86,7 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
             fastPace: _fastPace,
           ),
           recentPromptTexts: recent,
+          frasesGuardadas: frasesGuardadas,
         ),
       ),
     );
@@ -238,11 +243,16 @@ class SoloFraseGameScreen extends StatefulWidget {
     required this.profile,
     required this.config,
     this.recentPromptTexts = const [],
+    this.frasesGuardadas = const [],
   });
 
   final PlayerProfile profile;
   final SoloConfig config;
   final List<String> recentPromptTexts;
+
+  /// Frases criadas pela turma guardadas neste aparelho, para entrarem
+  /// no sorteio da partida solo.
+  final List<FrasePrompt> frasesGuardadas;
 
   @override
   State<SoloFraseGameScreen> createState() => _SoloFraseGameScreenState();
@@ -263,6 +273,10 @@ class _SoloFraseGameScreenState extends State<SoloFraseGameScreen> {
       humanCorId: widget.profile.corId,
       config: widget.config,
       recentPromptTexts: widget.recentPromptTexts,
+      // Frases criadas pela turma guardadas neste aparelho entram no
+      // sorteio. A frase que o humano criar nesta partida é guardada
+      // pela própria tela de criação no envio (dedupe no store).
+      frasesGuardadas: widget.frasesGuardadas,
     );
     _session.start(DateTime.now());
     _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
@@ -295,13 +309,14 @@ class _SoloFraseGameScreenState extends State<SoloFraseGameScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          // Margem para o palco respirar e o botão de sair não cobrir
-          // o cabeçalho da rodada; o conteúdo rola dentro do painel.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 52, 10, 12),
+          // Partida em tela inteira, sem moldura nem margem de card:
+          // o respiro no topo é só para o X de sair não cobrir o
+          // cronômetro.
+          Positioned.fill(
             child: CompleteFraseView(
               view: _session.view(DateTime.now()),
               isHost: true,
+              topInset: 56,
               onAction: (action) {
                 _session.humanAction(action, DateTime.now());
                 if (mounted) setState(() {});
@@ -311,11 +326,14 @@ class _SoloFraseGameScreenState extends State<SoloFraseGameScreen> {
           SafeArea(
             child: Align(
               alignment: Alignment.topLeft,
-              child: IconButton(
-                icon: const Icon(Icons.close_rounded),
-                color: Colors.white,
-                tooltip: 'Sair da partida solo',
-                onPressed: () => Navigator.of(context).pop(),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8, top: 4),
+                child: IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 22),
+                  color: Colors.white.withValues(alpha: 0.75),
+                  tooltip: 'Sair da partida solo',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
               ),
             ),
           ),

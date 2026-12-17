@@ -178,6 +178,49 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   Widget build(BuildContext context) {
     final client = _client;
     final inRoom = client != null && _lobby != null;
+    // Partida em tela inteira: sem cabeçalho, padding nem moldura —
+    // só o jogo, um X discreto e, se cair, o aviso de reconexão.
+    if (client != null && _started && _view != null) {
+      return Theme(
+        data: turmoraTheme(),
+        child: Scaffold(
+          backgroundColor: TurmoraColors.background,
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: CompleteFraseView(
+                  view: _view!,
+                  isHost: false,
+                  topInset: 56,
+                  onAction: client.sendAction,
+                ),
+              ),
+              if (_connection == GuestConnection.disconnected)
+                Positioned(
+                  top: 56,
+                  left: 16,
+                  right: 16,
+                  child: _reconnectCard(client),
+                ),
+              SafeArea(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8, top: 4),
+                    child: IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 22),
+                      color: Colors.white.withValues(alpha: 0.75),
+                      tooltip: 'Fechar',
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Theme(
       data: turmoraTheme(),
       child: Scaffold(

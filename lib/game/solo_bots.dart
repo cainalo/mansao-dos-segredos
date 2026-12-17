@@ -429,6 +429,36 @@ class SoloBotBrain {
     return best.id;
   }
 
+  /// O bot inventa uma frase para a fase de criação, escolhendo um
+  /// dos [quadros] planejados da partida. Os textos são escritos
+  /// para o formato do quadro (desculpa pede desculpa, tripla pede
+  /// três coisas…), com um tempero da personalidade de vez em
+  /// quando. Quem chama decide se o bot cria ou pula.
+  ({String texto, String quadroId}) createPrompt(
+    SoloBot bot,
+    List<String> quadros,
+  ) {
+    final quadroId = quadros.isEmpty ? 'completar' : _pick(quadros);
+    final opcoes =
+        _frasesCriadasPorQuadro[quadroId] ??
+        _frasesCriadasPorQuadro['completar']!;
+    var texto = _pick(opcoes);
+    // Personalidade aparece na frase criada também, sem estourar o
+    // limite de 140 caracteres do motor.
+    final tempero = switch (bot.personality) {
+      BotPersonality.polemico => ' E eu defendo isso!',
+      BotPersonality.dramatico => ' (com emoção, por favor)',
+      BotPersonality.fofo => ' Com carinho!',
+      BotPersonality.absurdo => ' Vale viajar!',
+      BotPersonality.competitivo => ' Capricha que vale ponto!',
+      BotPersonality.engracado => ' Quero rir!',
+    };
+    if (random.nextDouble() < 0.4 && texto.length + tempero.length <= 140) {
+      texto = '$texto$tempero';
+    }
+    return (texto: texto, quadroId: quadroId);
+  }
+
   /// Atraso simulado até o bot agir, em segundos: ritmo próprio com
   /// variação, sempre dentro da janela da fase.
   double actionDelaySeconds(SoloBot bot, int phaseSeconds) {
@@ -745,3 +775,88 @@ const List<String> _reacoesAoNome = [
   'o {nome} jurando que foi {e}',
   '{nome} entrando em cena com {e}',
 ];
+
+/// Frases que os bots inventam na criação, escritas para o formato
+/// de cada quadro — naturais, como um jogador da turma escreveria.
+const Map<String, List<String>> _frasesCriadasPorQuadro = {
+  'completar': [
+    'O pior lugar para descobrir que esqueceu a chave de casa é...',
+    'Se a geladeira falasse, a primeira coisa que ela diria é...',
+    'A desculpa mais usada no grupo da família é...',
+    'Ninguém admite, mas todo mundo já fez isso no banho:...',
+    'O verdadeiro motivo de a meia sumir na máquina de lavar é...',
+  ],
+  'uma-palavra': [
+    'Uma palavra para a segunda-feira de manhã:',
+    'Resuma a fila do banco em uma palavra:',
+    'Uma palavra para o Wi-Fi caindo no meio do jogo:',
+    'Descreva o almoço de domingo da família em uma palavra:',
+  ],
+  'ultima-palavra': [
+    'Complete com a última palavra: "cheguei em casa e tinha um..."',
+    'Falta a última palavra: "não acredito que você comeu o meu..."',
+    'Última palavra: "o cachorro escondeu debaixo do sofá um..."',
+    'Complete: "segunda-feira eu começo a..."',
+  ],
+  'pior-desculpa': [
+    'Você chegou duas horas atrasado no almoço de família. A desculpa:',
+    'O cachorro não comeu o trabalho. Então o que aconteceu com ele?',
+    'Você esqueceu o aniversário da sua mãe. Desculpa oficial:',
+    'Chegou na reunião de pijama. Explique-se:',
+  ],
+  'titulo-filme': [
+    'Título do filme sobre a nossa turma presa num elevador:',
+    'Nome do filme da vida do vizinho fofoqueiro:',
+    'Título do filme de terror da louça acumulada:',
+    'O filme sobre o último pedaço de pizza se chama:',
+  ],
+  'legenda-cena': [
+    'Legenda para a foto de todo mundo dormindo no sofá depois do almoço:',
+    'Legenda da foto do gato olhando para a câmera julgando:',
+    'Legenda para a selfie tirada bem na hora do espirro:',
+    'Legenda da foto oficial de quem perdeu no jogo:',
+  ],
+  'slogan-absurdo': [
+    'Slogan para vender guarda-chuva furado:',
+    'Propaganda da meia que sempre some na lavanderia:',
+    'Slogan do despertador que toca sozinho às 3h da manhã:',
+    'Venda uma pedra de estimação com um slogan:',
+  ],
+  'bilhete-geladeira': [
+    'Bilhete para quem comeu o pudim que era de todo mundo:',
+    'Recado na geladeira para o próximo que abrir a porta:',
+    'Bilhete avisando que o bolo acabou (foi você):',
+    'Recado para quem deixa a garrafa vazia na geladeira:',
+  ],
+  'letra-inventada': [
+    'Complete o verso: "acordei cedinho e o café..."',
+    'Rime com saudade: "voltei pra casa e..."',
+    'Verso da música sobre a segunda-feira:',
+    'Complete o refrão: "se o Wi-Fi cair, eu..."',
+  ],
+  'personagem': [
+    'Fale como um mordomo anunciando que o jantar queimou:',
+    'Responda como um pirata que perdeu o mapa do tesouro:',
+    'Fale como um robô aprendendo a contar piada:',
+    'Responda como uma avó chamando todo mundo para comer:',
+  ],
+  'polemica': [
+    'Defenda: feijão vai POR CIMA do arroz, sempre.',
+    'Opinião forte: dormir de meia é o único jeito certo.',
+    'Defenda que pipoca doce ganha da salgada, sem discussão.',
+    'Sustente: banho à noite é infinitamente melhor que de manhã.',
+  ],
+  'mensagem-nunca': [
+    'A mensagem que você nunca mandaria para o grupo da família:',
+    'Escreva a mensagem que você apagou antes de enviar:',
+    'A mensagem proibida para o chefe numa segunda-feira:',
+    'O que você nunca teria coragem de mandar para o crush:',
+  ],
+  'tripla': [
+    'Três coisas que você encontra na bolsa da vó:',
+    'Três desculpas para não lavar a louça:',
+    'Três itens proibidos no almoço de domingo:',
+    'Três coisas que somem dentro de casa:',
+    'Três sinais de que a reunião podia ser um e-mail:',
+  ],
+};

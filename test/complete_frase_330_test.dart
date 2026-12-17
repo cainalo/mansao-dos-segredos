@@ -515,6 +515,7 @@ void main() {
             writeSeconds: 600,
             voteSeconds: 600,
             resultsSeconds: 600,
+            criacaoFrases: false,
           ),
           botCount: 5,
         ),
@@ -1031,9 +1032,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
       }
 
-      // Passo 0: só a frase, nenhuma resposta ainda.
+      // Transição de tela inteira antes do confronto; depois do
+      // toque, passo 0: só a frase, nenhuma resposta ainda, sem
+      // selo de etapa — só o numerinho discreto.
       await pumpCena(cena(etapa: 'apresentacao', passo: 0));
-      expect(find.text('APRESENTAÇÃO'), findsOneWidget);
+      expect(find.text('Confronto 1'), findsOneWidget);
+      await tester.tap(find.text('Confronto 1'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('APRESENTAÇÃO'), findsNothing);
+      expect(find.textContaining('CONFRONTO'), findsNothing);
+      expect(find.text('1/6'), findsOneWidget);
       expect(
         find.text('Dois jogadores responderam a esta frase…'),
         findsOneWidget,
@@ -1052,15 +1060,16 @@ void main() {
       expect(find.text('Beto respondeu:'), findsOneWidget);
       expect(find.text('um abraço vencido'), findsOneWidget);
 
-      // Votação: autores visíveis nos cards.
+      // Votação: autores visíveis nos cards, sem selo de etapa.
       await pumpCena(cena(etapa: 'votacao'));
-      expect(find.text('VOTAÇÃO'), findsOneWidget);
+      expect(find.text('VOTAÇÃO'), findsNothing);
       expect(find.text('Resposta de Ana'), findsOneWidget);
       expect(find.text('Resposta de Beto'), findsOneWidget);
 
-      // Revelação: votos um a um.
+      // Revelação: votos um a um, avatar do votante junto da
+      // resposta, sem selo de etapa nem lista "votou em".
       await pumpCena(cena(etapa: 'revelacao'));
-      expect(find.text('REVELAÇÃO DOS VOTOS'), findsOneWidget);
+      expect(find.text('REVELAÇÃO DOS VOTOS'), findsNothing);
       expect(find.text('E os votos foram…'), findsOneWidget);
       await pumpCena(
         cena(
@@ -1077,8 +1086,8 @@ void main() {
           ],
         ),
       );
-      expect(find.text('Cida votou em Ana'), findsOneWidget);
-      expect(find.textContaining('votou em'), findsOneWidget);
+      expect(find.text('Cida'), findsOneWidget);
+      expect(find.textContaining('votou em'), findsNothing);
       await pumpCena(
         cena(
           etapa: 'revelacao',
@@ -1100,7 +1109,7 @@ void main() {
           ],
         ),
       );
-      expect(find.text('Davi votou em Ana'), findsOneWidget);
+      expect(find.text('Davi'), findsOneWidget);
       expect(find.text('2 votos'), findsOneWidget);
 
       // Pontos só depois de todos os votos revelados.
@@ -1126,7 +1135,7 @@ void main() {
           ],
         ),
       );
-      expect(find.text('PONTOS'), findsOneWidget);
+      expect(find.text('PONTOS'), findsNothing);
       expect(find.text('+250 pts'), findsOneWidget);
       expect(find.text('venceu o confronto'), findsOneWidget);
       expect(find.textContaining('Turi'), findsNothing);
@@ -1155,7 +1164,7 @@ void main() {
       expect(find.text('Criar sala e mostrar QR codes'), findsNothing);
       expect(find.textContaining('Jogar sozinho'), findsNothing);
       expect(find.textContaining('Entrar na sala'), findsNothing);
-      expect(find.byTooltip('Como jogar'), findsNothing);
+      expect(find.byTooltip('Como jogar'), findsOneWidget);
 
       // Tocar no card abre a tela do jogo, onde as ações moram.
       await tester.tap(find.text('Complete a frase!'));

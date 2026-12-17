@@ -21,6 +21,16 @@
 /// podem ser excluídos via [recentPromptTexts] para a próxima partida
 /// não parecer reprise.
 ///
+/// **Frases criadas:** no solo a fase de criação também vem ligada
+/// por padrão (o humano cria ou pula pelas ações `criar_frase` /
+/// `pular_criacao`; alguns bots criam frases naturais para os
+/// quadros da partida, os demais pulam, em tempos simulados). As
+/// frases guardadas de partidas anteriores entram por
+/// [SoloConfig.frasesGuardadas] (ou pelo parâmetro da sessão) e
+/// voltam ao sorteio; as criadas na partida ficam em
+/// [SoloSession.frasesCriadasNaPartida] para a tela guardar a do
+/// humano no aparelho.
+///
 /// Enquanto a cena explicativa estiver aberta na tela do humano
 /// (ações `cena_aberta`/`cena_fechada`), o relógio da fase fica
 /// pausado no motor e os bots também esperam: eles só agem depois
@@ -39,6 +49,7 @@ class SoloConfig {
     this.fraseConfig = const FraseConfig(),
     this.botCount = 5,
     this.fastPace = true,
+    this.frasesGuardadas = const [],
   });
 
   /// Modo, rodadas, categorias e regras, como na sala.
@@ -51,13 +62,23 @@ class SoloConfig {
   /// sem mexer no modo escolhido.
   final bool fastPace;
 
+  /// Frases guardadas de partidas anteriores (categoria "Criada
+  /// pela turma"), somadas ao banco no sorteio.
+  final List<FrasePrompt> frasesGuardadas;
+
   FraseConfig get effectiveFraseConfig {
-    if (!fastPace) return fraseConfig;
-    final base = fraseConfig.sanitized();
+    // No solo a criação vem ligada por padrão, a menos que a
+    // configuração informe o contrário explicitamente.
+    final criacao = fraseConfig.criacaoFrasesInformada
+        ? fraseConfig.criacaoFrases
+        : true;
+    final base = fraseConfig.sanitized().copyWith(criacaoFrases: criacao);
+    if (!fastPace) return base;
     return base.copyWith(
       writeSeconds: min(base.writeSeconds, 35),
       voteSeconds: min(base.voteSeconds, 20),
       resultsSeconds: min(base.resultsSeconds, 10),
+      creationSeconds: min(base.creationSeconds, 45),
     );
   }
 }
@@ -71,7 +92,11 @@ class SoloSession {
     SoloConfig config = const SoloConfig(),
     Random? random,
     List<String> recentPromptTexts = const [],
+    List<FrasePrompt> frasesGuardadas = const [],
   }) : config = config,
+       _frasesGuardadas = frasesGuardadas.isNotEmpty
+           ? frasesGuardadas
+           : config.frasesGuardadas,
        _random = random ?? Random() {
     final rng = _random;
     _brain = SoloBotBrain(rng);
@@ -109,6 +134,7 @@ class SoloSession {
       config: config.effectiveFraseConfig,
       random: rng,
       prompts: prompts,
+      frasesGuardadas: _frasesGuardadas,
     );
   }
 
@@ -118,15 +144,27 @@ class SoloSession {
   final String humanAvatarId;
   final String humanCorId;
   final SoloConfig config;
+  final List<FrasePrompt> _frasesGuardadas;
   final Random _random;
   late final SoloBotBrain _brain;
 
   late final List<SoloBot> bots;
   late final CompleteFraseGame _game;
 
-  /// Ações de bots agendadas: (instante, bot, desafio a responder).
-  /// Na votação, desafioId é nulo e a ação é votar no confronto atual.
-  final List<({DateTime at, String botId, String? desafioId})> _botQueue = [];
+  /// Ações de bots agendadas. Na escrita, [desafioId] é o desafio a
+  /// responder; na votação é nulo e a ação é votar; na criação,
+  /// [criacaoTexto]/[criacaoQuadroId] trazem a frase do bot (nulos =
+  /// ele pula).
+  final List<
+    ({
+      DateTime at,
+      String botId,
+      String? desafioId,
+      String? criacaoTexto,
+      String? criacaoQuadroId,
+    })
+  >
+  _botQueue = [];
   int _scheduledRound = -1;
   FrasePhase? _scheduledPhase;
   int _scheduledConfronto = -1;
@@ -138,6 +176,11 @@ class SoloSession {
 
   CompleteFraseGame get game => _game;
   bool get isFinished => _game.isFinished;
+
+  /// Frases criadas nesta partida (humano e bots), para a tela
+  /// guardar a do humano (`autorId == SoloSession.humanId`) no
+  /// aparelho.
+  List<FraseCriadaPartida> get frasesCriadasNaPartida => _game.frasesCriadas;
 
   /// Prompts que apareceram nesta partida (para o histórico local
   /// anti-reprise das próximas partidas solo).
@@ -173,6 +216,7 @@ class SoloSession {
       seenPromptTexts.addAll(_game.roundPromptTexts);
     }
     final phaseSeconds = switch (_game.phase) {
+      FrasePhase.criacao => _game.creationDurationSeconds,
       FrasePhase.escrita => _game.writeDurationSeconds,
       FrasePhase.votacao => _game.voteDurationSeconds,
       _ => 0,
@@ -181,6 +225,24 @@ class SoloSession {
     for (final bot in bots) {
       final view = _game.viewFor(bot.id, now);
       switch (_game.phase) {
+        case FrasePhase.criacao:
+          // Alguns bots criam (sorteio, nem sempre), os demais
+          // pulam — em tempos simulados curtos, para a criação não
+          // travar a mesa esperando o relógio cheio.
+          final quadros = [
+            for (final quadro in _game.quadrosPlanejados) quadro.id,
+          ];
+          final cria = _random.nextDouble() < 0.45;
+          final frase = cria ? _brain.createPrompt(bot, quadros) : null;
+          var delay = (2 + _random.nextDouble() * 10) * bot.speedFactor;
+          if (delay > phaseSeconds * 0.8) delay = phaseSeconds * 0.8;
+          _botQueue.add((
+            at: now.add(Duration(milliseconds: (delay * 1000).round())),
+            botId: bot.id,
+            desafioId: null,
+            criacaoTexto: frase?.texto,
+            criacaoQuadroId: frase?.quadroId,
+          ));
         case FrasePhase.escrita:
           // Os 2 desafios secretos do bot, em tempos próprios: o
           // segundo vem um pouco depois do primeiro.
@@ -194,6 +256,8 @@ class SoloSession {
               at: now.add(Duration(milliseconds: (delay * 1000).round())),
               botId: bot.id,
               desafioId: desafio['id'] as String?,
+              criacaoTexto: null,
+              criacaoQuadroId: null,
             ));
             delay += phaseSeconds * 0.16 * bot.speedFactor;
             if (delay > phaseSeconds * 0.9) delay = phaseSeconds * 0.9;
@@ -207,6 +271,8 @@ class SoloSession {
               at: now.add(Duration(milliseconds: (delay * 1000).round())),
               botId: bot.id,
               desafioId: null,
+              criacaoTexto: null,
+              criacaoQuadroId: null,
             ));
           }
         case FrasePhase.resultados:
@@ -240,7 +306,7 @@ class SoloSession {
       final dueIndex = _botQueue.indexWhere((e) => !e.at.isAfter(now));
       if (dueIndex < 0) break;
       final due = _botQueue.removeAt(dueIndex);
-      if (_botAct(due.botId, due.desafioId, now)) changed = true;
+      if (_botAct(due, now)) changed = true;
       if (_needsReschedule) {
         _scheduleBots(now);
         changed = true;
@@ -249,9 +315,40 @@ class SoloSession {
     return changed;
   }
 
-  bool _botAct(String botId, String? desafioId, DateTime now) {
+  bool _botAct(
+    ({
+      DateTime at,
+      String botId,
+      String? desafioId,
+      String? criacaoTexto,
+      String? criacaoQuadroId,
+    })
+    due,
+    DateTime now,
+  ) {
+    final botId = due.botId;
+    final desafioId = due.desafioId;
     final bot = bots.firstWhere((b) => b.id == botId);
     switch (_game.phase) {
+      case FrasePhase.criacao:
+        final texto = due.criacaoTexto;
+        final quadroId = due.criacaoQuadroId;
+        if (texto == null || quadroId == null) {
+          return _game.skipCreation(botId, now) == null;
+        }
+        final erro = _game.submitCreatedPrompt(botId, texto, quadroId, now);
+        if (erro != null) {
+          // Frase recusada (não deveria acontecer): o bot pula.
+          return _game.skipCreation(botId, now) == null;
+        }
+        _game.registrarFrasesGuardadas([
+          FrasePrompt(
+            texto,
+            CompleteFraseGame.categoriaCriada,
+            formato: quadroId,
+          ),
+        ]);
+        return true;
       case FrasePhase.escrita:
         if (desafioId == null) return false;
         final view = _game.viewFor(botId, now);
@@ -303,9 +400,16 @@ class SoloSession {
   /// Ação do jogador humano, no mesmo formato da sala.
   String? humanAction(Map<String, Object?> action, DateTime now) {
     final texto = action['texto'] is String ? action['texto'] as String : '';
+    final quadroId = action['quadroId'];
     final desafioId = action['desafioId'];
     final answerId = action['answerId'] ?? action['respostaId'];
     final error = switch (action['kind']) {
+      'criar_frase' => _criarFraseHumano(
+        texto,
+        quadroId is String ? quadroId : '',
+        now,
+      ),
+      'pular_criacao' => _game.skipCreation(humanId, now),
       'responder' => _game.submitAnswer(
         humanId,
         desafioId is String ? desafioId : '',
@@ -338,6 +442,26 @@ class SoloSession {
       _scheduleBots(now);
     }
     return error;
+  }
+
+  /// O humano cria a frase dele: valida no motor e já deixa a frase
+  /// no banco do jogar de novo (sem repetir na partida atual). A
+  /// tela guarda no aparelho a partir de [frasesCriadasNaPartida].
+  String? _criarFraseHumano(String texto, String quadroId, DateTime now) {
+    final error = _game.submitCreatedPrompt(humanId, texto, quadroId, now);
+    if (error != null) return error;
+    for (final criada in _game.frasesCriadas) {
+      if (criada.autorId == humanId) {
+        _game.registrarFrasesGuardadas([
+          FrasePrompt(
+            criada.texto,
+            CompleteFraseGame.categoriaCriada,
+            formato: criada.quadroId,
+          ),
+        ]);
+      }
+    }
+    return null;
   }
 
   String _primeiroDesafioPendente(DateTime now) {
@@ -375,6 +499,8 @@ class SoloSession {
             at: entry.at.add(shift),
             botId: entry.botId,
             desafioId: entry.desafioId,
+            criacaoTexto: entry.criacaoTexto,
+            criacaoQuadroId: entry.criacaoQuadroId,
           );
         }
       }

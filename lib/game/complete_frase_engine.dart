@@ -52,6 +52,17 @@
 /// ([CompleteFraseGame.viewFor]) nunca vaza oponentes na escrita nem
 /// autores durante a votação.
 ///
+/// Com [FraseConfig.criacaoFrases] ligada, antes da rodada 1 há a
+/// fase de **criação**: cada jogador pode inventar uma frase/desafio
+/// para um dos quadros planejados da partida (ou pular). A frase
+/// criada entra de verdade na partida, numa rodada do quadro
+/// escolhido, substituindo uma do banco — e o autor **não** responde
+/// a própria frase (outras duas pessoas respondem, um contra um
+/// mantido). Frases guardadas de partidas anteriores
+/// (`frasesGuardadas` do construtor, categoria "Criada pela turma")
+/// também entram no sorteio. Frase da turma não tem resposta pronta
+/// específica: bots e Robô respondem pelos moldes do quadro.
+///
 /// As cenas explicativas (abertura, explicação do quadro, chamada de
 /// votação, revelação entre confrontos, resultados) **pausam o
 /// relógio** enquanto estiverem abertas em qualquer celular
@@ -65,7 +76,7 @@ import 'dart:math';
 import '../data/complete_frase_phrases.dart';
 import '../data/frase_respostas.dart';
 
-enum FrasePhase { escrita, votacao, resultados, fim }
+enum FrasePhase { criacao, escrita, votacao, resultados, fim }
 
 /// Etapa cinematográfica de um confronto na votação (decisão do
 /// Cainã, 2026-12-17): primeiro a **apresentação** com suspense
@@ -174,6 +185,8 @@ class FraseConfig {
     this._rodadaFinalDobro,
     this._pontosPorVoto,
     this._bonusMaisVotada,
+    this._criacaoFrases,
+    this._creationSeconds,
   });
 
   // Valores como o anfitrião informou: `null` = não informou, e aí
@@ -189,6 +202,8 @@ class FraseConfig {
   final bool? _rodadaFinalDobro;
   final int? _pontosPorVoto;
   final int? _bonusMaisVotada;
+  final bool? _criacaoFrases;
+  final int? _creationSeconds;
 
   static const String climaFamilia = 'familia';
   static const String climaMisto = 'misto';
@@ -392,6 +407,22 @@ class FraseConfig {
   /// Bônus da(s) resposta(s) mais votada(s) da rodada.
   int get bonusMaisVotada => _bonusMaisVotada ?? 50;
 
+  /// Fase de criação antes da rodada 1: cada jogador pode inventar
+  /// uma frase para um quadro da partida (ou pular). No motor o
+  /// padrão é **desligada** (compatibilidade); o adaptador da sala e
+  /// a sessão solo ligam por padrão quando o anfitrião não informou
+  /// nada — ver [criacaoFrasesInformada].
+  bool get criacaoFrases => _criacaoFrases ?? false;
+
+  /// O anfitrião informou explicitamente se quer a criação (ligada
+  /// ou desligada). Quem monta a partida por cima do motor usa isto
+  /// para aplicar o próprio padrão sem atropelar a escolha dele.
+  bool get criacaoFrasesInformada => _criacaoFrases != null;
+
+  /// Tempo da fase de criação, em segundos (padrão 90; o relógio
+  /// pausa com cena explicativa aberta, como nas outras fases).
+  int get creationSeconds => _creationSeconds ?? 90;
+
   /// Cópia com ajustes. Campo não passado mantém o que foi
   /// informado (inclusive "não informado", que segue herdando do
   /// modo). Atenção: com modo informado, passar [clima] não muda o
@@ -409,6 +440,8 @@ class FraseConfig {
     bool? rodadaFinalDobro,
     int? pontosPorVoto,
     int? bonusMaisVotada,
+    bool? criacaoFrases,
+    int? creationSeconds,
   }) => FraseConfig(
     modo: modo ?? _modo,
     rounds: rounds ?? _rounds,
@@ -421,6 +454,8 @@ class FraseConfig {
     rodadaFinalDobro: rodadaFinalDobro ?? _rodadaFinalDobro,
     pontosPorVoto: pontosPorVoto ?? _pontosPorVoto,
     bonusMaisVotada: bonusMaisVotada ?? _bonusMaisVotada,
+    criacaoFrases: criacaoFrases ?? _criacaoFrases,
+    creationSeconds: creationSeconds ?? _creationSeconds,
   );
 
   /// Troca de modo aplicando o preset inteiro do novo modo (clima,
@@ -433,6 +468,8 @@ class FraseConfig {
     rodadaFinalDobro: rodadaFinalDobro,
     pontosPorVoto: pontosPorVoto,
     bonusMaisVotada: bonusMaisVotada,
+    criacaoFrases: _criacaoFrases,
+    creationSeconds: _creationSeconds,
   );
 
   /// Versão segura da configuração: valores fora do razoável (vindos de
@@ -455,6 +492,8 @@ class FraseConfig {
     rodadaFinalDobro: rodadaFinalDobro,
     pontosPorVoto: pontosPorVoto.clamp(0, maxPontosPorVoto),
     bonusMaisVotada: bonusMaisVotada.clamp(0, maxBonusMaisVotada),
+    criacaoFrases: criacaoFrases,
+    creationSeconds: creationSeconds.clamp(0, 300),
   );
 
   Map<String, Object?> toJson() => {
@@ -469,6 +508,8 @@ class FraseConfig {
     'rodadaFinalDobro': rodadaFinalDobro,
     'pontosPorVoto': pontosPorVoto,
     'bonusMaisVotada': bonusMaisVotada,
+    'criacaoFrases': criacaoFrases,
+    'creationSeconds': creationSeconds,
   };
 
   /// Lê a configuração de JSON. Campos ausentes (JSON de versões
@@ -491,6 +532,10 @@ class FraseConfig {
         : null,
     pontosPorVoto: _asInt(json['pontosPorVoto']),
     bonusMaisVotada: _asInt(json['bonusMaisVotada']),
+    criacaoFrases: json['criacaoFrases'] is bool
+        ? json['criacaoFrases'] as bool
+        : null,
+    creationSeconds: _asInt(json['creationSeconds']),
   );
 
   @override
@@ -506,6 +551,8 @@ class FraseConfig {
       other.rodadaFinalDobro == rodadaFinalDobro &&
       other.pontosPorVoto == pontosPorVoto &&
       other.bonusMaisVotada == bonusMaisVotada &&
+      other.criacaoFrases == criacaoFrases &&
+      other.creationSeconds == creationSeconds &&
       other.categorias.length == categorias.length &&
       other.categorias.every(categorias.contains);
 
@@ -521,6 +568,8 @@ class FraseConfig {
     rodadaFinalDobro,
     pontosPorVoto,
     bonusMaisVotada,
+    criacaoFrases,
+    creationSeconds,
     Object.hashAllUnordered(categorias),
   );
 }
@@ -616,6 +665,8 @@ class _Desafio {
     required this.comNome,
     required this.nomeCitado,
     required this.autorIds,
+    this.criadaPorId,
+    this.daTurma = false,
   });
 
   final String id;
@@ -640,6 +691,16 @@ class _Desafio {
 
   /// Os dois jogadores sorteados para este prompt (ordem do ciclo).
   final List<String> autorIds;
+
+  /// Quem inventou esta frase na fase de criação, se ela é criada
+  /// desta partida. O autor nunca está em [autorIds] (não responde a
+  /// própria frase) e a identidade dele só aparece na revelação.
+  final String? criadaPorId;
+
+  /// Frase da turma: criada nesta partida ou guardada de uma
+  /// anterior. Não tem banco de respostas específicas, então não há
+  /// resposta pronta para ela.
+  final bool daTurma;
 
   /// Respostas enviadas na escrita, por dono do slot.
   final Map<String, String> submitted = {};
@@ -668,6 +729,65 @@ class _Desafio {
   ];
 }
 
+/// Uma frase inventada por um jogador na fase de criação desta
+/// partida, já validada e agendada para uma rodada do quadro
+/// escolhido. É o que a sessão solo expõe e o que a sala usa para o
+/// anfitrião guardar a frase no aparelho dele.
+class FraseCriadaPartida {
+  const FraseCriadaPartida({
+    required this.autorId,
+    required this.texto,
+    required this.quadroId,
+  });
+
+  /// Id do jogador que inventou a frase (ele não a responde).
+  final String autorId;
+  final String texto;
+
+  /// Quadro ([FraseFormato.id]) escolhido pelo autor.
+  final String quadroId;
+
+  Map<String, Object?> toJson() => {
+    'autorId': autorId,
+    'texto': texto,
+    'quadroId': quadroId,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is FraseCriadaPartida &&
+      other.autorId == autorId &&
+      other.texto == texto &&
+      other.quadroId == quadroId;
+
+  @override
+  int get hashCode => Object.hash(autorId, texto, quadroId);
+}
+
+/// Um prompt já escolhido para a rodada, venha ele do banco, da
+/// criação desta partida ou das frases guardadas.
+class _PromptSpec {
+  const _PromptSpec({
+    required this.textoOriginal,
+    required this.categoria,
+    required this.formato,
+    required this.polemica,
+    required this.comNome,
+    required this.promptIndex,
+    this.criadaPorId,
+    this.daTurma = false,
+  });
+
+  final String textoOriginal;
+  final String categoria;
+  final String formato;
+  final bool polemica;
+  final bool comNome;
+  final int promptIndex;
+  final String? criadaPorId;
+  final bool daTurma;
+}
+
 class CompleteFraseGame {
   CompleteFraseGame({
     required List<({String id, String name})> players,
@@ -676,6 +796,7 @@ class CompleteFraseGame {
     Random? random,
     List<FrasePrompt>? prompts,
     List<String>? robotAnswers,
+    List<FrasePrompt> frasesGuardadas = const [],
   }) : config = config.sanitized(),
        _random = random ?? Random(),
        _prompts = prompts ?? frasePrompts,
@@ -686,6 +807,7 @@ class CompleteFraseGame {
          for (final p in players)
            FrasePlayer(id: p.id.trim(), name: p.name.trim()),
        ] {
+    registrarFrasesGuardadas(frasesGuardadas);
     if (players.length < minPlayers || players.length > maxPlayers) {
       throw ArgumentError(
         'Complete a frase precisa de $minPlayers a $maxPlayers jogadores.',
@@ -718,6 +840,13 @@ class CompleteFraseGame {
   static const int pointsPerVote = 100;
   static const int winnerBonus = 50;
   static const int maxAnswerLength = 90;
+
+  /// Limite de caracteres de uma frase criada por jogador (ou
+  /// guardada de partida anterior).
+  static const int maxCreatedPromptLength = 140;
+
+  /// Categoria exibida nas frases criadas pela turma.
+  static const String categoriaCriada = 'Criada pela turma';
 
   /// Desafios que cada jogador responde por rodada (e autores por
   /// prompt): o coração do um contra um.
@@ -814,6 +943,30 @@ class CompleteFraseGame {
   bool _started = false;
   bool _seriesRecorded = false;
 
+  /// Frases guardadas de partidas anteriores (categoria "Criada pela
+  /// turma"), somadas ao banco no sorteio. Sem repetição na partida
+  /// e sem resposta pronta específica.
+  final List<FrasePrompt> _frasesGuardadas = [];
+
+  /// Chaves (texto normalizado + quadro) das guardadas já usadas
+  /// nesta partida.
+  final Set<String> _guardadasUsadas = {};
+
+  /// Quadros de cada rodada, planejados no começo da partida quando
+  /// a criação está ligada (é deles que o jogador escolhe o quadro
+  /// da frase dele). `null` sem criação: o quadro segue sorteado
+  /// rodada a rodada, como sempre.
+  List<String>? _plannedFormats;
+
+  /// Decisões da fase de criação por jogador: chave presente =
+  /// decidiu; valor `null` = pulou, valor = a frase criada dele.
+  final Map<String, FraseCriadaPartida?> _criacaoDecisoes = {};
+
+  /// Frases criadas agendadas por rodada (1-based), montado quando a
+  /// criação fecha: cada uma entra na primeira rodada do quadro
+  /// escolhido, substituindo uma frase do banco.
+  final Map<int, List<FraseCriadaPartida>> _criadasAgendadas = {};
+
   /// Primeiro prompt da rodada (compatibilidade: a rodada agora tem N
   /// prompts; para os do jogador, ver `meusDesafios` na visão).
   FrasePrompt get currentPrompt {
@@ -836,6 +989,56 @@ class CompleteFraseGame {
 
   bool get isStarted => _started;
   bool get isFinished => phase == FrasePhase.fim;
+
+  /// Tempo da fase de criação, em segundos.
+  int get creationDurationSeconds => config.creationSeconds;
+
+  /// Quadros planejados da partida, rodada a rodada (só com a
+  /// criação ligada; sem ela, lista vazia).
+  List<String> get formatosPlanejados =>
+      List.unmodifiable(_plannedFormats ?? const []);
+
+  /// Quadros entre os quais o jogador escolhe na criação: os
+  /// planejados da partida, sem duplicar, na ordem em que aparecem.
+  List<FraseFormato> get quadrosPlanejados {
+    final vistos = <String>{};
+    return [
+      for (final id in _plannedFormats ?? const <String>[])
+        if (vistos.add(id)) formatoPorId(id),
+    ];
+  }
+
+  /// Frases criadas nesta partida (as decisões vigentes na criação;
+  /// depois que ela fecha, as que foram agendadas).
+  List<FraseCriadaPartida> get frasesCriadas =>
+      List.unmodifiable(_criacaoDecisoes.values.nonNulls);
+
+  /// Frases guardadas que estão no banco desta partida.
+  List<FrasePrompt> get frasesGuardadas => List.unmodifiable(_frasesGuardadas);
+
+  static String _chaveGuardada(String texto, String formato) =>
+      '${_normalizeForCompare(texto)}|$formato';
+
+  /// Soma frases guardadas ao banco (dedupe por texto normalizado +
+  /// quadro; texto vazio/longo demais ou quadro desconhecido ficam
+  /// de fora). Vale para as próximas rodadas e partidas: uma frase
+  /// criada agora e registrada aqui não se repete na partida atual
+  /// (ela já entra como criada) e volta ao sorteio no jogar de novo.
+  void registrarFrasesGuardadas(List<FrasePrompt> frases) {
+    final quadrosValidos = {for (final f in fraseFormatos) f.id};
+    final chaves = {
+      for (final f in _frasesGuardadas) _chaveGuardada(f.texto, f.formato),
+    };
+    for (final frase in frases) {
+      final texto = frase.texto.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (texto.isEmpty || texto.length > maxCreatedPromptLength) continue;
+      if (!quadrosValidos.contains(frase.formato)) continue;
+      if (!chaves.add(_chaveGuardada(texto, frase.formato))) continue;
+      _frasesGuardadas.add(
+        FrasePrompt(texto, categoriaCriada, formato: frase.formato),
+      );
+    }
+  }
 
   /// Quadro da rodada atual (regra, tempo e limite próprios).
   FraseFormato get currentFormat => formatoPorId(_roundFormatId ?? 'completar');
@@ -898,6 +1101,7 @@ class CompleteFraseGame {
   /// Índice 1-based do confronto em votação; 0 na escrita e o total
   /// nos resultados/fim.
   int get confrontoIndice => switch (phase) {
+    FrasePhase.criacao => 0,
     FrasePhase.escrita => 0,
     FrasePhase.votacao => min(_confrontoCursor + 1, confrontosTotal),
     FrasePhase.resultados || FrasePhase.fim => confrontosTotal,
@@ -989,7 +1193,189 @@ class CompleteFraseGame {
     _lastFormatId = null;
     _robotDecks.clear();
     _robotDeckIndexes.clear();
+    _criacaoDecisoes.clear();
+    _criadasAgendadas.clear();
+    _guardadasUsadas.clear();
+    _desafios = [];
+    _confrontoOrder = [];
+    _confrontoCursor = 0;
+    _ultimoConfrontoIndex = null;
+    // Com criação, os quadros da partida são planejados agora: é
+    // entre eles que cada jogador escolhe onde a frase dele entra.
+    _plannedFormats = config.criacaoFrases ? _planFormats() : null;
+    if (config.criacaoFrases) {
+      _beginCreation(now);
+    } else {
+      _beginWriting(now);
+    }
+  }
+
+  /// Planeja o quadro de cada rodada com as mesmas regras do sorteio
+  /// rodada a rodada (abertura no completar, tripla na 3 e na final,
+  /// demais sem repetir em sequência), sem tocar no baralho real.
+  List<String> _planFormats() {
+    final deck = <String>[];
+    String? last;
+    final plan = <String>[];
+    for (var r = 1; r <= config.rounds; r++) {
+      final formato = _pickFormat(r, deck, last);
+      plan.add(formato);
+      last = formato;
+    }
+    return plan;
+  }
+
+  void _beginCreation(DateTime now) {
+    phase = FrasePhase.criacao;
+    round = 1;
+    _roundPoints.clear();
+    _robotRoundPoints = 0;
+    _scoresApplied = false;
+    _roundFormatId = (_plannedFormats?.isEmpty ?? true)
+        ? null
+        : _plannedFormats!.first;
+    _deadline = now.add(Duration(seconds: creationDurationSeconds));
+  }
+
+  /// Todos os conectados já decidiram na criação (criaram ou
+  /// pularam). Desconectado não trava; se ninguém está conectado, só
+  /// o tempo ou o anfitrião avançam.
+  bool get _allDecidedCreation {
+    final connected = _connectedPlayers;
+    return connected.isNotEmpty &&
+        connected.every((p) => _criacaoDecisoes.containsKey(p.id));
+  }
+
+  /// Fecha a criação e começa a rodada 1: cada frase criada é
+  /// agendada para a primeira rodada do quadro escolhido (o quadro
+  /// foi escolhido entre os planejados, então a rodada existe).
+  void _finishCreation(DateTime now) {
+    _criadasAgendadas.clear();
+    final plan = _plannedFormats ?? const <String>[];
+    for (final criada in frasesCriadas) {
+      var rodada = plan.indexOf(criada.quadroId) + 1;
+      if (rodada <= 0) rodada = 1;
+      _criadasAgendadas.putIfAbsent(rodada, () => []).add(criada);
+    }
+    round = 1;
     _beginWriting(now);
+  }
+
+  /// Palavras pesadas demais para a turma (só o óbvio: palavrão
+  /// pesado e xingamento preconceituoso). Brincadeira leve passa.
+  static const Set<String> _palavrasPesadas = {
+    'caralho',
+    'porra',
+    'puta',
+    'putas',
+    'puto',
+    'foda',
+    'fodase',
+    'foder',
+    'cuzao',
+    'buceta',
+    'piroca',
+    'viado',
+    'bicha',
+    'traveco',
+    'retardado',
+    'retardada',
+    'mongoloide',
+  };
+
+  /// Texto normalizado em palavras (minúsculas, sem acento), para a
+  /// moderação básica da frase criada.
+  static List<String> _palavrasNormalizadas(String texto) {
+    const accents = {
+      'á': 'a',
+      'à': 'a',
+      'â': 'a',
+      'ã': 'a',
+      'ä': 'a',
+      'é': 'e',
+      'è': 'e',
+      'ê': 'e',
+      'ë': 'e',
+      'í': 'i',
+      'ì': 'i',
+      'î': 'i',
+      'ï': 'i',
+      'ó': 'o',
+      'ò': 'o',
+      'ô': 'o',
+      'õ': 'o',
+      'ö': 'o',
+      'ú': 'u',
+      'ù': 'u',
+      'û': 'u',
+      'ü': 'u',
+      'ç': 'c',
+      'ñ': 'n',
+    };
+    final buffer = StringBuffer();
+    for (final char in texto.toLowerCase().split('')) {
+      final plain = accents[char] ?? char;
+      buffer.write(RegExp(r'[a-z0-9]').hasMatch(plain) ? plain : ' ');
+    }
+    return buffer.toString().split(' ').where((w) => w.isNotEmpty).toList();
+  }
+
+  /// O jogador cria (ou substitui) a frase dele para um quadro da
+  /// partida. Ninguém é obrigado: pular é [skipCreation]. Reenviar
+  /// antes de todos decidirem substitui a própria frase; quem pulou
+  /// pode voltar atrás e criar. Retorna erro legível ou `null`.
+  String? submitCreatedPrompt(
+    String playerId,
+    String texto,
+    String quadroId,
+    DateTime now,
+  ) {
+    if (!_started) return 'A partida ainda não começou.';
+    if (phase != FrasePhase.criacao || _isExpiredAt(now)) {
+      tick(now);
+      return 'A criação de frases já acabou.';
+    }
+    if (playerById(playerId) == null) return 'Você não está nesta partida.';
+    final limpo = texto
+        .replaceAll('{nome}', 'alguém')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (limpo.isEmpty) {
+      return 'Escreva a frase ou toque em pular — ninguém é obrigado.';
+    }
+    if (limpo.length > maxCreatedPromptLength) {
+      return 'Frase muito longa (máximo de $maxCreatedPromptLength '
+          'caracteres).';
+    }
+    final quadro = quadroId.trim();
+    if (!quadrosPlanejados.any((f) => f.id == quadro)) {
+      return 'Escolha um dos quadros desta partida para a sua frase.';
+    }
+    if (_palavrasNormalizadas(limpo).any(_palavrasPesadas.contains)) {
+      return 'Essa frase tem uma palavra pesada demais para a turma. '
+          'Tente escrever de outro jeito.';
+    }
+    _criacaoDecisoes[playerId] = FraseCriadaPartida(
+      autorId: playerId,
+      texto: limpo,
+      quadroId: quadro,
+    );
+    tick(now);
+    return null;
+  }
+
+  /// O jogador pula a criação (ninguém é obrigado a inventar frase).
+  /// Se ele tinha criado uma, pular retira a frase dele.
+  String? skipCreation(String playerId, DateTime now) {
+    if (!_started) return 'A partida ainda não começou.';
+    if (phase != FrasePhase.criacao || _isExpiredAt(now)) {
+      tick(now);
+      return 'A criação de frases já acabou.';
+    }
+    if (playerById(playerId) == null) return 'Você não está nesta partida.';
+    _criacaoDecisoes[playerId] = null;
+    tick(now);
+    return null;
   }
 
   /// Prompts sorteáveis de um quadro, respeitando categorias ativas e
@@ -1039,6 +1425,15 @@ class CompleteFraseGame {
   /// quadros sem repetir em sequência. Se o banco (customizado) não
   /// tiver o quadro pedido, cai para o disponível sem quebrar.
   String _formatForRound() {
+    final formato = _pickFormat(round, _formatDeck, _lastFormatId);
+    return formato;
+  }
+
+  /// Regra do quadro de uma rodada, com o baralho [deck] e o quadro
+  /// anterior [lastFormatId] explícitos: o sorteio rodada a rodada
+  /// usa os campos do motor e o planejamento da criação usa cópias.
+  /// [deck] é consumido/embaralhado no lugar.
+  String _pickFormat(int rodada, List<String> deck, String? lastFormatId) {
     final available = formatosDisponiveis.map((f) => f.id).toSet();
     String pick(String preferred) {
       if (available.contains(preferred)) return preferred;
@@ -1046,32 +1441,33 @@ class CompleteFraseGame {
       return available.isEmpty ? 'completar' : available.first;
     }
 
-    if (round == 1) return pick('completar');
-    if (isLastRound && config.rounds > 1) return pick('tripla');
-    if (round == 3) return pick('tripla');
+    final ultima = rodada >= config.rounds;
+    if (rodada == 1) return pick('completar');
+    if (ultima && config.rounds > 1) return pick('tripla');
+    if (rodada == 3) return pick('tripla');
     // Rodadas sorteadas: fora o completar (abertura) e a tripla
     // (especial), para a estreia deles ser o clímax.
     final sorteaveis = available
         .where((id) => id != 'completar' && id != 'tripla')
         .toSet();
     if (sorteaveis.isEmpty) return pick('completar');
-    _formatDeck.removeWhere((id) => !sorteaveis.contains(id));
-    if (_formatDeck.isEmpty) {
-      _formatDeck = sorteaveis.toList()..shuffle(_random);
+    deck.removeWhere((id) => !sorteaveis.contains(id));
+    if (deck.isEmpty) {
+      deck.addAll(sorteaveis.toList()..shuffle(_random));
       // Não repetir o quadro anterior ao reembaralhar, se der.
-      if (_formatDeck.length > 1 && _formatDeck.first == _lastFormatId) {
-        final tmp = _formatDeck[0];
-        _formatDeck[0] = _formatDeck[1];
-        _formatDeck[1] = tmp;
+      if (deck.length > 1 && deck.first == lastFormatId) {
+        final tmp = deck[0];
+        deck[0] = deck[1];
+        deck[1] = tmp;
       }
     }
     // Dentro do baralho, também evita repetir o quadro anterior.
-    if (_formatDeck.length > 1 && _formatDeck.first == _lastFormatId) {
-      final tmp = _formatDeck[0];
-      _formatDeck[0] = _formatDeck[1];
-      _formatDeck[1] = tmp;
+    if (deck.length > 1 && deck.first == lastFormatId) {
+      final tmp = deck[0];
+      deck[0] = deck[1];
+      deck[1] = tmp;
     }
-    return _formatDeck.removeAt(0);
+    return deck.removeAt(0);
   }
 
   /// Sorteia [count] prompts do quadro: inéditos na série primeiro
@@ -1132,7 +1528,7 @@ class CompleteFraseGame {
       a.compareTo(b) <= 0 ? '$a|$b' : '$b|$a';
 
   /// Ordem do ciclo de pareamento: embaralhada a cada rodada, tentando
-  /// (até 60 embaralhamentos) não repetir nenhum par de oponentes da
+  /// (até 500 embaralhamentos; com 6 jogadores só ~5% dos ciclos evitam todos os pares, então 60 tentativas ainda falhavam de vez em quando) não repetir nenhum par de oponentes da
   /// rodada anterior; se a turma é pequena demais para isso (com 3
   /// jogadores, todo mundo enfrenta todo mundo), fica com o
   /// embaralhamento que menos repete.
@@ -1152,7 +1548,7 @@ class CompleteFraseGame {
 
     var best = [...ids]..shuffle(_random);
     var bestRepeats = repeats(best);
-    for (var attempt = 0; attempt < 60 && bestRepeats > 0; attempt++) {
+    for (var attempt = 0; attempt < 500 && bestRepeats > 0; attempt++) {
       final order = [...ids]..shuffle(_random);
       final count = repeats(order);
       if (count < bestRepeats) {
@@ -1163,6 +1559,179 @@ class CompleteFraseGame {
     return best;
   }
 
+  /// Frases guardadas sorteadas para esta rodada: cada guardada do
+  /// quadro ainda inédita na partida tem chance de entrar (teto de
+  /// um terço dos slots, para a turma ver as frases dela sem o banco
+  /// sumir). Não repete na partida nem duplica uma frase criada
+  /// agora com o mesmo texto.
+  List<FrasePrompt> _drawGuardadas(String formato, int cap) {
+    if (cap <= 0 || _frasesGuardadas.isEmpty) return const [];
+    final textosCriados = {
+      for (final criadas in _criadasAgendadas.values)
+        for (final criada in criadas) _normalizeForCompare(criada.texto),
+    };
+    final candidatas = [
+      for (final frase in _frasesGuardadas)
+        if (frase.formato == formato &&
+            !_guardadasUsadas.contains(
+              _chaveGuardada(frase.texto, frase.formato),
+            ) &&
+            !textosCriados.contains(_normalizeForCompare(frase.texto)))
+          frase,
+    ]..shuffle(_random);
+    final teto = min(cap, max(1, (players.length / 3).ceil()));
+    final escolhidas = <FrasePrompt>[];
+    for (final candidata in candidatas) {
+      if (escolhidas.length >= teto) break;
+      if (_random.nextDouble() < 0.65) escolhidas.add(candidata);
+    }
+    for (final escolhida in escolhidas) {
+      _guardadasUsadas.add(_chaveGuardada(escolhida.texto, escolhida.formato));
+    }
+    return escolhidas;
+  }
+
+  /// Atribui os 2 autores de cada desafio da rodada garantindo:
+  /// cada jogador responde exatamente 2 frases, cada frase tem
+  /// exatamente 2 autores e ninguém responde a frase que criou.
+  /// Sem frase criada na rodada, é o ciclo embaralhado de sempre.
+  /// Com criada, é um fluxo máximo bipartido (jogador → desafio,
+  /// capacidade 2 dos dois lados, aresta proibida autor→própria
+  /// frase), tentado algumas vezes com ordens embaralhadas para
+  /// evitar repetir pares de oponentes da rodada anterior e pares
+  /// duplicados na mesma rodada. Vale de 3 a 12 jogadores, inclusive
+  /// com todo mundo criando para o mesmo quadro.
+  List<List<String>> _assignAuthors(List<_PromptSpec> specs) {
+    final count = players.length;
+    if (!specs.any((spec) => spec.criadaPorId != null)) {
+      final order = _pairingOrder();
+      return [
+        for (var i = 0; i < count; i++) [order[i], order[(i + 1) % count]],
+      ];
+    }
+    final ids = [for (final player in players) player.id];
+    List<List<String>>? best;
+    var bestScore = 1 << 30;
+    for (var attempt = 0; attempt < 40; attempt++) {
+      final assignment = _flowAssignment(specs, ids);
+      if (assignment == null) continue;
+      var score = 0;
+      final pairs = <String>{};
+      for (final autorIds in assignment) {
+        final key = _pairKey(autorIds[0], autorIds[1]);
+        if (_lastOpponentPairs.contains(key)) score += 10;
+        if (!pairs.add(key)) score += 5;
+      }
+      if (score < bestScore) {
+        best = assignment;
+        bestScore = score;
+        if (score == 0) break;
+      }
+    }
+    // O fluxo sempre acha atribuição válida (cada jogador é proibido
+    // em no máximo uma frase e cada frase proíbe no máximo um
+    // jogador); o ciclo é só uma rede de segurança inalcançável.
+    return best ??
+        [
+          for (var i = 0; i < count; i++) [ids[i], ids[(i + 1) % count]],
+        ];
+  }
+
+  /// Uma atribuição válida pelo fluxo máximo, ou `null` se não
+  /// houver. As arestas entram embaralhadas, então tentativas
+  /// diferentes dão pareamentos diferentes.
+  List<List<String>>? _flowAssignment(
+    List<_PromptSpec> specs,
+    List<String> ids,
+  ) {
+    final n = ids.length;
+    // Nós: 0 = fonte, 1..n jogadores, n+1..2n desafios, 2n+1 = ralo.
+    final source = 0;
+    final sink = 2 * n + 1;
+    final graph = List.generate(sink + 1, (_) => <_FlowEdge>[]);
+    void addEdge(int from, int to, int cap) {
+      graph[from].add(_FlowEdge(to, cap, graph[to].length));
+      graph[to].add(_FlowEdge(from, 0, graph[from].length - 1));
+    }
+
+    for (var i = 0; i < n; i++) {
+      addEdge(source, 1 + i, desafiosPorJogador);
+      addEdge(1 + n + i, sink, desafiosPorJogador);
+    }
+    // Arestas jogador→desafio embaralhadas (menos a do autor para a
+    // própria frase), guardando onde cada uma ficou para ler o fluxo.
+    final arestas = <({int jogador, int desafio, int node, int edge})>[];
+    final pares = [
+      for (var j = 0; j < n; j++)
+        for (var d = 0; d < specs.length; d++)
+          if (specs[d].criadaPorId != ids[j]) (jogador: j, desafio: d),
+    ]..shuffle(_random);
+    for (final par in pares) {
+      final node = 1 + par.jogador;
+      arestas.add((
+        jogador: par.jogador,
+        desafio: par.desafio,
+        node: node,
+        edge: graph[node].length,
+      ));
+      addEdge(node, 1 + n + par.desafio, 1);
+    }
+    // Dinic simples: o grafo é minúsculo (no máximo 26 nós).
+    int bfsLevel(List<int> level) {
+      level.fillRange(0, level.length, -1);
+      final queue = [source];
+      level[source] = 0;
+      for (var head = 0; head < queue.length; head++) {
+        final node = queue[head];
+        for (final edge in graph[node]) {
+          if (edge.cap > 0 && level[edge.to] < 0) {
+            level[edge.to] = level[node] + 1;
+            queue.add(edge.to);
+          }
+        }
+      }
+      return level[sink];
+    }
+
+    int dfs(int node, int flow, List<int> level, List<int> nextEdge) {
+      if (node == sink) return flow;
+      for (; nextEdge[node] < graph[node].length; nextEdge[node]++) {
+        final edge = graph[node][nextEdge[node]];
+        if (edge.cap <= 0 || level[edge.to] != level[node] + 1) continue;
+        final pushed = dfs(edge.to, min(flow, edge.cap), level, nextEdge);
+        if (pushed > 0) {
+          edge.cap -= pushed;
+          graph[edge.to][edge.rev].cap += pushed;
+          return pushed;
+        }
+      }
+      return 0;
+    }
+
+    var total = 0;
+    final level = List.filled(sink + 1, -1);
+    while (bfsLevel(level) >= 0) {
+      final nextEdge = List.filled(sink + 1, 0);
+      var pushed = dfs(source, 1 << 30, level, nextEdge);
+      while (pushed > 0) {
+        total += pushed;
+        pushed = dfs(source, 1 << 30, level, nextEdge);
+      }
+    }
+    if (total < desafiosPorJogador * n) return null;
+    final assignment = List.generate(n, (_) => <String>[]);
+    for (final aresta in arestas) {
+      // Capacidade residual 0 numa aresta de capacidade 1 = fluxo 1.
+      if (graph[aresta.node][aresta.edge].cap == 0) {
+        assignment[aresta.desafio].add(ids[aresta.jogador]);
+      }
+    }
+    if (assignment.any((autorIds) => autorIds.length != desafiosPorJogador)) {
+      return null;
+    }
+    return assignment;
+  }
+
   void _beginWriting(DateTime now) {
     phase = FrasePhase.escrita;
     _roundPoints.clear();
@@ -1171,12 +1740,57 @@ class CompleteFraseGame {
     _confrontoOrder = [];
     _confrontoCursor = 0;
     _ultimoConfrontoIndex = null;
-    final formato = _formatForRound();
+    final formato =
+        (_plannedFormats != null && round <= _plannedFormats!.length)
+        ? _plannedFormats![round - 1]
+        : _formatForRound();
     _roundFormatId = formato;
     _lastFormatId = formato;
     final count = players.length;
-    final promptIndexes = _drawPromptIndexes(formato, count);
-    final order = _pairingOrder();
+    // Frases criadas agendadas para esta rodada entram sempre,
+    // substituindo frases do banco; guardadas entram pelo sorteio;
+    // o resto é banco oficial.
+    final criadas = _criadasAgendadas[round] ?? const <FraseCriadaPartida>[];
+    final guardadas = _drawGuardadas(formato, count - criadas.length);
+    final bankCount = count - criadas.length - guardadas.length;
+    final promptIndexes = bankCount > 0
+        ? _drawPromptIndexes(formato, bankCount)
+        : const <int>[];
+    final specs = <_PromptSpec>[
+      for (final criada in criadas)
+        _PromptSpec(
+          textoOriginal: criada.texto,
+          categoria: categoriaCriada,
+          formato: criada.quadroId,
+          polemica: false,
+          comNome: false,
+          promptIndex: -1,
+          criadaPorId: criada.autorId,
+          daTurma: true,
+        ),
+      for (final guardada in guardadas)
+        _PromptSpec(
+          textoOriginal: guardada.texto,
+          categoria: categoriaCriada,
+          formato: guardada.formato,
+          polemica: false,
+          comNome: false,
+          promptIndex: -1,
+          daTurma: true,
+        ),
+      for (final index in promptIndexes)
+        _PromptSpec(
+          textoOriginal: _prompts[index].texto,
+          categoria: _prompts[index].categoria,
+          formato: _prompts[index].formato,
+          polemica: _prompts[index].polemica,
+          comNome:
+              _prompts[index].comNome ||
+              _prompts[index].texto.contains('{nome}'),
+          promptIndex: index,
+        ),
+    ]..shuffle(_random);
+    final autorIdsPorDesafio = _assignAuthors(specs);
     // Nomes citados nos prompts com nome: participantes reais da
     // partida (no solo, bots inclusive), embaralhados e sem repetir
     // enquanto houver nome novo para citar.
@@ -1185,24 +1799,27 @@ class CompleteFraseGame {
     _desafios = [
       for (var i = 0; i < count; i++)
         () {
-          final prompt = _prompts[promptIndexes[i]];
-          final comNome = prompt.comNome || prompt.texto.contains('{nome}');
-          final nomeCitado = comNome
+          final spec = specs[i];
+          final nomeCitado = spec.comNome
               ? nomes[nomeCursor++ % nomes.length]
               : null;
           return _Desafio(
             id: 'p${matchNumber}r${round}d$i',
-            promptIndex: promptIndexes[i],
-            textoOriginal: prompt.texto,
-            frase: nomeCitado == null
-                ? prompt.texto
-                : prompt.texto.replaceAll('{nome}', nomeCitado),
-            categoria: prompt.categoria,
-            formato: prompt.formato,
-            polemica: prompt.polemica,
-            comNome: comNome,
+            promptIndex: spec.promptIndex,
+            textoOriginal: spec.textoOriginal,
+            frase: spec.daTurma
+                ? spec.textoOriginal.replaceAll('{nome}', 'alguém')
+                : nomeCitado == null
+                ? spec.textoOriginal
+                : spec.textoOriginal.replaceAll('{nome}', nomeCitado),
+            categoria: spec.categoria,
+            formato: spec.formato,
+            polemica: spec.polemica,
+            comNome: spec.comNome,
             nomeCitado: nomeCitado,
-            autorIds: [order[i], order[(i + 1) % count]],
+            autorIds: autorIdsPorDesafio[i],
+            criadaPorId: spec.criadaPorId,
+            daTurma: spec.daTurma,
           );
         }(),
     ];
@@ -1290,6 +1907,10 @@ class CompleteFraseGame {
   /// por quebra de linha. Vazio quando o banco não cobre a frase
   /// (banco customizado de teste).
   List<String> _specificAnswers(_Desafio desafio) {
+    // Frase da turma não tem banco específico (mesmo se o texto
+    // coincidir com um do banco oficial): sem resposta pronta, e o
+    // robô responde pelos moldes do quadro.
+    if (desafio.daTurma) return const [];
     final banco = respostasPorFrase[desafio.textoOriginal] ?? const [];
     return [
       for (final resposta in banco)
@@ -1671,6 +2292,11 @@ class CompleteFraseGame {
     if (clockPaused) return false;
     final expired = _isExpiredAt(now);
     switch (phase) {
+      case FrasePhase.criacao:
+        if (_allDecidedCreation || expired) {
+          _finishCreation(now);
+          return true;
+        }
       case FrasePhase.escrita:
         if (_allSubmitted || expired) {
           _beginVoting(now);
@@ -1812,6 +2438,10 @@ class CompleteFraseGame {
     if (desafio == null || !desafio.autorIds.contains(playerId)) {
       return 'Esse desafio não é seu.';
     }
+    if (desafio.daTurma) {
+      return 'Frase criada pela turma não tem resposta pronta — '
+          'capricha na sua!';
+    }
     final evitar = {
       for (final entry in desafio.submitted.entries)
         if (entry.key != playerId) _normalizeForCompare(entry.value),
@@ -1884,6 +2514,8 @@ class CompleteFraseGame {
     _sceneReaders.clear();
     _pausedAt = null;
     switch (phase) {
+      case FrasePhase.criacao:
+        _finishCreation(now);
       case FrasePhase.escrita:
         _beginVoting(now);
       case FrasePhase.votacao:
@@ -2036,6 +2668,8 @@ class CompleteFraseGame {
     'itens': answerItems,
     'desafiosPorJogador': desafiosPorJogador,
     'confrontos': players.length,
+    'criacaoFrases': config.criacaoFrases,
+    'tempoCriacao': creationDurationSeconds,
   };
 
   /// Regras resumidas para a tela/guia não divergirem do motor:
@@ -2060,6 +2694,9 @@ class CompleteFraseGame {
         ? 2
         : 1,
     'roboAtivo': config.roboAtivo,
+    'criacaoFrases': config.criacaoFrases,
+    'tempoCriacao': creationDurationSeconds,
+    'maxCaracteresFraseCriada': maxCreatedPromptLength,
     // Regra do robô quando ele está ligado; com o robô desligado,
     // quem não responde fica sem resposta no confronto.
     'roboPontuaMetade': true,
@@ -2113,6 +2750,11 @@ class CompleteFraseGame {
     'textoOriginal': desafio.textoOriginal,
     'minhaPronta': desafio.submittedPronta.contains(playerId),
     'temRespostaPronta': _specificAnswers(desafio).isNotEmpty,
+    // Frase da turma (criada agora ou guardada) não tem resposta
+    // pronta; frase do banco oficial tem.
+    'prontaDisponivel':
+        !desafio.daTurma && _specificAnswers(desafio).isNotEmpty,
+    'daTurma': desafio.daTurma,
   };
 
   /// Resposta revelada de um confronto fechado (autores, votos e
@@ -2163,6 +2805,12 @@ class CompleteFraseGame {
     'itens': answerItems,
     'comNome': desafio.comNome,
     'nomeCitado': desafio.nomeCitado,
+    'daTurma': desafio.daTurma,
+    // Quem inventou a frase, revelado junto com o confronto fechado.
+    'criadaPor': desafio.criadaPorId == null
+        ? null
+        : authorName(desafio.criadaPorId!),
+    'criadaPorId': desafio.criadaPorId,
     'empate': desafio.empate,
     'respostas': [
       for (final answer in desafio.displayAnswers)
@@ -2229,6 +2877,7 @@ class CompleteFraseGame {
         'itens': answerItems,
         'comNome': confronto.comNome,
         'nomeCitado': confronto.nomeCitado,
+        'daTurma': confronto.daTurma,
         // Cena cinematográfica: apresentação (frase → respostas com
         // autores) → votação → revelação (votos um a um → pontos).
         'etapa': _etapa.name,
@@ -2279,6 +2928,7 @@ class CompleteFraseGame {
         ],
       };
     }
+    final minhaCriacao = _criacaoDecisoes[playerId];
     final ultimo = _ultimoConfrontoIndex == null
         ? null
         : _confrontoReveladoJson(_desafios[_ultimoConfrontoIndex!], playerId);
@@ -2299,6 +2949,28 @@ class CompleteFraseGame {
       'modoDescricao': config.infoModo.descricao,
       'modosDisponiveis': [for (final modo in FraseConfig.modos) modo.toJson()],
       'roboAtivo': config.roboAtivo,
+      'criacaoFrases': config.criacaoFrases,
+      // Fase de criação: quadros planejados para escolher, a própria
+      // decisão e quantos já decidiram. Fora da criação, `null`.
+      'criacao': phase == FrasePhase.criacao
+          ? {
+              'quadros': [
+                for (final quadro in quadrosPlanejados)
+                  {'id': quadro.id, 'nome': quadro.nome, 'regra': quadro.regra},
+              ],
+              'jaDecidi': _criacaoDecisoes.containsKey(playerId),
+              'minhaFrase': minhaCriacao == null
+                  ? null
+                  : {
+                      'texto': minhaCriacao.texto,
+                      'quadroId': minhaCriacao.quadroId,
+                    },
+              'prontos': _criacaoDecisoes.length,
+              'total': players.length,
+              'tempoCriacao': creationDurationSeconds,
+              'maxCaracteres': maxCreatedPromptLength,
+            }
+          : null,
       'pontosPorVoto': config.pontosPorVoto,
       'bonusMaisVotada': config.bonusMaisVotada,
       'configuracao': config.toJson(),
@@ -2327,6 +2999,7 @@ class CompleteFraseGame {
       'relogioPausado': clockPaused,
       'lendoCena': _sceneReaders.length,
       'tempoDaFase': switch (phase) {
+        FrasePhase.criacao => creationDurationSeconds,
         FrasePhase.escrita => writeDurationSeconds,
         FrasePhase.votacao => switch (_etapa) {
           ConfrontoEtapa.apresentacao => _apresentacaoPassoDuration.inSeconds,
@@ -2359,6 +3032,7 @@ class CompleteFraseGame {
             'respostasEnviadas': _submittedCount(player.id),
             'jaVotou':
                 confronto != null && _votouNoConfronto(confronto, player.id),
+            'jaDecidiuCriacao': _criacaoDecisoes.containsKey(player.id),
           },
       ],
       'meusDesafios': [
@@ -2435,6 +3109,23 @@ class CompleteFraseGame {
     'formatDeck': _formatDeck,
     'lastFormatId': _lastFormatId,
     'roundFormatId': _roundFormatId,
+    'plannedFormats': _plannedFormats,
+    // Criação: decisões vigentes (null = pulou) e frases agendadas
+    // por rodada, para retomar no meio da criação ou com frase
+    // criada ainda por entrar.
+    'criacaoDecisoes': {
+      for (final entry in _criacaoDecisoes.entries)
+        entry.key: entry.value?.toJson(),
+    },
+    'criadasAgendadas': {
+      for (final entry in _criadasAgendadas.entries)
+        '${entry.key}': [for (final criada in entry.value) criada.toJson()],
+    },
+    'frasesGuardadas': [
+      for (final frase in _frasesGuardadas)
+        {'texto': frase.texto, 'formato': frase.formato},
+    ],
+    'guardadasUsadas': _guardadasUsadas.toList(),
     'lastOpponentPairs': _lastOpponentPairs.toList(),
     'usedPromptIndexes': _usedPromptIndexes.toList(),
     'robotDecks': _robotDecks,
@@ -2452,6 +3143,8 @@ class CompleteFraseGame {
           'comNome': d.comNome,
           'nomeCitado': d.nomeCitado,
           'autorIds': d.autorIds,
+          'criadaPorId': d.criadaPorId,
+          'daTurma': d.daTurma,
           'submitted': d.submitted,
           'submittedPronta': d.submittedPronta.toList(),
           'displayOrder': d.displayOrder,
@@ -2529,6 +3222,7 @@ class CompleteFraseGame {
     Map<String, Object?> json, {
     required DateTime now,
     Random? random,
+    List<FrasePrompt>? frasesGuardadas,
   }) {
     final playersJson = (json['players'] as List? ?? const []).cast<Map>();
     final game = CompleteFraseGame(
@@ -2541,6 +3235,19 @@ class CompleteFraseGame {
         ((json['config'] as Map?) ?? const {}).cast<String, Object?>(),
       ),
       random: random,
+      frasesGuardadas:
+          frasesGuardadas ??
+          [
+            for (final frase
+                in (json['frasesGuardadas'] as List? ?? const [])
+                    .whereType<Map>())
+              if (frase['texto'] is String && frase['formato'] is String)
+                FrasePrompt(
+                  frase['texto'] as String,
+                  categoriaCriada,
+                  formato: frase['formato'] as String,
+                ),
+          ],
     );
     game._started = json['started'] as bool? ?? true;
     game.phase =
@@ -2594,6 +3301,47 @@ class CompleteFraseGame {
     game._scoresApplied =
         json['scoresApplied'] as bool? ??
         (game.phase == FrasePhase.resultados || game.phase == FrasePhase.fim);
+    final planned = json['plannedFormats'];
+    game._plannedFormats = planned is List
+        ? [
+            for (final id in planned)
+              if (id is String) id,
+          ]
+        : null;
+    FraseCriadaPartida? parseCriada(Object? value) {
+      if (value is! Map) return null;
+      final autorId = value['autorId'];
+      final texto = value['texto'];
+      final quadroId = value['quadroId'];
+      if (autorId is! String || texto is! String || quadroId is! String) {
+        return null;
+      }
+      return FraseCriadaPartida(
+        autorId: autorId,
+        texto: texto,
+        quadroId: quadroId,
+      );
+    }
+
+    for (final entry
+        in ((json['criacaoDecisoes'] as Map?) ?? const {}).entries) {
+      if (entry.key is String && game.playerById(entry.key as String) != null) {
+        game._criacaoDecisoes[entry.key as String] = parseCriada(entry.value);
+      }
+    }
+    for (final entry
+        in ((json['criadasAgendadas'] as Map?) ?? const {}).entries) {
+      final rodada = int.tryParse('${entry.key}');
+      if (rodada == null || entry.value is! List) continue;
+      game._criadasAgendadas[rodada] = [
+        for (final criada in entry.value as List)
+          if (parseCriada(criada) != null) parseCriada(criada)!,
+      ];
+    }
+    game._guardadasUsadas.addAll([
+      for (final chave in (json['guardadasUsadas'] as List? ?? const []))
+        if (chave is String) chave,
+    ]);
 
     FraseAnswer parseAnswer(Map a, String desafioId, String ownerId) =>
         FraseAnswer(
@@ -2614,7 +3362,12 @@ class CompleteFraseGame {
     final desafiosJson = (json['desafios'] as List? ?? const [])
         .whereType<Map>()
         .toList();
-    if (desafiosJson.isNotEmpty) {
+    if (game.phase == FrasePhase.criacao && desafiosJson.isEmpty) {
+      // Salvo no meio da criação: ainda não há desafios, só decisões.
+      game._desafios = [];
+      game._confrontoOrder = [];
+      game._confrontoCursor = 0;
+    } else if (desafiosJson.isNotEmpty) {
       game._desafios = [
         for (final d in desafiosJson)
           () {
@@ -2634,6 +3387,8 @@ class CompleteFraseGame {
               comNome: d['comNome'] as bool? ?? false,
               nomeCitado: d['nomeCitado'] as String?,
               autorIds: autorIds,
+              criadaPorId: d['criadaPorId'] as String?,
+              daTurma: d['daTurma'] as bool? ?? false,
             );
             desafio.submitted.addEntries(
               ((d['submitted'] as Map?) ?? const {}).entries
@@ -2806,6 +3561,15 @@ class CompleteFraseGame {
     }
     return game;
   }
+}
+
+/// Aresta do fluxo máximo do pareamento com exclusão do autor.
+class _FlowEdge {
+  _FlowEdge(this.to, this.cap, this.rev);
+
+  final int to;
+  int cap;
+  final int rev;
 }
 
 /// Forma comparável de uma continuação: minúsculas, sem acentos e só
