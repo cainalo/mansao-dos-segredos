@@ -33,6 +33,7 @@ class LobbyView extends StatelessWidget {
         )
         .toList();
     final canStart = lobby['canStart'] == true;
+    final motivoNaoComecar = lobby['motivoNaoComecar'] as String?;
     final minPlayers = lobby['minPlayers'] as int? ?? 2;
     final maxPlayers = lobby['maxPlayers'] as int? ?? 12;
     final connected = players
@@ -301,7 +302,8 @@ class LobbyView extends StatelessWidget {
             child: Text(
               canStart
                   ? 'Todos prontos. A mesa está preparada.'
-                  : 'A partida começa quando houver pelo menos $minPlayers jogadores conectados e todos estiverem prontos.',
+                  : motivoNaoComecar ??
+                        'A partida começa quando houver pelo menos $minPlayers jogadores conectados e todos estiverem prontos.',
               style: const TextStyle(
                 color: TurmoraColors.muted,
                 fontSize: 11,
@@ -311,7 +313,11 @@ class LobbyView extends StatelessWidget {
           ),
           const SizedBox(height: 11),
           TurmoraActionButton(
-            label: canStart ? 'Começar a partida' : 'Aguardando participantes',
+            label: canStart
+                ? 'Começar a partida'
+                : motivoNaoComecar != null
+                ? 'Escolha as categorias para começar'
+                : 'Aguardando participantes',
             icon: Icons.play_arrow,
             onPressed: canStart ? onStart : null,
           ),

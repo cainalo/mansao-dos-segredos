@@ -50,20 +50,22 @@ class _PartidaFalsaState extends State<_PartidaFalsa> {
           view['preenchidas'] = preenchidas;
           view['possoStop'] =
               preenchidas >= (view['categorias'] as List).length;
-        case 'voto_validacao':
+        case 'alternar_validacao':
           final respostas = [
             for (final r in (view['validacaoRespostas'] as List))
               Map<String, Object?>.of((r as Map).cast<String, Object?>()),
           ];
           for (final resposta in respostas) {
             if (resposta['jogadorId'] == acao['jogadorId']) {
-              resposta['meuVoto'] = acao['vale'];
-              resposta['votosVale'] =
-                  (resposta['votosVale'] as int) +
-                  (acao['vale'] == true ? 1 : 0);
-              resposta['votosNaoVale'] =
-                  (resposta['votosNaoVale'] as int) +
-                  (acao['vale'] == true ? 0 : 1);
+              final marcada = !(resposta['minhaMarca'] == true);
+              resposta['minhaMarca'] = marcada;
+              resposta['marcasInverter'] =
+                  (resposta['marcasInverter'] as int) + (marcada ? 1 : -1);
+              final votantes = resposta['votantes'] as int;
+              final inverte =
+                  (resposta['marcasInverter'] as int) * 2 > votantes;
+              resposta['validaParcial'] =
+                  (resposta['padraoValida'] == true) != inverte;
             }
           }
           view['validacaoRespostas'] = respostas;
@@ -139,10 +141,12 @@ Map<String, Object?> _viewValidacao() => {
       'personagem': 0,
       'cor': 0,
       'texto': 'Maria',
-      'invalidaAutomatica': false,
-      'meuVoto': null,
-      'votosVale': 0,
-      'votosNaoVale': 0,
+      'padraoValida': true,
+      'validaParcial': true,
+      'minhaMarca': false,
+      'marcasInverter': 0,
+      'votantes': 1,
+      'precisaParaInverter': 1,
       'possoVotar': false,
       'souEu': true,
     },
@@ -152,10 +156,12 @@ Map<String, Object?> _viewValidacao() => {
       'personagem': 1,
       'cor': 4,
       'texto': 'Marta',
-      'invalidaAutomatica': false,
-      'meuVoto': null,
-      'votosVale': 0,
-      'votosNaoVale': 0,
+      'padraoValida': true,
+      'validaParcial': true,
+      'minhaMarca': false,
+      'marcasInverter': 0,
+      'votantes': 1,
+      'precisaParaInverter': 1,
       'possoVotar': true,
       'souEu': false,
     },
@@ -228,17 +234,31 @@ void main() {
       expect(find.text('Clássico'), findsOneWidget);
       expect(find.text('Polêmico leve'), findsOneWidget);
 
-      // Etapa das categorias: fonte, criar da turma e sugestões.
+      // Etapa das categorias: anfitrião monta a lista a partir das
+      // sugestões do jogo (mais de 20) e das da turma.
       await tester.ensureVisible(find.text('Continuar: Categorias'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Continuar: Categorias'));
       await tester.pump(const Duration(milliseconds: 800));
-      expect(find.text('De onde vêm as categorias?'), findsOneWidget);
-      expect(find.text('Sorteio do tema'), findsOneWidget);
-      expect(find.text('Tema + categorias da turma'), findsOneWidget);
-      expect(find.text('Só as escolhidas'), findsOneWidget);
+      expect(find.text('Monte a lista de categorias'), findsOneWidget);
+      expect(find.textContaining('Sugestões do jogo'), findsOneWidget);
+      expect(find.text('Marcar 12 do tema'), findsOneWidget);
+      expect(find.text('Categorias da turma'), findsOneWidget);
       expect(find.text('Criar categoria da turma'), findsOneWidget);
       expect(find.text('Sugestões para inspirar'), findsOneWidget);
+      // Nada imposto: começa com zero escolhidas e aviso claro.
+      expect(
+        find.textContaining('0 de 6 categorias escolhidas'),
+        findsOneWidget,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Marcar 12 do tema')),
+        alignment: 0.4,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Marcar 12 do tema'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.textContaining('12 categorias escolhidas'), findsOneWidget);
 
       // Etapa do ritmo: rodadas, tempo e categorias por rodada.
       await tester.ensureVisible(find.text('Continuar: Ritmo'));
@@ -271,7 +291,7 @@ void main() {
       expect(find.text('Jogar sozinho (simulado)'), findsWidgets);
     });
 
-    testWidgets('criar categoria da turma guarda no aparelho e mistura', (
+    testWidgets('criar categoria da turma guarda no aparelho e marca', (
       tester,
     ) async {
       await _preparar(tester);
@@ -295,7 +315,7 @@ void main() {
       expect(find.text('Categorias da turma'), findsOneWidget);
       final prefs = await SharedPreferences.getInstance();
       expect(
-        prefs.getString('turmora_stop_categorias_turma'),
+        prefs.getString('turmora_stop_categorias_turma_v1'),
         contains('Apelido do vizinho'),
       );
 
@@ -306,7 +326,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
       expect(find.text('Apelido do vizinho'), findsNothing);
       expect(
-        prefs.getString('turmora_stop_categorias_turma'),
+        prefs.getString('turmora_stop_categorias_turma_v1'),
         isNot(contains('Apelido do vizinho')),
       );
     });
@@ -325,8 +345,6 @@ void main() {
       await tester.ensureVisible(find.text('Continuar: Categorias'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Continuar: Categorias'));
-      await tester.pump(const Duration(milliseconds: 800));
-      await tester.tap(find.text('Tema + categorias da turma'));
       await tester.pump(const Duration(milliseconds: 800));
 
       expect(find.text('Categorias da turma'), findsOneWidget);
@@ -350,6 +368,20 @@ void main() {
       expect(find.text('Jogadores simulados'), findsOneWidget);
       expect(find.text('5 bots'), findsOneWidget);
       expect(find.text('Ritmo rápido para testar'), findsOneWidget);
+      // Bots sugerem categorias e o humano escolhe.
+      await tester.scrollUntilVisible(
+        find.text('Sugestões dos bots'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Sugestões dos bots'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Começar partida solo'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Começar partida solo'), findsOneWidget);
     });
 
@@ -468,7 +500,8 @@ void main() {
       }
     });
 
-    testWidgets('validação vota e confirma, sem relógio', (tester) async {
+    testWidgets('validação: sem botões, clique derruba e desfaz, '
+        'confirma sem relógio', (tester) async {
       await _preparar(tester);
       final acoes = <Map<String, Object?>>[];
       await tester.pumpWidget(
@@ -487,9 +520,12 @@ void main() {
       expect(find.text('Vale ou não vale?'), findsOneWidget);
       expect(find.text('Nome de pessoa'), findsOneWidget);
       expect(find.text('Marta'), findsOneWidget);
-      // Minha resposta não tem botões; a da Bia tem Vale/Não vale.
-      expect(find.text('Vale'), findsOneWidget);
-      expect(find.text('Não vale'), findsOneWidget);
+      // Sem botões Vale/Não vale: o estado está no card (VALE) e
+      // o clique no card inverte.
+      expect(find.text('Vale'), findsNothing);
+      expect(find.text('Não vale'), findsNothing);
+      expect(find.text('VALE'), findsNWidgets(2));
+      expect(find.textContaining('toque para derrubar'), findsOneWidget);
       // Sem cronômetro empurrando a validação.
       expect(
         find.text(
@@ -499,17 +535,26 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Vale'));
+      // Clicar na resposta da Bia marca a inversão: com 1 votante,
+      // a maioria derruba e o card vira NÃO VALE.
+      await tester.tap(find.text('Marta'));
       await tester.pump(const Duration(milliseconds: 400));
-      final voto = acoes.lastWhere((a) => a['tipo'] == 'voto_validacao');
-      expect(voto['jogadorId'], 'bia');
-      expect(voto['vale'], isTrue);
-      expect(voto['categoriaId'], 'nome');
+      final clique = acoes.lastWhere((a) => a['tipo'] == 'alternar_validacao');
+      expect(clique['jogadorId'], 'bia');
+      expect(clique['categoriaId'], 'nome');
+      expect(find.text('NÃO VALE'), findsOneWidget);
+      expect(find.textContaining('você marcou'), findsOneWidget);
+
+      // Clicar de novo desfaz: volta a valer.
+      await tester.tap(find.text('Marta'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('NÃO VALE'), findsNothing);
+      expect(find.text('VALE'), findsNWidgets(2));
 
       // Confirmar: etapa avança quando todos confirmarem.
-      await tester.ensureVisible(find.text('Confirmar meus votos'));
+      await tester.ensureVisible(find.text('Confirmar'));
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Confirmar meus votos'));
+      await tester.tap(find.text('Confirmar'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(acoes.map((a) => a['tipo']), contains('confirmar'));
       expect(find.text('Confirmado · aguardando a turma'), findsOneWidget);
@@ -610,10 +655,10 @@ void main() {
       expect(stopFaseDeitada('escrita'), isFalse);
     });
 
-    testWidgets('validação deitada: respostas lado a lado e confirmar '
-        'visível', (tester) async {
+    testWidgets('validação deitada: tudo visível sem rolar e '
+        'confirmar embaixo', (tester) async {
       await _preparar(tester);
-      tester.view.physicalSize = const Size(915, 480);
+      tester.view.physicalSize = const Size(915, 412);
       final acoes = <Map<String, Object?>>[];
       await tester.pumpWidget(
         _PartidaFalsa(viewInicial: _viewValidacao(), acoes: acoes),
@@ -625,13 +670,14 @@ void main() {
 
       expect(find.text('Vale ou não vale?'), findsOneWidget);
       expect(find.text('Nome de pessoa'), findsOneWidget);
-      expect(find.text('Vale'), findsOneWidget);
-      expect(find.text('Não vale'), findsOneWidget);
+      expect(find.text('VALE'), findsNWidgets(2));
+      expect(find.byType(Scrollable), findsNothing);
       // Confirmar visível sem rolar, mesmo deitado.
-      expect(find.text('Confirmar meus votos').hitTestable(), findsOneWidget);
-      await tester.tap(find.text('Vale'));
+      expect(find.text('Confirmar').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Marta'));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(acoes.map((a) => a['tipo']), contains('voto_validacao'));
+      expect(acoes.map((a) => a['tipo']), contains('alternar_validacao'));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('solo simulado abre a partida de verdade', (tester) async {
@@ -644,7 +690,20 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
 
-      await tester.ensureVisible(find.text('Começar partida solo'));
+      // Sem categorias escolhidas não começa: marca as do tema.
+      await tester.scrollUntilVisible(
+        find.text('Marcar 12 do tema'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Marcar 12 do tema'));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.scrollUntilVisible(
+        find.text('Começar partida solo'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Começar partida solo'));
       await tester.pump(const Duration(milliseconds: 800));

@@ -435,11 +435,28 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
             ),
           const SizedBox(height: 18),
           LobbyView(
-            lobby: room.lobbyJson(),
+            lobby: room.lobbyJson(playerId: room.host.id),
             myPlayerId: room.host.id,
             isHost: true,
             onStart: () => _startWithHost(server),
           ),
+          if (room.adapter.gameId == 'stop') ...[
+            const SizedBox(height: 18),
+            StopLobbyCategorias(
+              view: (room.lobbyJson(playerId: room.host.id)['extraJogo'] as Map)
+                  .cast<String, Object?>(),
+              isHost: true,
+              onAction: (action) {
+                final result = server.hostAct(action);
+                if (!result.ok && mounted) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(result.errorMessage!)));
+                }
+                setState(() {});
+              },
+            ),
+          ],
         ] else
           _gameView(
             view: room.adapter.viewFor(room.host.id),

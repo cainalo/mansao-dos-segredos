@@ -191,11 +191,14 @@ const GameGuide stopGuide = GameGuide(
         'escolha seu personagem e sua cor: é o seu avatar que '
         'aparece na validação, no placar e no pódio!',
     'O anfitrião monta a partida por etapas: modo (clássico, '
-        'família, polêmico leve, relâmpago ou maratona), ritmo '
-        '(rodadas, tempo de escrita e categorias por rodada) e '
-        'regras (letras difíceis no sorteio ou não), com resumo no '
-        'fim — ou toca em Criar partida e começa já. Depois mostra '
-        'os QR codes para a turma entrar.',
+        'família, polêmico leve, relâmpago ou maratona), as '
+        'categorias (ele marca as que entram a partir das '
+        'sugestões do jogo e das categorias da turma — nada entra '
+        'imposto), ritmo (rodadas, tempo de escrita e categorias '
+        'por rodada) e regras (letras difíceis ou não). No lobby, '
+        'cada jogador pode sugerir uma categoria para o anfitrião '
+        'incluir ou não, e a partida só começa com categorias '
+        'suficientes escolhidas.',
     'Cada rodada começa com uma tela só de explicação: a roleta '
         'sorteia a letra com suspense e mostra as categorias da '
         'rodada, sem pressa para ler — o relógio só corre depois '
@@ -208,16 +211,18 @@ const GameGuide stopGuide = GameGuide(
         'STOP ganha bônus — e enviar é enviar: suas respostas '
         'travam na tela, sem editar depois. Se o tempo acabar '
         'antes, a rodada fecha do mesmo jeito.',
-    'Na validação, a turma confere categoria por categoria: vote '
-        'vale ou não vale nas respostas dos outros e toque em '
-        'Confirmar. Sem relógio empurrando: a categoria só avança '
-        'quando todo mundo confirmar. Resposta vazia ou que não '
-        'começa com a letra já entra inválida.',
-    'Pontos: resposta que só você deu vale mais; se outra pessoa '
-        'deu a mesma, vale menos; inválida ou reprovada pela turma '
-        'não pontua. Depois vem o placar da rodada, que também só '
-        'avança quando todos confirmarem — e, no fim das rodadas, '
-        'o pódio!',
+    'Na validação, a turma confere categoria por categoria, com '
+        'o celular deitado: toda resposta respondida já nasce '
+        'valendo (só a letra sozinha nasce inválida, e quem não '
+        'respondeu nem aparece). Toque numa resposta para derrubar '
+        'ou recuperar — a maioria decide — e toque em Confirmar. '
+        'Sem relógio empurrando: só avança quando todo mundo '
+        'confirmar.',
+    'Pontos: resposta válida que só você deu vale mais; se outra '
+        'pessoa deu a mesma, vale menos; inválida não pontua. '
+        'Depois vem o placar da rodada, que também só avança '
+        'quando todos confirmarem — e, no fim das rodadas, o '
+        'pódio!',
   ],
   sections: [
     (
@@ -235,19 +240,25 @@ const GameGuide stopGuide = GameGuide(
       title: 'Configurações do anfitrião',
       icon: Icons.tune_rounded,
       body:
-          'Depois do modo, o anfitrião ajusta o ritmo (rodadas, '
-          'tempo de escrita e categorias por rodada) e decide se '
-          'as letras difíceis (K, W, X, Y, Z) entram no sorteio. '
-          'No fim, um resumo mostra a partida antes de criar a sala.',
+          'Depois do modo, o anfitrião monta a lista de categorias '
+          'marcando as sugestões do jogo e as categorias da turma '
+          'guardadas no aparelho (dá para criar e apagar), ajusta '
+          'o ritmo (rodadas, tempo de escrita e categorias por '
+          'rodada) e decide se as letras difíceis (K, W, X, Y, Z) '
+          'entram no sorteio. No lobby, cada jogador sugere uma '
+          'categoria e o anfitrião inclui ou não; o sorteio das '
+          'rodadas fica dentro da lista escolhida, sem repetir '
+          'enquanto houver categorias novas.',
     ),
     (
       title: 'Jogar sozinho',
       icon: Icons.smart_toy_rounded,
       body:
           'Sem turma por perto, jogue contra jogadores simulados: '
-          'eles escrevem, apertam STOP e votam na validação como '
-          'gente de verdade. Escolha quantos bots entram e o ritmo '
-          'da partida.',
+          'eles sugerem categorias antes da partida (você escolhe '
+          'quais entram), escrevem, apertam STOP e clicam na '
+          'validação como gente de verdade. Escolha quantos bots '
+          'entram e o ritmo da partida.',
     ),
     (
       title: 'Seu avatar na cartela',

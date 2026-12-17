@@ -567,8 +567,8 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
     PaginaTour(
       titulo: 'Confirmar é confirmar',
       texto:
-          'Na validação, a turma vota vale ou não vale em cada '
-          'resposta e toca em Confirmar — a categoria só avança '
+          'Na validação, a turma confere cada resposta e toca em '
+          'Confirmar — a categoria só avança '
           'quando todo mundo confirmar, sem relógio empurrando. '
           'Resposta que só você deu vale mais; repetida vale menos; '
           'inválida não pontua. No fim, placar e pódio!',
@@ -583,6 +583,41 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
           'fica numa versão antiga incompatível com a sala da turma. '
           'Depois de atualizar, um tour como este mostra o que mudou.',
       icone: Icons.system_update_alt_rounded,
+    ),
+  ],
+  '3.6.1': [
+    PaginaTour(
+      titulo: 'Validação sem botões',
+      texto:
+          'No Stop!, toda resposta respondida já nasce valendo — só '
+          'a letra sozinha nasce inválida, e quem não respondeu nem '
+          'aparece. Para derrubar ou recuperar uma resposta, é só '
+          'tocar no card dela: a maioria decide, e tocar de novo '
+          'desfaz.',
+      imagem: 'assets/images/stop/capa.webp',
+      icone: Icons.touch_app_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Celular deitado, tudo na tela',
+      texto:
+          'A validação e o placar do Stop! foram refeitos para o '
+          'celular deitado: título pequenininho, todas as respostas '
+          'visíveis de uma vez, sem cortar e sem precisar rolar — '
+          'mesmo com 12 jogadores.',
+      imagem: 'assets/images/stop/capa.webp',
+      icone: Icons.stay_current_landscape_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Categorias do seu jeito',
+      texto:
+          'Nenhuma categoria entra imposta: o anfitrião monta a '
+          'lista marcando as sugestões do jogo e as da turma. No '
+          'lobby, cada jogador pode sugerir uma categoria para o '
+          'anfitrião incluir ou não; no solo, os bots sugerem e '
+          'você escolhe. A partida só começa com categorias '
+          'suficientes escolhidas.',
+      imagem: 'assets/images/stop/capa.webp',
+      icone: Icons.category_rounded,
     ),
   ],
 };

@@ -379,7 +379,14 @@ class HostServer {
   }
 
   void _broadcastLobby() {
-    _broadcast(ProtocolMessage(MsgType.lobby, room.lobbyJson()));
+    // Cada celular recebe o lobby com a sua parte do jogo
+    // (extraJogo): a própria sugestão, o que pode decidir etc.
+    for (final entry in _sockets.entries) {
+      _send(
+        entry.value,
+        ProtocolMessage(MsgType.lobby, room.lobbyJson(playerId: entry.key)),
+      );
+    }
   }
 
   void _sendState(String playerId) {

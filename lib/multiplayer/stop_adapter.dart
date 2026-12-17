@@ -17,32 +17,39 @@
 /// (aliases `enviar`/`enviar_respostas`: enviar é enviar — trava as
 /// respostas do autor de vez, sem confirmação geral da escrita;
 /// `resposta` depois da trava volta com o erro do motor),
-/// `voto_validacao` (alvoId + categoriaId + vale), `confirmar`
+/// `alternar_validacao` (alvoId + categoriaId: clique que
+/// marca/desmarca a inversão da resposta — sem botões vale/não
+/// vale; `voto_validacao` com `vale` declara o estado desejado),
+/// `confirmar`
 /// (validação/placar: vi/votei, pode passar), `avancar` (só o
 /// anfitrião, saída de emergência), `cena_aberta`/`cena_fechada`
 /// (cena explicativa pausa o relógio para a turma toda) e
 /// `revanche`/`jogar_de_novo` (só o anfitrião, no pódio).
 ///
-/// **Personalização ampla e categorias da turma**: a [config] do
-/// anfitrião viaja inteira para a sala (categorias prontas
-/// escolhidas, categorias da turma guardadas, mistura com o banco,
-/// rodadas, tempo, categorias por rodada, tema/modo e letras
-/// difíceis — ver [StopConfig.toJson] em `configuracao` na visão).
-/// Convidados **sugerem** categorias com a ação
-/// `sugerir_categoria` (nome em `nome`/`texto`): antes de a partida
-/// começar, o adaptador guarda as sugestões do lobby e o anfitrião
-/// aprova/recusa (`aprovar_categoria`/`recusar_categoria` com
-/// `sugestaoId`); aprovadas entram na lista final da partida e as
-/// pendentes são importadas para o motor, onde o anfitrião ainda
-/// pode decidir (vale da próxima rodada). Durante a partida vale o
-/// mesmo trio de ações, direto no motor. A visão expõe `sugestoes`,
-/// `categoriasDaPartida`, `categoriasTurma` e
-/// `categoriasEscolhidasIds` antes e durante o jogo. Para decidir
-/// no lobby o adaptador precisa saber quem é o anfitrião: passe
-/// [StopAdapter.hostId] ou chame [StopAdapter.definirAnfitriao]
-/// quando a sala for criada (a sala hoje bloqueia ações no lobby —
-/// rotear `sugerir_categoria`/`aprovar_categoria`/
-/// `recusar_categoria` no lobby é o passo que falta fora daqui).
+/// **Categorias montadas pelo anfitrião** (regra do Cainã,
+/// 2026-12-17): nenhuma categoria pronta é imposta — a lista final
+/// é a que o anfitrião montar. Ele marca/desmarca as sugestões do
+/// jogo (`alternar_categoria` com `categoriaId`, pelo menos 20
+/// visíveis na tela do lobby em `sugestoesDoJogo`), tira qualquer
+/// uma da lista (`remover_categoria`) e decide as sugestões dos
+/// jogadores: cada participante pode sugerir **uma** categoria
+/// (`sugerir_categoria`, nome em `nome`/`texto`), ela aparece para
+/// o anfitrião, que clica para incluir (`aprovar_categoria`) ou
+/// não (`recusar_categoria`, que também tira uma já incluída).
+/// A configuração da tela (rodadas, tempo, categorias por rodada,
+/// tema/modo, letras difíceis e a pré-seleção de categorias) viaja
+/// inteira para a sala ([StopConfig.toJson] em `configuracao`).
+/// A partida **só começa com categorias suficientes** escolhidas
+/// (pelo menos as de uma rodada): [motivoNaoComecar] trava o
+/// início da sala com aviso claro. O sorteio das rodadas fica
+/// dentro da lista escolhida, sem repetir enquanto houver
+/// inéditas (motor). Sugestões pendentes ao começar são importadas
+/// para o motor, onde o anfitrião ainda pode decidir (vale da
+/// próxima rodada); durante a partida vale o mesmo trio de ações.
+/// A visão do lobby ([lobbyViewFor]) expõe `categoriasDaPartida`
+/// (lista final), `sugestoesDoJogo`, `sugestoes`, `categoriasTurma`,
+/// `categoriasEscolhidasIds`, `categoriasPorRodada` e
+/// `motivoNaoComecar`.
 ///
 /// Presença: quem cuida da rede chama [setConnected] quando um
 /// jogador cair ou reconectar — desconectado não trava o relógio,
@@ -68,7 +75,11 @@ class StopAdapter extends GameAdapter {
     this._letras,
     String? hostId,
   }) : _clock = clock ?? DateTime.now,
-       _hostIdLobby = hostId;
+       _hostIdLobby = hostId,
+       // A pré-seleção da configuração é o ponto de partida da
+       // lista; no lobby o anfitrião marca/desmarca e tira.
+       _escolhidasLobby = [...config.sanitized().categoriasEscolhidasIds],
+       _turmaLobby = [...config.sanitized().categoriasTurma];
 
   /// Configuração montada pelo anfitrião (personalização ampla:
   /// prontas escolhidas + categorias da turma + mistura/tempo/
@@ -94,6 +105,17 @@ class StopAdapter extends GameAdapter {
   final List<StopSugestaoCategoria> _sugestoesLobby = [];
   int _sugestaoLobbySeq = 0;
 
+  /// Lista que o anfitrião está montando no lobby: prontas
+  /// marcadas e categorias da turma (guardadas/escolhidas na
+  /// configuração), além das sugestões aprovadas.
+  final List<String> _escolhidasLobby;
+  final List<StopCategoriaTurma> _turmaLobby;
+
+  /// O anfitrião já mexeu na lista no lobby (marcou/tirou algo)?
+  /// Sem mexer e sem pré-seleção, nada entra imposto: a partida
+  /// espera ele montar a lista.
+  bool _listaMexidaNoLobby = false;
+
   /// Avisa quem é o anfitrião antes de a partida começar, para ele
   /// poder aprovar/recusar sugestões ainda no lobby.
   @override
@@ -105,10 +127,43 @@ class StopAdapter extends GameAdapter {
     'sugerir_categoria',
     'aprovar_categoria',
     'recusar_categoria',
+    'alternar_categoria',
+    'remover_categoria',
   };
 
-  /// Configuração efetiva: a do anfitrião + categorias da turma
-  /// aprovadas no lobby.
+  /// Sugestões do jogo para o anfitrião marcar: o banco do tema
+  /// (sempre mais de 20) ou o banco injetado nos testes.
+  List<StopCategoria> get _sugestoesDoJogo =>
+      _categorias ?? stopCategoriasDoTema(config.sanitized().tema);
+
+  /// Lista final montada pelo anfitrião até agora (prontas
+  /// marcadas + turma + sugestões aprovadas), sem completar com o
+  /// tema: o que ele não escolheu não entra.
+  List<StopCategoria> get _listaFinalLobby => stopPoolCategorias(
+    configEfetiva.copyWith(incluirCategoriasDoBanco: false),
+    injetadas: _categorias,
+  );
+
+  /// A partida só começa com categorias suficientes escolhidas:
+  /// pelo menos as de uma rodada cheia.
+  @override
+  String? get motivoNaoComecar {
+    if (_game != null) return null;
+    final precisa = config.sanitized().categoriasPorRodada;
+    final escolhidas = _listaFinalLobby.length;
+    if (escolhidas >= precisa) return null;
+    return 'Escolha pelo menos $precisa categorias para começar '
+        '($escolhidas escolhida${escolhidas == 1 ? '' : 's'}): '
+        'marque as sugestões do jogo ou inclua as da turma.';
+  }
+
+  /// Configuração efetiva: a do anfitrião com a lista montada no
+  /// lobby (prontas marcadas, turma e sugestões aprovadas). Sem
+  /// nada marcado e sem pré-seleção, o banco do tema **não** entra
+  /// imposto: `incluirCategoriasDoBanco` só sobrevive se a
+  /// configuração antiga pedia o tema e o anfitrião ainda não
+  /// mexeu na lista — e mesmo assim [motivoNaoComecar] segura o
+  /// início até ele escolher.
   StopConfig get configEfetiva {
     final aprovadas = [
       for (final sugestao in _sugestoesLobby)
@@ -119,9 +174,18 @@ class StopAdapter extends GameAdapter {
             autorId: sugestao.autorId,
           ),
     ];
-    if (aprovadas.isEmpty) return config.sanitized();
-    return config
-        .copyWith(categoriasTurma: [...config.categoriasTurma, ...aprovadas])
+    final base = config.sanitized();
+    final mexeu =
+        _listaMexidaNoLobby ||
+        _escolhidasLobby.isNotEmpty ||
+        _turmaLobby.isNotEmpty ||
+        aprovadas.isNotEmpty;
+    return base
+        .copyWith(
+          categoriasEscolhidasIds: _escolhidasLobby,
+          categoriasTurma: [..._turmaLobby, ...aprovadas],
+          incluirCategoriasDoBanco: base.incluirCategoriasDoBanco && !mexeu,
+        )
         .sanitized();
   }
 
@@ -244,7 +308,7 @@ class StopAdapter extends GameAdapter {
     final game = _game;
     if (game == null) {
       final efetiva = configEfetiva;
-      final pool = stopPoolCategorias(efetiva, injetadas: _categorias);
+      final pool = _listaFinalLobby;
       bool daTurma(String id) => efetiva.categoriasTurma.any((c) => c.id == id);
       return {
         'gameId': gameId,
@@ -273,6 +337,18 @@ class StopAdapter extends GameAdapter {
         ],
         'categoriasEscolhidasIds': efetiva.categoriasEscolhidasIds,
         'incluirCategoriasDoBanco': efetiva.incluirCategoriasDoBanco,
+        'categoriasPorRodada': efetiva.categoriasPorRodada,
+        'rodadas': efetiva.rodadas,
+        'tempoEscrita': efetiva.segundosEscrita,
+        'motivoNaoComecar': motivoNaoComecar,
+        'sugestoesDoJogo': [
+          for (final categoria in _sugestoesDoJogo)
+            {
+              'id': categoria.id,
+              'nome': categoria.nome,
+              'selecionada': _escolhidasLobby.contains(categoria.id),
+            },
+        ],
         'sugestoes': [
           for (final sugestao in _sugestoesLobby)
             {
@@ -323,6 +399,12 @@ class StopAdapter extends GameAdapter {
     return view;
   }
 
+  /// Dados das categorias para a tela do lobby (lista final,
+  /// sugestões do jogo e da turma, trava de início).
+  @override
+  Map<String, Object?> lobbyViewFor(String playerId) =>
+      _game == null ? viewFor(playerId) : const {};
+
   @override
   String? handleAction(String playerId, Map<String, Object?> action) {
     final game = _game;
@@ -348,6 +430,12 @@ class StopAdapter extends GameAdapter {
         now,
       ),
       'stop' || 'enviar' || 'enviar_respostas' => game.callStop(playerId, now),
+      'alternar_validacao' => game.alternarValidacao(
+        playerId,
+        alvoId is String ? alvoId : '',
+        categoriaVoto,
+        now,
+      ),
       'voto_validacao' || 'votar' => game.voteValidation(
         playerId,
         alvoId is String ? alvoId : '',
@@ -384,11 +472,53 @@ class StopAdapter extends GameAdapter {
     return null;
   }
 
-  /// Ações antes de a partida começar (lobby): sugerir categoria e
-  /// o anfitrião decidir. Devolve erro legível ou `null` se ok.
+  /// Ações antes de a partida começar (lobby): montar a lista de
+  /// categorias e sugerir/decidir. Devolve erro legível ou `null`.
   String? _acaoLobby(String playerId, Map<String, Object?> action) {
     final nomeBruto = action['nome'] ?? action['texto'];
     switch (action['kind']) {
+      case 'alternar_categoria':
+      case 'remover_categoria':
+        if (_hostIdLobby == null) {
+          return 'O anfitrião ainda não foi identificado nesta sala.';
+        }
+        if (playerId != _hostIdLobby) {
+          return 'Só o anfitrião monta a lista de categorias.';
+        }
+        final categoriaId = action['categoriaId'];
+        if (categoriaId is! String || categoriaId.isEmpty) {
+          return 'Categoria não informada.';
+        }
+        _listaMexidaNoLobby = true;
+        if (action['kind'] == 'alternar_categoria') {
+          if (!_sugestoesDoJogo.any((c) => c.id == categoriaId) &&
+              !stopCategorias.any((c) => c.id == categoriaId)) {
+            return 'Essa categoria não está nas sugestões do jogo.';
+          }
+          if (!_escolhidasLobby.remove(categoriaId)) {
+            _escolhidasLobby.add(categoriaId);
+          }
+        } else {
+          // Tirar vale para pronta marcada, categoria da turma e
+          // sugestão já incluída (que volta a recusada: o autor
+          // pode sugerir outra).
+          _escolhidasLobby.remove(categoriaId);
+          _turmaLobby.removeWhere((c) => c.id == categoriaId);
+          for (var i = 0; i < _sugestoesLobby.length; i++) {
+            final sugestao = _sugestoesLobby[i];
+            if (sugestao.aprovada &&
+                idCategoriaTurma(sugestao.nome) == categoriaId) {
+              _sugestoesLobby[i] = StopSugestaoCategoria(
+                id: sugestao.id,
+                nome: sugestao.nome,
+                autorId: sugestao.autorId,
+                status: 'recusada',
+              );
+            }
+          }
+        }
+        onStateChanged?.call();
+        return null;
       case 'sugerir_categoria':
         final limpo = sanitizarNomeCategoriaTurma(
           nomeBruto is String ? nomeBruto : '',
@@ -400,24 +530,27 @@ class StopAdapter extends GameAdapter {
         }
         final chave = normalizarRespostaStop(limpo);
         final jaExiste =
-            stopPoolCategorias(
-              configEfetiva,
-              injetadas: _categorias,
-            ).any((c) => normalizarRespostaStop(c.nome) == chave) ||
+            _listaFinalLobby.any(
+              (c) => normalizarRespostaStop(c.nome) == chave,
+            ) ||
             _sugestoesLobby.any(
               (s) =>
                   s.status != 'recusada' &&
                   normalizarRespostaStop(s.nome) == chave,
             );
         if (jaExiste) return 'Essa categoria já está na partida.';
-        if (_sugestoesLobby
-                .where((s) => s.autorId == playerId && s.pendente)
-                .length >=
-            StopGame.maxSugestoesPendentesPorJogador) {
-          return 'Você já tem '
-              '${StopGame.maxSugestoesPendentesPorJogador} sugestões '
-              'esperando o anfitrião.';
+        // Cada participante sugere uma categoria: enquanto a dele
+        // estiver esperando ou incluída, não sugere outra (se o
+        // anfitrião recusar/tirar, pode sugerir de novo). O
+        // anfitrião cria as dele direto, sem esse teto.
+        if (playerId != _hostIdLobby &&
+            _sugestoesLobby.any(
+              (s) => s.autorId == playerId && s.status != 'recusada',
+            )) {
+          return 'Você já sugeriu uma categoria: espere o '
+              'anfitrião decidir.';
         }
+        _listaMexidaNoLobby = true;
         _sugestoesLobby.add(
           StopSugestaoCategoria(
             id: 'sug${++_sugestaoLobbySeq}',
@@ -438,13 +571,20 @@ class StopAdapter extends GameAdapter {
           return 'Só o anfitrião decide as sugestões.';
         }
         final sugestaoId = action['sugestaoId'];
+        // Recusar também tira uma já incluída; aprovar é só das
+        // pendentes.
         final indice = _sugestoesLobby.indexWhere(
-          (s) => s.id == sugestaoId && s.pendente,
+          (s) =>
+              s.id == sugestaoId &&
+              (action['kind'] == 'aprovar_categoria'
+                  ? s.pendente
+                  : s.status != 'recusada'),
         );
         if (indice < 0) {
           return 'Essa sugestão não está esperando decisão.';
         }
         final sugestao = _sugestoesLobby[indice];
+        _listaMexidaNoLobby = true;
         _sugestoesLobby[indice] = StopSugestaoCategoria(
           id: sugestao.id,
           nome: sugestao.nome,

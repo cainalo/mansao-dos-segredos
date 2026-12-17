@@ -98,6 +98,16 @@ abstract class GameAdapter {
   /// começar), roteados ao adaptador. Padrão: nenhum.
   Set<String> get lobbyActionKinds => const {};
 
+  /// Dados do jogo para a tela do lobby deste jogador (ex.: no
+  /// Stop, categorias escolhidas e sugestões da turma). Padrão:
+  /// nada — o lobby genérico basta.
+  Map<String, Object?> lobbyViewFor(String playerId) => const {};
+
+  /// Motivo legível para a partida ainda não poder começar mesmo
+  /// com todo mundo pronto (ex.: Stop sem categorias suficientes
+  /// escolhidas pelo anfitrião). `null` = pode começar.
+  String? get motivoNaoComecar => null;
+
   /// Visão do jogo para um jogador específico (JSON serializável).
   ///
   /// A sala enriquece a visão com o perfil de cada jogador antes de
@@ -174,6 +184,7 @@ class Room {
   /// Todos os conectados prontos e gente suficiente para começar.
   bool get canStart =>
       phase == RoomPhase.lobby &&
+      adapter.motivoNaoComecar == null &&
       _players.where((p) => p.connected).length >= minPlayers &&
       _players.where((p) => p.connected).every((p) => p.ready);
 
@@ -299,6 +310,10 @@ class Room {
         'Espere todos marcarem que estão prontos.',
       );
     }
+    final motivo = adapter.motivoNaoComecar;
+    if (motivo != null) {
+      return RoomResult.error('nao_pode_comecar', motivo);
+    }
     phase = RoomPhase.playing;
     adapter.start(_players.where((p) => p.connected).toList());
     return RoomResult.ok(host);
@@ -368,8 +383,10 @@ class Room {
     }
   }
 
-  /// Estado do lobby para transmitir a todos (sem tokens).
-  Map<String, Object?> lobbyJson() => {
+  /// Estado do lobby para transmitir (sem tokens), com os dados
+  /// do jogo para este jogador em `extraJogo` (cada celular vê a
+  /// sua parte: ex. a própria sugestão de categoria no Stop).
+  Map<String, Object?> lobbyJson({String? playerId}) => {
     'roomCode': code,
     'phase': phase.name,
     'gameId': adapter.gameId,
@@ -377,7 +394,9 @@ class Room {
     'minPlayers': minPlayers,
     'maxPlayers': adapter.maxPlayers,
     'canStart': canStart,
+    'motivoNaoComecar': adapter.motivoNaoComecar,
     'players': [for (final p in _players) p.toLobbyJson()],
+    'extraJogo': adapter.lobbyViewFor(playerId ?? _hostId),
   };
 }
 
@@ -425,6 +444,33 @@ class _ProfileEnrichingAdapter extends GameAdapter {
 
   @override
   Set<String> get lobbyActionKinds => _inner.lobbyActionKinds;
+
+  @override
+  String? get motivoNaoComecar => _inner.motivoNaoComecar;
+
+  @override
+  Map<String, Object?> lobbyViewFor(String playerId) {
+    final view = Map<String, Object?>.of(_inner.lobbyViewFor(playerId));
+    // Sugestões (Stop) ganham nome/avatar/cor do autor.
+    final sugestoes = view['sugestoes'];
+    if (sugestoes is List) {
+      final byId = {for (final player in _players()) player.id: player};
+      view['sugestoes'] = [
+        for (final entry in sugestoes)
+          if (entry is Map)
+            {
+              for (final field in entry.entries)
+                field.key.toString(): field.value,
+              'autorNome': byId[entry['autorId']]?.name,
+              'autorAvatarId': byId[entry['autorId']]?.avatarId,
+              'autorCorId': byId[entry['autorId']]?.corId,
+            }
+          else
+            entry,
+      ];
+    }
+    return view;
+  }
 
   @override
   String? handleAction(String playerId, Map<String, Object?> action) =>

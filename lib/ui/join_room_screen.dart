@@ -343,6 +343,14 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
         isHost: false,
         onReadyChanged: client.setReady,
       ),
+      if (_lobby!['gameId'] == 'stop' && _lobby!['extraJogo'] is Map) ...[
+        const SizedBox(height: 18),
+        StopLobbyCategorias(
+          view: (_lobby!['extraJogo'] as Map).cast<String, Object?>(),
+          isHost: false,
+          onAction: client.sendAction,
+        ),
+      ],
       const SizedBox(height: 14),
       TurmoraOutlineButton(
         label: 'Sair da sala',

@@ -45,7 +45,8 @@
 /// sem confirmação geral da escrita), `voto_validacao` (alvoId +
 /// categoriaId + vale), `confirmar` (validação/placar: vi/votei,
 /// pode passar), `avancar` (emergência), `cena_aberta`,
-/// `cena_fechada`, `sugerir_categoria`, `aprovar_categoria`,
+/// `cena_fechada`, `alternar_validacao` (clique que marca/desmarca
+/// a inversão da resposta), `sugerir_categoria`, `aprovar_categoria`,
 /// `recusar_categoria` e `revanche`.
 library;
 
@@ -689,8 +690,11 @@ class StopSoloSession {
     return pool[_random.nextInt(pool.length)];
   }
 
-  /// Votos do bot na categoria em validação, com critério por
-  /// personalidade (ver o topo do arquivo).
+  /// Cliques do bot na categoria em validação, com critério por
+  /// personalidade: ele declara o estado que quer para cada
+  /// resposta e o motor marca a inversão só quando difere do
+  /// padrão (resposta respondida nasce válida; só a letra nasce
+  /// inválida). Quem não respondeu nem aparece na visão.
   bool _botVota(SoloBot bot, DateTime now) {
     if (_game.fase != StopFase.validacao) return false;
     final view = _game.viewFor(bot.id, now);
@@ -758,6 +762,12 @@ class StopSoloSession {
         now,
       ),
       'stop' || 'enviar' || 'enviar_respostas' => _game.callStop(humanId, now),
+      'alternar_validacao' => _game.alternarValidacao(
+        humanId,
+        alvoId is String ? alvoId : '',
+        categoriaVoto,
+        now,
+      ),
       'voto_validacao' || 'votar' => _game.voteValidation(
         humanId,
         alvoId is String ? alvoId : '',

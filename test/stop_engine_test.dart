@@ -276,27 +276,58 @@ void main() {
   });
 
   group('validação', () {
-    test('vazia e inicial errada são inválidas automáticas, sem voto', () {
+    test('respondida nasce válida, só a letra nasce inválida, '
+        'vazia nem aparece; clique inverte e desfaz', () {
       final game = jogo();
       game.start(t0);
       final categoria = game.categoriasRodada.first;
-      // p1 deixa vazio; p2 erra a inicial; p3 acerta.
+      // p1 deixa vazio; p2 responde (mesmo com inicial errada,
+      // nasce válida: a turma é quem derruba clicando); p3 só a
+      // letra, nasce inválida.
       final inicialErrada = game.letra == 'Z' ? 'A' : 'Z';
       game.submitAnswer('p2', categoria.id, '${inicialErrada}errada', t0);
-      game.submitAnswer('p3', categoria.id, '${game.letra}certa', t0);
+      game.submitAnswer('p3', categoria.id, game.letra, t0);
       game.advance('p1', t0);
       final respostas = game.viewFor('p1', t0)['validacaoRespostas'] as List;
       final porJogador = {
         for (final r in respostas) (r as Map)['jogadorId']: r,
       };
-      expect(porJogador['p1']!['invalidaAutomatica'], isTrue);
-      expect(porJogador['p2']!['invalidaAutomatica'], isTrue);
-      expect(porJogador['p3']!['invalidaAutomatica'], isFalse);
-      expect(game.voteValidation('p1', 'p2', categoria.id, true, t0), isFalse);
-      expect(game.voteValidation('p1', 'p3', categoria.id, true, t0), isTrue);
+      // Quem não respondeu nem aparece na validação.
+      expect(porJogador.keys, containsAll(['p2', 'p3']));
+      expect(porJogador.containsKey('p1'), isFalse);
+      expect(porJogador['p2']!['padraoValida'], isTrue);
+      expect(porJogador['p2']!['validaParcial'], isTrue);
+      expect(porJogador['p3']!['padraoValida'], isFalse);
+      expect(porJogador['p3']!['validaParcial'], isFalse);
+      // Sem clique na própria nem em quem não respondeu.
+      expect(game.alternarValidacao('p2', 'p2', categoria.id, t0), isFalse);
+      expect(game.alternarValidacao('p2', 'p1', categoria.id, t0), isFalse);
+      // Um clique (1 de 2 votantes) não derruba: empate mantém.
+      expect(game.alternarValidacao('p1', 'p2', categoria.id, t0), isTrue);
+      var view = game.viewFor('p1', t0)['validacaoRespostas'] as List;
+      var p2 = view.firstWhere((r) => (r as Map)['jogadorId'] == 'p2') as Map;
+      expect(p2['minhaMarca'], isTrue);
+      expect(p2['marcasInverter'], 1);
+      expect(p2['precisaParaInverter'], 2);
+      expect(p2['validaParcial'], isTrue);
+      // Maioria clicando derruba; clicar de novo desfaz.
+      expect(game.alternarValidacao('p3', 'p2', categoria.id, t0), isTrue);
+      view = game.viewFor('p1', t0)['validacaoRespostas'] as List;
+      p2 = view.firstWhere((r) => (r as Map)['jogadorId'] == 'p2') as Map;
+      expect(p2['validaParcial'], isFalse);
+      expect(game.alternarValidacao('p3', 'p2', categoria.id, t0), isTrue);
+      view = game.viewFor('p1', t0)['validacaoRespostas'] as List;
+      p2 = view.firstWhere((r) => (r as Map)['jogadorId'] == 'p2') as Map;
+      expect(p2['validaParcial'], isTrue);
+      // Só a letra: maioria clicando recupera.
+      expect(game.alternarValidacao('p1', 'p3', categoria.id, t0), isTrue);
+      expect(game.alternarValidacao('p2', 'p3', categoria.id, t0), isTrue);
+      view = game.viewFor('p1', t0)['validacaoRespostas'] as List;
+      final p3 = view.firstWhere((r) => (r as Map)['jogadorId'] == 'p3') as Map;
+      expect(p3['validaParcial'], isTrue);
     });
 
-    test('inicial com acento vale (Á conta como A)', () {
+    test('inicial com acento nasce válida (Á conta como A)', () {
       final game = StopGame(
         config: const StopConfig(rodadas: 1, categoriasPorRodada: 1),
         jogadores: const [
@@ -314,7 +345,8 @@ void main() {
       game.advance('p1', t0);
       final respostas = game.viewFor('p1', t0)['validacaoRespostas'] as List;
       for (final r in respostas) {
-        expect((r as Map)['invalidaAutomatica'], isFalse);
+        expect((r as Map)['padraoValida'], isTrue);
+        expect(r['validaParcial'], isTrue);
       }
       fecharValidacao(game, t0);
       // Mesma resposta normalizada: repetida para os dois (5 × 2 da
@@ -323,41 +355,39 @@ void main() {
       expect(game.pontosRodadaDe('p2'), 10);
     });
 
-    test('maioria derruba, empate vale, voto trocável, sem voto próprio', () {
-      final game = jogo(jogadores: 4);
+    test('maioria decide a partir do padrão, empate mantém, '
+        'clique desfaz', () {
+      final game = jogo(jogadores: 5);
       game.start(t0);
       final categoria = game.categoriasRodada.first.id;
-      for (final id in ['p1', 'p2', 'p3', 'p4']) {
+      for (final id in ['p1', 'p2', 'p3', 'p4', 'p5']) {
         game.submitAnswer(id, categoria, '${game.letra}resposta$id', t0);
       }
       game.advance('p1', t0);
-      // Não vota na própria.
-      expect(game.voteValidation('p1', 'p1', categoria, true, t0), isFalse);
+      Map respostaDe(String id) =>
+          (game.viewFor('p1', t0)['validacaoRespostas'] as List).firstWhere(
+            (r) => (r as Map)['jogadorId'] == id,
+          ) as Map;
+      // p2: 4 votantes, precisa de 3 marcas para derrubar.
+      expect(respostaDe('p2')['votantes'], 4);
+      expect(respostaDe('p2')['precisaParaInverter'], 3);
+      game.alternarValidacao('p1', 'p2', categoria, t0);
+      game.alternarValidacao('p3', 'p2', categoria, t0);
+      // 2 de 4 = empate com o padrão: continua válida.
+      expect(respostaDe('p2')['validaParcial'], isTrue);
+      game.alternarValidacao('p4', 'p2', categoria, t0);
+      expect(respostaDe('p2')['validaParcial'], isFalse);
+      // Desfazer um clique volta ao padrão.
+      game.alternarValidacao('p4', 'p2', categoria, t0);
+      expect(respostaDe('p2')['validaParcial'], isTrue);
+      // Declarar o estado desejado (bots) marca/desmarca igual.
+      game.voteValidation('p4', 'p2', categoria, false, t0);
+      expect(respostaDe('p2')['validaParcial'], isFalse);
+      game.voteValidation('p4', 'p2', categoria, true, t0);
+      expect(respostaDe('p2')['validaParcial'], isTrue);
       // Categoria que não está em validação é recusada.
       final outra = game.categoriasRodada[1].id;
-      expect(game.voteValidation('p1', 'p2', outra, true, t0), isFalse);
-      // p2: 1 vale × 1 não vale = empate, vale.
-      game.voteValidation('p1', 'p2', categoria, true, t0);
-      game.voteValidation('p3', 'p2', categoria, false, t0);
-      // p3: 2 não vale × 0 vale = cai. p1 troca o voto e vira 1×1.
-      game.voteValidation('p1', 'p3', categoria, false, t0);
-      game.voteValidation('p2', 'p3', categoria, false, t0);
-      game.voteValidation('p1', 'p3', categoria, true, t0);
-      final respostas = game.viewFor('p1', t0)['validacaoRespostas'] as List;
-      final porJogador = {
-        for (final r in respostas) (r as Map)['jogadorId']: r,
-      };
-      expect(porJogador['p2']!['validaParcial'], isTrue);
-      expect(porJogador['p3']!['validaParcial'], isTrue);
-      expect(porJogador['p3']!['meuVoto'], isTrue);
-      expect(porJogador['p3']!['votosVale'], 1);
-      expect(porJogador['p3']!['votosNaoVale'], 1);
-      // Agora p4 também contesta p3: 1×2, cai.
-      game.voteValidation('p4', 'p3', categoria, false, t0);
-      final depois = game.viewFor('p1', t0)['validacaoRespostas'] as List;
-      final p3 =
-          depois.firstWhere((r) => (r as Map)['jogadorId'] == 'p3') as Map;
-      expect(p3['validaParcial'], isFalse);
+      expect(game.alternarValidacao('p1', 'p2', outra, t0), isFalse);
     });
 
     test('validação não avança por tempo; avança com todos confirmando', () {
@@ -491,9 +521,10 @@ void main() {
       game.submitAnswer('p1', c1, '${letra}mesma', t0);
       game.submitAnswer('p2', c1, '${letra}MESMA', t0);
       game.submitAnswer('p3', c1, '${letra}unica', t0);
-      // c2: p1 única (10), p2 vazia (0), p3 inicial errada (0).
+      // c2: p1 única (10), p2 vazia (0, nem aparece), p3 só a
+      // letra (nasce inválida, 0).
       game.submitAnswer('p1', c2, '${letra}outra', t0);
-      game.submitAnswer('p3', c2, 'Zerrada', t0);
+      game.submitAnswer('p3', c2, letra, t0);
       expect(game.callStop('p1', t0), isTrue);
       game.tick(t0.add(const Duration(seconds: 5)));
       fecharValidacao(game, t0.add(const Duration(seconds: 5)));
@@ -521,7 +552,8 @@ void main() {
       game.submitAnswer('p2', categoria, '${game.letra}boa', t0);
       expect(game.callStop('p1', t0), isTrue);
       game.tick(t0.add(const Duration(seconds: 5)));
-      // Turma derruba a resposta do p1 (2 não vale × 0 vale).
+      // Turma derruba a resposta do p1 clicando (maioria dos 2
+      // votantes marca a inversão).
       game.voteValidation('p2', 'p1', categoria, false, t0);
       game.voteValidation('p3', 'p1', categoria, false, t0);
       fecharValidacao(game, t0);
@@ -723,7 +755,7 @@ void main() {
       });
     });
 
-    test('só turma, sem banco; pool vazio volta ao tema', () {
+    test('só turma, sem banco; lista vazia não completa com o tema', () {
       final soTurma = jogo(
         config: const StopConfig(
           rodadas: 1,
@@ -741,16 +773,16 @@ void main() {
         soTurma.categoriasRodada.every((c) => soTurma.categoriaDaTurma(c.id)),
         isTrue,
       );
-      final vazio = jogo(
-        config: const StopConfig(
-          rodadas: 1,
-          segundosEscrita: 60,
-          categoriasPorRodada: 2,
-          incluirCategoriasDoBanco: false,
-        ),
+      // Lista montada vazia continua vazia (nada imposto): o pool
+      // é vazio e o motor recusa a partida — a sala/solo seguram o
+      // início até o anfitrião escolher categorias suficientes.
+      const vazia = StopConfig(
+        rodadas: 1,
+        categoriasPorRodada: 2,
+        incluirCategoriasDoBanco: false,
       );
-      vazio.start(t0);
-      expect(vazio.categoriasRodada.length, 2);
+      expect(stopPoolCategorias(vazia, injetadas: bancoFalso()), isEmpty);
+      expect(() => jogo(config: vazia), throwsArgumentError);
     });
 
     test('sugestão de convidado espera o anfitrião e entra na próxima', () {

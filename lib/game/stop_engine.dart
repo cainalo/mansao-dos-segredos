@@ -17,11 +17,14 @@
 /// estavam ao fim do tempo/graça, também travadas.
 ///
 /// Depois vem a **validação**, categoria por categoria, com as
-/// respostas de todos reveladas: cada jogador vota vale/não vale nas
-/// respostas dos outros (nunca na própria) e pode trocar o voto.
-/// Resposta vazia ou com inicial errada (comparação sem acento) é
-/// inválida automática, sem voto. Nos demais casos, a resposta só
-/// cai se os "não vale" vencerem os "vale" — empate vale.
+/// respostas reveladas. **Sem botões vale/não vale** (regra do
+/// Cainã, 2026-12-17): toda resposta respondida já nasce válida —
+/// exceção: resposta só com a letra inicial (ex.: só "T") nasce
+/// inválida — e quem não respondeu nem aparece na validação.
+/// Clicar numa resposta dos outros marca (e clicar de novo
+/// desmarca) a **inversão** dela: derrubar a válida ou recuperar
+/// a inválida. A maioria dos votantes decide o estado final a
+/// partir do padrão; empate mantém o padrão.
 ///
 /// **Tempo só na hora de responder** (regra geral da Turmora,
 /// 2026-12-17): a escrita tem tempo limite, STOP e graça; a
@@ -556,6 +559,14 @@ List<StopCategoria> stopPoolCategorias(
     );
   }
   if (pool.isEmpty) {
+    // Lista montada pelo anfitrião vazia continua vazia: nada de
+    // completar com o tema imposto (a sala/solo seguram o início
+    // até haver categorias suficientes). Só a configuração antiga
+    // de sorteio do tema cai para o banco do tema.
+    if (efetiva.categoriasEscolhidasIds.isNotEmpty ||
+        !efetiva.incluirCategoriasDoBanco) {
+      return const [];
+    }
     final doTema = stopCategoriasDoTema(efetiva.tema);
     return doTema.isNotEmpty ? doTema : stopCategorias;
   }
@@ -675,8 +686,12 @@ class StopGame {
   /// Respostas da rodada: jogadorId → categoriaId → texto.
   final Map<String, Map<String, String>> _respostas = {};
 
-  /// Votos da validação: categoriaId → alvoId → votanteId → vale.
-  final Map<String, Map<String, Map<String, bool>>> _votos = {};
+  /// Marcas de inversão da validação: categoriaId → alvoId →
+  /// votantes que clicaram para inverter o padrão da resposta
+  /// (derrubar a que nasceu válida / recuperar a que nasceu
+  /// inválida). Clicar de novo tira a marca. Sem marca, o padrão
+  /// vale: a maioria dos votantes precisa marcar para inverter.
+  final Map<String, Map<String, Set<String>>> _marcasInverter = {};
 
   /// Pontos da rodada por jogador (preenchido ao fechar a validação).
   final Map<String, int> _pontosRodada = {};
@@ -829,7 +844,7 @@ class StopGame {
     stopPor = null;
     validacaoIndice = 0;
     _respostas.clear();
-    _votos.clear();
+    _marcasInverter.clear();
     _pontosRodada.clear();
     _detalhesRodada = const [];
     _bonusStopAplicado = false;
@@ -1196,8 +1211,91 @@ class StopGame {
     return true;
   }
 
-  /// Vota vale/não vale na resposta de outro jogador na categoria em
-  /// validação. Voto trocável enquanto a categoria estiver aberta.
+  /// Estado padrão de uma resposta respondida, antes de qualquer
+  /// clique da turma: válida, **exceto** resposta só com uma letra
+  /// (ex.: só "T"), que nasce inválida. Vazia não tem padrão: nem
+  /// aparece na validação e nunca pontua.
+  bool padraoValida(String jogadorId, String categoriaId) {
+    final texto = _respostas[jogadorId]?[categoriaId] ?? '';
+    final normalizado = normalizarRespostaStop(texto);
+    if (normalizado.isEmpty) return false;
+    return normalizado.replaceAll(' ', '').length > 1;
+  }
+
+  bool _respondida(String jogadorId, String categoriaId) =>
+      normalizarRespostaStop(_respostas[jogadorId]?[categoriaId] ?? '')
+          .isNotEmpty;
+
+  /// Quem pode votar numa resposta: todo mundo menos o autor,
+  /// contando só quem está conectado ou já marcou (quem caiu sem
+  /// marcar não segura a maioria).
+  int _votantesDe(String alvoId, String categoriaId) {
+    final marcas = _marcasInverter[categoriaId]?[alvoId] ?? const {};
+    var total = 0;
+    for (final jogador in jogadores) {
+      if (jogador.id == alvoId) continue;
+      if ((_conectado[jogador.id] ?? false) || marcas.contains(jogador.id)) {
+        total++;
+      }
+    }
+    return total;
+  }
+
+  int _marcasDe(String categoriaId, String alvoId) =>
+      _marcasInverter[categoriaId]?[alvoId]?.length ?? 0;
+
+  /// A resposta está válida com as marcas atuais: o padrão, a
+  /// menos que a **maioria** dos votantes tenha marcado para
+  /// inverter (empate mantém o padrão).
+  bool _valida(String jogadorId, String categoriaId) {
+    if (!_respondida(jogadorId, categoriaId)) return false;
+    final votantes = _votantesDe(jogadorId, categoriaId);
+    final inverte = _marcasDe(categoriaId, jogadorId) * 2 > votantes;
+    return padraoValida(jogadorId, categoriaId) != inverte;
+  }
+
+  String? _validarCliqueValidacao(
+    String playerId,
+    String alvoId,
+    String categoriaId,
+  ) {
+    if (!_started) return 'A partida ainda não começou.';
+    if (fase != StopFase.validacao) return 'A validação não está aberta.';
+    if (jogadorPorId(playerId) == null || jogadorPorId(alvoId) == null) {
+      return 'Jogador não está nesta partida.';
+    }
+    if (playerId == alvoId) return 'Você não vota na própria resposta.';
+    if (categoriaId != categoriasRodada[validacaoIndice].id) {
+      return 'Essa categoria não está em validação agora.';
+    }
+    if (!_respondida(alvoId, categoriaId)) {
+      return 'Quem não respondeu não entra na validação.';
+    }
+    return null;
+  }
+
+  /// Clica numa resposta da validação: marca a inversão do padrão
+  /// (derrubar/recuperar) ou, clicando de novo, desfaz a marca.
+  bool alternarValidacao(
+    String playerId,
+    String alvoId,
+    String categoriaId,
+    DateTime now,
+  ) {
+    final erro = _validarCliqueValidacao(playerId, alvoId, categoriaId);
+    if (erro != null) return _recusar(erro);
+    final marcas = _marcasInverter
+        .putIfAbsent(categoriaId, () => {})
+        .putIfAbsent(alvoId, () => {});
+    if (!marcas.remove(playerId)) marcas.add(playerId);
+    ultimoErro = null;
+    return true;
+  }
+
+  /// Declara o estado que o votante quer para a resposta ([vale]):
+  /// se difere do padrão, marca a inversão; se é o padrão, tira a
+  /// marca. É a forma que os bots do solo usam (critério próprio);
+  /// a tela usa o clique ([alternarValidacao]).
   bool voteValidation(
     String playerId,
     String alvoId,
@@ -1205,27 +1303,16 @@ class StopGame {
     bool vale,
     DateTime now,
   ) {
-    if (!_started) return _recusar('A partida ainda não começou.');
-    if (fase != StopFase.validacao) {
-      return _recusar('A validação não está aberta.');
+    final erro = _validarCliqueValidacao(playerId, alvoId, categoriaId);
+    if (erro != null) return _recusar(erro);
+    final marcas = _marcasInverter
+        .putIfAbsent(categoriaId, () => {})
+        .putIfAbsent(alvoId, () => {});
+    if (vale != padraoValida(alvoId, categoriaId)) {
+      marcas.add(playerId);
+    } else {
+      marcas.remove(playerId);
     }
-    if (jogadorPorId(playerId) == null || jogadorPorId(alvoId) == null) {
-      return _recusar('Jogador não está nesta partida.');
-    }
-    if (playerId == alvoId) {
-      return _recusar('Você não vota na própria resposta.');
-    }
-    final categoriaAtual = categoriasRodada[validacaoIndice];
-    if (categoriaId != categoriaAtual.id) {
-      return _recusar('Essa categoria não está em validação agora.');
-    }
-    if (_invalidaAutomatica(alvoId, categoriaId)) {
-      return _recusar('Resposta vazia ou com inicial errada já é inválida.');
-    }
-    _votos
-            .putIfAbsent(categoriaId, () => {})
-            .putIfAbsent(alvoId, () => {})[playerId] =
-        vale;
     ultimoErro = null;
     return true;
   }
@@ -1346,33 +1433,6 @@ class StopGame {
     }
     validacaoIndice++;
     _deadline = null;
-  }
-
-  bool _invalidaAutomatica(String jogadorId, String categoriaId) {
-    final texto = _respostas[jogadorId]?[categoriaId] ?? '';
-    if (normalizarRespostaStop(texto).isEmpty) return true;
-    return stopInicial(texto) != stopInicial(letra);
-  }
-
-  ({int vale, int naoVale}) _contagemVotos(String categoriaId, String alvoId) {
-    final votos = _votos[categoriaId]?[alvoId] ?? const {};
-    var vale = 0;
-    var naoVale = 0;
-    for (final voto in votos.values) {
-      if (voto) {
-        vale++;
-      } else {
-        naoVale++;
-      }
-    }
-    return (vale: vale, naoVale: naoVale);
-  }
-
-  /// A resposta está válida com os votos atuais (empate vale).
-  bool _valida(String jogadorId, String categoriaId) {
-    if (_invalidaAutomatica(jogadorId, categoriaId)) return false;
-    final contagem = _contagemVotos(categoriaId, jogadorId);
-    return contagem.naoVale <= contagem.vale;
   }
 
   void _fecharRodada() {
@@ -1504,31 +1564,48 @@ class StopGame {
         : null;
     final validacaoRespostas = <Map<String, Object?>>[
       if (categoriaValidacao != null)
+        // Quem não respondeu nem aparece na validação.
         for (final jogador in jogadores)
-          () {
-            final texto = _respostas[jogador.id]?[categoriaValidacao.id] ?? '';
-            final automatica = _invalidaAutomatica(
-              jogador.id,
-              categoriaValidacao.id,
-            );
-            final contagem = _contagemVotos(categoriaValidacao.id, jogador.id);
-            return <String, Object?>{
-              'jogadorId': jogador.id,
-              'id': jogador.id,
-              'nome': jogador.nome,
-              'personagem': jogador.personagem,
-              'cor': jogador.cor,
-              'isBot': jogador.isBot,
-              'texto': texto,
-              'invalidaAutomatica': automatica,
-              'meuVoto': _votos[categoriaValidacao.id]?[jogador.id]?[playerId],
-              'votosVale': contagem.vale,
-              'votosNaoVale': contagem.naoVale,
-              'possoVotar': jogador.id != playerId && !automatica,
-              'validaParcial': _valida(jogador.id, categoriaValidacao.id),
-              'souEu': jogador.id == playerId,
-            };
-          }(),
+          if (_respondida(jogador.id, categoriaValidacao.id))
+            () {
+              final texto =
+                  _respostas[jogador.id]?[categoriaValidacao.id] ?? '';
+              final padrao = padraoValida(jogador.id, categoriaValidacao.id);
+              final marcas = _marcasDe(categoriaValidacao.id, jogador.id);
+              final votantes = _votantesDe(jogador.id, categoriaValidacao.id);
+              final minhaMarca =
+                  _marcasInverter[categoriaValidacao.id]?[jogador.id]?.contains(
+                    playerId,
+                  ) ??
+                  false;
+              return <String, Object?>{
+                'jogadorId': jogador.id,
+                'id': jogador.id,
+                'nome': jogador.nome,
+                'personagem': jogador.personagem,
+                'cor': jogador.cor,
+                'isBot': jogador.isBot,
+                'texto': texto,
+                // Nasceu válida ou inválida (só a letra), estado
+                // atual com as marcas e a minha marca de inversão.
+                'padraoValida': padrao,
+                'validaParcial': _valida(jogador.id, categoriaValidacao.id),
+                'minhaMarca': minhaMarca,
+                'marcasInverter': marcas,
+                'votantes': votantes,
+                // Marcas necessárias para a maioria inverter.
+                'precisaParaInverter': votantes ~/ 2 + 1,
+                // Compatibilidade: estado que eu quero (padrão sem
+                // marca) e contagem implícita da turma.
+                'meuVoto': jogador.id == playerId
+                    ? null
+                    : (minhaMarca ? !padrao : padrao),
+                'votosVale': padrao ? votantes - marcas : marcas,
+                'votosNaoVale': padrao ? marcas : votantes - marcas,
+                'possoVotar': jogador.id != playerId,
+                'souEu': jogador.id == playerId,
+              };
+            }(),
     ];
     final emPlacar = fase == StopFase.placar || fase == StopFase.fim;
     return {

@@ -133,10 +133,18 @@ Turmora-Image: https://example.com/capa.png
         ),
         isEmpty,
       );
+      // 3.6.1 tem tour próprio; versão sem conteúdo não mostra.
       expect(
         paginasTourPendentes(
           versaoInstalada: '3.6.1+30',
           ultimaVersaoVista: '3.6.0+29',
+        ),
+        isNotEmpty,
+      );
+      expect(
+        paginasTourPendentes(
+          versaoInstalada: '3.6.2+31',
+          ultimaVersaoVista: '3.6.1+30',
         ),
         isEmpty,
       );
