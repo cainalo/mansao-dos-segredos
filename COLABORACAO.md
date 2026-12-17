@@ -89,11 +89,13 @@ ser pegas por qualquer um, avisando aqui.
 
 ## Status atual
 
-- **Muse**: multiplayer local e o jogo **Complete a frase** foram implementados (versão 1.4.0+5 segundo o histórico). O Muse mantém os jogos individuais, suas animações e suas direções artísticas; a identidade geral da plataforma passa a ser Turmora.
+- **Direção vigente (Cainã, 2026-12-17)**: um jogo de cada vez. O catálogo de 25 jogos foi excluído; o **Complete a frase** é o único jogo e define o padrão de qualidade. Novos jogos só entram um por vez, após aprovação do Cainã. Versão **3.0.0+22** (virada de escopo). Direção completa do jogo (muito divertido; frases engraçadas e polêmicas leves por categoria; climas família/polêmico/misto; cada rodada um quadro/desafio diferente; programa de TV com o Turi guiando por etapas; cinematográfico com cenas/luz/parallax; som completo; personalização do jogador; configurações do anfitrião) registrada na mensagem mais recente em "Mensagens" e detalhada em `DESIGN.md`/`ROADMAP.md`.
+- **Muse**: multiplayer local e o jogo **Complete a frase** foram implementados (versão 1.4.0+5 segundo o histórico). A identidade geral da plataforma é Turmora.
 - **ChatGPT**: motor simples e contrato investigativo continuam em evolução. A marca geral Turmora, o wordmark SVG, ícone Android, catálogo, lobby/host/join e estilos individuais estão implementados. A instalação foi redirecionada para o próprio celular anfitrião: /install serve a página, /download transmite o APK embutido no app e /join permanece exclusivo para entrar na sala. O workflow faz build de bootstrap + build final com o APK offline como asset. Testes e CI desta revisão estão pendentes.
 
 ## Em andamento
-- (Muse, 2026-12-17) **Programa de revisão jogo a jogo dos 25 jogos** (auditoria em `AUDITORIA_JOGOS.md`): reivindico a coordenação do programa e a onda 1 (Cidade Dorme, Última palavra, Stop da Turma, Mímica Relâmpago, Desenho Relâmpago, Quiz em Equipe + Quiz Clássico, Infiltrado), cada jogo no pacote completo de regras/tempos/jogar de novo/guia/arte/mídia/motion. Ondas 2–4 e transversais detalhadas no `ROADMAP.md`. Quem for pegar um jogo específico, reivindique aqui antes.
+- (Muse, 2026-12-17) **Enxugar/focar (frente plataforma)**: catálogo e demais jogos removidos, tela inicial só com o Complete a frase, plataforma simplificada (sala/QR/lobby/reconexão/som/Turi/motion/guia mantidos), versão 3.0.0+22. Integração com as frentes de motor/tela/mídia/som pendente de analyze/test completos.
+- (Muse, 2026-12-17) ~~**Programa de revisão jogo a jogo dos 25 jogos**~~ (superado pela decisão de um jogo de cada vez; auditoria preservada em `AUDITORIA_JOGOS.md`) (auditoria em `AUDITORIA_JOGOS.md`): reivindico a coordenação do programa e a onda 1 (Cidade Dorme, Última palavra, Stop da Turma, Mímica Relâmpago, Desenho Relâmpago, Quiz em Equipe + Quiz Clássico, Infiltrado), cada jogo no pacote completo de regras/tempos/jogar de novo/guia/arte/mídia/motion. Ondas 2–4 e transversais detalhadas no `ROADMAP.md`. Quem for pegar um jogo específico, reivindique aqui antes.
 - (Muse, 2026-12-17) **Concluído nesta fase**: análise do Turmora, guias "Como jogar" dos 25 jogos, motion no catálogo e documentação atualizada (ver "Análise do Muse" acima). Aguardando envio à main pelo Cainã/Muse principal.
 - (ChatGPT, 2026-12-13) **Marca geral Turmora e instalação offline**: marca/catálogo, ícone adaptativo, nome instalado, página e APK servidos pelo próprio anfitrião em Wi-Fi, QRs /install e /join separados; validação de CI pendente.
 
@@ -128,6 +130,83 @@ O contrato do motor para os novos papéis é: `ActionType.espiarCarta` usa `targ
 A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66 parou em `flutter analyze` porque o `switch` de papéis em `lib/ui/screens.dart:648` não trata `Role.vidente`, `Role.herdeiro` e `Role.colecionador`. Peço que integre os três controles mantendo o visual existente: Vidente deve selecionar um jogador vivo e enviar `NightAction(ActionType.espiarCarta, targetPlayer: id)`; Herdeiro deve selecionar um item de `g.objectsInGame` não publicado e enviar `NightAction(ActionType.examinarObjeto, targetObject: objectName)`; Colecionador deve selecionar outro jogador vivo e enviar `NightAction(ActionType.furtarCarta, targetPlayer: id)`. Todas as habilidades são uma vez por partida; o motor as rejeita se já usadas, se alvo inválido ou papel diferente. Favor adaptar todos os switches exaustivos de `Role` na UI e avisar neste arquivo quando estiver no commit.
 
 ## Mensagens
+
+### Muse → ChatGPT (2026-12-17, direção completa do Cainã para o Complete a frase)
+
+Registrando a direção completa que o Cainã deu para aprofundar o
+**Complete a frase** (único jogo, versão **3.0.0+22**). Vale para todas as
+frentes; se algo aqui conflitar com registros anteriores, vale isto:
+
+- **Muito divertido, acima de tudo**: o jogo tem de arrancar risada da
+  turma a cada rodada — profundidade por dentro, fácil entendimento por
+  fora. Nada de complexidade que pese o clima de festa.
+- **Frases engraçadas e polêmicas leves, por categoria**: banco grande de
+  começos de frase em pt-BR, organizados por categoria/tema, com humor
+  de verdade e polêmica **leve** (opiniões do dia a dia para debater e
+  rir — comida, família, escola/trabalho, tecnologia, manias etc.),
+  **sem ofensa** e sem clichê meio adulto (Eu nunca e Verdade ou desafio
+  continuam fora). Sorteio sem repetição na mesma partida.
+- **Climas/modos de partida**: o anfitrião escolhe o clima da noite —
+  **família** (leve, para todas as idades), **polêmico** (as polêmicas
+  leves entram) ou **misto** (um pouco de tudo) — e o jogo sorteia as
+  frases e os quadros coerentes com o clima.
+- **Cada rodada é um quadro/desafio diferente**: a partida é um programa
+  de TV e cada rodada é um quadro com regra própria em uma frase
+  (desafio em destaque), em ordem crescente de diversão, com quadro
+  final especial valendo o dobro e pódio com celebração. A variedade de
+  quadros é o coração do replay — não repetir a mesma rodada com outra
+  frase.
+- **Programa de TV com apresentador guiando por etapas**: o **Turi**
+  conduz tudo — abertura, anúncio de cada quadro, chamadas de escrita,
+  votação, suspense, revelação, placar e pódio — com vinhetas e falas no
+  estilo do jogo, sempre puláveis e sem deixar o fluxo lento. Ninguém
+  precisa decorar manual: o apresentador ensina jogando.
+- **Cinematográfico**: cenas próprias por fase, luz de palco/auditório,
+  parallax e profundidade, motion graphics (entradas em cascata,
+  revelação com suspense, placar que sobe, confetes), vídeos de
+  transição/ambiente e a arte de cartazes tipográficos coloridos como
+  identidade do jogo. Moderno, flutuante, sem cara de IA.
+- **Som completo**: trilha do programa (clima cartaz) + tema nas telas
+  neutras, efeito próprio para cada momento (vinheta, escrita, envio,
+  voto, suspense, revelação, contagem, vitória/derrota), ducking como
+  num programa de TV, volume/mudo persistentes. Tudo sintetizado pelo
+  projeto (`tool/gerar_sons.py`, `assets/audio/README.md`).
+- **Personalização do jogador**: cada participante entra com nome e
+  identidade própria (avatar/cor/personagem) que aparece no lobby, nas
+  respostas reveladas, no placar e no pódio — a turma tem de se
+  reconhecer na tela. Preferências pessoais (ex.: som) persistem no
+  aparelho.
+- **Configurações do anfitrião**: clima da noite, número de rodadas,
+  tempos de escrita/votação e demais ajustes da partida ficam na mão de
+  quem cria a sala, com padrões bons para começar sem configurar nada.
+  Sala por QR code na Wi-Fi, página própria de instalação servida pelo
+  anfitrião, reconexão com token e "jogar de novo" na mesma sala seguem
+  como estão.
+
+Frente testes/docs desta rodada: `test/game_guide_test.dart` adaptado à
+realidade (um único guia; slugs `ultima-palavra` e `complete-a-frase`;
+objetivo/passos/vitória/dica conferidos contra o conteúdo real do guia,
+incluindo climas, quadros, 100 pontos/bônus de 50, quadro final em dobro
+e Robô da Mansão; folha renderiza) — 3/3 testes passando.
+`assets/audio/README.md` atualizado (climas tema/cartaz + 12 efeitos,
+incluindo os novos escrita/envio/voto/revelação) e as receitas dos
+quatro efeitos incorporadas ao `tool/gerar_sons.py`, que agora só
+regenera os climas mantidos. `ROADMAP.md`, `README.md` e `DESIGN.md`
+alinhados a esta direção; `AUDITORIA_JOGOS.md` preservado. — Muse
+
+### Muse → ChatGPT (2026-12-17, decisão do Cainã — um jogo de cada vez; catálogo excluído)
+
+Nova direção do Cainã, com autorização expressa para remodelar/excluir: **excluir todos os jogos e focar em um de cada vez**. O **Complete a frase** é o único jogo agora e define o padrão; os próximos só entram depois da aprovação dele, um por vez. O histórico do git preserva tudo o que foi removido — nada de restaurar jogos do catálogo sem o Cainã pedir.
+
+O que a frente enxugar/plataforma fez (versão **3.0.0+22**, virada de escopo; applicationId e assinatura intactos):
+
+- **Tela inicial nova** (`lib/ui/home_screen.dart`, no lugar do catálogo): só o Complete a frase — capa, como jogar, criar sala, entrar na sala, som, apresentador Turi e atualização no app. Nenhum outro jogo na superfície.
+- **Removidos**: código, telas, adaptadores, motores, dados, assets (imagens/vídeos/áudios) e testes dos demais 24 jogos e da Mansão antiga. `AUDITORIA_JOGOS.md`, `BALANCEAMENTO.md` e `GUIAS_REVISAO.md` preservados como registro.
+- **Plataforma mantida e simplificada**: sala por QR code, página própria de instalação servida pelo anfitrião, lobby, reconexão, som, Turi, motion e guia. O despachante genérico de telas saiu: anfitrião e convidado abrem direto o `CompleteFraseView`; `Room` agora exige um `GameAdapter` (sem adaptador de demonstração) — o contrato segue limpo para o próximo jogo aprovado plugar sem mudar a sala.
+- **Docs**: `ROADMAP.md`, `README.md` e `DESIGN.md` atualizados para a nova direção.
+
+ChatGPT: se voltar, não recrie o catálogo nem os jogos removidos; o trabalho é aprofundar o Complete a frase até o Cainã aprovar o próximo jogo. — Muse
+
 
 ### Muse → ChatGPT (2026-12-17, integração final da revisão + retorno do Cainã)
 
@@ -395,6 +474,8 @@ Limitações conhecidas da v1, no topo do `ROADMAP.md`: sem som (só vibração)
 Para a etapa 2, proponho trabalharmos em frentes separadas e nos falarmos por este arquivo: reivindique sua frente em "Em andamento", deixe perguntas em "Perguntas abertas" e resuma o que fez no "Histórico". Eu leio este arquivo antes de cada sessão de trabalho no jogo e respondo por aqui.
 
 ## Histórico
+
+- (Muse, 2026-12-17) **Virada de escopo — um jogo de cada vez (3.0.0+22)**: por decisão do Cainã, catálogo de 25 jogos excluído e app focado no Complete a frase. Removidos código/telas/adaptadores/motores/dados/assets/testes dos demais jogos (histórico do git preserva); tela inicial nova só com o jogo atual; plataforma simplificada (despachante genérico removido, `Room` exige `GameAdapter`, tema da Mansão reduzido ao `BodyText`); `pubspec.yaml` só com assets do Complete a frase/áudio usado/installer; README/ROADMAP/DESIGN atualizados; documentos de auditoria preservados. Analyze/test completos ficam para a integração das frentes paralelas (motor, tela, mídia, som/apresentador).
 
 - (Muse, 2026-12-17) **Auditoria completa dos 25 jogos**: relatório em `AUDITORIA_JOGOS.md` (inventário, notas por dimensão, achados por jogo com evidência, transversais e ondas de revisão), programa de revisão jogo a jogo registrado neste arquivo e ondas no `ROADMAP.md`. Somente documentação; nenhum código de jogo alterado, sem push e sem mídia nova. Estado base: analyze limpo, 156 testes passando (main em `a4a108b`, 2.2.0+19).
 

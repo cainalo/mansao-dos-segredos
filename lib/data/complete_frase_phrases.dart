@@ -1,22 +1,177 @@
-/// Banco de frases do jogo **Complete a frase**.
+/// Banco de frases e quadros do jogo **Complete a frase**.
 ///
-/// Frases incompletas engraçadas em pt-BR, para todo mundo, sem clichês
-/// adultos, organizadas por categoria. O sorteio da partida embaralha o
-/// baralho e tira sem repetição.
+/// A partida é um programa de TV: cada rodada é um **quadro** diferente
+/// ([fraseFormatos]) — completar a frase, uma palavra só, a pior
+/// desculpa, título de filme, legenda, slogan absurdo, falar como um
+/// personagem, opinião polêmica leve, letra inventada, bilhete de
+/// geladeira e a mensagem que você nunca mandaria. Cada quadro tem
+/// regra própria, tempo próprio e limite de caracteres.
+///
+/// O **clima** da partida filtra o banco: `familia` nunca sorteia
+/// polêmicas; `polemica` puxa para as opiniões bobas e debatíveis
+/// (abacaxi na pizza, feijão por cima ou por baixo do arroz…), sempre
+/// sem ataque a pessoas/grupos, política partidária, religião ou
+/// clichê adulto; `misto` mistura tudo. O sorteio não repete prompt
+/// na partida (nem entre revanches, enquanto houver inédito).
 library;
 
-/// Uma frase incompleta para os jogadores completarem.
+/// Um prompt sorteável de um quadro.
 class FrasePrompt {
-  const FrasePrompt(this.texto, this.categoria);
+  const FrasePrompt(
+    this.texto,
+    this.categoria, {
+    this.formato = 'completar',
+    this.polemica = false,
+  });
 
-  /// Texto incompleto, terminando em reticências.
+  /// Texto do desafio (frase incompleta, cena, situação…).
   final String texto;
 
-  /// Categoria exibida no card da rodada.
+  /// Categoria temática exibida no card da rodada.
   final String categoria;
+
+  /// Id do quadro ([FraseFormato.id]) a que este prompt pertence.
+  final String formato;
+
+  /// Opinião polêmica leve: fora do clima família, presente no misto
+  /// e protagonista no clima polêmico.
+  final bool polemica;
 }
 
-/// Categorias do banco, na ordem de exibição.
+/// Um quadro do programa: regra, tempo e limite próprios.
+class FraseFormato {
+  const FraseFormato({
+    required this.id,
+    required this.nome,
+    required this.regra,
+    required this.limiteCaracteres,
+    this.fatorEscrita = 1,
+    this.fatorVotacao = 1,
+    this.umaPalavra = false,
+    this.soComPolemica = false,
+  });
+
+  final String id;
+  final String nome;
+
+  /// A regra do quadro em uma frase, para a tela mostrar sem rodeio.
+  final String regra;
+
+  final int limiteCaracteres;
+
+  /// Tempo de escrita/votação como fração do tempo base configurado
+  /// (quadro rápido = fração menor). Com o padrão de 60s/30s, "uma
+  /// palavra só" dá 30s para escrever e 21s para votar.
+  final double fatorEscrita;
+  final double fatorVotacao;
+
+  /// Resposta precisa ser uma palavra só (validado pelo motor).
+  final bool umaPalavra;
+
+  /// Quadro só entra nos climas misto e polêmico.
+  final bool soComPolemica;
+}
+
+/// Os 12 quadros do programa, na ordem "crescente de diversão" usada
+/// como referência (o sorteio embaralha os do meio da partida).
+const List<FraseFormato> fraseFormatos = [
+  FraseFormato(
+    id: 'completar',
+    nome: 'Complete a frase',
+    regra: 'Complete a frase do jeito mais engraçado que conseguir.',
+    limiteCaracteres: 90,
+  ),
+  FraseFormato(
+    id: 'uma-palavra',
+    nome: 'Uma palavra só',
+    regra: 'Responda com UMA palavra só. Só uma!',
+    limiteCaracteres: 24,
+    fatorEscrita: 0.5,
+    fatorVotacao: 0.7,
+    umaPalavra: true,
+  ),
+  FraseFormato(
+    id: 'ultima-palavra',
+    nome: 'Última palavra da frase',
+    regra: 'Falta só a última palavra: escolha a mais engraçada.',
+    limiteCaracteres: 24,
+    fatorEscrita: 0.5,
+    fatorVotacao: 0.7,
+    umaPalavra: true,
+  ),
+  FraseFormato(
+    id: 'pior-desculpa',
+    nome: 'A pior desculpa',
+    regra: 'Invente a desculpa mais absurda e convincente possível.',
+    limiteCaracteres: 90,
+    fatorEscrita: 0.85,
+  ),
+  FraseFormato(
+    id: 'titulo-filme',
+    nome: 'Título de filme',
+    regra: 'Dê um título de filme para essa história.',
+    limiteCaracteres: 60,
+    fatorEscrita: 0.75,
+    fatorVotacao: 0.85,
+  ),
+  FraseFormato(
+    id: 'legenda-cena',
+    nome: 'Legenda da cena',
+    regra: 'Escreva a legenda perfeita para essa cena.',
+    limiteCaracteres: 70,
+    fatorEscrita: 0.85,
+  ),
+  FraseFormato(
+    id: 'slogan-absurdo',
+    nome: 'Slogan absurdo',
+    regra: 'Crie o slogan de propaganda desse produto impossível.',
+    limiteCaracteres: 60,
+    fatorEscrita: 0.75,
+    fatorVotacao: 0.85,
+  ),
+  FraseFormato(
+    id: 'bilhete-geladeira',
+    nome: 'Bilhete de geladeira',
+    regra: 'Deixe o bilhete mais engraçado grudado na geladeira.',
+    limiteCaracteres: 60,
+    fatorEscrita: 0.65,
+    fatorVotacao: 0.85,
+  ),
+  FraseFormato(
+    id: 'letra-inventada',
+    nome: 'Letra inventada',
+    regra: 'Complete o verso da música inventada, rimando se der.',
+    limiteCaracteres: 70,
+    fatorEscrita: 0.85,
+  ),
+  FraseFormato(
+    id: 'personagem',
+    nome: 'Fale como um personagem',
+    regra: 'Responda falando exatamente como esse personagem falaria.',
+    limiteCaracteres: 90,
+  ),
+  FraseFormato(
+    id: 'polemica',
+    nome: 'Opinião polêmica',
+    regra: 'Defenda essa opinião boba como se fosse a verdade absoluta.',
+    limiteCaracteres: 90,
+    soComPolemica: true,
+  ),
+  FraseFormato(
+    id: 'mensagem-nunca',
+    nome: 'A mensagem que você nunca mandaria',
+    regra: 'Escreva a mensagem que você jamais teria coragem de enviar.',
+    limiteCaracteres: 90,
+  ),
+];
+
+/// Quadro pelo id (ou o clássico, se o id for desconhecido).
+FraseFormato formatoPorId(String id) => fraseFormatos.firstWhere(
+  (formato) => formato.id == id,
+  orElse: () => fraseFormatos.first,
+);
+
+/// Categorias temáticas do banco, na ordem de exibição.
 const List<String> fraseCategorias = [
   'Cotidiano',
   'Escola e trabalho',
@@ -24,10 +179,14 @@ const List<String> fraseCategorias = [
   'Animais',
   'Comida',
   'Tecnologia',
+  'Viagem e natureza',
+  'Esporte e brincadeiras',
+  'Romance',
+  'Polêmicas leves',
 ];
 
-/// Todas as frases do jogo (150: 25 por categoria).
-const List<FrasePrompt> frasePrompts = [
+/// Prompts do quadro clássico (completar a frase), por categoria.
+const List<FrasePrompt> _frasesCompletar = [
   // Cotidiano
   FrasePrompt('O segredo para acordar cedo é…', 'Cotidiano'),
   FrasePrompt('Quando o despertador toca pela terceira vez, eu…', 'Cotidiano'),
@@ -252,11 +411,998 @@ const List<FrasePrompt> frasePrompts = [
     'Se o celular tivesse sentimentos, ele reclamaria de…',
     'Tecnologia',
   ),
+
+  // Viagem e natureza
+  FrasePrompt('Na mala de viagem, nunca pode faltar…', 'Viagem e natureza'),
+  FrasePrompt('O GPS recalculando a rota significa que…', 'Viagem e natureza'),
+  FrasePrompt('Se eu morasse numa ilha deserta, levaria…', 'Viagem e natureza'),
+  FrasePrompt('A praia perfeita precisa ter…', 'Viagem e natureza'),
+  FrasePrompt('Quando o avião balança um pouquinho, eu…', 'Viagem e natureza'),
+  FrasePrompt('O pôr do sol fica mais bonito com…', 'Viagem e natureza'),
+  FrasePrompt('Se as árvores pudessem andar, elas…', 'Viagem e natureza'),
+  FrasePrompt('Acampar é ótimo até a hora de…', 'Viagem e natureza'),
+  FrasePrompt('A cachoeira gelada cura qualquer…', 'Viagem e natureza'),
+  FrasePrompt(
+    'Se eu fosse um explorador, meu mapa teria…',
+    'Viagem e natureza',
+  ),
+  FrasePrompt(
+    'O hotel cinco estrelas dos meus sonhos tem…',
+    'Viagem e natureza',
+  ),
+  FrasePrompt('Quando a estrada acaba, a gente…', 'Viagem e natureza'),
+  FrasePrompt('A lua cheia deixa todo mundo meio…', 'Viagem e natureza'),
+  FrasePrompt(
+    'Se o rio pudesse contar histórias, ele falaria de…',
+    'Viagem e natureza',
+  ),
+  FrasePrompt('Viajar de ônibus por 12 horas ensina que…', 'Viagem e natureza'),
+  FrasePrompt(
+    'O souvenir mais inútil que já comprei foi…',
+    'Viagem e natureza',
+  ),
+  FrasePrompt(
+    'Se eu pudesse voar, o primeiro lugar seria…',
+    'Viagem e natureza',
+  ),
+  FrasePrompt('A montanha mais alta do mundo guarda…', 'Viagem e natureza'),
+  FrasePrompt('Quando chove na praia, o plano B é…', 'Viagem e natureza'),
+  FrasePrompt('O mapa do tesouro sempre começa em…', 'Viagem e natureza'),
+  FrasePrompt(
+    'Se a floresta tivesse um porteiro, ele diria…',
+    'Viagem e natureza',
+  ),
+  FrasePrompt('A foto de viagem perfeita precisa de…', 'Viagem e natureza'),
+  FrasePrompt('Dormir numa rede ouvindo o mar é igual a…', 'Viagem e natureza'),
+  FrasePrompt('Se eu fosse um guia turístico, mostraria…', 'Viagem e natureza'),
+  FrasePrompt(
+    'A estrada de terra só fica boa depois que…',
+    'Viagem e natureza',
+  ),
+
+  // Esporte e brincadeiras
+  FrasePrompt(
+    'O gol mais bonito da história foi feito com…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt(
+    'Se eu fosse campeão olímpico, seria em…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt('A pelada de domingo só acaba quando…', 'Esporte e brincadeiras'),
+  FrasePrompt('O juiz apitou pênalti porque viu…', 'Esporte e brincadeiras'),
+  FrasePrompt('Esconde-esconde fica difícil quando…', 'Esporte e brincadeiras'),
+  FrasePrompt(
+    'Se a bola pudesse falar, ela reclamaria de…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt(
+    'O troféu mais estranho que já ganhei foi…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt('Correr atrás do ônibus conta como…', 'Esporte e brincadeiras'),
+  FrasePrompt('A torcida só fica quieta quando…', 'Esporte e brincadeiras'),
+  FrasePrompt(
+    'Se eu inventasse um esporte, ele teria…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt(
+    'O pega-pega na escola terminava sempre com…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt('Andar de bicicleta sem as mãos é…', 'Esporte e brincadeiras'),
+  FrasePrompt(
+    'A medalha de ouro dos preguiçosos iria para quem…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt(
+    'Se o xadrez tivesse torcida, ela gritaria…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt(
+    'O aquecimento antes do jogo serve para…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt('Pular corda com a turma toda exige…', 'Esporte e brincadeiras'),
+  FrasePrompt(
+    'A derrota mais honrosa é perder para…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt(
+    'Se eu fosse o técnico do time, mandaria…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt(
+    'O jogo de tabuleiro sempre vira briga quando…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt('Nadar no inverno é para quem…', 'Esporte e brincadeiras'),
+  FrasePrompt(
+    'A comemoração de gol perfeita envolve…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt(
+    'Se as Olimpíadas tivessem a prova de…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt(
+    'O recorde mundial mais bobo seria o de…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt(
+    'Brincar de estátua fica impossível quando…',
+    'Esporte e brincadeiras',
+  ),
+  FrasePrompt(
+    'A final do campeonato só fica boa com…',
+    'Esporte e brincadeiras',
+  ),
+
+  // Romance (leve, para todo mundo)
+  FrasePrompt('O primeiro encontro perfeito termina com…', 'Romance'),
+  FrasePrompt('Se eu fosse escrever um bilhete de amor, diria…', 'Romance'),
+  FrasePrompt('A cantada mais furada que já ouvi foi…', 'Romance'),
+  FrasePrompt('Meu coração acelera quando…', 'Romance'),
+  FrasePrompt('O presente mais romântico e mais barato é…', 'Romance'),
+  FrasePrompt('Se o amor fosse um esporte, eu seria…', 'Romance'),
+  FrasePrompt('A música do nosso filme de romance seria sobre…', 'Romance'),
+  FrasePrompt('Namorar é ótimo até a hora de…', 'Romance'),
+  FrasePrompt('O sinal mais claro de que é amor é…', 'Romance'),
+  FrasePrompt('Se eu pudesse jantar com meu crush, pediria…', 'Romance'),
+  FrasePrompt('A declaração de amor mais corajosa envolve…', 'Romance'),
+  FrasePrompt('Meu tipo ideal precisa gostar de…', 'Romance'),
+  FrasePrompt('O frio na barriga aparece quando…', 'Romance'),
+  FrasePrompt('Se Cupido errasse a flecha, acertaria…', 'Romance'),
+  FrasePrompt('A foto de casal perfeita precisa ter…', 'Romance'),
+  FrasePrompt('Esperar a mensagem da pessoa amada é igual a…', 'Romance'),
+  FrasePrompt('O apelido carinhoso mais vergonhoso é…', 'Romance'),
+  FrasePrompt('Se eu fosse o par romântico de um filme, eu…', 'Romance'),
+  FrasePrompt('A serenata perfeita debaixo da janela teria…', 'Romance'),
+  FrasePrompt('Amor de verdade é dividir…', 'Romance'),
+
+  // Polêmicas leves (opinião boba e debatível, sem ofensa)
+  FrasePrompt(
+    'Abacaxi na pizza deveria ser proibido porque…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Feijão por cima do arroz é o único jeito certo porque…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Quem coloca ketchup na pizza merece…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Banho de manhã é melhor que banho à noite porque…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Celular na mesa do almoço deveria render…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Dormir com meia é coisa de gente que…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'O papel higiênico tem que sair por cima porque…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Quem ouve música no ônibus sem fone deveria…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Açaí de verdade se come com…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Grupo de WhatsApp com bom dia todo dia é…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Churrasco sem farofa é igual a…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Quem acorda às 5h por vontade própria é…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Filme dublado é melhor que legendado porque…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Colocar gelo no suco natural é…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'A segunda-feira deveria ser feriado porque…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Quem guarda o último pedaço de bolo é…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Miojo com ovo é alta gastronomia porque…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Sandália com meia deveria ser tendência porque…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Quem responde "kkk" seco no chat quer dizer…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Pão de queijo com café ganha de qualquer…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Lavar a louça na hora é coisa de quem…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'O ar-condicionado no 16 graus é para…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Quem lê o final do livro primeiro merece…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Festa surpresa é uma péssima ideia porque…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'O melhor lugar do sofá é de quem…',
+    'Polêmicas leves',
+    polemica: true,
+  ),
 ];
 
-/// Respostas automáticas do **Robô da Mansão**, usadas quando um jogador
-/// não envia a resposta a tempo. Entram na votação como qualquer outra e
-/// o robô acumula pontos no placar (para vergonha geral se ele vencer).
+/// Prompts dos quadros especiais (12 por quadro).
+const List<FrasePrompt> _frasesQuadros = [
+  // Uma palavra só
+  FrasePrompt(
+    'Descreva a segunda-feira em uma palavra:',
+    'Cotidiano',
+    formato: 'uma-palavra',
+  ),
+  FrasePrompt(
+    'O que falta na sua vida? Uma palavra:',
+    'Cotidiano',
+    formato: 'uma-palavra',
+  ),
+  FrasePrompt(
+    'Descreva o Wi-Fi da sua casa em uma palavra:',
+    'Tecnologia',
+    formato: 'uma-palavra',
+  ),
+  FrasePrompt(
+    'A comida da vovó em uma palavra:',
+    'Comida',
+    formato: 'uma-palavra',
+  ),
+  FrasePrompt(
+    'O que você faria com um milhão? Uma palavra:',
+    'Cotidiano',
+    formato: 'uma-palavra',
+  ),
+  FrasePrompt(
+    'Descreva seu chefe/professor em uma palavra:',
+    'Escola e trabalho',
+    formato: 'uma-palavra',
+  ),
+  FrasePrompt(
+    'O som mais irritante do mundo, em uma palavra:',
+    'Cotidiano',
+    formato: 'uma-palavra',
+  ),
+  FrasePrompt(
+    'Seu superpoder em uma palavra:',
+    'Cotidiano',
+    formato: 'uma-palavra',
+  ),
+  FrasePrompt(
+    'O que o gato pensa de você? Uma palavra:',
+    'Animais',
+    formato: 'uma-palavra',
+  ),
+  FrasePrompt(
+    'Descreva a fila do banco em uma palavra:',
+    'Cotidiano',
+    formato: 'uma-palavra',
+  ),
+  FrasePrompt(
+    'O segredo da felicidade em uma palavra:',
+    'Cotidiano',
+    formato: 'uma-palavra',
+  ),
+  FrasePrompt(
+    'Sua bateria do celular em uma palavra:',
+    'Tecnologia',
+    formato: 'uma-palavra',
+  ),
+
+  // Última palavra da frase
+  FrasePrompt(
+    'Ele abriu a geladeira de madrugada e encontrou um…',
+    'Comida',
+    formato: 'ultima-palavra',
+  ),
+  FrasePrompt(
+    'A professora entrou na sala carregando um…',
+    'Escola e trabalho',
+    formato: 'ultima-palavra',
+  ),
+  FrasePrompt(
+    'No meio do casamento, o noivo gritou…',
+    'Romance',
+    formato: 'ultima-palavra',
+  ),
+  FrasePrompt(
+    'O cachorro trouxe da rua um…',
+    'Animais',
+    formato: 'ultima-palavra',
+  ),
+  FrasePrompt(
+    'Ela ganhou na loteria e comprou primeiro um…',
+    'Cotidiano',
+    formato: 'ultima-palavra',
+  ),
+  FrasePrompt(
+    'O astronauta pousou na Lua e viu um…',
+    'Viagem e natureza',
+    formato: 'ultima-palavra',
+  ),
+  FrasePrompt(
+    'A avó guardava dentro do pote de biscoito um…',
+    'Família',
+    formato: 'ultima-palavra',
+  ),
+  FrasePrompt(
+    'No gol da vitória, a torcida jogou no campo um…',
+    'Esporte e brincadeiras',
+    formato: 'ultima-palavra',
+  ),
+  FrasePrompt(
+    'Ele acordou e o espelho mostrou um…',
+    'Cotidiano',
+    formato: 'ultima-palavra',
+  ),
+  FrasePrompt(
+    'A reunião começou e o chefe anunciou um…',
+    'Escola e trabalho',
+    formato: 'ultima-palavra',
+  ),
+  FrasePrompt(
+    'Debaixo da cama, a criança escondia um…',
+    'Família',
+    formato: 'ultima-palavra',
+  ),
+  FrasePrompt(
+    'O robô da casa aprendeu sozinho a…',
+    'Tecnologia',
+    formato: 'ultima-palavra',
+  ),
+
+  // A pior desculpa
+  FrasePrompt(
+    'Você atrasou 2 horas. Qual é a desculpa?',
+    'Cotidiano',
+    formato: 'pior-desculpa',
+  ),
+  FrasePrompt(
+    'Você comeu o último brigadeiro. Desculpa?',
+    'Comida',
+    formato: 'pior-desculpa',
+  ),
+  FrasePrompt(
+    'Você esqueceu o aniversário da mãe. E aí?',
+    'Família',
+    formato: 'pior-desculpa',
+  ),
+  FrasePrompt(
+    'A lição de casa sumiu. O que aconteceu?',
+    'Escola e trabalho',
+    formato: 'pior-desculpa',
+  ),
+  FrasePrompt(
+    'Você dormiu na reunião. Justifique:',
+    'Escola e trabalho',
+    formato: 'pior-desculpa',
+  ),
+  FrasePrompt(
+    'O vaso quebrou sozinho? Explique:',
+    'Família',
+    formato: 'pior-desculpa',
+  ),
+  FrasePrompt(
+    'Você chegou com a roupa molhada. Por quê?',
+    'Cotidiano',
+    formato: 'pior-desculpa',
+  ),
+  FrasePrompt(
+    'Perdeu o celular de novo. Qual é a história?',
+    'Tecnologia',
+    formato: 'pior-desculpa',
+  ),
+  FrasePrompt(
+    'O cachorro está com a cara pintada. Quem fez?',
+    'Animais',
+    formato: 'pior-desculpa',
+  ),
+  FrasePrompt(
+    'Você faltou ao jogo do time. Motivo?',
+    'Esporte e brincadeiras',
+    formato: 'pior-desculpa',
+  ),
+  FrasePrompt(
+    'A geladeira ficou vazia. Quem foi?',
+    'Comida',
+    formato: 'pior-desculpa',
+  ),
+  FrasePrompt(
+    'Você respondeu a mensagem 3 dias depois. Por quê?',
+    'Tecnologia',
+    formato: 'pior-desculpa',
+  ),
+
+  // Título de filme
+  FrasePrompt(
+    'Um gato vira prefeito da cidade. Título do filme:',
+    'Animais',
+    formato: 'titulo-filme',
+  ),
+  FrasePrompt(
+    'A avó entra para um time de corrida. Título:',
+    'Família',
+    formato: 'titulo-filme',
+  ),
+  FrasePrompt(
+    'O Wi-Fi some do planeta por um dia. Título:',
+    'Tecnologia',
+    formato: 'titulo-filme',
+  ),
+  FrasePrompt(
+    'Um brigadeiro gigante ameaça a festa. Título:',
+    'Comida',
+    formato: 'titulo-filme',
+  ),
+  FrasePrompt(
+    'O despertador ganha vida e se vinga. Título:',
+    'Cotidiano',
+    formato: 'titulo-filme',
+  ),
+  FrasePrompt(
+    'Dois rivais disputam o último pão de queijo. Título:',
+    'Comida',
+    formato: 'titulo-filme',
+  ),
+  FrasePrompt(
+    'A turma fica presa no elevador da escola. Título:',
+    'Escola e trabalho',
+    formato: 'titulo-filme',
+  ),
+  FrasePrompt(
+    'Um peixe sonha em conhecer o mar. Título:',
+    'Animais',
+    formato: 'titulo-filme',
+  ),
+  FrasePrompt(
+    'O vizinho barulhento tem um segredo. Título:',
+    'Cotidiano',
+    formato: 'titulo-filme',
+  ),
+  FrasePrompt(
+    'A viagem de ônibus dura 3 dias. Título:',
+    'Viagem e natureza',
+    formato: 'titulo-filme',
+  ),
+  FrasePrompt(
+    'O time perdedor treina com uma capivara. Título:',
+    'Esporte e brincadeiras',
+    formato: 'titulo-filme',
+  ),
+  FrasePrompt(
+    'Ela se apaixona pelo entregador de pizza. Título:',
+    'Romance',
+    formato: 'titulo-filme',
+  ),
+
+  // Legenda da cena
+  FrasePrompt(
+    'Foto: o gato sentado no teclado do computador. Legenda:',
+    'Animais',
+    formato: 'legenda-cena',
+  ),
+  FrasePrompt(
+    'Foto: a família inteira dormindo no sofá depois do almoço. Legenda:',
+    'Família',
+    formato: 'legenda-cena',
+  ),
+  FrasePrompt(
+    'Foto: você com guarda-chuva virado pelo vento. Legenda:',
+    'Cotidiano',
+    formato: 'legenda-cena',
+  ),
+  FrasePrompt(
+    'Foto: o cachorro com cara de quem aprontou. Legenda:',
+    'Animais',
+    formato: 'legenda-cena',
+  ),
+  FrasePrompt(
+    'Foto: a fila gigante no primeiro dia de aula. Legenda:',
+    'Escola e trabalho',
+    formato: 'legenda-cena',
+  ),
+  FrasePrompt(
+    'Foto: o bolo de aniversário caindo no chão. Legenda:',
+    'Comida',
+    formato: 'legenda-cena',
+  ),
+  FrasePrompt(
+    'Foto: todo mundo olhando o celular na mesa. Legenda:',
+    'Tecnologia',
+    formato: 'legenda-cena',
+  ),
+  FrasePrompt(
+    'Foto: o jogador comemorando o gol contra. Legenda:',
+    'Esporte e brincadeiras',
+    formato: 'legenda-cena',
+  ),
+  FrasePrompt(
+    'Foto: a mala que não fecha de jeito nenhum. Legenda:',
+    'Viagem e natureza',
+    formato: 'legenda-cena',
+  ),
+  FrasePrompt(
+    'Foto: o bebê comendo espaguete com as mãos. Legenda:',
+    'Família',
+    formato: 'legenda-cena',
+  ),
+  FrasePrompt(
+    'Foto: você acordando às 5h da manhã. Legenda:',
+    'Cotidiano',
+    formato: 'legenda-cena',
+  ),
+  FrasePrompt(
+    'Foto: o casal dividindo um guarda-chuva minúsculo. Legenda:',
+    'Romance',
+    formato: 'legenda-cena',
+  ),
+
+  // Slogan absurdo
+  FrasePrompt(
+    'Produto: guarda-chuva com buracos. Slogan:',
+    'Cotidiano',
+    formato: 'slogan-absurdo',
+  ),
+  FrasePrompt(
+    'Produto: óculos para galinhas. Slogan:',
+    'Animais',
+    formato: 'slogan-absurdo',
+  ),
+  FrasePrompt(
+    'Produto: despertador que foge de você. Slogan:',
+    'Tecnologia',
+    formato: 'slogan-absurdo',
+  ),
+  FrasePrompt(
+    'Produto: pizza de sopa. Slogan:',
+    'Comida',
+    formato: 'slogan-absurdo',
+  ),
+  FrasePrompt(
+    'Produto: meia que some sozinha na máquina. Slogan:',
+    'Cotidiano',
+    formato: 'slogan-absurdo',
+  ),
+  FrasePrompt(
+    'Produto: aplicativo que desliga o celular dos outros. Slogan:',
+    'Tecnologia',
+    formato: 'slogan-absurdo',
+  ),
+  FrasePrompt(
+    'Produto: cadeira que abraça quem senta. Slogan:',
+    'Cotidiano',
+    formato: 'slogan-absurdo',
+  ),
+  FrasePrompt(
+    'Produto: perfume com cheiro de pão quente. Slogan:',
+    'Comida',
+    formato: 'slogan-absurdo',
+  ),
+  FrasePrompt(
+    'Produto: bicicleta sem rodas. Slogan:',
+    'Esporte e brincadeiras',
+    formato: 'slogan-absurdo',
+  ),
+  FrasePrompt(
+    'Produto: travesseiro que conta histórias. Slogan:',
+    'Família',
+    formato: 'slogan-absurdo',
+  ),
+  FrasePrompt(
+    'Produto: caneta que escreve sozinha a lição. Slogan:',
+    'Escola e trabalho',
+    formato: 'slogan-absurdo',
+  ),
+  FrasePrompt(
+    'Produto: chinelo com GPS para não se perder. Slogan:',
+    'Viagem e natureza',
+    formato: 'slogan-absurdo',
+  ),
+  // Bilhete de geladeira
+  FrasePrompt(
+    'Bilhete para quem comeu seu pudim:',
+    'Comida',
+    formato: 'bilhete-geladeira',
+  ),
+  FrasePrompt(
+    'Bilhete avisando que a visita vem aí:',
+    'Família',
+    formato: 'bilhete-geladeira',
+  ),
+  FrasePrompt(
+    'Bilhete para o irmão que ronca:',
+    'Família',
+    formato: 'bilhete-geladeira',
+  ),
+  FrasePrompt(
+    'Bilhete sobre a louça na pia:',
+    'Cotidiano',
+    formato: 'bilhete-geladeira',
+  ),
+  FrasePrompt(
+    'Bilhete para quem usa seu carregador:',
+    'Tecnologia',
+    formato: 'bilhete-geladeira',
+  ),
+  FrasePrompt(
+    'Bilhete de bom dia para a família:',
+    'Família',
+    formato: 'bilhete-geladeira',
+  ),
+  FrasePrompt(
+    'Bilhete avisando que o gato aprontou:',
+    'Animais',
+    formato: 'bilhete-geladeira',
+  ),
+  FrasePrompt(
+    'Bilhete sobre o último pedaço de pizza:',
+    'Comida',
+    formato: 'bilhete-geladeira',
+  ),
+  FrasePrompt(
+    'Bilhete para quem acorda cedo fazendo barulho:',
+    'Cotidiano',
+    formato: 'bilhete-geladeira',
+  ),
+  FrasePrompt(
+    'Bilhete romântico grudado na geladeira:',
+    'Romance',
+    formato: 'bilhete-geladeira',
+  ),
+  FrasePrompt(
+    'Bilhete sobre a reunião de família:',
+    'Família',
+    formato: 'bilhete-geladeira',
+  ),
+  FrasePrompt(
+    'Bilhete misterioso sem assinatura:',
+    'Cotidiano',
+    formato: 'bilhete-geladeira',
+  ),
+
+  // Letra inventada
+  FrasePrompt(
+    '"Acordei de manhã e o sol me disse…" Complete o verso:',
+    'Cotidiano',
+    formato: 'letra-inventada',
+  ),
+  FrasePrompt(
+    '"Meu coração bate forte quando você…" Complete:',
+    'Romance',
+    formato: 'letra-inventada',
+  ),
+  FrasePrompt(
+    '"Na estrada da vida, eu só quero…" Complete:',
+    'Viagem e natureza',
+    formato: 'letra-inventada',
+  ),
+  FrasePrompt(
+    '"O gato subiu no telhado e cantou…" Complete:',
+    'Animais',
+    formato: 'letra-inventada',
+  ),
+  FrasePrompt(
+    '"Segunda-feira chegou e eu…" Complete o verso:',
+    'Cotidiano',
+    formato: 'letra-inventada',
+  ),
+  FrasePrompt(
+    '"Comi feijoada e depois eu…" Complete:',
+    'Comida',
+    formato: 'letra-inventada',
+  ),
+  FrasePrompt(
+    '"Se o Wi-Fi cair, meu amor…" Complete:',
+    'Tecnologia',
+    formato: 'letra-inventada',
+  ),
+  FrasePrompt(
+    '"A vovó fez um bolo e a turma…" Complete:',
+    'Família',
+    formato: 'letra-inventada',
+  ),
+  FrasePrompt(
+    '"Corri atrás do ônibus e…" Complete o verso:',
+    'Esporte e brincadeiras',
+    formato: 'letra-inventada',
+  ),
+  FrasePrompt(
+    '"No recreio da escola, eu…" Complete:',
+    'Escola e trabalho',
+    formato: 'letra-inventada',
+  ),
+  FrasePrompt(
+    '"A chuva caiu e o meu plano…" Complete:',
+    'Viagem e natureza',
+    formato: 'letra-inventada',
+  ),
+  FrasePrompt(
+    '"Dancei na sala sozinho e…" Complete o verso:',
+    'Cotidiano',
+    formato: 'letra-inventada',
+  ),
+
+  // Fale como um personagem
+  FrasePrompt(
+    'Como a VÓ: o neto chegou tarde em casa. Ela diz:',
+    'Família',
+    formato: 'personagem',
+  ),
+  FrasePrompt(
+    'Como um NARRADOR ESPORTIVO: você escovou os dentes. Narre:',
+    'Esporte e brincadeiras',
+    formato: 'personagem',
+  ),
+  FrasePrompt(
+    'Como um PIRATA: o tesouro era só meias velhas. Ele diz:',
+    'Viagem e natureza',
+    formato: 'personagem',
+  ),
+  FrasePrompt(
+    'Como um ROBÔ: ele aprendeu a sentir fome. Ele diz:',
+    'Tecnologia',
+    formato: 'personagem',
+  ),
+  FrasePrompt(
+    'Como um PROFESSOR: a turma não fez a lição. Ele diz:',
+    'Escola e trabalho',
+    formato: 'personagem',
+  ),
+  FrasePrompt(
+    'Como um BEBÊ: a papinha estava horrível. Ele "diz":',
+    'Família',
+    formato: 'personagem',
+  ),
+  FrasePrompt(
+    'Como um DETETIVE: sumiu o último brigadeiro. Ele diz:',
+    'Comida',
+    formato: 'personagem',
+  ),
+  FrasePrompt(
+    'Como um GATO: o humano sentou no seu lugar. Ele pensa:',
+    'Animais',
+    formato: 'personagem',
+  ),
+  FrasePrompt(
+    'Como um REI: o reino ficou sem Wi-Fi. Ele decreta:',
+    'Tecnologia',
+    formato: 'personagem',
+  ),
+  FrasePrompt(
+    'Como um SUPER-HERÓI: seu poder é dobrar roupa. Ele anuncia:',
+    'Cotidiano',
+    formato: 'personagem',
+  ),
+  FrasePrompt(
+    'Como um EXTRATERRESTRE: ele viu um churrasco pela 1ª vez. Diz:',
+    'Comida',
+    formato: 'personagem',
+  ),
+  FrasePrompt(
+    'Como um POETA: ele declara amor pela pizza. Ele recita:',
+    'Romance',
+    formato: 'personagem',
+  ),
+
+  // Opinião polêmica (defenda o indefensável bobo)
+  FrasePrompt(
+    'Defenda: abacaxi na pizza é uma obra de arte porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Defenda: feijão por baixo do arroz é o certo porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Defenda: dormir com meia é elegante porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Defenda: a segunda-feira é o melhor dia porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Defenda: ketchup combina com tudo porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Defenda: filme dublado ganha do legendado porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Defenda: sandália com meia é alta moda porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Defenda: acordar às 5h é um prazer porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Defenda: miojo é o prato mais completo porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Defenda: grupo de bom dia no WhatsApp é cultura porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Defenda: ler o final do livro primeiro é inteligente porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+  FrasePrompt(
+    'Defenda: ar-condicionado no 16 é o ideal porque…',
+    'Polêmicas leves',
+    formato: 'polemica',
+    polemica: true,
+  ),
+
+  // A mensagem que você nunca mandaria
+  FrasePrompt(
+    'Mensagem para o chefe numa segunda-feira de manhã:',
+    'Escola e trabalho',
+    formato: 'mensagem-nunca',
+  ),
+  FrasePrompt(
+    'Mensagem para o professor depois da prova difícil:',
+    'Escola e trabalho',
+    formato: 'mensagem-nunca',
+  ),
+  FrasePrompt(
+    'Mensagem para a mãe pedindo para faltar na reunião de família:',
+    'Família',
+    formato: 'mensagem-nunca',
+  ),
+  FrasePrompt(
+    'Mensagem para o vizinho barulhento às 3h da manhã:',
+    'Cotidiano',
+    formato: 'mensagem-nunca',
+  ),
+  FrasePrompt(
+    'Mensagem para o crush depois de 3 dias de silêncio:',
+    'Romance',
+    formato: 'mensagem-nunca',
+  ),
+  FrasePrompt(
+    'Mensagem para o grupo da família saindo do grupo:',
+    'Tecnologia',
+    formato: 'mensagem-nunca',
+  ),
+  FrasePrompt(
+    'Mensagem para o amigo que sempre atrasa:',
+    'Cotidiano',
+    formato: 'mensagem-nunca',
+  ),
+  FrasePrompt(
+    'Mensagem para o técnico depois da derrota do time:',
+    'Esporte e brincadeiras',
+    formato: 'mensagem-nunca',
+  ),
+  FrasePrompt(
+    'Mensagem para a avó recusando o terceiro prato:',
+    'Família',
+    formato: 'mensagem-nunca',
+  ),
+  FrasePrompt(
+    'Mensagem para o gato que derrubou o copo de novo:',
+    'Animais',
+    formato: 'mensagem-nunca',
+  ),
+  FrasePrompt(
+    'Mensagem para o despertador na segunda-feira:',
+    'Cotidiano',
+    formato: 'mensagem-nunca',
+  ),
+  FrasePrompt(
+    'Mensagem para quem comeu seu lanche na geladeira do trabalho:',
+    'Comida',
+    formato: 'mensagem-nunca',
+  ),
+];
+
+/// Todas as frases do jogo: quadro clássico + quadros especiais.
+const List<FrasePrompt> frasePrompts = [..._frasesCompletar, ..._frasesQuadros];
+
+/// Quantos prompts existem por quadro (para guia e testes).
+Map<String, int> get fraseContagemPorFormato => {
+  for (final formato in fraseFormatos)
+    formato.id: frasePrompts.where((p) => p.formato == formato.id).length,
+};
+
+/// Quantos prompts existem por categoria temática.
+Map<String, int> get fraseContagemPorCategoria => {
+  for (final categoria in fraseCategorias)
+    categoria: frasePrompts.where((p) => p.categoria == categoria).length,
+};
+
+/// Respostas automáticas do **Robô da Mansão** (48), usadas quando um
+/// jogador não envia a resposta a tempo. Entram na votação como qualquer
+/// outra; só a mais votada do robô pontua, e só metade dos pontos, para
+/// ele não dominar a turma (mas ainda pode vencer, para vergonha geral).
 const List<String> roboRespostas = [
   'foi o mordomo, com certeza.',
   'culpa do Wi-Fi.',
@@ -288,4 +1434,143 @@ const List<String> roboRespostas = [
   'só depois da sobremesa.',
   'o mordomo aprova essa versão.',
   'isso merece replay em câmera lenta.',
+  'foi o vento, ele sempre apronta.',
+  'isso aí estava no manual da mansão.',
+  'pergunta de novo depois do almoço.',
+  'eu culpo a gaveta da bagunça.',
+  'isso merece uma placa na parede.',
+  'foi estratégia, confia.',
+  'o gato viu tudo e aprovou.',
+  'isso aí nem a avó explica.',
+  'só acontece nas segundas-feiras.',
+  'foi um teste, vocês passaram.',
+  'a mansão inteira ouviu isso.',
+  'isso rende capítulo de novela.',
+  'eu estava carregando a bateria.',
+  'culpa do despertador, de novo.',
+  'isso aí foi obra do acaso.',
+  'anota: nunca mais na sexta-feira.',
+  'o mordomo jura que não foi ele.',
+  'isso merece biscoito de prêmio.',
 ];
+
+/// Respostas do robô por quadro: cada quadro pede um tipo de texto
+/// (uma palavra só, título, slogan…), então o robô tem repertório
+/// próprio para não entregar o disfarce. Quadros sem lista usam
+/// [roboRespostas].
+const Map<String, List<String>> roboRespostasPorFormato = {
+  'uma-palavra': [
+    'caos.',
+    'soneca.',
+    'Wi-Fi.',
+    'brigadeiro.',
+    'socorro.',
+    'segunda-feira.',
+    'preguiça.',
+    'lanche.',
+    'mistério.',
+    'capivara.',
+  ],
+  'ultima-palavra': [
+    'pinguim.',
+    'brigadeiro.',
+    'segredo.',
+    'trombone.',
+    'unicórnio.',
+    'paradoxo.',
+    'sanduba.',
+    'fantasma.',
+    'abacaxi.',
+    'troféu.',
+  ],
+  'pior-desculpa': [
+    'o gato escondeu meu despertador no telhado.',
+    'fui abduzido por uma fila de banco.',
+    'meu chinelo fugiu e eu fui atrás dele.',
+    'a geladeira me chamou para uma reunião urgente.',
+    'o trânsito estava ensaiando uma coreografia.',
+    'meu Wi-Fi entrou de férias sem avisar.',
+    'fiquei preso num abraço da avó, sem saída.',
+    'o mordomo trocou todos os relógios da casa.',
+  ],
+  'titulo-filme': [
+    'O Retorno do Brigadeiro Perdido',
+    'Capivara: A Missão',
+    'Segunda-feira Nunca Mais',
+    'O Mistério da Meia Sumida',
+    'Vovó Turbo 2: A Vingança',
+    'Sem Wi-Fi, Sem Piedade',
+    'O Último Pedaço de Pizza',
+    'Dormindo no Ponto',
+  ],
+  'legenda-cena': [
+    'eu avisei, mas ninguém ouve o robô.',
+    'segunda-feira, o filme.',
+    'isso aqui vai render história no almoço de domingo.',
+    'a cara de quem viu a fatura do cartão.',
+    'ninguém viu nada, segue o jogo.',
+    'o antes e depois que ninguém pediu.',
+    'pura elegância, zero arrependimento.',
+    'foi o gato. sempre é o gato.',
+  ],
+  'slogan-absurdo': [
+    'porque o normal já era!',
+    'compre um, leve o problema junto!',
+    'o futuro chegou, e ele é estranho!',
+    'satisfação garantida ou seu tédio de volta!',
+    'tão bom que nem a gente entende!',
+    'o produto que sua avó aprovaria!',
+    'inovação que ninguém pediu!',
+    'experimente uma vez, conte para sempre!',
+  ],
+  'bilhete-geladeira': [
+    'quem pegou meu pudim: eu sei onde você mora. (aqui)',
+    'não mexer: é do robô. assinado: o robô.',
+    'a louça não se lava sozinha. já testei.',
+    'reunião de família domingo. tragam sobremesa e paciência.',
+    'o gato aprontou de novo. boa sorte.',
+    'último pedaço de pizza é de quem chegar primeiro. valendo!',
+    'bom dia! café na garrafa e vergonha nenhuma.',
+    'sumiu meu carregador. recompensa: um abraço.',
+  ],
+  'letra-inventada': [
+    'e dançou até o sol nascer de novo.',
+    'com um prato de brigadeiro na mão.',
+    'e a turma inteira cantou junto.',
+    'sem Wi-Fi, sem rumo, sem vergonha.',
+    'e o gato virou o astro do show.',
+    'na batida do coração da vovó.',
+    'e todo mundo esqueceu a segunda-feira.',
+    'com farofa, alegria e confete.',
+  ],
+  'personagem': [
+    'meu neto, senta aqui que a vó fez bolo e sermão.',
+    'ELE VAI, ELE VAI… E TROPEÇA NA PRÓPRIA ELEGÂNCIA!',
+    'arrr, esse tesouro não paga nem o aluguel do navio!',
+    'bip. fome detectada. iniciando modo sanduíche.',
+    'quem não fez a lição, levanta a mão e a criatividade.',
+    'foi o mordomo, no salão, com a colher de brigadeiro.',
+    'humanos… tão previsíveis, tão fofos.',
+    'decreto real: ninguém fica sem lanche neste reino!',
+  ],
+  'polemica': [
+    'e quem discorda nunca provou direito, simples assim.',
+    'a ciência do meu paladar já provou isso faz tempo.',
+    'tradição é tradição, o resto é invenção da internet.',
+    'quem não gosta é porque ainda não teve coragem de tentar.',
+    'isso separa os fracos dos que têm paladar de verdade.',
+    'minha avó fazia assim e ela nunca errou em nada.',
+    'o debate acabou: meu gosto é o argumento final.',
+    'daqui a cem anos vão me dar razão, anotem aí.',
+  ],
+  'mensagem-nunca': [
+    'oi, só passando para dizer que a reunião podia ser um cochilo.',
+    'professor, a prova estava ótima… para quem estudou outra matéria.',
+    'mãe, amo a família, mas domingo eu vou fingir que viajei.',
+    'vizinho, seu karaokê às 3h merece um troféu. de silêncio.',
+    'oi sumido(a), meu orgulho pediu para eu não mandar isso.',
+    'família, saí do grupo mas levo o amor e os memes comigo.',
+    'amigo, você atrasa tanto que já virou fuso horário próprio.',
+    'vó, o terceiro prato é lindo, mas eu já virei o próprio pudim.',
+  ],
+};

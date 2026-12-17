@@ -1,4 +1,80 @@
-# A Mansão dos Segredos — Documento de Design
+# Turmora — Documento de Design
+
+## Direção vigente: um jogo de cada vez (Cainã, 2026-12-17)
+
+O Cainã decidiu **excluir todos os jogos e focar em um de cada vez**.
+O catálogo de 25 jogos saiu do app; o **Complete a frase** é o único
+jogo agora e **define o padrão de qualidade** para os próximos. Novos
+jogos só entram um por vez, depois da aprovação dele. Versão da virada:
+**3.0.0+22** (applicationId e assinatura inalterados). O histórico do
+git preserva tudo o que foi removido; `AUDITORIA_JOGOS.md`,
+`BALANCEAMENTO.md` e `GUIAS_REVISAO.md` guardam o registro da fase do
+catálogo.
+
+O que fica é a **plataforma** mais o jogo atual:
+
+- **Tela inicial** (`lib/ui/home_screen.dart`): só o Complete a frase —
+  capa, como jogar, criar sala, entrar na sala, som, apresentador Turi
+  e atualização no app. Nenhum outro jogo na superfície (nem "em
+  breve" com lista de removidos).
+- **Sala multiplayer local**: anfitrião cria a sala na rede Wi-Fi, QR
+  de entrada `/join` e QR de instalação `/install` separados, página
+  própria de instalação e APK servidos pelo celular anfitrião, lobby
+  com prontidão, reconexão com token e visão secreta por jogador.
+- **Contrato de jogo**: `GameAdapter` (`lib/multiplayer/room.dart`) —
+  `start(jogadores)`, `handleAction`, `viewFor` serializável por
+  jogador. A sala exige um adaptador; quando o próximo jogo for
+  aprovado, ele pluga pelo mesmo contrato sem mudar a plataforma.
+- **Identidade Turmora**: índigo/roxo profundo, amarelo, azul, coral e
+  menta; motion compartilhado (`lib/ui/motion.dart`); apresentador
+  Turi e som (trilha/efeitos, volume e mudo) conduzindo sem travar.
+- **Complete a frase**: cartazes tipográficos coloridos, vídeos de
+  transição/ambiente, capa e cenas próprias, guia visual "Como jogar"
+  coerente com as regras reais. Regras e direção artística detalhadas
+  na seção "Complete a frase" mais abaixo neste documento.
+
+### Direção completa do Complete a frase (Cainã, 2026-12-17)
+
+- **Muito divertido, acima de tudo**: arrancar risada a cada rodada;
+  profundidade por dentro, fácil entendimento por fora.
+- **Frases engraçadas e polêmicas leves, por categoria**: banco grande
+  em pt-BR por categoria/tema, polêmica leve do dia a dia para debater
+  e rir, **sem ofensa** e sem clichê meio adulto; sorteio sem repetição
+  na mesma partida.
+- **Climas/modos de partida**: o anfitrião escolhe o clima da noite —
+  **família** (leve, todas as idades), **polêmico** (polêmicas leves) ou
+  **misto** — e frases e quadros sorteados são coerentes com o clima.
+- **Cada rodada é um quadro/desafio diferente**: programa de TV com
+  quadros de regra própria em uma frase, em ordem crescente de
+  diversão, quadro final em dobro e pódio com celebração. A variedade
+  de quadros é o coração do replay.
+- **Apresentador guiando por etapas**: o **Turi** conduz abertura,
+  anúncio de quadro, escrita, votação, suspense, revelação, placar e
+  pódio, com vinhetas e falas no estilo do jogo, sempre puláveis e sem
+  deixar o fluxo lento — o jogo ensina jogando.
+- **Cinematográfico**: cenas por fase, luz de palco/auditório,
+  parallax e profundidade, motion graphics, vídeos de
+  transição/ambiente e cartazes tipográficos coloridos como identidade.
+  Moderno, flutuante, sem cara de IA.
+- **Som completo**: trilha do programa (clima cartaz) + tema nas telas
+  neutras, efeito próprio por momento (vinheta, escrita, envio, voto,
+  suspense, revelação, contagem, vitória/derrota), ducking de programa
+  de TV, volume/mudo persistentes; tudo sintetizado pelo projeto
+  (`assets/audio/README.md`, `tool/gerar_sons.py`).
+- **Personalização do jogador**: nome e identidade própria
+  (avatar/cor/personagem) no lobby, na revelação, no placar e no
+  pódio; preferências persistem no aparelho.
+- **Configurações do anfitrião**: clima, número de rodadas, tempos de
+  escrita/votação e ajustes da partida, com padrões bons para começar
+  sem configurar nada.
+
+O restante deste documento é o **registro histórico** das fases
+anteriores (A Mansão dos Segredos, catálogo de jogos de festa, marca
+Turmora). Vale como memória de decisões; onde conflitar com a direção
+acima, vale a direção acima.
+
+---
+
 
 Jogo de festa de investigação para **4 a 12 jogadores num único celular** passando de mão em mão. Complexo, com suspense crescente, surpresas e várias rodadas, mas descontraído e divertido. Mistura de **Cidade Dorme** (papéis secretos, noite/dia, votação), **Scotland Yard** (ladrão se move em segredo num mapa de cômodos, revelações periódicas, cerco fechando) e **Detetive** (cartas de pista, acusação formal quem/onde/com qual objeto, refutação secreta, dedução anotada em caderno físico).
 
@@ -243,6 +319,11 @@ do jogo: abertura, fases principais e desfecho com vídeo curto pulável,
 cards e revelações animados, capa e fundos ilustrados no estilo do jogo.
 
 ## Complete a frase — primeiro jogo novo (2026-12-13)
+
+> Registro da construção original. A direção vigente do jogo é a da
+> seção "Direção completa do Complete a frase (Cainã, 2026-12-17)" no
+> topo deste documento; onde esta seção conflitar com ela (banco de
+> frases, quadros, climas, personalização, configurações), vale o topo.
 
 Construído de ponta a ponta pelo Muse (ChatGPT descansando), já no
 formato definitivo: cada um no seu próprio celular, entrando pelo QR

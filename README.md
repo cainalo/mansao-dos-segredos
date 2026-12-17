@@ -1,53 +1,58 @@
-# Turmora — jogos para jogar junto
+# Turmora — para jogar junto
 
 ![Turmora](site/brand/turmora-logo.svg)
 
-**Turmora** reúne jogos de festa para grupos. Cada jogo tem sua própria experiência, mas todos usam a mesma sala: uma pessoa cria a partida e os demais entram pelo código ou QR, cada um no seu celular, pela rede Wi-Fi local.
+**Turmora** é um app de jogos de festa para grupos, construído **um jogo
+de cada vez** (decisão do Cainã em 2026-12-17). O jogo atual é o
+**Complete a frase** — e ele define o padrão de qualidade do app. Novos
+jogos só entram depois da aprovação do Cainã, um por vez.
 
-## Jogos disponíveis
+## Complete a frase
 
-25 jogos no catálogo, cada um com guia visual "Como jogar" no próprio
-pôster. Multiplayer, cada um no seu celular via QR code: Cidade Dorme,
-Última palavra da frase, Sintonia, Duelo de Pistas, Quiz em Equipe, Quiz
-Clássico, Forca Cooperativa, Mímica Relâmpago, Stop da Turma, Desenho
-Relâmpago, Telefone Desenhado, Infiltrado, Contagem Silenciosa, História
-em Cadeia, Rastro Sombrio, Territórios, Mansão 13, Perfil Secreto, Império
-Urbano e A Grande Expedição. Individuais: Crônicas de Valedorn, Memória,
-Dossiê Véspera, Linha de Ruptura e Conselho de Ferro.
+De 3 a 12 jogadores, cada um no próprio celular, na mesma rede Wi-Fi.
+A partida é um **programa de TV**: cada rodada é um **quadro/desafio
+diferente**, anunciado pelo apresentador **Turi**, que guia a turma por
+todas as etapas — abertura, escrita, votação, suspense, revelação,
+placar e pódio — com vinhetas, cenas, luz de palco, parallax, vídeos de
+transição, trilha e efeitos, sempre puláveis, sem travar o fluxo.
 
-O antigo jogo de investigação **A Mansão dos Segredos** foi retirado do catálogo e não faz parte da experiência atual.
+Todo mundo recebe o mesmo começo de frase — frases engraçadas e
+polêmicas leves, por categoria —, escreve o final mais engraçado contra
+o relógio e a turma vota nas respostas anônimas mais engraçadas. O
+anfitrião escolhe o **clima da noite** (família, polêmico ou misto), o
+número de rodadas e os tempos; cada jogador entra com nome e identidade
+própria, que aparecem no lobby, no placar e no pódio. Pontos por voto,
+bônus para a resposta mais votada, quadro final valendo o dobro, pódio
+com celebração e "jogar de novo" na mesma sala.
 
-## Jogos em desenvolvimento
-
-Estes protótipos permanecem fora do catálogo enquanto passam por implementação e testes:
-
-- **Infiltrado** — jogo semi-colaborativo de blefe e dedução. Quase todos recebem uma palavra; uma pessoa recebe uma palavra próxima e tenta acompanhar as pistas sem ser descoberta.
-- **Contagem Silenciosa** — desafio cooperativo em que o grupo precisa contar em sequência sem combinar a ordem dos participantes.
-- **História em Cadeia** — criação colaborativa: cada pessoa acrescenta um trecho e a turma lê a história completa no final.
-
-## Ideias priorizadas para próximas versões
-
-- **Stop** — categorias e letra sorteada, respostas privadas simultâneas, pontuação por respostas válidas e diferentes.
-- **Desenho em cadeia** — uma pessoa recebe uma palavra e desenha; a seguinte interpreta o desenho e escreve uma descrição; a próxima desenha essa descrição. A rodada revela a transformação até o final.
-- **Sintonize** — jogo semi-cooperativo de pistas: uma pessoa conhece um alvo secreto numa escala, dá uma pista e a equipe tenta posicionar sua resposta o mais perto possível.
-- **Quiz em equipes** — perguntas simultâneas nos celulares, equipes combinam respostas e pontuam em conjunto.
-
-As próximas implementações serão avaliadas por clareza das regras, tempo de espera, variedade de decisões e possibilidade de jogar com cada participante em seu próprio telefone.
-
-## Atualizações do aplicativo
-
-A Turmora consulta a release oficial do GitHub ao abrir o catálogo. Quando encontra uma versão mais recente, mostra o número da versão e permite baixar o APK dentro do app. Depois do download, o app abre o instalador do Android; na primeira atualização, o sistema pode pedir autorização para instalar aplicativos desta fonte.
+Guia visual "Como jogar" na tela inicial, sem precisar decorar manual.
 
 ## Salas e conexão
 
-O celular anfitrião coordena a partida. Os convidados entram pela mesma rede Wi-Fi com QR code ou código. O servidor envia a cada aparelho apenas a visão que aquele participante pode ver; papéis, palavras e decisões privadas não são compartilhados indevidamente.
+Uma pessoa cria a sala e os demais entram pelo código ou QR, cada um
+no seu celular, pela rede Wi-Fi local. O celular anfitrião coordena a
+partida e envia a cada aparelho apenas a visão que aquele participante
+pode ver; respostas e votos privados não são compartilhados
+indevidamente. Quem cai da rede reconecta com o token e volta como o
+mesmo jogador, mesmo no meio da partida.
 
-A página de instalação `/install` e o APK `/download` são servidos pelo próprio celular anfitrião. O QR de instalação é separado do QR de entrada `/join`. O download local não depende de Netlify ou de um domínio público.
+A página de instalação `/install` e o APK `/download` são servidos pelo
+próprio celular anfitrião. O QR de instalação é separado do QR de
+entrada `/join`. O download local não depende de Netlify ou de um
+domínio público.
+
+## Atualizações do aplicativo
+
+A Turmora consulta a release oficial do GitHub ao abrir a tela inicial.
+Quando encontra uma versão mais recente, mostra o número da versão e
+permite baixar o APK dentro do app. Depois do download, o app abre o
+instalador do Android; na primeira atualização, o sistema pode pedir
+autorização para instalar aplicativos desta fonte.
 
 ## Desenvolvimento
 
 App Flutter (Android), `applicationId`
-`br.com.mansaodossegredos.mansao_dos_segredos`, interface em português brasileiro.
+`br.com.mansaodossegredos.turmora`, interface em português brasileiro.
 
 ```bash
 flutter pub get
@@ -56,6 +61,11 @@ flutter test
 flutter run
 ```
 
-O CI executa análise estática e testes, compila o APK Android e publica uma release quando o workflow conclui com sucesso. A chave de assinatura Android precisa permanecer estável entre as versões para permitir atualizações sem remover a instalação anterior.
+O CI executa análise estática e testes, compila o APK Android e publica
+uma release quando o workflow conclui com sucesso. A chave de
+assinatura Android precisa permanecer estável entre as versões para
+permitir atualizações sem remover a instalação anterior.
 
-O backlog técnico e as próximas ideias estão em [ROADMAP.md](ROADMAP.md).
+O antigo catálogo de 25 jogos foi excluído em 2026-12-17; o histórico
+do git preserva o que foi removido, e os registros da auditoria estão
+em `AUDITORIA_JOGOS.md`, `BALANCEAMENTO.md` e `GUIAS_REVISAO.md`.
