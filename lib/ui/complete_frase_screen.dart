@@ -49,6 +49,7 @@ import 'join_room_screen.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
 import 'solo_frase_screen.dart';
+import 'sound_control.dart';
 
 /// Paleta própria do Complete a frase.
 abstract final class FraseColors {
@@ -1050,7 +1051,9 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ServicoDeSom.instancia.tocarAmbiente(ClimaSonoro.cartaz);
+      // Entrou no jogo: sai a trilha do app, entra a base do jogo
+      // (escrita) até a partida começar e os momentos assumirem.
+      ServicoDeSom.instancia.tocarMomento(MomentoSonoro.escrita);
     });
   }
 
@@ -1084,12 +1087,19 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
     // sorteio da partida (categoria "Criada pela turma").
     final frasesGuardadas = await carregarPromptsFrasesCriadas();
     if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            HostRoomScreen(adapter: _adapterDaSala(_config, frasesGuardadas)),
-      ),
+    await _abrir(
+      HostRoomScreen(adapter: _adapterDaSala(_config, frasesGuardadas)),
     );
+  }
+
+  /// Abre uma tela do jogo (sala, solo, entrar) e, ao voltar para a
+  /// configuração, retoma a trilha base do jogo — sem ficar preso no
+  /// momento em que a partida terminou (pódio, revelação...).
+  Future<void> _abrir(Widget tela) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => tela));
+    if (mounted) {
+      ServicoDeSom.instancia.tocarMomento(MomentoSonoro.escrita);
+    }
   }
 
   /// Adaptador da sala com as frases guardadas deste aparelho e o
@@ -1903,6 +1913,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                       ),
                     ),
                     const Spacer(),
+                    const BotaoDeSom(tamanho: 36),
                     IconButton(
                       tooltip: 'Como jogar',
                       icon: const Icon(
@@ -2030,11 +2041,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                         label: 'Jogar sozinho (simulado)',
                         icon: Icons.smart_toy_rounded,
                         color: FraseColors.azul,
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const SoloFraseSetupScreen(),
-                          ),
-                        ),
+                        onPressed: () => _abrir(const SoloFraseSetupScreen()),
                       ),
                       const SizedBox(height: 6),
                       TextButton.icon(
@@ -2150,11 +2157,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                       label: 'Entrar na sala pelo QR code',
                       icon: Icons.qr_code_scanner_rounded,
                       color: FraseColors.turquesa,
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const JoinRoomScreen(),
-                        ),
-                      ),
+                      onPressed: () => _abrir(const JoinRoomScreen()),
                     ),
                     const SizedBox(height: 14),
                     Text(
@@ -2862,6 +2865,11 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   String? _reportedSceneKey;
   bool _sceneSyncScheduled = false;
 
+  /// Último momento sonoro pedido por esta tela: a visão chega a
+  /// cada segundo (cronômetro) e a trilha só troca quando o momento
+  /// muda de verdade, nunca a cada rebuild.
+  MomentoSonoro? _ultimoMomento;
+
   Map<String, Object?> get view => widget.view;
 
   /// Regras/configuração que a visão expõe (tolerante a ausência: sem
@@ -2975,7 +2983,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     _lastRound = _rodada;
     _lastPartida = _partida;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ServicoDeSom.instancia.tocarAmbiente(ClimaSonoro.cartaz);
+      _sincronizarMomento();
       _maybeOverlays();
     });
   }
@@ -3022,7 +3030,39 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       if (_fase == 'escrita') _resetWriting();
     }
     _reactToChanges(old);
+    _sincronizarMomento();
     _maybeOverlays();
+  }
+
+  /// Momento sonoro da fase (e da etapa do confronto) atual.
+  MomentoSonoro get _momentoAtual {
+    switch (_fase) {
+      case 'criacao':
+        return MomentoSonoro.criacaoFrase;
+      case 'votacao':
+        // Apresentação e voto na trilha de votação; a revelação dos
+        // votos/pontos de cada confronto tem a dela.
+        return _strOf(_confronto['etapa'], 'votacao') == 'revelacao'
+            ? MomentoSonoro.revelacao
+            : MomentoSonoro.votacao;
+      case 'resultados':
+        // Placar da rodada: ainda é revelação de pontos, não pódio.
+        return MomentoSonoro.revelacao;
+      case 'fim':
+        return MomentoSonoro.podio;
+      default:
+        // Escrita e espera da partida: trilha base do jogo.
+        return MomentoSonoro.escrita;
+    }
+  }
+
+  /// Pede a trilha do momento atual uma vez por mudança de fase.
+  /// Voltar à home troca para a trilha do app (quem chama é a home).
+  void _sincronizarMomento() {
+    final momento = _momentoAtual;
+    if (momento == _ultimoMomento) return;
+    _ultimoMomento = momento;
+    ServicoDeSom.instancia.tocarMomento(momento);
   }
 
   /// Telas inteiras que esperam o toque: a explicação do quadro (uma
@@ -3054,6 +3094,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     final key = '$_partida-$_rodada-$numero';
     if (_shownConfrontos.contains(key)) return;
     _shownConfrontos.add(key);
+    // Tela inteira "Confronto N": efeito próprio de transição.
+    ServicoDeSom.instancia.tocarCueFrase(CueSonoroFrase.transicaoConfronto);
     HapticFeedback.lightImpact();
     setState(() {
       _confrontoOverlay = true;
@@ -3070,7 +3112,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     if (oldFase != _fase) {
       switch (_fase) {
         case 'votacao':
-          som.tocarCueFrase(CueSonoroFrase.votacao);
+          // Sem cue aqui: a tela de transição "Confronto N" já toca
+          // a vinheta ao abrir (senão seriam duas sobrepostas).
           HapticFeedback.lightImpact();
         case 'resultados':
           som.tocarCueFrase(CueSonoroFrase.suspense);
@@ -3102,10 +3145,54 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       som.tocarCueFrase(CueSonoroFrase.voto);
       HapticFeedback.selectionClick();
     }
+    // Dentro da votação, cada virada de etapa do confronto tem som:
+    // apresentar resposta, abrir o voto e começar a revelação.
+    if (_fase == 'votacao') {
+      final oldConfronto = _mapOf(old.view['confrontoAtual']);
+      final etapa = _strOf(_confronto['etapa'], 'votacao');
+      final oldEtapa = _strOf(oldConfronto['etapa'], 'votacao');
+      final mesmoConfronto =
+          _intOf(_confronto['indice']) == _intOf(oldConfronto['indice']) &&
+          _strOf(_confronto['frase']) == _strOf(oldConfronto['frase']);
+      if (mesmoConfronto && etapa != oldEtapa) {
+        switch (etapa) {
+          case 'votacao':
+            som.tocarCueFrase(CueSonoroFrase.votacao);
+          case 'revelacao':
+            som.tocarCueFrase(CueSonoroFrase.suspense);
+            HapticFeedback.lightImpact();
+        }
+      }
+      // Cada resposta apresentada entra com um toque de suspense leve.
+      if (mesmoConfronto &&
+          etapa == 'apresentacao' &&
+          _intOf(_confronto['passo']) > _intOf(oldConfronto['passo'])) {
+        som.tocarCueFrase(CueSonoroFrase.toque);
+      }
+      // Cada voto revelado, um a um, junto do avatar do votante.
+      final votosRevelados = _mapList(_confronto['votosRevelados']).length;
+      final oldVotosRevelados = _mapList(oldConfronto['votosRevelados']).length;
+      if (mesmoConfronto && votosRevelados > oldVotosRevelados) {
+        som.tocarCueFrase(CueSonoroFrase.revelacao);
+        HapticFeedback.selectionClick();
+      }
+      // Pontos do confronto revelados: celebração, ou empate.
+      if (mesmoConfronto &&
+          _confronto['pontosRevelados'] == true &&
+          oldConfronto['pontosRevelados'] != true) {
+        som.tocarCueFrase(
+          _confronto['empate'] == true
+              ? CueSonoroFrase.empate
+              : CueSonoroFrase.pontos,
+        );
+        HapticFeedback.mediumImpact();
+      }
+    }
     // Contagem final do relógio, faltando ~2 s.
     final oldSeconds = _intOf(old.view['segundosRestantes'], -1);
     final seconds = _intOf(view['segundosRestantes'], -1);
-    if ((_fase == 'escrita' || _fase == 'votacao') && seconds != oldSeconds) {
+    if ((_fase == 'criacao' || _fase == 'escrita' || _fase == 'votacao') &&
+        seconds != oldSeconds) {
       if (seconds == 2) som.tocarCueFrase(CueSonoroFrase.escritaQuaseFim);
       if (seconds >= 1 && seconds <= 3) HapticFeedback.lightImpact();
     }
@@ -3316,6 +3403,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   color: FraseColors.amarelo,
                 ),
               ),
+            const SizedBox(width: 8),
+            // Mudo acessível sem poluir a partida: um botãozinho
+            // translúcido no canto do cabeçalho mínimo.
+            const BotaoDeSom(tamanho: 32),
           ],
         ),
         if (mostrarRelogio) ...[
@@ -3518,6 +3609,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     });
     // Mesmo formato das outras ações desta tela ('kind'), com 'tipo'
     // junto pelo contrato combinado com a frente do motor.
+    ServicoDeSom.instancia.tocarCueFrase(CueSonoroFrase.envio);
     widget.onAction({
       'kind': 'criar_frase',
       'tipo': 'criar_frase',
@@ -3528,6 +3620,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   }
 
   void _pularCriacao() {
+    ServicoDeSom.instancia.tocarCueFrase(CueSonoroFrase.toque);
     setState(() {
       _criacaoErro = null;
       _criacaoEditando = false;

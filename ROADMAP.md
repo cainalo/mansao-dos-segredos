@@ -70,9 +70,10 @@ autorizada para aquele participante.
 - [ ] **Cinematográfico**: cenas por fase, luz de palco/auditório,
       parallax/profundidade, vídeos de transição e motion graphics nas
       fases (escrita, votação, resultados, pódio), sempre puláveis.
-- [ ] Som completo em todas as fases: trilha (clima cartaz + tema),
-      efeito próprio por momento (vinheta, escrita, envio, voto,
-      suspense, revelação, contagem, vitória/derrota), ducking,
+- [x] Som completo em todas as fases (3.5.0): canal de mídia no
+      Android (não toque), trilha própria do app e de cada jogo por
+      momento (escrita, votação, revelação, pódio), efeito próprio
+      por evento, ducking, crossfade, pausa em segundo plano,
       volume e mudo persistentes.
 - [ ] **Personalização do jogador**: nome e identidade própria
       (avatar/cor/personagem) visíveis no lobby, na revelação, no

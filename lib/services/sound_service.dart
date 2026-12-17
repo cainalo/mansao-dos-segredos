@@ -1,30 +1,49 @@
-/// Trilha sonora e efeitos do Complete a frase.
+/// Trilha sonora e efeitos do Turmora e do Complete a frase.
 ///
-/// Direção de 2026-12-17: o Complete a frase é o único jogo. O clima
-/// dele é o cartaz/auditório ([ClimaSonoro.cartaz], dedilhado e assobio
-/// sobre groove de programa de TV) e cada fase tem um efeito próprio
-/// via [CueSonoroFrase] — escrita, envio, votação, suspense, revelação,
-/// celebração, pódio. Todos os áudios são sintetizados pelo próprio
-/// projeto (veja `assets/audio/README.md` e `tool/gerar_sons.py`); os
-/// efeitos `efeito_escrita/envio/voto/revelacao.ogg` seguem a mesma
-/// receita (ruído filtrado + senoides com harmônicos, sem amostras).
+/// ## Áudio de mídia, não de toque/notificação
 ///
-/// Uso rápido na tela do jogo:
+/// Todos os players (música e efeitos) usam contexto explícito de
+/// **mídia**: no Android, `usageType: media` + `contentType: music`
+/// (stream de mídia, controlado pelos botões de volume de mídia); no
+/// iOS, categoria `playback`. Veja [ServicoDeSom.contextoAudioMidia] e
+/// [ServicoDeSom.contextoAudioMidiaEfeitos].
+///
+/// Isso corrige o comportamento anterior, em que
+/// `AudioContextConfig(respectSilence: true).build()` fazia o Android
+/// usar `USAGE_NOTIFICATION_RINGTONE` (e o iOS, a categoria `ambient`):
+/// os sons do app apareciam como toque/notificação, seguiam o volume de
+/// toque e sumiam no modo silencioso. Com mídia de verdade, o som segue
+/// o volume de mídia e o mudo é o do próprio app
+/// ([ServicoDeSom.mudo]/[ServicoDeSom.volume]).
+///
+/// ## Trilhas por jogo e momento
+///
+/// A música é organizada por jogo e por [MomentoSonoro] no registro
+/// [ServicoDeSom.trilhasPorJogo]. A tela pede o momento
+/// (`tocarMomento(MomentoSonoro.votacao)`, `tocarTrilhaApp()`) e o
+/// serviço resolve o arquivo, faz crossfade suave, não reinicia se a
+/// trilha já for a mesma e nunca deixa duas trilhas tocando juntas
+/// (a anterior só coexiste durante o crossfade e é parada em seguida).
+///
+/// Uso rápido:
 /// ```dart
 /// final som = ServicoDeSom.instancia;
-/// som.tocarAmbienteCompleteFrase();          // ao entrar no jogo
-/// som.tocarCueFrase(CueSonoroFrase.escrita); // ao abrir a escrita
-/// som.tocarCueFrase(CueSonoroFrase.envio);   // ao enviar a resposta
-/// som.tocarCueFrase(CueSonoroFrase.suspense);// antes de revelar
+/// som.tocarTrilhaApp();                       // home do Turmora
+/// som.tocarMomento(MomentoSonoro.escrita);    // Complete a frase
+/// som.tocarMomento(MomentoSonoro.votacao);
+/// som.tocarCueFrase(CueSonoroFrase.suspense); // efeito com ducking
+/// som.pausarParaSegundoPlano();               // app foi para trás
+/// som.retomarDoSegundoPlano();                // app voltou
 /// ```
-/// Ou, ligando direto nas fases do apresentador:
-/// `som.tocarFase(CompleteFrasePhase.votacao)`.
+///
+/// As chamadas antigas ([ServicoDeSom.tocarAmbiente],
+/// [ServicoDeSom.tocarAmbienteCompleteFrase], [ClimaSonoro]) continuam
+/// funcionando e apontam para as trilhas novas: `tema` é a home do
+/// Turmora e `cartaz` é a trilha de escrita do Complete a frase.
 ///
 /// Volume, mudo, música e efeitos persistem em `shared_preferences`.
-/// O contexto de áudio respeita o silêncio do sistema quando a
-/// plataforma permite (`respectSilence`: interruptor silencioso no iOS,
-/// uso de notificação no Android). Qualquer erro de áudio é capturado
-/// e ignorado: som nunca derruba o jogo.
+/// Qualquer erro de áudio é capturado e ignorado: som nunca derruba o
+/// jogo.
 library;
 
 import 'dart:async';
@@ -35,19 +54,43 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/host_lines.dart';
 
-/// Climas da música ambiente.
+/// Momentos sonoros de uma partida/app, usados para escolher a trilha.
 ///
-/// Só [tema] (catálogo/início) e [cartaz] (Complete a frase) têm
-/// arquivo em `assets/audio/`; os demais valores são legado dos jogos
-/// removidos, mantidos para não quebrar chamadas antigas — tocá-los
-/// resulta em silêncio (o erro é capturado) e [climaParaJogo] nunca os
-/// retorna. A integração pode removê-los quando nenhuma tela os citar.
-enum ClimaSonoro {
-  /// Tema geral festivo e leve (início e telas neutras).
-  tema('Tema da turma', 'audio/ambiente_tema.ogg'),
+/// Cada jogo mapeia os momentos que usa em
+/// [ServicoDeSom.trilhasPorJogo]; momentos sem trilha naquele jogo
+/// simplesmente não trocam a música.
+enum MomentoSonoro {
+  /// Home/catálogo do Turmora (fora de qualquer jogo).
+  appHome,
 
-  /// Cartaz/auditório do Complete a frase: o clima do programa.
-  cartaz('Cartaz do Complete a frase', 'audio/ambiente_cartaz.ogg'),
+  /// Criação de frase própria antes da partida.
+  criacaoFrase,
+
+  /// Escrita das respostas.
+  escrita,
+
+  /// Votação nos confrontos.
+  votacao,
+
+  /// Revelação de autores, votos e pontos.
+  revelacao,
+
+  /// Pódio/fim de partida.
+  podio,
+}
+
+/// Climas da música ambiente (API antiga, mantida por compatibilidade).
+///
+/// [tema] e [cartaz] apontam para as trilhas novas do contrato
+/// ([MomentoSonoro.appHome] e [MomentoSonoro.escrita]); os demais são
+/// legado dos jogos removidos, sem arquivo — tocá-los resulta em
+/// silêncio (o erro é capturado) e [climaParaJogo] nunca os retorna.
+enum ClimaSonoro {
+  /// Trilha da home do Turmora.
+  tema('Tema do Turmora', 'audio/turmora_home.ogg'),
+
+  /// Trilha de escrita do Complete a frase (cartaz/auditório).
+  cartaz('Complete a frase', 'audio/complete_frase_escrita.ogg'),
 
   /// Legado (jogos removidos); sem arquivo, toca em silêncio.
   misterio('Noite de mistério', 'audio/ambiente_misterio.ogg'),
@@ -115,7 +158,16 @@ enum EfeitoSonoro {
   vitoria('audio/efeito_vitoria.ogg'),
 
   /// Derrota suave, sem drama (ex.: o robô venceu).
-  derrota('audio/efeito_derrota.ogg');
+  derrota('audio/efeito_derrota.ogg'),
+
+  /// Transição para um novo confronto na votação.
+  confronto('audio/efeito_confronto.ogg'),
+
+  /// Pontos somados na revelação/placar.
+  pontos('audio/efeito_pontos.ogg'),
+
+  /// Empate num confronto ou na partida.
+  empate('audio/efeito_empate.ogg');
 
   const EfeitoSonoro(this.arquivo);
 
@@ -140,17 +192,27 @@ enum CueSonoroFrase {
   envio(EfeitoSonoro.envio, volumeRelativo: 0.9),
   todosResponderam(EfeitoSonoro.acerto, volumeRelativo: 0.7),
   votacao(EfeitoSonoro.vinheta, volumeRelativo: 0.75, abaixarMusica: true),
+
+  /// Transição de tela inteira para o próximo confronto.
+  transicaoConfronto(
+    EfeitoSonoro.confronto,
+    volumeRelativo: 0.95,
+    abaixarMusica: true,
+  ),
   voto(EfeitoSonoro.voto, volumeRelativo: 0.9),
   todosVotaram(EfeitoSonoro.tensao, volumeRelativo: 0.6, abaixarMusica: true),
   suspense(EfeitoSonoro.tensao, volumeRelativo: 0.95, abaixarMusica: true),
   revelacao(EfeitoSonoro.revelacao, volumeRelativo: 1, abaixarMusica: true),
+
+  /// Pontos de um confronto somando no placar.
+  pontos(EfeitoSonoro.pontos, volumeRelativo: 0.95, abaixarMusica: true),
   celebracaoRodada(EfeitoSonoro.acerto, volumeRelativo: 0.9),
   placar(EfeitoSonoro.toque, volumeRelativo: 0.6),
   ultimaRodada(EfeitoSonoro.contagem, volumeRelativo: 0.9, abaixarMusica: true),
   podio(EfeitoSonoro.vitoria, volumeRelativo: 1, abaixarMusica: true),
   vitoria(EfeitoSonoro.vitoria, volumeRelativo: 1, abaixarMusica: true),
   derrota(EfeitoSonoro.derrota, volumeRelativo: 0.9, abaixarMusica: true),
-  empate(EfeitoSonoro.acerto, volumeRelativo: 0.9, abaixarMusica: true),
+  empate(EfeitoSonoro.empate, volumeRelativo: 0.95, abaixarMusica: true),
   toque(EfeitoSonoro.toque, volumeRelativo: 0.7),
   erro(EfeitoSonoro.erro, volumeRelativo: 0.8);
 
@@ -252,17 +314,125 @@ CueSonoroFrase cueParaDesafio(DesafioFrase desafio) => switch (desafio) {
 /// Cue da chamada de clima no início da partida (vinheta do programa).
 CueSonoroFrase cueParaClima(ClimaPartida clima) => CueSonoroFrase.abertura;
 
+/// Arquivo da trilha de [momento] no [jogo], ou `null` se o jogo não
+/// tem trilha para esse momento (ou não está no registro).
+///
+/// Atalho de [ServicoDeSom.arquivoTrilha] para quem prefere função
+/// solta; os dois leem o mesmo registro.
+String? arquivoTrilha(String jogo, MomentoSonoro momento) =>
+    ServicoDeSom.arquivoTrilha(jogo, momento);
+
 /// Serviço único de som do app (singleton).
 ///
-/// A música ambiente toca em loop, baixo por padrão para não atrapalhar
-/// a conversa da turma, com fade ao trocar de clima e ducking curto
-/// nos efeitos de chamada (vinheta, suspense, revelação, pódio).
-/// Volume, mudo, música e efeitos ficam persistidos.
+/// A música toca em loop, baixo por padrão para não atrapalhar a
+/// conversa da turma, com crossfade ao trocar de trilha e ducking
+/// curto nos efeitos de chamada (vinheta, confronto, suspense,
+/// revelação, pontos, empate, pódio). Volume, mudo, música e efeitos
+/// ficam persistidos.
 class ServicoDeSom {
   ServicoDeSom._();
 
   /// A instância única usada pelo app inteiro.
   static final ServicoDeSom instancia = ServicoDeSom._();
+
+  /// Slug do app no registro de trilhas (home/catálogo).
+  static const String jogoApp = 'turmora';
+
+  /// Slug do Complete a frase no registro de trilhas.
+  static const String jogoCompleteFrase = 'complete-a-frase';
+
+  /// Registro de trilhas por jogo e momento (caminhos dentro de
+  /// `assets/`). Jogo novo entra aqui com os momentos que usa; não é
+  /// preciso mexer no restante do serviço.
+  static const Map<String, Map<MomentoSonoro, String>> trilhasPorJogo = {
+    jogoApp: {MomentoSonoro.appHome: 'audio/turmora_home.ogg'},
+    jogoCompleteFrase: {
+      MomentoSonoro.criacaoFrase: 'audio/complete_frase_escrita.ogg',
+      MomentoSonoro.escrita: 'audio/complete_frase_escrita.ogg',
+      MomentoSonoro.votacao: 'audio/complete_frase_votacao.ogg',
+      MomentoSonoro.revelacao: 'audio/complete_frase_revelacao.ogg',
+      MomentoSonoro.podio: 'audio/complete_frase_podio.ogg',
+    },
+  };
+
+  /// Arquivo da trilha de [momento] no [jogo], ou `null` se não há
+  /// trilha registrada para esse par.
+  static String? arquivoTrilha(String jogo, MomentoSonoro momento) =>
+      trilhasPorJogo[jogo]?[momento];
+
+  /// Se trocar de [arquivoAtual] para [arquivoNovo] exige reiniciar a
+  /// reprodução. Mesma trilha (ex.: criação de frase → escrita, que
+  /// dividem o arquivo) não reinicia; sem trilha nova, nada muda.
+  /// Lógica pura, exposta para teste.
+  static bool deveTrocarTrilha(
+    String? arquivoAtual,
+    String? arquivoNovo, {
+    bool reiniciar = false,
+  }) {
+    if (arquivoNovo == null) return false;
+    if (reiniciar) return true;
+    return arquivoAtual != arquivoNovo;
+  }
+
+  /// Se a música deve voltar ao sair do segundo plano: só se estava
+  /// tocando e continua ligada e sem mudo. Lógica pura, para teste.
+  static bool podeRetomarDoSegundoPlano({
+    required bool estavaTocando,
+    required bool mudo,
+    required bool musicaAtiva,
+  }) => estavaTocando && !mudo && musicaAtiva;
+
+  /// Contexto Android de mídia da música: stream de mídia (botões de
+  /// volume de mídia), conteúdo musical, foco total e sem forçar o
+  /// alto-falante de chamada.
+  static const AudioContextAndroid contextoAndroidMidia = AudioContextAndroid(
+    isSpeakerphoneOn: false,
+    audioMode: AndroidAudioMode.normal,
+    stayAwake: false,
+    contentType: AndroidContentType.music,
+    usageType: AndroidUsageType.media,
+    audioFocus: AndroidAudioFocus.gain,
+  );
+
+  /// Contexto Android de mídia dos efeitos: idêntico ao da música,
+  /// exceto o foco transitório com ducking — o efeito é curto, então
+  /// ele só abaixa temporariamente quem estiver tocando (inclusive a
+  /// nossa trilha, que também abaixa pelo ducking interno) em vez de
+  /// tomar o foco de vez e pausar a música.
+  static const AudioContextAndroid contextoAndroidMidiaEfeitos =
+      AudioContextAndroid(
+        isSpeakerphoneOn: false,
+        audioMode: AndroidAudioMode.normal,
+        stayAwake: false,
+        contentType: AndroidContentType.music,
+        usageType: AndroidUsageType.media,
+        audioFocus: AndroidAudioFocus.gainTransientMayDuck,
+      );
+
+  /// Contexto de mídia usado por todos os players de música.
+  ///
+  /// Não pode ser `const` porque o `AudioContext` do audioplayers não
+  /// tem construtor const; a parte Android é
+  /// [contextoAndroidMidia] (const) e a do iOS é a categoria
+  /// `playback`, que ignora o interruptor silencioso e segue o volume
+  /// de mídia.
+  static final AudioContext contextoAudioMidia = AudioContext(
+    android: contextoAndroidMidia,
+    iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
+  );
+
+  /// Contexto de mídia usado por todos os players de efeito: igual ao
+  /// da música, com foco transitório/ducking (ver
+  /// [contextoAndroidMidiaEfeitos]); no iOS, `playback` com
+  /// `duckOthers` para abaixar o áudio de outros apps durante o
+  /// efeito curto.
+  static final AudioContext contextoAudioMidiaEfeitos = AudioContext(
+    android: contextoAndroidMidiaEfeitos,
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.playback,
+      options: const {AVAudioSessionOptions.duckOthers},
+    ),
+  );
 
   static const _chaveVolume = 'turmora_som_volume';
   static const _chaveMudo = 'turmora_som_mudo';
@@ -274,6 +444,9 @@ class ServicoDeSom {
 
   /// Quanto a música abaixa durante um efeito de chamada.
   static const _fatorDucking = 0.3;
+
+  /// Duração do crossfade entre trilhas.
+  static const _duracaoCrossfade = Duration(milliseconds: 800);
 
   /// Volume geral (0 a 1). Padrão 0,7; persiste entre aberturas.
   final ValueNotifier<double> volume = ValueNotifier(0.7);
@@ -289,9 +462,30 @@ class ServicoDeSom {
 
   /// Clima que está tocando (ou o último pedido, se a música estiver
   /// desligada/muda). `null` quando a música foi parada de propósito.
+  /// Mantido em sincronia com [momentoAtual] para a interface antiga.
   final ValueNotifier<ClimaSonoro?> climaAtual = ValueNotifier(null);
 
+  /// Momento sonoro atual (ou o último pedido). `null` quando a música
+  /// foi parada de propósito ou um clima legado foi pedido direto.
+  final ValueNotifier<MomentoSonoro?> momentoAtual = ValueNotifier(null);
+
+  /// Arquivo da trilha atual dentro de `assets/` (ou o último pedido).
+  final ValueNotifier<String?> trilhaAtual = ValueNotifier(null);
+
+  String? _jogoAtual;
+
+  /// Jogo da trilha atual ([jogoApp], [jogoCompleteFrase] ou um slug
+  /// futuro), ou `null` se nenhuma trilha foi pedida/parada.
+  String? get jogoAtual => _jogoAtual;
+
   AudioPlayer? _musica;
+
+  /// Player da trilha anterior ainda audível durante o crossfade.
+  /// Qualquer interrupção do fade o para, para nunca sobrarem duas
+  /// trilhas tocando juntas.
+  AudioPlayer? _playerSaindo;
+
+  String? _arquivoAtual;
   double _volumeAtualMusica = 0;
   double _fatorAtual = 1;
   final List<AudioPlayer> _efeitosTocando = [];
@@ -302,22 +496,26 @@ class ServicoDeSom {
   bool _inicializado = false;
   Future<void>? _inicializando;
 
+  /// App em segundo plano: música pausada, aguardando a volta.
+  bool _emSegundoPlano = false;
+
+  /// Se a música estava tocando quando foi pausada para o segundo
+  /// plano (e portanto deve retomar na volta, se nada tiver mudado).
+  bool _estavaTocandoAntesDePausar = false;
+
   double get _volumeMusica => (mudo.value || !musicaAtiva.value)
       ? 0
       : volume.value * _ganhoAmbiente * _fatorAtual;
 
-  /// Contexto que respeita o silêncio do sistema quando possível:
-  /// interruptor silencioso no iOS e uso de notificação no Android.
-  /// Se a plataforma recusar, o erro é ignorado e o som toca normal.
-  static final AudioContext _contextoRespeitaSilencio = AudioContextConfig(
-    respectSilence: true,
-  ).build();
-
-  Future<void> _aplicarContexto(AudioPlayer player) async {
+  Future<void> _aplicarContexto(
+    AudioPlayer player,
+    AudioContext contexto,
+  ) async {
     try {
-      await player.setAudioContext(_contextoRespeitaSilencio);
+      await player.setAudioContext(contexto);
     } catch (_) {
-      // Sem contexto especial: vale o padrão da plataforma.
+      // Se a plataforma recusar o contexto, o erro é ignorado e o som
+      // toca com o padrão dela — nunca derruba o jogo.
     }
   }
 
@@ -341,63 +539,229 @@ class ServicoDeSom {
     _inicializado = true;
   }
 
-  /// Toca o clima do Complete a frase (cartaz/auditório). É a chamada
-  /// que a tela do jogo faz ao entrar; ao voltar ao início, quem chama
-  /// retoma [ClimaSonoro.tema] com [tocarAmbiente].
-  Future<void> tocarAmbienteCompleteFrase({bool reiniciar = false}) =>
-      tocarAmbiente(climaDoCompleteFrase, reiniciar: reiniciar);
+  /// Toca a trilha da home do Turmora ([MomentoSonoro.appHome]).
+  Future<void> tocarTrilhaApp() =>
+      tocarMomento(MomentoSonoro.appHome, jogo: jogoApp);
 
-  /// Toca o loop do [clima] com fade, trocando o clima anterior.
+  /// Toca a trilha de [momento] no [jogo] (padrão: Complete a frase),
+  /// com crossfade suave a partir da trilha anterior.
   ///
-  /// Se o mesmo clima já estiver tocando, não faz nada (a menos que
-  /// [reiniciar] seja `true`). Se a música estiver desligada ou muda, o
-  /// clima fica registrado e começa a tocar quando for religada.
+  /// Se a trilha do momento já for a que está tocando (ex.: criação de
+  /// frase e escrita dividem o arquivo), não reinicia — só atualiza
+  /// [momentoAtual]. Se o jogo não tem trilha para o momento, mantém a
+  /// trilha atual. Se a música estiver desligada ou muda, o momento
+  /// fica registrado e começa a tocar quando for religada.
+  Future<void> tocarMomento(
+    MomentoSonoro momento, {
+    String jogo = jogoCompleteFrase,
+  }) async {
+    final arquivo = arquivoTrilha(jogo, momento);
+    if (arquivo == null) return;
+    _jogoAtual = jogo;
+    momentoAtual.value = momento;
+    climaAtual.value = _climaParaMomento(jogo, momento);
+    await _tocarArquivo(arquivo);
+  }
+
+  /// Clima equivalente ao momento, para a interface antiga que lê
+  /// [climaAtual] (rótulo do controle de som).
+  ClimaSonoro? _climaParaMomento(String jogo, MomentoSonoro momento) {
+    if (jogo == jogoApp) return ClimaSonoro.tema;
+    if (jogo == jogoCompleteFrase) return ClimaSonoro.cartaz;
+    return null;
+  }
+
+  /// Toca a trilha de escrita do Complete a frase. É a chamada que a
+  /// tela do jogo faz ao entrar; ao voltar ao início, quem chama
+  /// retoma a home com [tocarTrilhaApp] (ou [ClimaSonoro.tema]).
+  Future<void> tocarAmbienteCompleteFrase({bool reiniciar = false}) async {
+    if (!reiniciar) return tocarMomento(MomentoSonoro.escrita);
+    _jogoAtual = jogoCompleteFrase;
+    momentoAtual.value = MomentoSonoro.escrita;
+    climaAtual.value = ClimaSonoro.cartaz;
+    await _tocarArquivo(
+      arquivoTrilha(jogoCompleteFrase, MomentoSonoro.escrita)!,
+      reiniciar: true,
+    );
+  }
+
+  /// Toca o loop do [clima] com crossfade, trocando a trilha anterior.
+  ///
+  /// [ClimaSonoro.tema] e [ClimaSonoro.cartaz] são os momentos
+  /// [MomentoSonoro.appHome] e [MomentoSonoro.escrita]; os climas
+  /// legados tocam o arquivo deles direto (silêncio se não existir).
+  /// Se a mesma trilha já estiver tocando, não faz nada (a menos que
+  /// [reiniciar] seja `true`).
   Future<void> tocarAmbiente(
     ClimaSonoro clima, {
     bool reiniciar = false,
   }) async {
+    climaAtual.value = clima;
+    switch (clima) {
+      case ClimaSonoro.tema:
+        _jogoAtual = jogoApp;
+        momentoAtual.value = MomentoSonoro.appHome;
+      case ClimaSonoro.cartaz:
+        _jogoAtual = jogoCompleteFrase;
+        momentoAtual.value = MomentoSonoro.escrita;
+      default:
+        _jogoAtual = null;
+        momentoAtual.value = null;
+    }
+    await _tocarArquivo(clima.arquivo, reiniciar: reiniciar);
+  }
+
+  /// Núcleo da troca de trilha: crossfade do player anterior para um
+  /// novo tocando [arquivo] em loop, sem reiniciar se já for a mesma
+  /// trilha e sem deixar duas trilhas tocando juntas.
+  Future<void> _tocarArquivo(String arquivo, {bool reiniciar = false}) async {
     await inicializar();
-    if (climaAtual.value == clima && _musica != null && !reiniciar) {
-      await _aplicarVolumeMusica();
+    if (!deveTrocarTrilha(_arquivoAtual, arquivo, reiniciar: reiniciar) &&
+        _musica != null) {
+      if (!_emSegundoPlano) await _aplicarVolumeMusica();
       return;
     }
-    climaAtual.value = clima;
+    final arquivoAnterior = _arquivoAtual;
+    final volumeAnterior = _volumeAtualMusica;
+    _arquivoAtual = arquivo;
+    trilhaAtual.value = arquivo;
     final geracao = ++_geracao;
+    final anterior = _musica;
+    final player = AudioPlayer();
+    _musica = player;
     try {
-      final anterior = _musica;
-      if (anterior != null) {
-        await _fadePara(anterior, 0, const Duration(milliseconds: 550));
-        if (geracao != _geracao) return;
-        await anterior.stop();
-        unawaited(anterior.dispose());
-      }
-      final player = AudioPlayer();
-      _musica = player;
-      await _aplicarContexto(player);
+      await _aplicarContexto(player, contextoAudioMidia);
       await player.setReleaseMode(ReleaseMode.loop);
-      await player.play(AssetSource(clima.arquivo), volume: 0);
+      // Começa mudo: o crossfade sobe o volume. Se o arquivo não
+      // existir, o erro cai no catch com a trilha anterior intacta.
+      await player.play(AssetSource(arquivo), volume: 0);
+      if (geracao != _geracao) {
+        // Outra troca assumiu no meio: descarta este player se ele já
+        // não é o atual, para não sobrepor trilhas.
+        if (!identical(_musica, player)) {
+          try {
+            await player.stop();
+            await player.dispose();
+          } catch (_) {}
+        }
+        return;
+      }
       _volumeAtualMusica = 0;
-      if (geracao != _geracao) return;
-      await _fadePara(player, _volumeMusica, const Duration(milliseconds: 900));
+      if (_emSegundoPlano) {
+        // Pedido feito com o app atrás: registra e deixa pausado; a
+        // retomada acontece em [retomarDoSegundoPlano].
+        await player.pause();
+        _estavaTocandoAntesDePausar = !mudo.value && musicaAtiva.value;
+        if (anterior != null) {
+          try {
+            await anterior.stop();
+            await anterior.dispose();
+          } catch (_) {}
+        }
+        return;
+      }
+      await _crossfade(anterior, volumeAnterior, player, _volumeMusica);
+      if (anterior != null) {
+        try {
+          await anterior.stop();
+          await anterior.dispose();
+        } catch (_) {}
+        if (identical(_playerSaindo, anterior)) _playerSaindo = null;
+      }
     } catch (_) {
-      // Áudio indisponível (sem saída, asset ausente...): segue em silêncio.
+      // Áudio indisponível (sem saída, asset ausente...): se a trilha
+      // anterior ainda existe, ela continua; senão, segue em silêncio.
+      if (geracao == _geracao) {
+        if (anterior != null && arquivoAnterior != null) {
+          _musica = anterior;
+          _arquivoAtual = arquivoAnterior;
+          trilhaAtual.value = arquivoAnterior;
+          if (!_emSegundoPlano) await _aplicarVolumeMusica();
+        } else if (identical(_musica, player)) {
+          _musica = null;
+        }
+      }
+      try {
+        await player.dispose();
+      } catch (_) {}
     }
   }
 
-  /// Para a música ambiente com fade e esquece o clima atual.
+  /// Para a música com fade e esquece momento, clima e trilha atuais.
   Future<void> pararAmbiente() async {
     climaAtual.value = null;
+    momentoAtual.value = null;
+    trilhaAtual.value = null;
+    _jogoAtual = null;
+    _arquivoAtual = null;
+    _estavaTocandoAntesDePausar = false;
     _ducking?.cancel();
     _fatorAtual = 1;
-    final geracao = ++_geracao;
+    ++_geracao;
     final player = _musica;
     _musica = null;
-    if (player == null) return;
+    if (player == null) {
+      _cancelarFade();
+      return;
+    }
     try {
       await _fadePara(player, 0, const Duration(milliseconds: 450));
-      if (geracao != _geracao) return;
+      // Para o player capturado mesmo se outra trilha começou no meio:
+      // ele não é mais o atual e não pode continuar audível.
       await player.stop();
       await player.dispose();
+    } catch (_) {}
+  }
+
+  /// Pausa a música porque o app foi para segundo plano, lembrando se
+  /// ela estava tocando para [retomarDoSegundoPlano]. Efeitos curtos
+  /// não são pausados (terminam sozinhos). Idempotente.
+  Future<void> pausarParaSegundoPlano() async {
+    if (_emSegundoPlano) return;
+    _emSegundoPlano = true;
+    _estavaTocandoAntesDePausar =
+        _musica != null &&
+        _arquivoAtual != null &&
+        !mudo.value &&
+        musicaAtiva.value;
+    _ducking?.cancel();
+    _fatorAtual = 1;
+    _cancelarFade();
+    final saindo = _playerSaindo;
+    _playerSaindo = null;
+    if (saindo != null) {
+      try {
+        await saindo.stop();
+        await saindo.dispose();
+      } catch (_) {}
+    }
+    try {
+      await _musica?.pause();
+    } catch (_) {}
+  }
+
+  /// Retoma a música ao voltar do segundo plano, só se ela estava
+  /// tocando quando pausou e continua ligada e sem mudo. Idempotente.
+  Future<void> retomarDoSegundoPlano() async {
+    if (!_emSegundoPlano) return;
+    _emSegundoPlano = false;
+    final deveRetomar = podeRetomarDoSegundoPlano(
+      estavaTocando: _estavaTocandoAntesDePausar,
+      mudo: mudo.value,
+      musicaAtiva: musicaAtiva.value,
+    );
+    _estavaTocandoAntesDePausar = false;
+    if (!deveRetomar) return;
+    final player = _musica;
+    final arquivo = _arquivoAtual;
+    if (player == null) {
+      if (arquivo != null) await _tocarArquivo(arquivo, reiniciar: true);
+      return;
+    }
+    try {
+      await player.resume();
+      _volumeAtualMusica = 0;
+      await _fadePara(player, _volumeMusica, const Duration(milliseconds: 600));
     } catch (_) {}
   }
 
@@ -436,7 +800,7 @@ class ServicoDeSom {
     final player = AudioPlayer();
     _efeitosTocando.add(player);
     try {
-      await _aplicarContexto(player);
+      await _aplicarContexto(player, contextoAudioMidiaEfeitos);
       await player.setReleaseMode(ReleaseMode.stop);
       unawaited(
         player.onPlayerComplete.first.then((_) async {
@@ -458,11 +822,21 @@ class ServicoDeSom {
     }
   }
 
-  /// Abaixa a música por ~2 s para a chamada do apresentador respirar,
-  /// como a mesa de som de um programa de TV. Chamadas seguidas só
-  /// estendem o prazo; o volume escolhido pelo jogador é preservado.
+  /// Abaixa a música por ~2 s para a chamada respirar, como a mesa de
+  /// som de um programa de TV. Chamadas seguidas só estendem o prazo;
+  /// o volume escolhido pelo jogador é preservado. Somado ao foco
+  /// transitório com ducking dos efeitos, o efeito importante fica em
+  /// primeiro plano sem pausar a trilha.
   void _abaixarMusicaTemporariamente() {
-    if (_musica == null || mudo.value || !musicaAtiva.value) return;
+    if (_musica == null ||
+        _musica!.state != PlayerState.playing ||
+        _emSegundoPlano ||
+        mudo.value ||
+        !musicaAtiva.value) {
+      // Sem trilha tocando de verdade, não há o que abaixar (e nenhum
+      // timer de fade/ducking fica pendurado).
+      return;
+    }
     _fatorAtual = _fatorDucking;
     unawaited(_aplicarVolumeMusica(comFade: true));
     _ducking?.cancel();
@@ -488,14 +862,17 @@ class ServicoDeSom {
 
   /// Liga/desliga só a música ambiente e persiste a escolha.
   ///
-  /// Ao religar, retoma o clima atual (ou o tema, se nenhum foi pedido).
+  /// Ao religar, retoma a trilha atual (ou a home, se nenhuma foi
+  /// pedida ainda).
   Future<void> definirMusicaAtiva(bool ativa) async {
     musicaAtiva.value = ativa;
     await _persistir();
     if (ativa) {
-      final clima = climaAtual.value ?? ClimaSonoro.tema;
-      if (_musica == null) {
-        await tocarAmbiente(clima, reiniciar: true);
+      final arquivo = _arquivoAtual;
+      if (_musica == null && arquivo != null) {
+        await _tocarArquivo(arquivo, reiniciar: true);
+      } else if (_musica == null) {
+        await tocarTrilhaApp();
       } else {
         await _aplicarVolumeMusica(comFade: true);
       }
@@ -512,7 +889,7 @@ class ServicoDeSom {
 
   Future<void> _aplicarVolumeMusica({bool comFade = false}) async {
     final player = _musica;
-    if (player == null) return;
+    if (player == null || _emSegundoPlano) return;
     try {
       if (comFade) {
         await _fadePara(
@@ -528,29 +905,91 @@ class ServicoDeSom {
     } catch (_) {}
   }
 
+  /// Cancela o fade em andamento. Se havia uma trilha saindo no
+  /// crossfade, ela é parada aqui para não ficar tocando junto.
   void _cancelarFade() {
     _fade?.cancel();
     _fade = null;
     final completer = _fadeCompleter;
     _fadeCompleter = null;
     if (completer != null && !completer.isCompleted) completer.complete();
+    final saindo = _playerSaindo;
+    _playerSaindo = null;
+    if (saindo != null) {
+      unawaited(() async {
+        try {
+          await saindo.stop();
+          await saindo.dispose();
+        } catch (_) {}
+      }());
+    }
   }
 
-  Future<void> _fadePara(AudioPlayer player, double alvo, Duration duracao) {
+  /// Fade de volume de um player, de [inicio] (padrão: volume atual da
+  /// música) até [alvo].
+  Future<void> _fadePara(
+    AudioPlayer player,
+    double alvo,
+    Duration duracao, {
+    double? inicio,
+  }) {
     _cancelarFade();
     final completer = Completer<void>();
     _fadeCompleter = completer;
+    final volumeInicio = inicio ?? _volumeAtualMusica;
     const passo = Duration(milliseconds: 45);
     final totalPassos = (duracao.inMilliseconds / passo.inMilliseconds).ceil();
     var passoAtual = 0;
-    double? inicio;
     _fade = Timer.periodic(passo, (timer) async {
       try {
-        inicio ??= _volumeAtualMusica;
         passoAtual++;
         final fracao = (passoAtual / totalPassos).clamp(0.0, 1.0);
-        _volumeAtualMusica = inicio! + (alvo - inicio!) * fracao;
+        _volumeAtualMusica = volumeInicio + (alvo - volumeInicio) * fracao;
         await player.setVolume(_volumeAtualMusica);
+        if (fracao >= 1) {
+          timer.cancel();
+          if (!completer.isCompleted) completer.complete();
+        }
+      } catch (_) {
+        timer.cancel();
+        if (!completer.isCompleted) completer.complete();
+      }
+    });
+    return completer.future;
+  }
+
+  /// Crossfade: [anterior] desce de [volumeAnterior] a zero enquanto
+  /// [novo] sobe de zero a [alvo]. Sem player anterior, é só o fade de
+  /// entrada. Quem chama para/descarta o anterior ao final.
+  Future<void> _crossfade(
+    AudioPlayer? anterior,
+    double volumeAnterior,
+    AudioPlayer novo,
+    double alvo,
+  ) {
+    if (anterior == null) {
+      return _fadePara(
+        novo,
+        alvo,
+        const Duration(milliseconds: 900),
+        inicio: 0,
+      );
+    }
+    _cancelarFade();
+    _playerSaindo = anterior;
+    final completer = Completer<void>();
+    _fadeCompleter = completer;
+    const passo = Duration(milliseconds: 45);
+    final totalPassos =
+        (_duracaoCrossfade.inMilliseconds / passo.inMilliseconds).ceil();
+    var passoAtual = 0;
+    _fade = Timer.periodic(passo, (timer) async {
+      try {
+        passoAtual++;
+        final fracao = (passoAtual / totalPassos).clamp(0.0, 1.0);
+        _volumeAtualMusica = alvo * fracao;
+        await anterior.setVolume(volumeAnterior * (1 - fracao));
+        await novo.setVolume(_volumeAtualMusica);
         if (fracao >= 1) {
           timer.cancel();
           if (!completer.isCompleted) completer.complete();

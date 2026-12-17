@@ -29,6 +29,7 @@ import '../services/sound_service.dart';
 import 'brand.dart';
 import 'complete_frase_screen.dart';
 import 'player_avatar.dart';
+import 'sound_control.dart';
 
 const String _recentPromptsKey = 'turmora_solo_prompts_recentes';
 const int _recentPromptsLimit = 60;
@@ -66,6 +67,9 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
   @override
   void initState() {
     super.initState();
+    // Já dentro do jogo: a trilha base é a da escrita até a partida
+    // começar e os momentos assumirem (criação, votação...).
+    ServicoDeSom.instancia.tocarMomento(MomentoSonoro.escrita);
     PlayerProfile.load().then((profile) {
       if (mounted) setState(() => _profile = profile);
     });
@@ -90,6 +94,11 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
         ),
       ),
     );
+    // Voltou da partida (pódio ou saiu no meio): a configuração solo
+    // retoma a trilha base do jogo, sem ficar no momento do pódio.
+    if (mounted) {
+      ServicoDeSom.instancia.tocarMomento(MomentoSonoro.escrita);
+    }
   }
 
   Widget _chip(String label, bool selected, VoidCallback onTap) {
@@ -128,6 +137,8 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
                       letterSpacing: 1.8,
                     ),
                   ),
+                  const Spacer(),
+                  const BotaoDeSom(tamanho: 36),
                 ],
               ),
               const SizedBox(height: 10),

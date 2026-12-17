@@ -63,8 +63,8 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
     super.initState();
     _checkForUpdates();
     _loadProfile();
-    // Tema festivo baixinho na tela inicial (respeita volume/mudo salvos).
-    ServicoDeSom.instancia.tocarAmbiente(ClimaSonoro.tema);
+    // Trilha do app no catálogo (respeita volume/mudo salvos).
+    ServicoDeSom.instancia.tocarTrilhaApp();
   }
 
   Future<void> _loadProfile() async {
@@ -83,12 +83,12 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
   }
 
   Future<void> _open(Widget screen) async {
-    // Vinheta de abertura; ao voltar, o tema da tela inicial retoma
-    // (a tela do jogo pode trocar o clima enquanto estiver aberta).
+    // Vinheta de abertura; ao voltar de um jogo, a trilha do app
+    // retoma (dentro do jogo quem manda é o momento da partida).
     ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
     await Navigator.of(context).push(turmoraRoute<void>(screen));
     if (mounted) {
-      ServicoDeSom.instancia.tocarAmbiente(ClimaSonoro.tema);
+      ServicoDeSom.instancia.tocarTrilhaApp();
       // O perfil pode ter mudado ao criar/entrar na sala.
       await _loadProfile();
     }

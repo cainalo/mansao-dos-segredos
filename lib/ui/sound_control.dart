@@ -134,13 +134,14 @@ class _FolhaDeSom extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   clima == null
-                      ? 'A trilha de cartaz e os efeitos do Turi '
-                            'acompanham o Complete a frase, baixinho, '
-                            'para não atrapalhar a conversa. O som '
-                            'respeita o silêncio do aparelho.'
+                      ? 'A trilha muda com cada momento do jogo — '
+                            'criação, escrita, votação, revelação e '
+                            'pódio — baixinho, para não atrapalhar a '
+                            'conversa. O som respeita o silêncio do '
+                            'aparelho.'
                       : 'Agora: ${clima.rotulo.toLowerCase()}. A trilha '
-                            'e os efeitos acompanham cada quadro, '
-                            'baixinho, e respeitam o silêncio do aparelho.',
+                            'acompanha cada momento do jogo, baixinho, '
+                            'e respeita o silêncio do aparelho.',
                   style: const TextStyle(
                     color: TurmoraColors.muted,
                     fontSize: 12.5,
@@ -191,7 +192,7 @@ class _FolhaDeSom extends StatelessWidget {
                 _LinhaInterruptor(
                   icone: Icons.music_note_rounded,
                   titulo: 'Música ambiente',
-                  subtitulo: 'Trilha de cartaz do Complete a frase',
+                  subtitulo: 'Trilha do app e de cada momento do jogo',
                   valor: som.musicaAtiva.value,
                   aoMudar: som.definirMusicaAtiva,
                 ),
