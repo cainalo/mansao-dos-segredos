@@ -1,7 +1,80 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mansao_dos_segredos/multiplayer/room.dart';
 
-Room makeRoom() => Room(code: 'ABCD', hostName: 'Anfitrião');
+Room makeRoom() =>
+    Room(code: 'ABCD', hostName: 'Anfitrião', adapter: _FakeAdapter());
+
+/// Adaptador mínimo só para testar a sala/servidor sem depender de um
+/// jogo concreto: cada jogador toca para somar pontos.
+class _FakeAdapter extends GameAdapter {
+  final Map<String, int> _taps = {};
+  final Map<String, String> _names = {};
+  String? _lastTapBy;
+
+  /// Presenças avisadas pela sala, na ordem: `(id, conectado)`.
+  final List<(String, bool)> presence = [];
+
+  @override
+  void setConnected(String playerId, bool connected) {
+    presence.add((playerId, connected));
+  }
+
+  @override
+  String get gameId => 'fake';
+
+  @override
+  String get title => 'Jogo de teste';
+
+  @override
+  int get minPlayers => 2;
+
+  @override
+  int get maxPlayers => 12;
+
+  @override
+  bool get isFinished => false;
+
+  @override
+  void start(List<RoomPlayer> players) {
+    _taps.clear();
+    _names.clear();
+    _lastTapBy = null;
+    for (final player in players) {
+      _taps[player.id] = 0;
+      _names[player.id] = player.name;
+    }
+  }
+
+  @override
+  Map<String, Object?> viewFor(String playerId) => {
+    'gameId': gameId,
+    'seusToques': _taps[playerId] ?? 0,
+    'ultimoToqueDe': _lastTapBy == null ? null : _names[_lastTapBy],
+    'jogadores': [
+      for (final entry in _taps.entries)
+        {'id': entry.key, 'nome': _names[entry.key]},
+    ],
+    'placar': [
+      for (final entry in _taps.entries)
+        {'id': entry.key, 'nome': _names[entry.key], 'toques': entry.value},
+      {'id': 'robo', 'nome': 'Robô', 'toques': 1, 'robo': true},
+    ],
+    'resultados': [
+      for (final entry in _taps.entries)
+        {'autorId': entry.key, 'autor': _names[entry.key], 'texto': 'oi'},
+      {'autorId': 'robo', 'autor': 'Robô', 'texto': 'bip', 'robo': true},
+    ],
+  };
+
+  @override
+  String? handleAction(String playerId, Map<String, Object?> action) {
+    if (!_taps.containsKey(playerId)) return 'Você não está nesta partida.';
+    if (action['kind'] != 'toque') return 'Ação desconhecida.';
+    _taps[playerId] = (_taps[playerId] ?? 0) + 1;
+    _lastTapBy = playerId;
+    return null;
+  }
+}
 
 void main() {
   group('sala: entrada', () {
@@ -146,6 +219,128 @@ void main() {
       room.leave(beto.id);
       expect(room.players.length, 2);
       expect(room.canStart, isTrue);
+    });
+  });
+
+  group('sala: perfil do jogador', () {
+    test('anfitrião e convidado levam avatar e cor ao lobby', () {
+      final room = Room(
+        code: 'ABCD',
+        hostName: 'Anfitrião',
+        adapter: _FakeAdapter(),
+        hostAvatarId: 'mago',
+        hostCorId: 'roxo',
+      );
+      final ana = room
+          .join(name: 'Ana', code: 'ABCD', avatarId: 'coruja', corId: 'rosa')
+          .player!;
+      expect(room.host.avatarId, 'mago');
+      expect(room.host.corId, 'roxo');
+      expect(ana.avatarId, 'coruja');
+      expect(ana.corId, 'rosa');
+
+      final players = room.lobbyJson()['players']! as List;
+      final hostJson = players.first as Map;
+      final anaJson = players.last as Map;
+      expect(hostJson['avatarId'], 'mago');
+      expect(hostJson['corId'], 'roxo');
+      expect(anaJson['avatarId'], 'coruja');
+      expect(anaJson['corId'], 'rosa');
+    });
+
+    test('sem perfil entram os padrões; id malformado também', () {
+      final room = makeRoom();
+      final ana = room.join(name: 'Ana', code: 'ABCD').player!;
+      expect(ana.avatarId, 'raposa');
+      expect(ana.corId, 'amarelo');
+      final beto = room
+          .join(name: 'Beto', code: 'ABCD', avatarId: '!!', corId: '')
+          .player!;
+      expect(beto.avatarId, 'raposa');
+      expect(beto.corId, 'amarelo');
+    });
+
+    test('visão do jogo traz avatar/cor em jogadores, placar e resultados', () {
+      final room = Room(
+        code: 'ABCD',
+        hostName: 'Anfitrião',
+        adapter: _FakeAdapter(),
+        hostAvatarId: 'pirata',
+        hostCorId: 'vermelho',
+      );
+      final ana = room
+          .join(name: 'Ana', code: 'ABCD', avatarId: 'sapo', corId: 'verde')
+          .player!;
+      room.setReady(ana.id, true);
+      room.start(room.host.id);
+
+      final view = room.adapter.viewFor(ana.id);
+      final jogadores = view['jogadores']! as List;
+      final anaJson =
+          jogadores.firstWhere((j) => (j as Map)['id'] == ana.id) as Map;
+      expect(anaJson['avatarId'], 'sapo');
+      expect(anaJson['corId'], 'verde');
+
+      final placar = view['placar']! as List;
+      final hostPlacar =
+          placar.firstWhere((j) => (j as Map)['id'] == room.host.id) as Map;
+      expect(hostPlacar['avatarId'], 'pirata');
+      expect(hostPlacar['corId'], 'vermelho');
+      final roboPlacar =
+          placar.firstWhere((j) => (j as Map)['robo'] == true) as Map;
+      expect(roboPlacar['avatarId'], 'robo');
+
+      final resultados = view['resultados']! as List;
+      final anaResultado =
+          resultados.firstWhere((r) => (r as Map)['autorId'] == ana.id) as Map;
+      expect(anaResultado['autorAvatarId'], 'sapo');
+      expect(anaResultado['autorCorId'], 'verde');
+
+      final perfis = view['perfis']! as Map;
+      expect((perfis[ana.id] as Map)['avatarId'], 'sapo');
+      expect((perfis[room.host.id] as Map)['corId'], 'vermelho');
+    });
+
+    test('reconexão preserva o perfil e aceita perfil atualizado', () {
+      final room = makeRoom();
+      final ana = room
+          .join(name: 'Ana', code: 'ABCD', avatarId: 'gato', corId: 'azul')
+          .player!;
+      room.disconnect(ana.id);
+      final back = room.join(name: 'Ana', code: 'ABCD', token: ana.token);
+      expect(back.player!.avatarId, 'gato');
+      expect(back.player!.corId, 'azul');
+
+      room.disconnect(ana.id);
+      final updated = room.join(
+        name: 'Ana',
+        code: 'ABCD',
+        token: ana.token,
+        avatarId: 'chef',
+        corId: 'laranja',
+      );
+      expect(updated.player!.avatarId, 'chef');
+      expect(updated.player!.corId, 'laranja');
+    });
+  });
+
+  group('sala: presença ligada ao jogo', () {
+    test('queda, reconexão e saída em partida avisam o adaptador', () {
+      final adapter = _FakeAdapter();
+      final room = Room(code: 'ABCD', hostName: 'Anfitrião', adapter: adapter);
+      final ana = room.join(name: 'Ana', code: 'ABCD').player!;
+      room.setReady(ana.id, true);
+      room.start(room.host.id);
+
+      room.disconnect(ana.id);
+      room.join(name: 'Ana', code: 'ABCD', token: ana.token);
+      room.leave(ana.id);
+
+      expect(adapter.presence, [
+        (ana.id, false),
+        (ana.id, true),
+        (ana.id, false),
+      ]);
     });
   });
 }

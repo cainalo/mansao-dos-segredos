@@ -26,6 +26,50 @@ void main() {
       expect(ProtocolMessage.tryDecode(42), isNull);
     });
 
+    test('join carrega o perfil (avatar e cor) do jogador', () {
+      final message = joinMessage(
+        name: 'Ana',
+        code: 'ABCD',
+        avatarId: 'coruja',
+        corId: 'roxo',
+      );
+      final decoded = ProtocolMessage.tryDecode(message.encode())!;
+      expect(decoded.type, MsgType.join);
+      expect(decoded.stringField('avatarId'), 'coruja');
+      expect(decoded.stringField('corId'), 'roxo');
+    });
+
+    test('join sem perfil entra com os padrões (cliente antigo)', () {
+      final decoded = ProtocolMessage.tryDecode(
+        joinMessage(name: 'Ana', code: 'ABCD').encode(),
+      )!;
+      expect(decoded.stringField('avatarId'), defaultAvatarId);
+      expect(decoded.stringField('corId'), defaultCorId);
+
+      // Mensagem antiga, sem os campos, continua decodificando.
+      final antiga = ProtocolMessage.tryDecode(
+        '{"type":"join","name":"Ana","code":"ABCD"}',
+      )!;
+      expect(antiga.stringField('avatarId'), isNull);
+      expect(
+        normalizeProfileId(
+          antiga.stringField('avatarId'),
+          fallback: defaultAvatarId,
+        ),
+        defaultAvatarId,
+      );
+    });
+
+    test('normalizeProfileId saneia formato e preserva id novo', () {
+      expect(normalizeProfileId('  Coruja ', fallback: 'x'), 'coruja');
+      expect(normalizeProfileId('dragao', fallback: 'x'), 'dragao');
+      expect(normalizeProfileId('', fallback: 'x'), 'x');
+      expect(normalizeProfileId(null, fallback: 'x'), 'x');
+      expect(normalizeProfileId(42, fallback: 'x'), 'x');
+      expect(normalizeProfileId('com espaço!', fallback: 'x'), 'x');
+      expect(normalizeProfileId('a' * 40, fallback: 'x'), 'x');
+    });
+
     test('código da sala tem 4 caracteres sem ambiguidade', () {
       for (var i = 0; i < 50; i++) {
         final code = generateRoomCode(Random(i));

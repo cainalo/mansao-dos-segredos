@@ -3,32 +3,69 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mansao_dos_segredos/ui/game_guide.dart';
 
 void main() {
-  group('guias Como jogar', () {
-    test('todos os jogos do catálogo têm guia completo', () {
-      expect(turmoraGameGuides.length, 25);
-      final slugs = turmoraGameGuides.map((g) => g.slug).toSet();
-      expect(slugs.length, turmoraGameGuides.length, reason: 'slugs únicos');
-      for (final guide in turmoraGameGuides) {
-        expect(guide.title.trim(), isNotEmpty, reason: guide.slug);
-        expect(guide.objective.trim(), isNotEmpty, reason: guide.slug);
-        expect(guide.steps.length, greaterThanOrEqualTo(3), reason: guide.slug);
-        for (final step in guide.steps) {
-          expect(step.trim(), isNotEmpty, reason: guide.slug);
-        }
-        expect(guide.win.trim(), isNotEmpty, reason: guide.slug);
-        expect(guide.tip.trim(), isNotEmpty, reason: guide.slug);
+  group('guia Como jogar do Complete a frase', () {
+    test('há um único guia, completo e coerente com as regras', () {
+      // Direção de 2026-12-17: um jogo de cada vez; o Complete a frase
+      // é o único jogo, então a lista tem um guia só.
+      expect(turmoraGameGuides.length, 1);
+      final guide = turmoraGameGuides.single;
+      expect(identical(guide, completeFraseGuide), isTrue);
+      expect(guide.slug, 'ultima-palavra');
+      expect(guide.title, 'Complete a frase');
+
+      expect(guide.objective.trim(), isNotEmpty);
+      expect(guide.objective, contains('engraçado'));
+      expect(guide.objective, contains('votos'));
+
+      expect(guide.steps.length, greaterThanOrEqualTo(3));
+      for (final step in guide.steps) {
+        expect(step.trim(), isNotEmpty);
       }
+      final passos = guide.steps.join('\n');
+      // Entrada e climas/modos da partida escolhidos pelo anfitrião.
+      expect(passos, contains('3 a 12'));
+      expect(passos, contains('Wi-Fi'));
+      expect(passos, contains('família'));
+      expect(passos, contains('polêmico'));
+      expect(passos, contains('misto'));
+      // Programa de TV: cada rodada é um quadro anunciado pelo Turi.
+      expect(passos, contains('programa de TV'));
+      expect(passos, contains('quadro'));
+      expect(passos, contains('Turi'));
+      // Escrita contra o relógio e o Robô da Mansão de substituto.
+      expect(passos, contains('Robô da Mansão'));
+      // Votação anônima e pontuação real do motor.
+      expect(passos, contains('anônimas'));
+      expect(passos, contains('100 pontos'));
+      expect(passos, contains('bônus de 50'));
+      // Quadro final em dobro e pódio.
+      expect(passos, contains('dobro'));
+      expect(passos, contains('pódio'));
+
+      expect(guide.win.trim(), isNotEmpty);
+      expect(guide.win, contains('mais pontos'));
+      expect(guide.win, contains('Robô da Mansão'));
+
+      expect(guide.tip.trim(), isNotEmpty);
+      expect(guide.tip, contains('curtas'));
     });
 
-    test('busca por slug encontra e rejeita desconhecido', () {
-      expect(gameGuideBySlug('cidade-dorme')?.title, 'Cidade Dorme');
+    test('busca aceita os dois slugs do jogo e rejeita o resto', () {
+      // `ultima-palavra` é o slug do guia; `complete-a-frase` é o
+      // identificador usado pela sala/tela do jogo.
+      expect(gameGuideBySlug('ultima-palavra'), same(completeFraseGuide));
+      expect(gameGuideBySlug('complete-a-frase'), same(completeFraseGuide));
+      expect(gameGuideBySlug('complete-a-frase')?.title, 'Complete a frase');
       expect(gameGuideBySlug('jogo-inexistente'), isNull);
+      // Jogos do catálogo removido não têm mais guia.
+      expect(gameGuideBySlug('cidade-dorme'), isNull);
+      expect(gameGuideBySlug('infiltrado'), isNull);
     });
 
-    testWidgets('folha do guia mostra objetivo, passos e vitória', (
+    testWidgets('folha do guia mostra objetivo, passos, vitória e dica', (
       tester,
     ) async {
-      final guide = gameGuideBySlug('infiltrado')!;
+      final guide = gameGuideBySlug('complete-a-frase')!;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -37,8 +74,8 @@ void main() {
                 onPressed: () => showGameGuide(
                   context,
                   guide,
-                  colors: const [Color(0xFF54274F), Color(0xFF8B375D)],
-                  accent: const Color(0xFFFFD66B),
+                  colors: const [Color(0xFF3D1A78), Color(0xFF2B1055)],
+                  accent: const Color(0xFFFFC400),
                   onPlay: () {},
                 ),
                 child: const Text('abrir'),
@@ -50,11 +87,25 @@ void main() {
       await tester.tap(find.text('abrir'));
       await tester.pumpAndSettle();
       expect(find.text('COMO JOGAR'), findsOneWidget);
-      expect(find.text('Infiltrado'), findsOneWidget);
+      // O título da capa é exibido em caixa alta, como cartaz.
+      expect(find.text('COMPLETE A FRASE'), findsOneWidget);
       expect(find.text(guide.objective), findsOneWidget);
       expect(find.text(guide.steps.first), findsOneWidget);
+      expect(find.text(guide.steps.last), findsOneWidget);
       expect(
         find.textContaining('Como vence', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(guide.win, findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Dica do Turi', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(guide.tip, findRichText: true),
         findsOneWidget,
       );
       expect(find.text('Jogar agora'), findsOneWidget);
