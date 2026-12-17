@@ -14,12 +14,14 @@ List<RoomPlayer> _players({int count = 2}) => [
 List<Map<String, Object?>> _scoreboard(Map<String, Object?> view) =>
     (view['players'] as List)
         .whereType<Map>()
-        .map((entry) => entry.map((key, value) => MapEntry(key.toString(), value)))
+        .map(
+          (entry) => entry.map((key, value) => MapEntry(key.toString(), value)),
+        )
         .toList();
 
 int _score(Map<String, Object?> view, String id) =>
-    _scoreboard(view)
-        .firstWhere((player) => player['id'] == id)['score'] as int;
+    _scoreboard(view).firstWhere((player) => player['id'] == id)['score']
+        as int;
 
 void main() {
   group('Perfil Secreto', () {
@@ -48,7 +50,10 @@ void main() {
       expect(guesserView['availableClueNumbers'], hasLength(20));
 
       expect(
-        adapter.handleAction('p1', {'kind': 'guess', 'answer': 'qualquer coisa'}),
+        adapter.handleAction('p1', {
+          'kind': 'guess',
+          'answer': 'qualquer coisa',
+        }),
         isNotNull,
       );
       expect(
@@ -57,41 +62,50 @@ void main() {
       );
     });
 
-    test('as pistas são escolhidas sem repetição e o turno passa após erro', () {
-      final adapter = PerfilSecretoAdapter(random: Random(4));
-      adapter.start(_players(count: 3));
+    test(
+      'as pistas são escolhidas sem repetição e o turno passa após erro',
+      () {
+        final adapter = PerfilSecretoAdapter(random: Random(4));
+        adapter.start(_players(count: 3));
 
-      expect(adapter.viewFor('p2')['isMyTurn'], isTrue);
-      expect(
-        adapter.handleAction('p2', {'kind': 'reveal_clue', 'number': 7}),
-        isNull,
-      );
-      expect(adapter.viewFor('p2')['canGuess'], isTrue);
-      expect(adapter.viewFor('p3')['pendingClueNumber'], 7);
-      expect(
-        adapter.handleAction('p2', {'kind': 'reveal_clue', 'number': 7}),
-        isNotNull,
-      );
-      expect(
-        adapter.handleAction('p2', {'kind': 'guess', 'answer': 'resposta errada'}),
-        isNull,
-      );
-      expect(adapter.viewFor('p3')['isMyTurn'], isTrue);
-      expect(adapter.viewFor('p2')['isMyTurn'], isFalse);
-      expect(
-        adapter.handleAction('p3', {'kind': 'reveal_clue', 'number': 7}),
-        isNotNull,
-      );
-      expect(
-        adapter.handleAction('p3', {'kind': 'reveal_clue', 'number': 8}),
-        isNull,
-      );
-      expect(
-        adapter.handleAction('p3', {'kind': 'guess', 'answer': 'resposta errada'}),
-        isNull,
-      );
-      expect(adapter.viewFor('p2')['isMyTurn'], isTrue);
-    });
+        expect(adapter.viewFor('p2')['isMyTurn'], isTrue);
+        expect(
+          adapter.handleAction('p2', {'kind': 'reveal_clue', 'number': 7}),
+          isNull,
+        );
+        expect(adapter.viewFor('p2')['canGuess'], isTrue);
+        expect(adapter.viewFor('p3')['pendingClueNumber'], 7);
+        expect(
+          adapter.handleAction('p2', {'kind': 'reveal_clue', 'number': 7}),
+          isNotNull,
+        );
+        expect(
+          adapter.handleAction('p2', {
+            'kind': 'guess',
+            'answer': 'resposta errada um',
+          }),
+          isNull,
+        );
+        expect(adapter.viewFor('p3')['isMyTurn'], isTrue);
+        expect(adapter.viewFor('p2')['isMyTurn'], isFalse);
+        expect(
+          adapter.handleAction('p3', {'kind': 'reveal_clue', 'number': 7}),
+          isNotNull,
+        );
+        expect(
+          adapter.handleAction('p3', {'kind': 'reveal_clue', 'number': 8}),
+          isNull,
+        );
+        expect(
+          adapter.handleAction('p3', {
+            'kind': 'guess',
+            'answer': 'resposta errada dois',
+          }),
+          isNull,
+        );
+        expect(adapter.viewFor('p2')['isMyTurn'], isTrue);
+      },
+    );
 
     test('vinte dicas dividem vinte pontos entre mediador e vencedor', () {
       const seed = 7;
@@ -105,7 +119,9 @@ void main() {
           adapter.handleAction('p2', {'kind': 'reveal_clue', 'number': clue}),
           isNull,
         );
-        final guess = clue == 5 ? expectedOrder.first.answer : 'palpite incorreto';
+        final guess = clue == 5
+            ? expectedOrder.first.answer
+            : 'palpite incorreto $clue';
         expect(
           adapter.handleAction('p2', {'kind': 'guess', 'answer': guess}),
           isNull,
@@ -132,7 +148,10 @@ void main() {
         isNull,
       );
       expect(
-        adapter.handleAction('p2', {'kind': 'guess', 'answer': expectedOrder.first.answer}),
+        adapter.handleAction('p2', {
+          'kind': 'guess',
+          'answer': expectedOrder.first.answer,
+        }),
         isNull,
       );
       expect(adapter.handleAction('p2', {'kind': 'advance'}), isNotNull);
@@ -158,13 +177,13 @@ void main() {
           isNull,
         );
         expect(
-          adapter.handleAction(guesserId, {'kind': 'guess', 'answer': expectedOrder[round].answer}),
+          adapter.handleAction(guesserId, {
+            'kind': 'guess',
+            'answer': expectedOrder[round].answer,
+          }),
           isNull,
         );
-        expect(
-          adapter.handleAction('p1', {'kind': 'advance'}),
-          isNull,
-        );
+        expect(adapter.handleAction('p1', {'kind': 'advance'}), isNull);
         if (round == 0) {
           expect(adapter.viewFor(readerId)['phase'], 'playing');
         }

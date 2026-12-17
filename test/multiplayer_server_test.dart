@@ -29,13 +29,11 @@ void main() {
     expect(server.hasInstallerApk, isFalse);
 
     final http = HttpClient();
-    final request = await http.get(
-      '127.0.0.1',
-      server.actualPort,
-      '/download',
-    );
+    final request = await http.get('127.0.0.1', server.actualPort, '/download');
     final response = await request.close();
-    final message = await response.transform(const SystemEncoding().decoder).join();
+    final message = await response
+        .transform(const SystemEncoding().decoder)
+        .join();
     expect(response.statusCode, HttpStatus.serviceUnavailable);
     expect(message, contains('pacote de instalação offline'));
     http.close();

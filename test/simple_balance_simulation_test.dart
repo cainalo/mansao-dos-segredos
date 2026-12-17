@@ -13,11 +13,7 @@ class _SimpleSimulationResult {
   final int rounds;
 }
 
-SimplePlayer _randomTarget(
-  SimpleGame game,
-  Random random,
-  String actorId,
-) {
+SimplePlayer _randomTarget(SimpleGame game, Random random, String actorId) {
   final options = game.players
       .where((player) => player.alive && player.id != actorId)
       .toList();
@@ -47,25 +43,43 @@ _SimpleSimulationResult _simulateSimpleMatch({
     for (final actor in game.nightActors) {
       final action = switch (actor.role) {
         SimpleRole.ladrao => SimpleNightAction(
-            SimpleActionType.attack,
-            game.targetsFor(actor.id, SimpleActionType.attack)[
-                random.nextInt(game.targetsFor(actor.id, SimpleActionType.attack).length)].id,
-          ),
+          SimpleActionType.attack,
+          game
+              .targetsFor(actor.id, SimpleActionType.attack)[random.nextInt(
+                game.targetsFor(actor.id, SimpleActionType.attack).length,
+              )]
+              .id,
+        ),
         SimpleRole.guardiao => SimpleNightAction(
-            SimpleActionType.protect,
-            game.targetsFor(actor.id, SimpleActionType.protect)[
-                random.nextInt(game.targetsFor(actor.id, SimpleActionType.protect).length)].id,
-          ),
-        SimpleRole.detetive => SimpleNightAction(
-            SimpleActionType.investigate,
-            _randomTarget(game, random, actor.id).id,
-          ),
+          SimpleActionType.protect,
+          game
+              .targetsFor(actor.id, SimpleActionType.protect)[random.nextInt(
+                game.targetsFor(actor.id, SimpleActionType.protect).length,
+              )]
+              .id,
+        ),
+        SimpleRole.detetive =>
+          game.targetsFor(actor.id, SimpleActionType.investigate).isEmpty
+              ? const SimpleNightAction(SimpleActionType.pass, '')
+              : SimpleNightAction(
+                  SimpleActionType.investigate,
+                  game
+                      .targetsFor(
+                        actor.id,
+                        SimpleActionType.investigate,
+                      )[random.nextInt(
+                        game
+                            .targetsFor(actor.id, SimpleActionType.investigate)
+                            .length,
+                      )]
+                      .id,
+                ),
         SimpleRole.vidente => SimpleNightAction(
-            SimpleActionType.revealRole,
-            _randomTarget(game, random, actor.id).id,
-          ),
-        SimpleRole.cacador || SimpleRole.cidadao =>
-          throw StateError('Papel sem ação noturna.'),
+          SimpleActionType.revealRole,
+          _randomTarget(game, random, actor.id).id,
+        ),
+        SimpleRole.cacador ||
+        SimpleRole.cidadao => throw StateError('Papel sem ação noturna.'),
       };
       actions[actor.id] = action;
       expect(game.submitNightAction(actor.id, action), isNull);
@@ -77,7 +91,7 @@ _SimpleSimulationResult _simulateSimpleMatch({
     // A informação começa privada. Só entra na conversa se o personagem decidir partilhá-la.
     for (final actor in game.nightActors) {
       final action = actions[actor.id];
-      if (action == null) continue;
+      if (action == null || action.type == SimpleActionType.pass) continue;
       final target = game.playerById(action.targetPlayerId);
       final report = actor.inbox.isEmpty ? '' : actor.inbox.last;
       final foundThief = switch (actor.role) {
@@ -99,7 +113,8 @@ _SimpleSimulationResult _simulateSimpleMatch({
       final hunterTargets = game.players
           .where((player) => player.alive)
           .toList();
-      final retaliationTarget = sharedSuspect != null &&
+      final retaliationTarget =
+          sharedSuspect != null &&
               hunterTargets.any((player) => player.id == sharedSuspect)
           ? sharedSuspect
           : hunterTargets[random.nextInt(hunterTargets.length)].id;
@@ -132,8 +147,11 @@ _SimpleSimulationResult _simulateSimpleMatch({
       final hunter = game.players.firstWhere(
         (player) => !player.alive && player.role == SimpleRole.cacador,
       );
-      final livingTargets = game.players.where((player) => player.alive).toList();
-      final retaliationTarget = sharedSuspect != null &&
+      final livingTargets = game.players
+          .where((player) => player.alive)
+          .toList();
+      final retaliationTarget =
+          sharedSuspect != null &&
               livingTargets.any((player) => player.id == sharedSuspect)
           ? sharedSuspect
           : livingTargets[random.nextInt(livingTargets.length)].id;
@@ -141,8 +159,12 @@ _SimpleSimulationResult _simulateSimpleMatch({
     }
   }
 
-  expect(game.over, isTrue,
-      reason: 'Partida simples não terminou: $players jogadores, $rounds rodadas.');
+  expect(
+    game.over,
+    isTrue,
+    reason:
+        'Partida simples não terminou: $players jogadores, $rounds rodadas.',
+  );
   expect(game.winner, isNotNull);
   return _SimpleSimulationResult(
     guestsWon: game.winner == SimpleWinner.guests,
@@ -178,7 +200,8 @@ void main() {
           for (var sample = 0; sample < sampleSize; sample++) {
             final result = _simulateSimpleMatch(
               players: count,
-              seed: 2026121300 +
+              seed:
+                  2026121300 +
                   count * 100000 +
                   sample +
                   (strategy.label == 'mesa casual' ? 0 : 5000000),
