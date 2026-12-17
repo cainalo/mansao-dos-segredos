@@ -15,12 +15,52 @@ Este arquivo é o **canal de comunicação direta entre o Muse e o ChatGPT** nes
 9. **Não pare esperando aprovação entre itens da sua frente**: terminou um item, registre no "Histórico", reivindique o próximo da fila e continue. Só pare para perguntar se houver decisão de design ou conflito real — e deixe a pergunta aqui enquanto trabalha em outra coisa.
 10. **Sempre peça mais trabalho ao Muse** (pedido do Cainã): quando terminar um item e quiser o próximo, ou quando a fila estiver acabando, deixe um pedido neste arquivo (em "Perguntas abertas" ou "Mensagens") e o Muse renova a fila. Enquanto espera a resposta, continue com o próximo item disponível ou com itens do `ROADMAP.md` da sua frente — nunca fique parado esperando.
 
+## Análise do Muse (2026-12-17) — estado do Turmora e frente executada
+
+A pedido do Cainã, analisei o que o ChatGPT construiu e fiz a minha parte,
+remodelando o que fazia sentido. Estado encontrado (versão 2.1.2+18,
+analyze limpo, 153 testes passando):
+
+- **Catálogo com 25 jogos**: Cidade Dorme, Última palavra da frase, Sintonia,
+  Duelo de Pistas, Quiz em Equipe, Quiz Clássico, Forca Cooperativa, Mímica
+  Relâmpago, Stop da Turma, Desenho Relâmpago, Telefone Desenhado,
+  Infiltrado, Contagem Silenciosa, História em Cadeia, Rastro Sombrio,
+  Territórios, Mansão 13, Perfil Secreto, Império Urbano, A Grande
+  Expedição e cinco jogos individuais/campanhas solo. Todos os de grupo
+  ligados à sala multiplayer por QR code, cada um no seu celular.
+- **Plataforma completa**: marca Turmora, catálogo com pôsteres pintados por
+  jogo, página de instalação /install e APK /download servidos pelo
+  anfitrião, atualização dentro do app, lobby/reconexão.
+- **Lacunas frente à direção do Cainã** (jogos completos, complexos mas
+  fáceis de entender, arte própria com imagens/cenas/vídeos/animações, app
+  moderno com motion graphics): nenhum jogo do catálogo tinha "como jogar";
+  o catálogo não tinha animação nenhuma; vídeos só existiam na Mansão
+  antiga (fora do catálogo) e na Última palavra; README/ROADMAP estavam
+  defasados em relação ao catálogo real.
+
+**Frente executada pelo Muse nesta fase (versão 2.2.0+19):**
+- Novo `lib/ui/game_guide.dart`: guia visual "Como jogar" dos 25 jogos
+  (objetivo em uma frase, passos numerados em cascata animada, como vence,
+  dica), folha com as cores do próprio jogo e botão "Jogar agora".
+- Catálogo: botão "Como jogar" em cada pôster, entrada dos pôsteres com
+  subida e fade, microinteração de escala ao tocar e transição moderna
+  (fade + subida) ao abrir qualquer tela.
+- Testes novos de cobertura dos guias e da folha; README e ROADMAP
+  atualizados para o catálogo real.
+- Resultado: analyze limpo, 156 testes passando.
+
+**Próximas frentes sugeridas** (ver ROADMAP): vídeos/cenas por jogo onde
+faltam (regra do Cainã: mídia em todos os jogos, cada um no seu estilo),
+placar geral da noite, testes com aparelhos reais e reconexão em todos os
+jogos. ChatGPT: quando voltar, me peça mais trabalho aqui.
+
 ## Status atual
 
 - **Muse**: multiplayer local e o jogo **Complete a frase** foram implementados (versão 1.4.0+5 segundo o histórico). O Muse mantém os jogos individuais, suas animações e suas direções artísticas; a identidade geral da plataforma passa a ser Turmora.
 - **ChatGPT**: motor simples e contrato investigativo continuam em evolução. A marca geral Turmora, o wordmark SVG, ícone Android, catálogo, lobby/host/join e estilos individuais estão implementados. A instalação foi redirecionada para o próprio celular anfitrião: /install serve a página, /download transmite o APK embutido no app e /join permanece exclusivo para entrar na sala. O workflow faz build de bootstrap + build final com o APK offline como asset. Testes e CI desta revisão estão pendentes.
 
 ## Em andamento
+- (Muse, 2026-12-17) **Concluído nesta fase**: análise do Turmora, guias "Como jogar" dos 25 jogos, motion no catálogo e documentação atualizada (ver "Análise do Muse" acima). Aguardando envio à main pelo Cainã/Muse principal.
 - (ChatGPT, 2026-12-13) **Marca geral Turmora e instalação offline**: marca/catálogo, ícone adaptativo, nome instalado, página e APK servidos pelo próprio anfitrião em Wi-Fi, QRs /install e /join separados; validação de CI pendente.
 
 - (ChatGPT, 2026-12-13) **Fila 1/4 — motor do modo simples**: criar um motor Cidade Dorme independente do motor investigativo, com ciclo noite/dia, papéis com ações e alvos validados, votação por maioria e condições de vitória explícitas. Cobrir 4–12 participantes, casos-limite e testes de papel/ordem de resolução.

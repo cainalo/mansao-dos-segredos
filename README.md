@@ -6,10 +6,14 @@
 
 ## Jogos disponíveis
 
-- **Cidade Dorme** — papéis secretos, ações noturnas, conversa e votação. De 4 a 12 participantes; cada pessoa recebe seu papel e toma suas decisões no próprio aparelho.
-- **Última palavra da frase** — todos recebem o mesmo começo de frase, escrevem um final inesperado em seus celulares e votam nas respostas mais engraçadas. De 3 a 12 participantes.
-- **Sintonia** — jogo cooperativo para exatamente 2 pessoas. Os dois respondem às mesmas perguntas em segredo; cada combinação soma um ponto para a dupla.
-- **Duelo de Pistas** — jogo competitivo para exatamente 2 pessoas. Um jogador recebe uma palavra e cria uma pista; o outro tem até três tentativas. Os papéis alternam a cada rodada.
+25 jogos no catálogo, cada um com guia visual "Como jogar" no próprio
+pôster. Multiplayer, cada um no seu celular via QR code: Cidade Dorme,
+Última palavra da frase, Sintonia, Duelo de Pistas, Quiz em Equipe, Quiz
+Clássico, Forca Cooperativa, Mímica Relâmpago, Stop da Turma, Desenho
+Relâmpago, Telefone Desenhado, Infiltrado, Contagem Silenciosa, História
+em Cadeia, Rastro Sombrio, Territórios, Mansão 13, Perfil Secreto, Império
+Urbano e A Grande Expedição. Individuais: Crônicas de Valedorn, Memória,
+Dossiê Véspera, Linha de Ruptura e Conselho de Ferro.
 
 O antigo jogo de investigação **A Mansão dos Segredos** foi retirado do catálogo e não faz parte da experiência atual.
 

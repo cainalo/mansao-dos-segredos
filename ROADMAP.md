@@ -2,14 +2,26 @@
 
 Direção atual: catálogo de jogos de festa em que **cada participante usa o próprio celular**. Uma pessoa cria a sala; os demais entram por QR/código na mesma rede Wi-Fi. O aparelho anfitrião mantém o estado autoritativo e cada celular recebe apenas a informação autorizada para aquele participante.
 
-## Disponíveis no catálogo
+## Disponíveis no catálogo (25 jogos, conferido em 2026-12-17)
 
-1. **Cidade Dorme** — jogo de dedução com papéis secretos, ações noturnas, conversa e votação. Multiplayer por aparelho individual, 4 a 12 jogadores.
-2. **Última palavra da frase** — todos recebem o mesmo começo de frase, enviam finais privados e votam nas respostas mais engraçadas. Multiplayer por aparelho individual, 3 a 12 jogadores. O motor interno mantém o identificador técnico legado `complete-a-frase` para preservar a compatibilidade do protocolo.
-3. **Sintonia** — cooperativo para exatamente 2 jogadores, com respostas privadas simultâneas e pontuação por coincidências.
-4. **Duelo de Pistas** — competitivo para exatamente 2 jogadores, com alternância entre dar pistas e adivinhar palavras secretas.
+Multiplayer, cada um no seu celular via QR code: Cidade Dorme, Última
+palavra da frase, Sintonia, Duelo de Pistas, Quiz em Equipe, Quiz Clássico,
+Forca Cooperativa, Mímica Relâmpago, Stop da Turma, Desenho Relâmpago,
+Telefone Desenhado, Infiltrado, Contagem Silenciosa, História em Cadeia,
+Rastro Sombrio, Territórios, Mansão 13, Perfil Secreto, Império Urbano e
+A Grande Expedição. Individuais/campanhas solo: Crônicas de Valedorn,
+Memória, Dossiê Véspera, Linha de Ruptura e Conselho de Ferro. Todos com
+guia visual "Como jogar" no pôster do catálogo (desde a 2.2.0).
 
 O antigo jogo de investigação **A Mansão dos Segredos** está retirado do catálogo. Não criar novas telas ou fluxos para esse título.
+
+## Próximas frentes (direção do Cainã, 2026-12-17)
+
+- [ ] Vídeos de transição, cenas e imagens em todos os jogos, cada um no
+      seu estilo (hoje só Última palavra tem vídeos no catálogo).
+- [ ] Motion graphics nas fases dos jogos (revelações, contagens, pódios).
+- [ ] Placar geral da noite somando os jogos da turma.
+- [ ] Testes com aparelhos reais: sala, QR de instalação, reconexão.
 
 ## Atualização pelo próprio aplicativo
 
