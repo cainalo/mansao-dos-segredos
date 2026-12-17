@@ -265,10 +265,7 @@ class _SoloFraseGameScreenState extends State<SoloFraseGameScreen> {
       setState(() {});
       if (_session.isFinished && !_historySaved) {
         _historySaved = true;
-        _saveRecentPrompts(
-          widget.recentPromptTexts,
-          _session.seenPromptTexts,
-        );
+        _saveRecentPrompts(widget.recentPromptTexts, _session.seenPromptTexts);
       }
       if (!changed && _session.isFinished) {
         // Pódio parado: sem redesenho à toa.
@@ -290,13 +287,18 @@ class _SoloFraseGameScreenState extends State<SoloFraseGameScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          CompleteFraseView(
-            view: _session.view(DateTime.now()),
-            isHost: true,
-            onAction: (action) {
-              _session.humanAction(action, DateTime.now());
-              if (mounted) setState(() {});
-            },
+          // Margem para o palco respirar e o botão de sair não cobrir
+          // o cabeçalho da rodada; o conteúdo rola dentro do painel.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 52, 10, 12),
+            child: CompleteFraseView(
+              view: _session.view(DateTime.now()),
+              isHost: true,
+              onAction: (action) {
+                _session.humanAction(action, DateTime.now());
+                if (mounted) setState(() {});
+              },
+            ),
           ),
           SafeArea(
             child: Align(

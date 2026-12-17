@@ -25,6 +25,11 @@
 /// Mansão cobre a resposta; desligado, ele fica sem resposta).
 /// "Jogar de novo" mantém a série (vitórias e pontos somados) e não
 /// repete as frases da partida anterior enquanto houver inéditas.
+///
+/// Cenas explicativas: a tela de cada jogador avisa `cena_aberta` /
+/// `cena_fechada`; enquanto qualquer cena estiver aberta, o relógio
+/// da fase fica pausado no anfitrião para ninguém perder tempo de
+/// escrita ou votação lendo a explicação.
 library;
 
 import 'dart:async';
@@ -200,6 +205,8 @@ class CompleteFraseAdapter extends GameAdapter {
         now,
       ),
       'desvotar' => game.removeVote(playerId, now),
+      'cena_aberta' => game.setSceneOpen(playerId, true, now),
+      'cena_fechada' => game.setSceneOpen(playerId, false, now),
       'avancar' => game.forceAdvance(playerId, now),
       'jogar_de_novo' => _playAgain(playerId, now),
       _ => 'Ação desconhecida.',

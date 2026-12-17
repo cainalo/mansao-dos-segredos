@@ -40,6 +40,12 @@
 /// instante atual (`now`) nas ações e em [tick], o que deixa os testes
 /// determinísticos. A visão de cada jogador ([viewFor]) nunca vaza os
 /// autores durante a votação.
+///
+/// As cenas explicativas (abertura, explicação do quadro, chamada de
+/// votação, resultados) **pausam o relógio da fase** enquanto estiverem
+/// abertas em qualquer celular ([setSceneOpen]): ler a explicação sem
+/// pressa nunca come o tempo de escrever ou votar. O prazo só volta a
+/// correr quando o último jogador toca para avançar.
 library;
 
 import 'dart:math';
@@ -620,6 +626,12 @@ class CompleteFraseGame {
   FrasePrompt? _currentPrompt;
   DateTime? _deadline;
 
+  /// Jogadores com uma cena explicativa aberta agora. Enquanto houver
+  /// alguém lendo, o relógio da fase fica pausado em [_pausedAt] e o
+  /// prazo é deslocado na retomada, sem punir a leitura.
+  final Set<String> _sceneReaders = {};
+  DateTime? _pausedAt;
+
   /// Baralho de quadros das rodadas do meio, embaralhado e sem repetir
   /// o mesmo quadro em sequência enquanto houver alternativa.
   List<String> _formatDeck = [];
@@ -748,6 +760,8 @@ class CompleteFraseGame {
   void _beginMatch(DateTime now) {
     _started = true;
     _seriesRecorded = false;
+    _sceneReaders.clear();
+    _pausedAt = null;
     round = 1;
     robotScore = 0;
     for (final player in players) {
@@ -1014,18 +1028,54 @@ class CompleteFraseGame {
     }
   }
 
+  /// O relógio da fase está pausado porque alguém está lendo uma
+  /// cena explicativa.
+  bool get clockPaused => _pausedAt != null;
+
   /// Segundos restantes da fase atual (0 se não há cronômetro).
+  /// Com o relógio pausado, o valor fica congelado no instante em
+  /// que a primeira cena abriu, por mais que o tempo real passe.
   int secondsLeft(DateTime now) {
     final deadline = _deadline;
     if (deadline == null || phase == FrasePhase.fim) return 0;
-    final millis = deadline.difference(now).inMilliseconds;
+    final millis = deadline.difference(_pausedAt ?? now).inMilliseconds;
     if (millis <= 0) return 0;
     return (millis / 1000).ceil();
   }
 
   bool get _expired => _deadline != null && phase != FrasePhase.fim;
 
-  bool _isExpiredAt(DateTime now) => _expired && !now.isBefore(_deadline!);
+  bool _isExpiredAt(DateTime now) =>
+      !clockPaused && _expired && !now.isBefore(_deadline!);
+
+  /// Abre/fecha a cena explicativa de um jogador (abertura, quadro,
+  /// votação, resultados, pódio). Enquanto qualquer jogador estiver
+  /// com a cena aberta, o relógio da fase não corre; quando o último
+  /// toca para avançar, o prazo é deslocado pelo tempo de leitura e
+  /// a fase continua com o tempo que tinha. Avisar de novo a mesma
+  /// cena aberta é inofensivo. Retorna erro legível ou `null` se ok.
+  String? setSceneOpen(String playerId, bool open, DateTime now) {
+    if (!_started) return 'A partida ainda não começou.';
+    if (playerById(playerId) == null) return 'Você não está nesta partida.';
+    if (open) {
+      if (_sceneReaders.add(playerId) && _sceneReaders.length == 1) {
+        _pausedAt = now;
+      }
+    } else if (_sceneReaders.remove(playerId) && _sceneReaders.isEmpty) {
+      _resumeClock(now);
+    }
+    return null;
+  }
+
+  /// Retoma o relógio deslocando o prazo pelo tempo pausado.
+  void _resumeClock(DateTime now) {
+    final pausedAt = _pausedAt;
+    _pausedAt = null;
+    final deadline = _deadline;
+    if (pausedAt != null && deadline != null && now.isAfter(pausedAt)) {
+      _deadline = deadline.add(now.difference(pausedAt));
+    }
+  }
 
   List<FrasePlayer> get _connectedPlayers =>
       players.where((p) => p.connected).toList();
@@ -1056,6 +1106,9 @@ class CompleteFraseGame {
   /// agido. Retorna `true` se algo mudou (fase nova).
   bool tick(DateTime now) {
     if (!_started || phase == FrasePhase.fim) return false;
+    // Alguém lendo a cena explicativa: a fase fica congelada, sem
+    // encerrar por tempo nem por todo mundo ter agido.
+    if (clockPaused) return false;
     final expired = _isExpiredAt(now);
     switch (phase) {
       case FrasePhase.escrita:
@@ -1086,7 +1139,13 @@ class CompleteFraseGame {
     final player = playerById(playerId);
     if (player == null) return false;
     player.connected = connected;
-    if (!connected) tick(now);
+    if (!connected) {
+      // Quem caiu com a cena aberta não segura o relógio da turma.
+      if (_sceneReaders.remove(playerId) && _sceneReaders.isEmpty) {
+        _resumeClock(now);
+      }
+      tick(now);
+    }
     return true;
   }
 
@@ -1175,6 +1234,11 @@ class CompleteFraseGame {
   String? forceAdvance(String playerId, DateTime now) {
     if (!_started) return 'A partida ainda não começou.';
     if (playerId != hostId) return 'Só o anfitrião pode avançar a fase.';
+    // Saída de emergência do anfitrião: mesmo com alguém parado numa
+    // cena, a fase avança e a nova começa com o relógio correndo
+    // (a cena seguinte, ao abrir, pausa de novo pelo aviso da tela).
+    _sceneReaders.clear();
+    _pausedAt = null;
     switch (phase) {
       case FrasePhase.escrita:
         _beginVoting(now);
@@ -1420,6 +1484,9 @@ class CompleteFraseGame {
       'umaPalavra': currentFormat.umaPalavra,
       'desafio': desafioJson,
       'segundosRestantes': secondsLeft(now),
+      // Relógio congelado enquanto alguém lê a cena explicativa.
+      'relogioPausado': clockPaused,
+      'lendoCena': _sceneReaders.length,
       'tempoDaFase': switch (phase) {
         FrasePhase.escrita => writeDurationSeconds,
         FrasePhase.votacao => voteDurationSeconds,
@@ -1513,6 +1580,7 @@ class CompleteFraseGame {
     'robotSeriesScore': robotSeriesScore,
     'seriesRecorded': _seriesRecorded,
     'secondsLeft': secondsLeft(now),
+    'sceneReaders': _sceneReaders.toList(),
     'players': [
       for (final p in players)
         {
@@ -1643,6 +1711,13 @@ class CompleteFraseGame {
     game._deadline = game.phase == FrasePhase.fim
         ? null
         : now.add(Duration(seconds: left));
+    // Salvo no meio da leitura da cena: restaura já pausado, com o
+    // tempo congelado até o último leitor avançar.
+    game._sceneReaders.addAll([
+      for (final id in (json['sceneReaders'] as List? ?? const []))
+        if (id is String && game.playerById(id) != null) id,
+    ]);
+    if (game._sceneReaders.isNotEmpty) game._pausedAt = now;
     return game;
   }
 }

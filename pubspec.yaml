@@ -3,7 +3,7 @@ description: "Turmora — Complete a frase, para jogar junto, cada um no seu cel
 publish_to: 'none'
 # 3.0.0: virada de escopo (2026-12-17) — o catálogo de 25 jogos saiu e
 # o app foca em um jogo de cada vez, começando pelo Complete a frase.
-version: 3.1.0+23
+version: 3.1.1+24
 environment:
   sdk: ^3.14.2
 

@@ -33,7 +33,6 @@
 /// grandes e hierarquia clara em todas as fases.
 library;
 
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -97,16 +96,11 @@ Widget buildRoomGameView({
 /// baixa no suspense da revelação e acesa na celebração do pódio.
 enum _StageLight { normal, suspense, celebracao }
 
-/// Palco/estúdio recorrente do programa, em camadas com profundidade:
-/// cenário da cena com parallax sutil, formas de cartaz, cortinas nas
-/// laterais, holofotes animados varrendo o palco, lâmpadas de marquise,
-/// reflexo de luz no chão e vinheta cinematográfica nas bordas.
-///
-/// Desempenho: um único controlador lento (14 s, ida e volta) pinta só
-/// as camadas de fundo dentro de um [RepaintBoundary]; o conteúdo fica
-/// fora do ciclo de animação. Com movimento reduzido o palco fica
-/// parado (luz fixa, sem parallax).
-class _FraseBackground extends StatefulWidget {
+/// Palco do programa, calmo de propósito (feedback do Cainã: estímulo
+/// visual demais): gradiente, cenário da cena bem discreto, holofotes
+/// fixos e suaves e vinheta. Nada se mexe atrás do conteúdo e nenhuma
+/// camada decorativa captura toque ou arrasto.
+class _FraseBackground extends StatelessWidget {
   const _FraseBackground({
     required this.child,
     this.cena,
@@ -125,123 +119,60 @@ class _FraseBackground extends StatefulWidget {
   final _StageLight light;
 
   @override
-  State<_FraseBackground> createState() => _FraseBackgroundState();
-}
-
-class _FraseBackgroundState extends State<_FraseBackground>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 14),
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (TurmoraMotion.reduced(context)) {
-      _controller.stop();
-      _controller.value = 0.5;
-    } else if (!_controller.isAnimating) {
-      _controller.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final suspense = widget.light == _StageLight.suspense;
-    final celebracao = widget.light == _StageLight.celebracao;
+    final suspense = light == _StageLight.suspense;
+    final celebracao = light == _StageLight.celebracao;
     return Stack(
       fit: StackFit.expand,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: suspense
-                  ? const [Color(0xFF24104A), Color(0xFF150830)]
-                  : const [FraseColors.fundoClaro, FraseColors.fundo],
-            ),
+        IgnorePointer(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: suspense
+                        ? const [Color(0xFF24104A), Color(0xFF150830)]
+                        : const [FraseColors.fundoClaro, FraseColors.fundo],
+                  ),
+                ),
+              ),
+              Image.asset(
+                cena ?? '$_imagens/fundo.webp',
+                fit: BoxFit.cover,
+                cacheWidth: 900,
+                opacity: AlwaysStoppedAnimation(
+                  suspense
+                      ? 0.18
+                      : celebracao
+                      ? 0.34
+                      : 0.26,
+                ),
+                errorBuilder: (context, error, stack) =>
+                    const SizedBox.shrink(),
+              ),
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _StagePainter(accent: accent, light: light),
+                ),
+              ),
+            ],
           ),
         ),
-        Positioned.fill(
-          child: RepaintBoundary(
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, _) {
-                final t = _controller.value;
-                final sway = math.sin(t * math.pi * 2);
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Cenário ao fundo, deslizando devagar (parallax).
-                    Transform.translate(
-                      offset: Offset(sway * 10, math.cos(t * math.pi * 2) * 5),
-                      child: Transform.scale(
-                        scale: 1.07,
-                        child: Image.asset(
-                          widget.cena ?? '$_imagens/fundo.webp',
-                          fit: BoxFit.cover,
-                          cacheWidth: 900,
-                          opacity: AlwaysStoppedAnimation(
-                            suspense
-                                ? 0.26
-                                : celebracao
-                                ? 0.5
-                                : 0.4,
-                          ),
-                          errorBuilder: (context, error, stack) =>
-                              const SizedBox.shrink(),
-                        ),
-                      ),
-                    ),
-                    const Positioned.fill(
-                      child: CustomPaint(painter: _ShapesPainter()),
-                    ),
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _StagePainter(
-                          t: t,
-                          accent: widget.accent,
-                          light: widget.light,
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ),
-        widget.child,
+        child,
       ],
     );
   }
 }
 
-/// Pintura do palco: cortinas, holofotes, marquise, chão e vinheta.
+/// Pintura do palco: holofotes fixos e suaves, chão e vinheta.
 /// Barata de propósito (poucas dezenas de formas, sem blur pesado).
 class _StagePainter extends CustomPainter {
-  const _StagePainter({
-    required this.t,
-    required this.accent,
-    required this.light,
-  });
+  const _StagePainter({required this.accent, required this.light});
 
-  /// Fase da animação lenta do palco (0–1, ida e volta).
-  final double t;
   final Color accent;
   final _StageLight light;
 
@@ -249,12 +180,11 @@ class _StagePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final suspense = light == _StageLight.suspense;
     final celebracao = light == _StageLight.celebracao;
-    final sway = math.sin(t * math.pi * 2);
     final beamAlpha = suspense
-        ? 0.10
+        ? 0.06
         : celebracao
-        ? 0.24
-        : 0.17;
+        ? 0.15
+        : 0.10;
 
     // Holofotes: dois laterais cruzando o palco e um central na cor da
     // fase, todos balançando devagar em fases diferentes.
@@ -301,84 +231,22 @@ class _StagePainter extends CustomPainter {
 
     beam(
       Offset(size.width * 0.06, -6),
-      size.width * (0.62 + sway * 0.10),
+      size.width * 0.62,
       FraseColors.turquesa,
       beamAlpha,
     );
     beam(
       Offset(size.width * 0.94, -6),
-      size.width * (0.38 - sway * 0.10),
+      size.width * 0.38,
       FraseColors.rosa,
       beamAlpha,
     );
     beam(
       Offset(size.width * 0.5, -10),
-      size.width * (0.5 + sway * 0.05),
+      size.width * 0.5,
       accent,
       beamAlpha * 1.25,
     );
-
-    // Cortinas laterais com dobras, enquadrando o palco.
-    void curtain(bool left) {
-      final w = size.width * 0.085;
-      final path = Path();
-      if (left) {
-        path
-          ..moveTo(0, 0)
-          ..lineTo(w, 0)
-          ..quadraticBezierTo(w * 0.45, size.height * 0.5, w * 0.8, size.height)
-          ..lineTo(0, size.height)
-          ..close();
-      } else {
-        path
-          ..moveTo(size.width, 0)
-          ..lineTo(size.width - w, 0)
-          ..quadraticBezierTo(
-            size.width - w * 0.45,
-            size.height * 0.5,
-            size.width - w * 0.8,
-            size.height,
-          )
-          ..lineTo(size.width, size.height)
-          ..close();
-      }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = const Color(0xFF5B1030)
-              .withValues(alpha: suspense ? 0.75 : 0.55),
-      );
-      final fold = Paint()
-        ..color = Colors.black.withValues(alpha: 0.22)
-        ..strokeWidth = 3;
-      for (var i = 1; i <= 3; i++) {
-        final x = left ? w * i / 3.4 : size.width - w * i / 3.4;
-        canvas.drawLine(Offset(x, 0), Offset(x, size.height), fold);
-      }
-    }
-
-    curtain(true);
-    curtain(false);
-
-    // Lâmpadas de marquise no topo, acendendo em alternância.
-    const bulbs = 16;
-    for (var i = 0; i < bulbs; i++) {
-      final x = size.width * (i + 0.5) / bulbs;
-      final lit = (i + (t * 8).floor()).isEven;
-      final color = FraseColors.acento(i);
-      canvas.drawCircle(
-        Offset(x, 12),
-        lit ? 5.5 : 4,
-        Paint()..color = color.withValues(alpha: lit ? 0.95 : 0.35),
-      );
-      if (lit) {
-        canvas.drawCircle(
-          Offset(x, 12),
-          11,
-          Paint()..color = color.withValues(alpha: 0.22),
-        );
-      }
-    }
 
     // Vinheta cinematográfica: bordas escurecem, centro respira.
     final vignette = Paint()
@@ -396,36 +264,7 @@ class _StagePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StagePainter old) =>
-      old.t != t || old.accent != accent || old.light != light;
-}
-
-/// Faixas de cinema (letterbox) que entram deslizando: abertura,
-/// chamada de quadro e revelação ganham cara de filme.
-class _Letterbox extends StatelessWidget {
-  const _Letterbox({this.height = 34});
-
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final reduced = TurmoraMotion.reduced(context);
-    Widget bar(bool top) => Positioned(
-      left: 0,
-      right: 0,
-      top: top ? 0 : null,
-      bottom: top ? null : 0,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: reduced ? 1 : 0, end: 1),
-        duration: const Duration(milliseconds: 650),
-        curve: Curves.easeOutCubic,
-        builder: (context, value, _) => Container(
-          height: height * value,
-          color: Colors.black.withValues(alpha: 0.92),
-        ),
-      ),
-    );
-    return Stack(children: [bar(true), bar(false)]);
-  }
+      old.accent != accent || old.light != light;
 }
 
 // ---------------------------------------------------------------------------
@@ -510,67 +349,8 @@ class _PlayerBadge extends StatelessWidget {
   }
 }
 
-/// Nome bonito do modo de partida a partir do id do contrato
-/// (`classico`, `polemica`, `familia`, `relampago`, `maratona`).
-String _modoLabel(String? id) => switch (id?.trim().toLowerCase()) {
-  'polemica' => 'Polêmica',
-  'familia' => 'Família',
-  'relampago' => 'Relâmpago',
-  'maratona' => 'Maratona',
-  _ => 'Clássico',
-};
-
 /// Formas decorativas fixas de cartaz: anéis, triângulos e confetes
 /// translúcidos espalhados pelas bordas, sem competir com o conteúdo.
-class _ShapesPainter extends CustomPainter {
-  const _ShapesPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..style = PaintingStyle.fill;
-    final random = math.Random(7);
-    for (var i = 0; i < 26; i++) {
-      final x = random.nextDouble() * size.width;
-      final y = random.nextDouble() * size.height;
-      final r = 4 + random.nextDouble() * 9;
-      paint.color = FraseColors.acento(i).withValues(alpha: 0.16);
-      canvas.save();
-      canvas.translate(x, y);
-      canvas.rotate(random.nextDouble() * math.pi);
-      switch (i % 3) {
-        case 0:
-          canvas.drawCircle(Offset.zero, r * 0.55, paint);
-        case 1:
-          canvas.drawRect(
-            Rect.fromCenter(center: Offset.zero, width: r * 1.7, height: r),
-            paint,
-          );
-        default:
-          final path = Path()
-            ..moveTo(0, -r)
-            ..lineTo(r, r)
-            ..lineTo(-r, r)
-            ..close();
-          canvas.drawPath(path, paint);
-      }
-      canvas.restore();
-    }
-    // Anéis grandes nos cantos, como respingo de tinta do cartaz.
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 14;
-    ring.color = FraseColors.turquesa.withValues(alpha: 0.14);
-    canvas.drawCircle(Offset(size.width + 40, -30), 110, ring);
-    ring.color = FraseColors.rosa.withValues(alpha: 0.13);
-    canvas.drawCircle(Offset(-50, size.height - 60), 130, ring);
-  }
-
-  @override
-  bool shouldRepaint(_ShapesPainter old) => false;
-}
-
-/// Card como cartaz de papel: fundo creme, borda grossa de tinta, sombra
-/// dura deslocada na cor de destaque e leve rotação.
 class _PosterCard extends StatelessWidget {
   const _PosterCard({
     required this.child,
@@ -1239,9 +1019,12 @@ class _TuriPortrait extends StatelessWidget {
 // Vídeos no estilo do jogo
 // ---------------------------------------------------------------------------
 
-/// Transição de vídeo do Complete a frase: tela cheia, título de cartaz,
-/// o Turi apresentando, barra de progresso, toque para pular, avanço
-/// automático e capa estática de reserva. Nunca trava o fluxo.
+/// Cena guiada do Complete a frase: tela cheia, título de cartaz e o
+/// Turi apresentando. NÃO avança sozinha (feedback do Cainã: não dava
+/// tempo de ler) — só sai quando o jogador toca em "Continuar", e o
+/// relógio da fase fica pausado enquanto ela estiver aberta, para a
+/// leitura não comer o tempo de jogar. O vídeo roda em loop atrás
+/// do texto; sem vídeo, capa estática.
 class _FraseVideoTransition extends StatefulWidget {
   const _FraseVideoTransition({
     required this.asset,
@@ -1249,7 +1032,6 @@ class _FraseVideoTransition extends StatefulWidget {
     required this.fallbackImage,
     required this.title,
     required this.subtitle,
-    required this.maxDuration,
     required this.onDone,
   });
 
@@ -1263,7 +1045,6 @@ class _FraseVideoTransition extends StatefulWidget {
   final String fallbackImage;
   final String title;
   final String subtitle;
-  final Duration maxDuration;
   final VoidCallback onDone;
 
   @override
@@ -1272,7 +1053,6 @@ class _FraseVideoTransition extends StatefulWidget {
 
 class _FraseVideoTransitionState extends State<_FraseVideoTransition> {
   late VideoPlayerController _controller;
-  Timer? _safety;
   bool _ready = false;
   bool _failed = false;
   bool _finished = false;
@@ -1281,17 +1061,17 @@ class _FraseVideoTransitionState extends State<_FraseVideoTransition> {
   @override
   void initState() {
     super.initState();
-    _safety = Timer(widget.maxDuration, _finish);
     _load(widget.asset);
   }
 
   void _load(String asset) {
-    _controller = VideoPlayerController.asset(asset)..addListener(_onTick);
+    _controller = VideoPlayerController.asset(asset);
     _controller
         .initialize()
         .then((_) {
           if (!mounted) return;
           _controller.setVolume(0);
+          _controller.setLooping(true);
           _controller.play();
           setState(() => _ready = true);
         })
@@ -1302,251 +1082,105 @@ class _FraseVideoTransitionState extends State<_FraseVideoTransition> {
             // Vinheta principal faltou: tenta o vídeo reserva antes de
             // cair para a cena estática. Nunca trava o fluxo.
             _triedFallback = true;
-            _controller.removeListener(_onTick);
             _controller.dispose();
             _load(fallback);
             return;
           }
+          // Sem vídeo: fica a capa estática, esperando o toque.
           setState(() => _failed = true);
-          _safety?.cancel();
-          _safety = Timer(const Duration(milliseconds: 1100), _finish);
         });
-  }
-
-  void _onTick() {
-    final value = _controller.value;
-    if (!value.isInitialized) return;
-    final remaining = value.duration - value.position;
-    if (value.isCompleted || remaining <= const Duration(milliseconds: 150)) {
-      _finish();
-    }
   }
 
   void _finish() {
     if (_finished) return;
     _finished = true;
-    _safety?.cancel();
     widget.onDone();
   }
 
   @override
   void dispose() {
-    _safety?.cancel();
-    _controller.removeListener(_onTick);
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: _finish,
-      child: Semantics(
-        button: true,
-        label: '${widget.title}. Toque para continuar.',
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const ColoredBox(color: FraseColors.fundo),
-            if (_ready && !_failed)
-              FittedBox(
-                fit: BoxFit.cover,
-                clipBehavior: Clip.hardEdge,
-                child: SizedBox(
-                  width: _controller.value.size.width,
-                  height: _controller.value.size.height,
-                  child: VideoPlayer(_controller),
-                ),
-              )
-            else
-              Image.asset(widget.fallbackImage, fit: BoxFit.cover),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    FraseColors.fundo.withValues(alpha: 0.3),
-                    Colors.transparent,
-                    FraseColors.fundo.withValues(alpha: 0.92),
-                  ],
-                  stops: const [0, 0.42, 1],
-                ),
+    return Semantics(
+      label: '${widget.title}. ${widget.subtitle}',
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: FraseColors.fundo),
+          if (_ready && !_failed)
+            FittedBox(
+              fit: BoxFit.cover,
+              clipBehavior: Clip.hardEdge,
+              child: SizedBox(
+                width: _controller.value.size.width,
+                height: _controller.value.size.height,
+                child: VideoPlayer(_controller),
+              ),
+            )
+          else
+            Image.asset(widget.fallbackImage, fit: BoxFit.cover),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  FraseColors.fundo.withValues(alpha: 0.3),
+                  Colors.transparent,
+                  FraseColors.fundo.withValues(alpha: 0.92),
+                ],
+                stops: const [0, 0.42, 1],
               ),
             ),
-            const Positioned.fill(child: _Letterbox()),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 52, 24, 52),
-                child: Column(
-                  children: [
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: _Sticker(
-                        'TURI APRESENTA',
-                        color: FraseColors.turquesa,
-                        icon: Icons.mic_rounded,
-                      ),
-                    ),
-                    const Spacer(),
-                    Transform.rotate(
-                      angle: -0.02,
-                      child: Text(
-                        widget.title,
-                        textAlign: TextAlign.center,
-                        style: _posterTitle(40),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      widget.subtitle,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        shadows: [Shadow(color: Colors.black, blurRadius: 10)],
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: FraseColors.papel,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: FraseColors.tinta,
-                          width: 2.5,
-                        ),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.touch_app,
-                            size: 17,
-                            color: FraseColors.tinta,
-                          ),
-                          SizedBox(width: 7),
-                          Text(
-                            'Toque para continuar',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: FraseColors.tinta,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: 1),
-                        duration: widget.maxDuration,
-                        curve: Curves.linear,
-                        builder: (context, value, _) => LinearProgressIndicator(
-                          value: value,
-                          minHeight: 5,
-                          backgroundColor: Colors.white.withValues(alpha: 0.25),
-                          valueColor: const AlwaysStoppedAnimation(
-                            FraseColors.amarelo,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Faixa de vídeo ambiente em loop (fase de escrita), com capa de reserva.
-class _AmbientBanner extends StatefulWidget {
-  const _AmbientBanner({required this.asset});
-
-  final String asset;
-  static const double height = 96;
-
-  @override
-  State<_AmbientBanner> createState() => _AmbientBannerState();
-}
-
-class _AmbientBannerState extends State<_AmbientBanner> {
-  late final VideoPlayerController _controller;
-  bool _ready = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = VideoPlayerController.asset(widget.asset);
-    _controller
-        .initialize()
-        .then((_) {
-          if (!mounted) return;
-          _controller.setVolume(0);
-          _controller.setLooping(true);
-          _controller.play();
-          setState(() => _ready = true);
-        })
-        .catchError((_) {});
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(18);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: const [
-          BoxShadow(color: FraseColors.rosa, offset: Offset(6, 6)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Container(
-          height: _AmbientBanner.height,
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(color: FraseColors.tinta, width: 3),
           ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset('$_imagens/cena-escrita.webp', fit: BoxFit.cover),
-              if (_ready && !TurmoraMotion.reduced(context))
-                FittedBox(
-                  fit: BoxFit.cover,
-                  clipBehavior: Clip.hardEdge,
-                  child: SizedBox(
-                    width: _controller.value.size.width,
-                    height: _controller.value.size.height,
-                    child: VideoPlayer(_controller),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 52, 24, 52),
+              child: Column(
+                children: [
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: _Sticker(
+                      'TURI APRESENTA',
+                      color: FraseColors.turquesa,
+                      icon: Icons.mic_rounded,
+                    ),
                   ),
-                ),
-              const Positioned(
-                left: 12,
-                bottom: 10,
-                child: _Sticker('VALENDO!', icon: Icons.bolt_rounded),
+                  const Spacer(),
+                  Transform.rotate(
+                    angle: -0.02,
+                    child: Text(
+                      widget.title,
+                      textAlign: TextAlign.center,
+                      style: _posterTitle(40),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    widget.subtitle,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      shadows: [Shadow(color: Colors.black, blurRadius: 10)],
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  _FraseButton(
+                    label: 'Continuar',
+                    icon: Icons.arrow_forward_rounded,
+                    onPressed: _finish,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -3117,7 +2751,9 @@ class _Quadro {
 /// Cartaz do quadro em tela cheia: o Turi anuncia o desafio da rodada
 /// (nome grande, regra em uma frase, categoria/clima e o que vale).
 /// Toque pula, avança sozinho e nunca segura a escrita por muito tempo.
-class _QuadroAnnouncement extends StatefulWidget {
+/// Cena que explica o quadro da rodada. NÃO sai sozinha: fica até o
+/// jogador tocar em "Entendi, vamos lá" (feedback do Cainã).
+class _QuadroAnnouncement extends StatelessWidget {
   const _QuadroAnnouncement({
     required this.quadro,
     required this.rodada,
@@ -3131,217 +2767,139 @@ class _QuadroAnnouncement extends StatefulWidget {
   final VoidCallback onDone;
 
   @override
-  State<_QuadroAnnouncement> createState() => _QuadroAnnouncementState();
-}
-
-class _QuadroAnnouncementState extends State<_QuadroAnnouncement> {
-  Timer? _timer;
-  bool _finished = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer(const Duration(milliseconds: 3000), _finish);
-  }
-
-  void _finish() {
-    if (_finished) return;
-    _finished = true;
-    _timer?.cancel();
-    widget.onDone();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final quadro = widget.quadro;
-    return GestureDetector(
-      onTap: _finish,
-      child: Semantics(
-        button: true,
-        label:
-            'Quadro ${widget.rodada} de ${widget.totalRodadas}: '
-            '${quadro.nome}. ${quadro.regra} Toque para jogar.',
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              child: _FraseBackground(
-                cena: '$_imagens/cena-escrita.webp',
-                accent: quadro.color,
-                light: quadro.isFinal
-                    ? _StageLight.celebracao
-                    : _StageLight.suspense,
-                child: const SizedBox.expand(),
-              ),
+    final quadro = this.quadro;
+    return Semantics(
+      label:
+          'Quadro $rodada de $totalRodadas: '
+          '${quadro.nome}. ${quadro.regra}',
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: _FraseBackground(
+              cena: '$_imagens/cena-escrita.webp',
+              accent: quadro.color,
+              light: quadro.isFinal
+                  ? _StageLight.celebracao
+                  : _StageLight.suspense,
+              child: const SizedBox.expand(),
             ),
-            if (quadro.isFinal) const Positioned.fill(child: _ConfettiBurst()),
-            const Positioned.fill(child: _Letterbox(height: 40)),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(26, 56, 26, 56),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _Sticker(
-                      quadro.isFinal
-                          ? 'QUADRO FINAL · VALE ${quadro.multiplicador}X'
-                          : 'QUADRO ${widget.rodada} DE ${widget.totalRodadas}',
-                      color: quadro.color,
-                      icon: Icons.live_tv_rounded,
-                    ),
-                    const SizedBox(height: 20),
-                    TurmoraEntrance(
-                      child: Container(
-                        width: 92,
-                        height: 92,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: quadro.color,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: FraseColors.tinta,
-                            width: 4,
-                          ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: FraseColors.tinta,
-                              offset: Offset(5, 5),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          quadro.icon,
-                          size: 46,
-                          color: quadro.isFinal
-                              ? FraseColors.tinta
-                              : Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Transform.rotate(
-                      angle: -0.02,
-                      child: Text(
-                        quadro.nome.toUpperCase(),
-                        textAlign: TextAlign.center,
-                        style: _posterTitle(38),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    _PosterCard(
-                      accent: quadro.color,
-                      rotation: 0.01,
-                      child: Text(
-                        quadro.regra,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          height: 1.35,
-                          fontWeight: FontWeight.w800,
-                          color: FraseColors.tinta,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Agora: escreva sua resposta. '
-                      'Depois: votação anônima e revelação dos autores.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        height: 1.4,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: 0.85),
-                      ),
-                    ),
-                    if (quadro.categoria.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      _Sticker(
-                        quadro.categoria.toUpperCase(),
-                        color: FraseColors.turquesa,
-                      ),
-                    ],
-                    const SizedBox(height: 22),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const _TuriPortrait(mood: HostMood.announce, size: 46),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Text(
-                            quadro.isFinal
-                                ? 'Turi: “É agora ou nunca. Valendo!”'
-                                : 'Turi: “Luz na turma… valendo!”',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 9,
-                      ),
+          ),
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(26, 36, 26, 36),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _Sticker(
+                    quadro.isFinal
+                        ? 'QUADRO FINAL · VALE ${quadro.multiplicador}X'
+                        : 'QUADRO $rodada DE $totalRodadas',
+                    color: quadro.color,
+                    icon: Icons.live_tv_rounded,
+                  ),
+                  const SizedBox(height: 20),
+                  TurmoraEntrance(
+                    child: Container(
+                      width: 92,
+                      height: 92,
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: FraseColors.papel,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: FraseColors.tinta,
-                          width: 2.5,
-                        ),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.touch_app,
-                            size: 17,
+                        color: quadro.color,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: FraseColors.tinta, width: 4),
+                        boxShadow: const [
+                          BoxShadow(
                             color: FraseColors.tinta,
-                          ),
-                          SizedBox(width: 7),
-                          Text(
-                            'Toque para jogar',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: FraseColors.tinta,
-                            ),
+                            offset: Offset(5, 5),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: 1),
-                        duration: const Duration(milliseconds: 3000),
-                        curve: Curves.linear,
-                        builder: (context, value, _) => LinearProgressIndicator(
-                          value: value,
-                          minHeight: 5,
-                          backgroundColor: Colors.white.withValues(alpha: 0.25),
-                          valueColor: AlwaysStoppedAnimation(quadro.color),
-                        ),
+                      child: Icon(
+                        quadro.icon,
+                        size: 46,
+                        color: quadro.isFinal
+                            ? FraseColors.tinta
+                            : Colors.white,
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 18),
+                  Transform.rotate(
+                    angle: -0.02,
+                    child: Text(
+                      quadro.nome.toUpperCase(),
+                      textAlign: TextAlign.center,
+                      style: _posterTitle(38),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _PosterCard(
+                    accent: quadro.color,
+                    rotation: 0.01,
+                    child: Text(
+                      quadro.regra,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        height: 1.35,
+                        fontWeight: FontWeight.w800,
+                        color: FraseColors.tinta,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Agora: escreva sua resposta. '
+                    'Depois: votação anônima e revelação dos autores.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.4,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white.withValues(alpha: 0.85),
+                    ),
+                  ),
+                  if (quadro.categoria.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    _Sticker(
+                      quadro.categoria.toUpperCase(),
+                      color: FraseColors.turquesa,
+                    ),
                   ],
-                ),
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const _TuriPortrait(mood: HostMood.announce, size: 46),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          quadro.isFinal
+                              ? 'Turi: “É agora ou nunca. Valendo!”'
+                              : 'Turi: “Luz na turma… valendo!”',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 26),
+                  _FraseButton(
+                    label: 'Entendi, vamos lá',
+                    icon: Icons.play_arrow_rounded,
+                    color: quadro.color,
+                    onPressed: onDone,
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -3370,17 +2928,24 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   final Set<String> _shownOverlays = {};
   final Set<int> _shownQuadros = {};
   ({
+    String key,
     String asset,
     String? fallbackAsset,
     String image,
     String title,
     String subtitle,
-    Duration max,
   })?
   _overlay;
   bool _quadroOverlay = false;
   int _lastRound = -1;
   bool _editing = false;
+
+  /// Cena explicativa já avisada ao jogo (`cena_aberta`), para o
+  /// relógio da fase ficar pausado enquanto ela estiver na tela.
+  /// Guardar a chave faz cada cena nova avisar de novo, mesmo se a
+  /// anterior foi encerrada por um avanço forçado do anfitrião.
+  String? _reportedSceneKey;
+  bool _sceneSyncScheduled = false;
 
   Map<String, Object?> get view => widget.view;
 
@@ -3395,8 +2960,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     }
     return const {};
   }
-
-  String? get _modoId => (view['modo'] ?? _regras['modo']) as String?;
 
   int get _pontosPorVoto =>
       (view['pontosPorVoto'] as num? ?? _regras['pontosPorVoto'] as num?)
@@ -3533,7 +3096,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         image: '$_imagens/apresentador.webp',
         title: 'COMPLETE A FRASE!',
         subtitle: 'O Turi apresenta: escreva a continuação mais engraçada',
-        max: const Duration(milliseconds: 4200),
         efeito: EfeitoSonoro.vinheta,
       ),
       'votacao' => (
@@ -3543,7 +3105,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         image: '$_imagens/cena-votacao.webp',
         title: 'HORA DE VOTAR!',
         subtitle: 'Qual resposta é a mais engraçada?',
-        max: const Duration(milliseconds: 2400),
         efeito: null,
       ),
       'resultados' => (
@@ -3553,7 +3114,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         image: '$_imagens/cena-resultados.webp',
         title: 'E O POVO ESCOLHEU…',
         subtitle: 'Vamos revelar os autores',
-        max: const Duration(milliseconds: 2400),
         efeito: null,
       ),
       'fim' => (
@@ -3563,7 +3123,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         image: '$_imagens/cena-podio.webp',
         title: 'TEMOS UM VENCEDOR!',
         subtitle: 'Confira o pódio final',
-        max: const Duration(milliseconds: 3800),
         efeito: null,
       ),
       _ => null,
@@ -3577,13 +3136,37 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     }
     setState(() {
       _overlay = (
+        key: candidate.key,
         asset: candidate.asset,
         fallbackAsset: candidate.fallbackAsset,
         image: candidate.image,
         title: candidate.title,
         subtitle: candidate.subtitle,
-        max: candidate.max,
       );
+    });
+  }
+
+  /// Avisa o jogo quando uma cena explicativa abre ou fecha, para o
+  /// relógio da fase pausar durante a leitura e só retomar depois
+  /// do toque para avançar. O aviso vai no pós-frame: chamar a ação
+  /// durante a construção chamaria `setState` do pai no meio do
+  /// build. Cena nova (chave diferente) avisa `cena_aberta` de novo,
+  /// o que o motor trata como inofensivo se já estava pausado.
+  void _syncScenePause() {
+    final sceneKey =
+        _overlay?.key ?? (_quadroOverlay ? 'quadro-$_rodada' : null);
+    if (sceneKey == _reportedSceneKey || _sceneSyncScheduled) return;
+    _sceneSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _sceneSyncScheduled = false;
+      if (!mounted) return;
+      final currentKey =
+          _overlay?.key ?? (_quadroOverlay ? 'quadro-$_rodada' : null);
+      if (currentKey == _reportedSceneKey) return;
+      _reportedSceneKey = currentKey;
+      widget.onAction({
+        'kind': currentKey == null ? 'cena_fechada' : 'cena_aberta',
+      });
     });
   }
 
@@ -3596,18 +3179,26 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       );
     }
     final overlay = _overlay;
+    // Cena explicativa na tela = relógio da fase pausado no jogo.
+    _syncScenePause();
+    // Dentro da rolagem da sala a altura é livre: a cena guiada fica
+    // com a altura da tela (botão alcançável), não a do painel inteiro.
+    final sceneHeight = MediaQuery.sizeOf(context).height * 0.92;
     return Stack(
       children: [
         _panel(),
         if (overlay != null)
-          Positioned.fill(
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: sceneHeight,
             child: _FraseVideoTransition(
               asset: overlay.asset,
               fallbackAsset: overlay.fallbackAsset,
               fallbackImage: overlay.image,
               title: overlay.title,
               subtitle: overlay.subtitle,
-              maxDuration: overlay.max,
               onDone: () {
                 if (!mounted) return;
                 setState(() => _overlay = null);
@@ -3621,7 +3212,11 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             ),
           ),
         if (_quadroOverlay && overlay == null)
-          Positioned.fill(
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: sceneHeight,
             child: _QuadroAnnouncement(
               quadro: _quadro,
               rodada: _rodada,
@@ -3661,33 +3256,44 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           },
           child: Stack(
             children: [
-              if (_fase == 'resultados' || _fase == 'fim')
+              if (_fase == 'fim')
                 Positioned.fill(
                   child: _ConfettiBurst(
                     key: ValueKey('confete-$_fase-$_rodada'),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _header(),
-                    const SizedBox(height: 14),
-                    TurmoraAnimatedSwap(
-                      child: KeyedSubtree(
-                        key: ValueKey('fase-$_fase-$_rodada'),
-                        child: switch (_fase) {
-                          'escrita' => _writing(),
-                          'votacao' => _voting(),
-                          'resultados' => _results(),
-                          'fim' => _podium(),
-                          _ => const SizedBox.shrink(),
-                        },
-                      ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final content = Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _header(),
+                        const SizedBox(height: 14),
+                        TurmoraAnimatedSwap(
+                          child: KeyedSubtree(
+                            key: ValueKey('fase-$_fase-$_rodada'),
+                            child: switch (_fase) {
+                              'escrita' => _writing(),
+                              'votacao' => _voting(),
+                              'resultados' => _results(),
+                              'fim' => _podium(),
+                              _ => const SizedBox.shrink(),
+                            },
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                  // Tela cheia (solo): o conteúdo rola dentro do palco,
+                  // nada fica fora do alcance. Na sala, quem rola é a
+                  // tela da sala (altura livre aqui).
+                  if (constraints.maxHeight.isFinite) {
+                    return SingleChildScrollView(child: content);
+                  }
+                  return content;
+                },
               ),
             ],
           ),
@@ -3729,48 +3335,29 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 ),
               ),
             ),
-            if (_modoId != null) ...[
-              _Sticker(
-                'MODO ${(_regras['modoNome'] as String? ?? _modoLabel(_modoId)).toUpperCase()}',
-                color: FraseColors.azul,
-              ),
-              const SizedBox(width: 8),
-            ],
             _Sticker(faseLabel, color: faseColor),
           ],
         ),
         const SizedBox(height: 12),
         _etapaStepper(),
-        if (_totalRodadas <= 10) ...[
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              for (var i = 1; i <= _totalRodadas; i++) ...[
-                AnimatedContainer(
-                  duration: TurmoraMotion.micro,
-                  width: i == _rodada ? 22 : 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: i < _rodada
-                        ? FraseColors.verde
-                        : i == _rodada
-                        ? FraseColors.amarelo
-                        : FraseColors.papel.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: FraseColors.tinta, width: 1.5),
-                  ),
-                ),
-                if (i < _totalRodadas) const SizedBox(width: 5),
-              ],
-            ],
-          ),
-        ],
         if (_fase != 'fim') ...[
           const SizedBox(height: 14),
           _Countdown(
             seconds: view['segundosRestantes'] as int? ?? 0,
             total: view['tempoDaFase'] as int? ?? 0,
           ),
+          if (view['relogioPausado'] == true) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Relógio pausado: aguardando a turma ler a explicação.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+            ),
+          ],
         ],
         if (view['rodadaFinal'] == true &&
             (_fase == 'escrita' || _fase == 'votacao')) ...[
@@ -4082,8 +3669,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         ),
         const SizedBox(height: 14),
         TurmoraEntrance(child: _quadroCard()),
-        const SizedBox(height: 14),
-        const _AmbientBanner(asset: '$_videos/escrita.mp4'),
         const SizedBox(height: 16),
         TurmoraEntrance(index: 1, child: _phrasePoster()),
         const SizedBox(height: 16),
@@ -4459,9 +4044,11 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         deltas[autorId] = (deltas[autorId] ?? 0) + (r['pontos'] as int? ?? 0);
       }
     }
-    return _StagedReveal(
-      key: ValueKey('revelacao-$_rodada'),
-      builder: (context, step) {
+    // Revelação completa de uma vez: leitura no ritmo do jogador,
+    // sem etapas que mudam sozinhas nem toque capturado por cima.
+    const step = 2;
+    return Builder(
+      builder: (context) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -5093,68 +4680,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Revelação em etapas dos resultados: primeiro os votos, depois os
-/// autores e pontos, por fim o placar. Toque pula direto para o fim;
-/// movimento reduzido mostra tudo de uma vez. Nunca segura o fluxo: a
-/// fase avança sozinha pelo relógio do anfitrião de qualquer jeito.
-class _StagedReveal extends StatefulWidget {
-  const _StagedReveal({super.key, required this.builder});
-
-  final Widget Function(BuildContext context, int step) builder;
-
-  @override
-  State<_StagedReveal> createState() => _StagedRevealState();
-}
-
-class _StagedRevealState extends State<_StagedReveal> {
-  int _step = 0;
-  final List<Timer> _timers = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _timers.add(Timer(const Duration(milliseconds: 1150), () => _go(1)));
-    _timers.add(Timer(const Duration(milliseconds: 2300), () => _go(2)));
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (TurmoraMotion.reduced(context) && _step < 2) {
-      _step = 2;
-      for (final timer in _timers) {
-        timer.cancel();
-      }
-    }
-  }
-
-  void _go(int step) {
-    if (!mounted || _step >= step) return;
-    setState(() => _step = step);
-    if (step == 1) {
-      ServicoDeSom.instancia.tocarCueFrase(CueSonoroFrase.revelacao);
-      HapticFeedback.selectionClick();
-    }
-  }
-
-  @override
-  void dispose() {
-    for (final timer in _timers) {
-      timer.cancel();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: _step < 2 ? () => _go(2) : null,
-      child: widget.builder(context, _step),
     );
   }
 }

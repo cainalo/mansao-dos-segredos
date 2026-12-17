@@ -13,6 +13,11 @@
 /// dos bots são procedurais com memória anti-repetição, e os prompts
 /// recentes de partidas solo anteriores podem ser excluídos via
 /// [recentPromptTexts] para a próxima partida não parecer reprise.
+///
+/// Enquanto a cena explicativa estiver aberta na tela do humano
+/// (ações `cena_aberta`/`cena_fechada`), o relógio da fase fica
+/// pausado no motor e os bots também esperam: eles só agem depois
+/// do toque para avançar, com os horários deslocados pela leitura.
 library;
 
 import 'dart:math';
@@ -105,6 +110,10 @@ class SoloSession {
   int _scheduledRound = -1;
   FrasePhase? _scheduledPhase;
 
+  /// Instante em que a cena explicativa pausou a partida, para
+  /// deslocar os horários dos bots na retomada.
+  DateTime? _botsPausedAt;
+
   CompleteFraseGame get game => _game;
   bool get isFinished => _game.isFinished;
 
@@ -113,6 +122,7 @@ class SoloSession {
   final Set<String> seenPromptTexts = {};
 
   void start(DateTime now) {
+    _botsPausedAt = null;
     _game.start(now);
     _scheduleBots(now);
   }
@@ -120,6 +130,7 @@ class SoloSession {
   /// Jogar de novo: mesma mesa, série acumulada e prompts inéditos
   /// primeiro (o motor já garante), bots com memória de respostas.
   void playAgain(DateTime now) {
+    _botsPausedAt = null;
     _game.restart(now);
     _scheduledRound = -1;
     _scheduledPhase = null;
@@ -127,6 +138,7 @@ class SoloSession {
   }
 
   void _scheduleBots(DateTime now) {
+    _botsPausedAt = null;
     _botDueAt.clear();
     _scheduledRound = _game.round;
     _scheduledPhase = _game.phase;
@@ -149,6 +161,9 @@ class SoloSession {
   /// dos bots e reagendamento quando a fase ou a rodada vira.
   /// Devolve `true` se algo mudou (para a tela redesenhar).
   bool step(DateTime now) {
+    // Cena explicativa aberta: relógio e bots congelados até o
+    // humano tocar para avançar.
+    if (_game.clockPaused) return false;
     var changed = _game.tick(now);
     if (_game.phase != _scheduledPhase || _game.round != _scheduledRound) {
       _scheduleBots(now);
@@ -214,6 +229,8 @@ class SoloSession {
         now,
       ),
       'desvotar' => _game.removeVote(humanId, now),
+      'cena_aberta' => _sceneAction(true, now),
+      'cena_fechada' => _sceneAction(false, now),
       'avancar' => _game.forceAdvance(humanId, now),
       'jogar_de_novo' => _playAgainAction(now),
       _ => 'Ação desconhecida.',
@@ -223,6 +240,28 @@ class SoloSession {
       _scheduleBots(now);
     }
     return error;
+  }
+
+  /// Cena explicativa aberta/fechada na tela do humano: pausa o
+  /// relógio no motor e, na retomada, desloca os horários dos bots
+  /// pelo tempo de leitura, para eles só agirem depois do toque.
+  String? _sceneAction(bool open, DateTime now) {
+    final wasPaused = _game.clockPaused;
+    final error = _game.setSceneOpen(humanId, open, now);
+    if (error != null) return error;
+    if (!wasPaused && _game.clockPaused) {
+      _botsPausedAt = now;
+    } else if (wasPaused && !_game.clockPaused) {
+      final pausedAt = _botsPausedAt;
+      _botsPausedAt = null;
+      if (pausedAt != null && now.isAfter(pausedAt)) {
+        final shift = now.difference(pausedAt);
+        for (final botId in _botDueAt.keys.toList()) {
+          _botDueAt[botId] = _botDueAt[botId]!.add(shift);
+        }
+      }
+    }
+    return null;
   }
 
   String? _playAgainAction(DateTime now) {
