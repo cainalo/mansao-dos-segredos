@@ -4,11 +4,10 @@ import 'package:mansao_dos_segredos/ui/game_guide.dart';
 
 void main() {
   group('guia Como jogar do Complete a frase', () {
-    test('há um único guia, completo e coerente com as regras', () {
-      // Direção de 2026-12-17: um jogo de cada vez; o Complete a frase
-      // é o único jogo, então a lista tem um guia só.
-      expect(turmoraGameGuides.length, 1);
-      final guide = turmoraGameGuides.single;
+    test('guias dos jogos atuais, completos e coerentes com as regras', () {
+      // Um jogo de cada vez: Complete a frase e, desde a 3.6.0, o Stop.
+      expect(turmoraGameGuides.length, 2);
+      final guide = turmoraGameGuides.first;
       expect(identical(guide, completeFraseGuide), isTrue);
       expect(guide.slug, 'ultima-palavra');
       expect(guide.title, 'Complete a frase');

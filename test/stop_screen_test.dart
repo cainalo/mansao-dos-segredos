@@ -1,0 +1,669 @@
+import 'package:flutter/services.dart' show DeviceOrientation;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mansao_dos_segredos/ui/game_guide.dart';
+import 'package:mansao_dos_segredos/ui/home_screen.dart';
+import 'package:mansao_dos_segredos/ui/stop_screen.dart';
+
+/// Telas do Stop: card limpo na home, ações dentro do jogo,
+/// explicação da rodada só no toque (roleta da letra), escrita com
+/// STOP habilitando ao preencher tudo, validação votando e
+/// confirmando (tempo só na escrita: validação e placar avançam
+/// pela confirmação de todos) e solo simulado de ponta a ponta.
+
+Future<void> _preparar(WidgetTester tester) async {
+  SharedPreferences.setMockInitialValues({'turmora_som_mudo': true});
+  tester.view.physicalSize = const Size(480, 915);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+/// Visão falsa da partida, no contrato do motor, que reage às ações
+/// da tela como o anfitrião reagiria (resposta, voto, confirmar).
+class _PartidaFalsa extends StatefulWidget {
+  const _PartidaFalsa({required this.viewInicial, required this.acoes});
+
+  final Map<String, Object?> viewInicial;
+  final List<Map<String, Object?>> acoes;
+
+  @override
+  State<_PartidaFalsa> createState() => _PartidaFalsaState();
+}
+
+class _PartidaFalsaState extends State<_PartidaFalsa> {
+  late Map<String, Object?> view = Map.of(widget.viewInicial);
+
+  void _aoAgir(Map<String, Object?> acao) {
+    widget.acoes.add(acao);
+    setState(() {
+      switch (acao['tipo']) {
+        case 'resposta':
+          final minhas = Map<String, Object?>.of(
+            (view['minhasRespostas'] as Map).cast<String, Object?>(),
+          );
+          minhas[acao['categoriaId'] as String] = acao['texto'];
+          view['minhasRespostas'] = minhas;
+          final preenchidas = minhas.values
+              .where((t) => t is String && t.trim().isNotEmpty)
+              .length;
+          view['preenchidas'] = preenchidas;
+          view['possoStop'] =
+              preenchidas >= (view['categorias'] as List).length;
+        case 'voto_validacao':
+          final respostas = [
+            for (final r in (view['validacaoRespostas'] as List))
+              Map<String, Object?>.of((r as Map).cast<String, Object?>()),
+          ];
+          for (final resposta in respostas) {
+            if (resposta['jogadorId'] == acao['jogadorId']) {
+              resposta['meuVoto'] = acao['vale'];
+              resposta['votosVale'] =
+                  (resposta['votosVale'] as int) +
+                  (acao['vale'] == true ? 1 : 0);
+              resposta['votosNaoVale'] =
+                  (resposta['votosNaoVale'] as int) +
+                  (acao['vale'] == true ? 0 : 1);
+            }
+          }
+          view['validacaoRespostas'] = respostas;
+        case 'confirmar':
+          view['confirmados'] = ['voce'];
+          view['euConfirmei'] = true;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        body: StopView(view: view, isHost: true, onAction: _aoAgir),
+      ),
+    );
+  }
+}
+
+Map<String, Object?> _viewEscrita() => {
+  'gameId': 'stop',
+  'fase': 'escrita',
+  'rodada': 1,
+  'totalRodadas': 5,
+  'letra': 'M',
+  'categorias': [
+    {'id': 'nome', 'nome': 'Nome de pessoa'},
+    {'id': 'animal', 'nome': 'Animal'},
+    {'id': 'comida', 'nome': 'Comida'},
+  ],
+  'segundosRestantes': 90,
+  'relogioPausado': true,
+  'minhasRespostas': {'nome': '', 'animal': '', 'comida': ''},
+  'preenchidas': 0,
+  'possoStop': false,
+  'stopPor': null,
+  'gracaRestante': null,
+  'jogadores': [
+    {
+      'jogadorId': 'voce',
+      'nome': 'Você',
+      'personagem': 0,
+      'cor': 0,
+      'souEu': true,
+      'conectado': true,
+    },
+    {
+      'jogadorId': 'bia',
+      'nome': 'Bia',
+      'personagem': 1,
+      'cor': 4,
+      'souEu': false,
+      'conectado': true,
+    },
+  ],
+};
+
+Map<String, Object?> _viewValidacao() => {
+  ..._viewEscrita(),
+  'fase': 'validacao',
+  'segundosRestantes': 0,
+  'relogioPausado': false,
+  'stopPor': 'bia',
+  'validacaoCategoria': 0,
+  'validacaoTotal': 3,
+  'validacaoCategoriaId': 'nome',
+  'validacaoCategoriaNome': 'Nome de pessoa',
+  'validacaoRespostas': [
+    {
+      'jogadorId': 'voce',
+      'nome': 'Você',
+      'personagem': 0,
+      'cor': 0,
+      'texto': 'Maria',
+      'invalidaAutomatica': false,
+      'meuVoto': null,
+      'votosVale': 0,
+      'votosNaoVale': 0,
+      'possoVotar': false,
+      'souEu': true,
+    },
+    {
+      'jogadorId': 'bia',
+      'nome': 'Bia',
+      'personagem': 1,
+      'cor': 4,
+      'texto': 'Marta',
+      'invalidaAutomatica': false,
+      'meuVoto': null,
+      'votosVale': 0,
+      'votosNaoVale': 0,
+      'possoVotar': true,
+      'souEu': false,
+    },
+  ],
+  'confirmados': <String>[],
+  'todosConfirmaram': false,
+};
+
+void main() {
+  group('home e setup do Stop', () {
+    testWidgets('card limpo do Stop na home, abaixo do Complete a frase', (
+      tester,
+    ) async {
+      await _preparar(tester);
+      await tester.pumpWidget(const MaterialApp(home: TurmoraHomeScreen()));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      await tester.ensureVisible(find.text('Stop!'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Complete a frase!'), findsOneWidget);
+      expect(find.text('Stop!'), findsOneWidget);
+      // Os dois cards mostram só nome + jogadores.
+      expect(find.text('1 a 12 jogadores'), findsNWidgets(2));
+      expect(find.byTooltip('Como jogar'), findsNWidgets(2));
+    });
+
+    testWidgets('como jogar do Stop abre o guia sem entrar no jogo', (
+      tester,
+    ) async {
+      await _preparar(tester);
+      await tester.pumpWidget(const MaterialApp(home: TurmoraHomeScreen()));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      await tester.ensureVisible(find.text('Stop!'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byTooltip('Como jogar').last);
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      expect(
+        find.textContaining('Preencher todas as categorias'),
+        findsOneWidget,
+      );
+      expect(find.byType(StopSetupScreen), findsNothing);
+    });
+
+    testWidgets('tocar no card abre o setup com ações dentro do jogo', (
+      tester,
+    ) async {
+      await _preparar(tester);
+      await tester.pumpWidget(const MaterialApp(home: TurmoraHomeScreen()));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      await tester.ensureVisible(find.text('Stop!'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Stop!'));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      expect(find.byType(StopSetupScreen), findsOneWidget);
+      expect(find.textContaining('Criar partida'), findsWidgets);
+      expect(find.text('Jogar sozinho (simulado)'), findsOneWidget);
+      expect(find.text('Entrar na sala pelo QR code'), findsOneWidget);
+      expect(find.byTooltip('Como jogar'), findsOneWidget);
+      // Configuração por etapas: modo primeiro.
+      expect(find.text('MONTE A PARTIDA'), findsOneWidget);
+      expect(find.text('Clássico'), findsOneWidget);
+      expect(find.text('Polêmico leve'), findsOneWidget);
+
+      // Etapa das categorias: fonte, criar da turma e sugestões.
+      await tester.ensureVisible(find.text('Continuar: Categorias'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Continuar: Categorias'));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('De onde vêm as categorias?'), findsOneWidget);
+      expect(find.text('Sorteio do tema'), findsOneWidget);
+      expect(find.text('Tema + categorias da turma'), findsOneWidget);
+      expect(find.text('Só as escolhidas'), findsOneWidget);
+      expect(find.text('Criar categoria da turma'), findsOneWidget);
+      expect(find.text('Sugestões para inspirar'), findsOneWidget);
+
+      // Etapa do ritmo: rodadas, tempo e categorias por rodada.
+      await tester.ensureVisible(find.text('Continuar: Ritmo'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Continuar: Ritmo'));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('Rodadas'), findsOneWidget);
+      expect(find.text('Tempo para escrever'), findsOneWidget);
+      expect(find.text('Categorias por rodada'), findsOneWidget);
+
+      // Etapa das letras: só boas ou com difíceis.
+      await tester.ensureVisible(find.text('Continuar: Letras'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Continuar: Letras'));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('Só letras boas'), findsOneWidget);
+      expect(find.text('Com letras difíceis'), findsOneWidget);
+      await tester.tap(find.text('Com letras difíceis'));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Resumo: tudo junto, criar sala ou jogar solo.
+      await tester.ensureVisible(find.text('Continuar: Resumo'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Continuar: Resumo'));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('Resumo da partida'), findsOneWidget);
+      expect(find.text('Letras difíceis'), findsWidgets);
+      expect(find.text('Entram no sorteio'), findsOneWidget);
+      expect(find.text('Criar sala e mostrar QR codes'), findsOneWidget);
+      expect(find.text('Jogar sozinho (simulado)'), findsWidgets);
+    });
+
+    testWidgets('criar categoria da turma guarda no aparelho e mistura', (
+      tester,
+    ) async {
+      await _preparar(tester);
+      await tester.pumpWidget(const MaterialApp(home: StopSetupScreen()));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      await tester.ensureVisible(find.text('Continuar: Categorias'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Continuar: Categorias'));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      await tester.ensureVisible(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), 'Apelido do vizinho');
+      await tester.ensureVisible(find.text('Guardar e usar nesta partida'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Guardar e usar nesta partida'));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      // Aparece guardada/marcada e persistiu no aparelho.
+      expect(find.text('Apelido do vizinho'), findsWidgets);
+      expect(find.text('Categorias da turma'), findsOneWidget);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString('turmora_stop_categorias_turma'),
+        contains('Apelido do vizinho'),
+      );
+
+      // Apagar remove da lista e do aparelho.
+      await tester.ensureVisible(find.byTooltip('Apagar categoria guardada'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byTooltip('Apagar categoria guardada'));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('Apelido do vizinho'), findsNothing);
+      expect(
+        prefs.getString('turmora_stop_categorias_turma'),
+        isNot(contains('Apelido do vizinho')),
+      );
+    });
+
+    testWidgets('categoria guardada volta na próxima abertura', (tester) async {
+      await _preparar(tester);
+      SharedPreferences.setMockInitialValues({
+        'turmora_som_mudo': true,
+        'turmora_stop_categorias_turma':
+            '[{"id":"turma_superpoder_inutil","nome":"Superpoder inútil",'
+            '"criadaEm":"2026-12-17T12:00:00.000"}]',
+      });
+      await tester.pumpWidget(const MaterialApp(home: StopSetupScreen()));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      await tester.ensureVisible(find.text('Continuar: Categorias'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Continuar: Categorias'));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.tap(find.text('Tema + categorias da turma'));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      expect(find.text('Categorias da turma'), findsOneWidget);
+      // Guardada + sugestão com o mesmo nome.
+      expect(find.text('Superpoder inútil'), findsWidgets);
+      expect(find.byTooltip('Apagar categoria guardada'), findsOneWidget);
+    });
+
+    testWidgets('jogar sozinho abre bots e ritmo', (tester) async {
+      await _preparar(tester);
+      await tester.pumpWidget(const MaterialApp(home: StopSetupScreen()));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      await tester.ensureVisible(find.text('Jogar sozinho (simulado)'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Jogar sozinho (simulado)'));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      expect(find.byType(StopSoloSetupScreen), findsOneWidget);
+      expect(find.text('Jogadores simulados'), findsOneWidget);
+      expect(find.text('5 bots'), findsOneWidget);
+      expect(find.text('Ritmo rápido para testar'), findsOneWidget);
+      expect(find.text('Começar partida solo'), findsOneWidget);
+    });
+
+    test('guia do Stop pelo slug', () {
+      final guide = gameGuideBySlug('stop');
+      expect(guide, isNotNull);
+      expect(guide!.title, 'Stop!');
+      expect(guide.capa, 'assets/images/stop/capa.webp');
+      expect(turmoraGameGuides.length, 2);
+    });
+  });
+
+  group('partida do Stop', () {
+    testWidgets('explicação da rodada só avança no toque, com roleta', (
+      tester,
+    ) async {
+      await _preparar(tester);
+      final acoes = <Map<String, Object?>>[];
+      await tester.pumpWidget(
+        _PartidaFalsa(viewInicial: _viewEscrita(), acoes: acoes),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      // Explicação aberta, cena avisada (relógio pausado).
+      expect(find.text('RODADA 1 DE 5'), findsOneWidget);
+      expect(acoes.map((a) => a['tipo']), contains('cena_aberta'));
+
+      // Tempo passando NÃO sai da explicação: a roleta para na letra
+      // e a tela espera o toque.
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('A letra é M!'), findsOneWidget);
+      expect(find.text('Toque para começar a escrever'), findsOneWidget);
+      // Os campos estão atrás da explicação: não dá para tocar neles.
+      expect(find.byType(TextField).hitTestable(), findsNothing);
+
+      await tester.tap(find.text('Toque para começar a escrever'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(acoes.map((a) => a['tipo']), contains('cena_fechada'));
+      expect(find.text('Escreva com a letra M'), findsOneWidget);
+      expect(find.byType(TextField), findsNWidgets(3));
+    });
+
+    testWidgets('escrita preenche e o STOP habilita', (tester) async {
+      await _preparar(tester);
+      final acoes = <Map<String, Object?>>[];
+      await tester.pumpWidget(
+        _PartidaFalsa(viewInicial: _viewEscrita(), acoes: acoes),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1400));
+      await tester.tap(find.text('Toque para começar a escrever'));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      // STOP desabilitado enquanto falta categoria.
+      expect(find.textContaining('STOP! · faltam 3'), findsOneWidget);
+
+      final campos = find.byType(TextField);
+      await tester.enterText(campos.at(0), 'Maria');
+      await tester.enterText(campos.at(1), 'Macaco');
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.textContaining('STOP! · faltam 1'), findsOneWidget);
+
+      await tester.enterText(campos.at(2), 'Maçã');
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('STOP!'), findsOneWidget);
+      // Respostas enviadas ao anfitrião.
+      expect(
+        acoes.where((a) => a['tipo'] == 'resposta').length,
+        greaterThanOrEqualTo(3),
+      );
+
+      await tester.tap(find.text('STOP!'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(acoes.map((a) => a['tipo']), contains('stop'));
+
+      // Enviar é enviar: respostas travadas, sem editar e sem
+      // botão extra de confirmar na escrita.
+      expect(find.text('Respostas enviadas e travadas'), findsOneWidget);
+      expect(find.textContaining('Confirmar'), findsNothing);
+      for (final campo in tester.widgetList<TextField>(
+        find.byType(TextField),
+      )) {
+        expect(campo.enabled, isFalse);
+      }
+    });
+
+    testWidgets('quem deu STOP vê a folha travada aguardando', (tester) async {
+      await _preparar(tester);
+      final acoes = <Map<String, Object?>>[];
+      final view = _viewEscrita()
+        ..['stopPor'] = 'voce'
+        ..['gracaRestante'] = 5
+        ..['minhasRespostas'] = {
+          'nome': 'Maria',
+          'animal': 'Macaco',
+          'comida': 'Maçã',
+        }
+        ..['preenchidas'] = 3;
+      await tester.pumpWidget(_PartidaFalsa(viewInicial: view, acoes: acoes));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1400));
+      await tester.tap(find.text('Toque para começar a escrever'));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text('Respostas enviadas e travadas'), findsOneWidget);
+      expect(
+        find.textContaining('Aguardando os outros terminarem'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Confirmar'), findsNothing);
+      for (final campo in tester.widgetList<TextField>(
+        find.byType(TextField),
+      )) {
+        expect(campo.enabled, isFalse);
+      }
+    });
+
+    testWidgets('validação vota e confirma, sem relógio', (tester) async {
+      await _preparar(tester);
+      final acoes = <Map<String, Object?>>[];
+      await tester.pumpWidget(
+        _PartidaFalsa(viewInicial: _viewValidacao(), acoes: acoes),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      // Transição de tela inteira, só sai no toque.
+      expect(find.text('Bia deu STOP!'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('Toque para validar'), findsOneWidget);
+      await tester.tap(find.text('Toque para validar'));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text('Vale ou não vale?'), findsOneWidget);
+      expect(find.text('Nome de pessoa'), findsOneWidget);
+      expect(find.text('Marta'), findsOneWidget);
+      // Minha resposta não tem botões; a da Bia tem Vale/Não vale.
+      expect(find.text('Vale'), findsOneWidget);
+      expect(find.text('Não vale'), findsOneWidget);
+      // Sem cronômetro empurrando a validação.
+      expect(
+        find.text(
+          '0 de 2 confirmaram · avança quando todos '
+          'confirmarem, sem pressa',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Vale'));
+      await tester.pump(const Duration(milliseconds: 400));
+      final voto = acoes.lastWhere((a) => a['tipo'] == 'voto_validacao');
+      expect(voto['jogadorId'], 'bia');
+      expect(voto['vale'], isTrue);
+      expect(voto['categoriaId'], 'nome');
+
+      // Confirmar: etapa avança quando todos confirmarem.
+      await tester.ensureVisible(find.text('Confirmar meus votos'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Confirmar meus votos'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(acoes.map((a) => a['tipo']), contains('confirmar'));
+      expect(find.text('Confirmado · aguardando a turma'), findsOneWidget);
+    });
+
+    testWidgets('placar avança por confirmação de todos', (tester) async {
+      await _preparar(tester);
+      final acoes = <Map<String, Object?>>[];
+      final view = _viewEscrita()
+        ..['fase'] = 'placar'
+        ..['placar'] = [
+          {
+            'jogadorId': 'bia',
+            'nome': 'Bia',
+            'personagem': 1,
+            'cor': 4,
+            'pontos': 35,
+            'pontosRodada': 35,
+            'souEu': false,
+          },
+          {
+            'jogadorId': 'voce',
+            'nome': 'Você',
+            'personagem': 0,
+            'cor': 0,
+            'pontos': 20,
+            'pontosRodada': 20,
+            'souEu': true,
+          },
+        ]
+        ..['confirmados'] = <String>[]
+        ..['todosConfirmaram'] = false;
+      await tester.pumpWidget(_PartidaFalsa(viewInicial: view, acoes: acoes));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text('Placar da rodada'), findsOneWidget);
+      expect(find.text('35 pts'), findsOneWidget);
+      expect(find.text('+35'), findsOneWidget);
+
+      await tester.tap(find.text('Confirmar e continuar'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(acoes.map((a) => a['tipo']), contains('confirmar'));
+      expect(find.text('Confirmado · aguardando a turma'), findsOneWidget);
+    });
+
+    testWidgets('pódio com avatares e revanche', (tester) async {
+      await _preparar(tester);
+      final acoes = <Map<String, Object?>>[];
+      final view = _viewEscrita()
+        ..['fase'] = 'fim'
+        ..['rodada'] = 5
+        ..['placar'] = [
+          {
+            'jogadorId': 'voce',
+            'nome': 'Você',
+            'personagem': 0,
+            'cor': 0,
+            'pontos': 120,
+            'pontosRodada': 30,
+            'souEu': true,
+          },
+          {
+            'jogadorId': 'bia',
+            'nome': 'Bia',
+            'personagem': 1,
+            'cor': 4,
+            'pontos': 95,
+            'pontosRodada': 20,
+            'souEu': false,
+          },
+        ];
+      await tester.pumpWidget(_PartidaFalsa(viewInicial: view, acoes: acoes));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text('Você venceu!'), findsOneWidget);
+      expect(find.text('Revanche'), findsOneWidget);
+      await tester.tap(find.text('Revanche'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(acoes.map((a) => a['tipo']), contains('revanche'));
+    });
+
+    test('orientação por fase: escrita em pé, votar e placar deitado', () {
+      expect(orientacoesPreferidasStop('escrita'), [
+        DeviceOrientation.portraitUp,
+      ]);
+      expect(orientacoesPreferidasStop('aguardando'), [
+        DeviceOrientation.portraitUp,
+      ]);
+      for (final fase in ['validacao', 'placar', 'fim']) {
+        expect(stopFaseDeitada(fase), isTrue);
+        expect(orientacoesPreferidasStop(fase), [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+      }
+      expect(stopFaseDeitada('escrita'), isFalse);
+    });
+
+    testWidgets('validação deitada: respostas lado a lado e confirmar '
+        'visível', (tester) async {
+      await _preparar(tester);
+      tester.view.physicalSize = const Size(915, 480);
+      final acoes = <Map<String, Object?>>[];
+      await tester.pumpWidget(
+        _PartidaFalsa(viewInicial: _viewValidacao(), acoes: acoes),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.text('Toque para validar'));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text('Vale ou não vale?'), findsOneWidget);
+      expect(find.text('Nome de pessoa'), findsOneWidget);
+      expect(find.text('Vale'), findsOneWidget);
+      expect(find.text('Não vale'), findsOneWidget);
+      // Confirmar visível sem rolar, mesmo deitado.
+      expect(find.text('Confirmar meus votos').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Vale'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(acoes.map((a) => a['tipo']), contains('voto_validacao'));
+    });
+
+    testWidgets('solo simulado abre a partida de verdade', (tester) async {
+      await _preparar(tester);
+      await tester.pumpWidget(const MaterialApp(home: StopSetupScreen()));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.ensureVisible(find.text('Jogar sozinho (simulado)'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Jogar sozinho (simulado)'));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      await tester.ensureVisible(find.text('Começar partida solo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Começar partida solo'));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.byType(StopSoloGameScreen), findsOneWidget);
+
+      // Explicação da rodada 1 com a roleta da letra.
+      expect(find.textContaining('RODADA 1 DE'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1400));
+      expect(find.text('Toque para começar a escrever'), findsOneWidget);
+      await tester.tap(find.text('Toque para começar a escrever'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(TextField), findsWidgets);
+
+      // Sai da partida (cancela o timer da sessão).
+      await tester.tap(find.byTooltip('Sair da partida solo'));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.byType(StopSoloSetupScreen), findsOneWidget);
+    });
+  });
+}

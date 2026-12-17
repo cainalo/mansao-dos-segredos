@@ -89,6 +89,15 @@ abstract class GameAdapter {
   /// cronometradas sobrescrevem (o Complete a frase já faz isso).
   void setConnected(String playerId, bool connected) {}
 
+  /// A sala avisa quem é o anfitrião ao ser criada, para o jogo poder
+  /// decidir coisas ainda no lobby (ex.: aprovar categorias sugeridas
+  /// no Stop). Padrão: ignora.
+  void definirAnfitriao(String hostId) {}
+
+  /// Tipos de ação aceitos ainda no lobby (antes de a partida
+  /// começar), roteados ao adaptador. Padrão: nenhum.
+  Set<String> get lobbyActionKinds => const {};
+
   /// Visão do jogo para um jogador específico (JSON serializável).
   ///
   /// A sala enriquece a visão com o perfil de cada jogador antes de
@@ -134,6 +143,7 @@ class Room {
     );
     _players.add(host);
     _hostId = host.id;
+    adapter.definirAnfitriao(host.id);
   }
 
   final String code;
@@ -307,7 +317,8 @@ class Room {
         'Jogador não está conectado.',
       );
     }
-    if (phase == RoomPhase.lobby) {
+    if (phase == RoomPhase.lobby &&
+        !adapter.lobbyActionKinds.contains(action['kind'])) {
       return const RoomResult.error(
         'fora_da_partida',
         'A partida ainda não começou.',
@@ -408,6 +419,12 @@ class _ProfileEnrichingAdapter extends GameAdapter {
   @override
   void setConnected(String playerId, bool connected) =>
       _inner.setConnected(playerId, connected);
+
+  @override
+  void definirAnfitriao(String hostId) => _inner.definirAnfitriao(hostId);
+
+  @override
+  Set<String> get lobbyActionKinds => _inner.lobbyActionKinds;
 
   @override
   String? handleAction(String playerId, Map<String, Object?> action) =>

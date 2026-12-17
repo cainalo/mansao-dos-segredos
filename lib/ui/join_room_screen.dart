@@ -15,6 +15,30 @@ import 'complete_frase_screen.dart';
 import 'lobby_screen.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
+import 'stop_screen.dart';
+
+/// Despacha a tela da partida pelo jogo da sala.
+Widget _gameView({
+  required Map<String, Object?> view,
+  required bool isHost,
+  double topInset = 16,
+  required void Function(Map<String, Object?> action) onAction,
+}) {
+  if (view['gameId'] == 'stop') {
+    return StopView(
+      view: view,
+      isHost: isHost,
+      topInset: topInset,
+      onAction: onAction,
+    );
+  }
+  return CompleteFraseView(
+    view: view,
+    isHost: isHost,
+    topInset: topInset,
+    onAction: onAction,
+  );
+}
 
 class JoinRoomScreen extends StatefulWidget {
   const JoinRoomScreen({super.key});
@@ -188,7 +212,7 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
           body: Stack(
             children: [
               Positioned.fill(
-                child: CompleteFraseView(
+                child: _gameView(
                   view: _view!,
                   isHost: false,
                   topInset: 56,
@@ -271,7 +295,7 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                               children: [
                                 if (_connection == GuestConnection.disconnected)
                                   _reconnectCard(client),
-                                CompleteFraseView(
+                                _gameView(
                                   view: _view!,
                                   isHost: false,
                                   onAction: client.sendAction,

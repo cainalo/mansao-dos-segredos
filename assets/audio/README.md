@@ -27,12 +27,20 @@ python3 tool/gerar_trilhas_turmora.py
 Os loops são compostos em compassos fechados e a cauda (notas, eco e
 reverb) é dobrada sobre o início do arquivo, então o loop fecha sem clique
 nem corte. Formato: OGG Vorbis estéreo 44,1 kHz. Total da pasta:
-**~2,56 MiB** (5 trilhas novas + 2 climas antigos + 15 efeitos).
+**~3,53 MiB** (5 trilhas da Turmora/Complete a frase + 3 trilhas do Stop +
+2 climas antigos + 19 efeitos).
 
 Desde 2026-12-17 o app tem um jogo de cada vez, começando pelo **Complete a
 frase**, e cada fase do programa tem trilha própria. Os loops dos jogos
 removidos saíram desta pasta e os geradores não os recriam (as receitas
-antigas seguem em `gerar_sons.py` como registro e no histórico do git).
+antigas seguem em `gerar_sons.py` como registro e no histórico do git). O
+segundo jogo é o **Stop** (2026-12-17), com identidade sonora própria de
+caderno de papel — xilofone/marimba, dedilhado pizzicato, bloco de madeira
+(relógio e martelo de juiz), rabiscos de lápis e viradas de papel
+sintetizados — diferente do funk de programa de TV do Complete a frase. As
+trilhas e efeitos do Stop foram sintetizados com o mesmo motor do segundo
+gerador (timbre, percussão, buses com ducking, eco, reverb por convolução,
+loop com cauda dobrada e masterização com pico ≤ −1 dB nos efeitos).
 
 ## Trilhas novas (loops, `gerar_trilhas_turmora.py`)
 
@@ -43,6 +51,14 @@ antigas seguem em `gerar_sons.py` como registro e no histórico do git).
 | `complete_frase_votacao.ogg` | 19,2 s | 284 KB | Lá menor, 100 bpm, 8 compassos | Votação/suspense: pulso grave tipo coração, baixo ostinato, relógio que subdivide mais a cada 2 compassos, cordas Am–F–Dm–E e sino distante |
 | `complete_frase_revelacao.ogg` | 22,2 s | 354 KB | Fá maior, 108 bpm, 10 compassos | Revelação de votos/pontos: arpejo ascendente de glockenspiel (expectativa), cordas quentes, swells de metais, palmas e brilhos de sino (F–C/E–Dm–Bb…) |
 | `complete_frase_podio.ogg` | 22,5 s | 372 KB | Dó maior, 128 bpm, 12 compassos | Pódio/vitória: fanfarra de metais sobre groove de festa com palmas, pandeirola e chocalho, Rhodes estilo gospel e torcida sintetizada bem baixinha nas viradas (C–F–G–C…) |
+
+## Trilhas do Stop (loops)
+
+| Arquivo | Duração | Tamanho | Tom / andamento | Clima / uso |
+| --- | ---: | ---: | --- | --- |
+| `stop_escrita.ogg` | 20,6 s | 331 KB | Mi bemol maior, 140 bpm, 12 compassos | Escrita: corrida divertida de caderno — xilofone saltitante, walking bass, piano pontuando, dedilhado em colcheias, relógio de bloco de madeira, rabiscos de lápis alternando os lados e viradas de papel; energia sobe nos últimos compassos (relógio subdivide, palmas) sem estressar (Eb–Cm–Ab–Bb…) |
+| `stop_validacao.ogg` | 20,9 s | 292 KB | Sol menor, 92 bpm, 8 compassos | Validação: tribunal brincalhão — martelo de juiz pontuando as frases, pizzicato em pontas de pé, órgão grave em stabs de pergunta, clarinete sintetizado terminando na dominante, relógio espaçado e tímpano suave (Gm–Eb–D7 / Cm–Gm–Aø7–D7) |
+| `stop_podio.ogg` | 18,2 s | 288 KB | Lá maior, 132 bpm, 10 compassos | Pódio: vitória festiva curta — fanfarra de metais com o motivo do Stop sobre groove sincopado com palmas e pandeirola, baixo em tumbao, piano gospel, xilofone correndo e assobio comemorando (A–E–F#m–D…) |
 
 ## Climas antigos (loops, `gerar_sons.py`)
 
@@ -70,13 +86,23 @@ antigas seguem em `gerar_sons.py` como registro e no histórico do git).
 | `efeito_contagem.ogg` | 1,85 s | 28 KB | Contagem final da escrita — tocar faltando ~1,8 s (três tiques + tom) *(regravado)* |
 | `efeito_vitoria.ogg` | 2,0 s | 37 KB | Grande final, pódio e vitória (fanfarra, sinos e palmas) *(regravado)* |
 | `efeito_derrota.ogg` | 1,6 s | 16 KB | Derrota suave, sem drama (descida menor gentil; ex.: o Robô venceu) |
+| `stop_letra.ogg` | 1,70 s | 25 KB | **Stop:** sorteio da letra — roleta de cliques desacelerando e descendo de altura, folha virando, sino e arpejo de Mi bemol na revelação |
+| `stop_botao.ogg` | 1,25 s | 23 KB | **Stop:** botão STOP! — whoosh curto, impacto de tambor com sino, stab de metais, palmas e o lápis caindo na mesa |
+| `stop_validacao_voto.ogg` | 0,75 s | 15 KB | **Stop:** voto na validação — martelo de juiz em batida dupla com carimbo grave e confirmação de marimba (diferente do clique de urna) |
+| `stop_pontos.ogg` | 1,15 s | 22 KB | **Stop:** pontos somando — riscos de lápis contando na folha e escala pentatônica de marimba subindo até o sino |
 
 ## Como o app usa
 
 `lib/services/sound_service.dart` (`ServicoDeSom.instancia`) toca o ambiente
 em loop com fade entre climas, baixo por padrão para não atrapalhar a
 conversa, e os efeitos por cima sem cortar a música (com ducking — a música
-abaixa — nas vinhetas e revelações, como num programa de TV). Cada momento
+abaixa — nas vinhetas e revelações, como num programa de TV). Tudo em canal
+de mídia (Android `usageType: media` + `contentType: music`; iOS
+`playback`), nunca toque/notificação. O Stop entra no mesmo registro por
+jogo/momento (`ServicoDeSom.jogoStop` = `'stop'`): a tela chama
+`tocarMomentoStop(MomentoSonoro.escrita | validacao | podio)` para a trilha
+e `tocarCueStop(CueSonoroStop.letra | botao | validacaoVoto | pontos |
+podio)` para os efeitos, com o mesmo crossfade e ducking dos outros jogos. Cada momento
 do Complete a frase tem um cue próprio (`CueSonoroFrase`: abertura, quadro
 novo, grande final, escrita, contagem, envio, votação, voto, suspense,
 revelação, pódio etc.), ligável direto às fases do apresentador com

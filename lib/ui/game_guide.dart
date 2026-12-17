@@ -1,4 +1,5 @@
-/// Guia visual "Como jogar" do **Complete a frase**, o jogo do Turmora.
+/// Guia visual "Como jogar" dos jogos do Turmora (**Complete a
+/// frase** e **Stop!**).
 ///
 /// Direção do Cainã: profundidade por dentro, fácil entendimento por
 /// fora — e apresentação cinematográfica, como o resto do programa.
@@ -10,10 +11,10 @@
 /// creme, borda grossa de tinta, sombra dura e leve rotação.
 ///
 /// A API pública é a mesma de antes ([GameGuide], [turmoraGameGuides],
-/// [gameGuideBySlug] e [showGameGuide]); a lista agora tem só o guia do
-/// Complete a frase, e a busca aceita os dois slugs do jogo
-/// (`ultima-palavra`, usado pelo catálogo, e `complete-a-frase`, o
-/// identificador da sala).
+/// [gameGuideBySlug] e [showGameGuide]); a lista tem os guias do
+/// Complete a frase e do Stop, e a busca aceita os dois slugs do
+/// Complete a frase (`ultima-palavra`, usado pelo catálogo, e
+/// `complete-a-frase`, o identificador da sala) e o slug `stop`.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,7 @@ class GameGuide {
     required this.win,
     required this.tip,
     this.sections = const [],
+    this.capa = 'assets/images/complete-frase/capa.webp',
   });
 
   /// Identificador estável, usado também nos testes de cobertura.
@@ -51,6 +53,9 @@ class GameGuide {
   /// Seções extras do guia (modos, configurações, personalização…),
   /// exibidas depois dos passos, cada uma em seu cartaz.
   final List<({String title, String body, IconData icon})> sections;
+
+  /// Capa do jogo exibida no topo da folha do guia.
+  final String capa;
 }
 
 /// Guia do Complete a frase, coerente com as regras atuais do motor e
@@ -165,12 +170,109 @@ const GameGuide completeFraseGuide = GameGuide(
       'E guarde uma ideia boa para a rodada final!',
 );
 
-/// Guias exibidos no app. Nesta fase o Complete a frase é o único jogo,
-/// então a lista tem um guia só.
-const List<GameGuide> turmoraGameGuides = [completeFraseGuide];
+/// Guia do Stop, coerente com as regras e as telas do jogo: letra
+/// sorteada com suspense na explicação da rodada (só avança no
+/// toque, relógio pausado), escrita simultânea cada um no seu
+/// celular, botão STOP com graça curta para os outros terminarem,
+/// validação pela turma categoria por categoria, pontos por
+/// resposta única/repetida/inválida e bônus de quem deu STOP, modos
+/// clássico/família/polêmico leve/relâmpago/maratona, configurações
+/// do anfitrião por etapas e solo simulado com bots.
+const GameGuide stopGuide = GameGuide(
+  slug: 'stop',
+  title: 'Stop!',
+  capa: 'assets/images/stop/capa.webp',
+  objective:
+      'Preencher todas as categorias com a letra sorteada antes da '
+      'turma, apertar STOP e somar mais pontos que todo mundo.',
+  steps: [
+    'De 1 a 12 pessoas: sozinho contra a turma simulada ou cada um '
+        'no seu celular, na mesma rede Wi-Fi. Antes de entrar, '
+        'escolha seu personagem e sua cor: é o seu avatar que '
+        'aparece na validação, no placar e no pódio!',
+    'O anfitrião monta a partida por etapas: modo (clássico, '
+        'família, polêmico leve, relâmpago ou maratona), ritmo '
+        '(rodadas, tempo de escrita e categorias por rodada) e '
+        'regras (letras difíceis no sorteio ou não), com resumo no '
+        'fim — ou toca em Criar partida e começa já. Depois mostra '
+        'os QR codes para a turma entrar.',
+    'Cada rodada começa com uma tela só de explicação: a roleta '
+        'sorteia a letra com suspense e mostra as categorias da '
+        'rodada, sem pressa para ler — o relógio só corre depois '
+        'do seu toque.',
+    'Escreva uma resposta começando com a letra sorteada para cada '
+        'categoria, contra o relógio. Pode trocar de categoria '
+        'quando quiser: travou numa, vai para outra e volta depois.',
+    'Preencheu tudo? Aperte o botão STOP! A rodada entra numa graça '
+        'curta para os outros terminarem o que der — e quem deu '
+        'STOP ganha bônus — e enviar é enviar: suas respostas '
+        'travam na tela, sem editar depois. Se o tempo acabar '
+        'antes, a rodada fecha do mesmo jeito.',
+    'Na validação, a turma confere categoria por categoria: vote '
+        'vale ou não vale nas respostas dos outros e toque em '
+        'Confirmar. Sem relógio empurrando: a categoria só avança '
+        'quando todo mundo confirmar. Resposta vazia ou que não '
+        'começa com a letra já entra inválida.',
+    'Pontos: resposta que só você deu vale mais; se outra pessoa '
+        'deu a mesma, vale menos; inválida ou reprovada pela turma '
+        'não pontua. Depois vem o placar da rodada, que também só '
+        'avança quando todos confirmarem — e, no fim das rodadas, '
+        'o pódio!',
+  ],
+  sections: [
+    (
+      title: 'Modos de partida',
+      icon: Icons.edit_note_rounded,
+      body:
+          'Clássico: a adedonha de sempre, categorias variadas. '
+          'Família: categorias leves para todas as idades. Polêmico '
+          'leve: categorias de opinião boba para a validação virar '
+          'debate. Relâmpago: poucas rodadas e relógio apertado. '
+          'Maratona: muitas rodadas e cartela cheia. Escolher o '
+          'modo já acerta rodadas, tempo e categorias.',
+    ),
+    (
+      title: 'Configurações do anfitrião',
+      icon: Icons.tune_rounded,
+      body:
+          'Depois do modo, o anfitrião ajusta o ritmo (rodadas, '
+          'tempo de escrita e categorias por rodada) e decide se '
+          'as letras difíceis (K, W, X, Y, Z) entram no sorteio. '
+          'No fim, um resumo mostra a partida antes de criar a sala.',
+    ),
+    (
+      title: 'Jogar sozinho',
+      icon: Icons.smart_toy_rounded,
+      body:
+          'Sem turma por perto, jogue contra jogadores simulados: '
+          'eles escrevem, apertam STOP e votam na validação como '
+          'gente de verdade. Escolha quantos bots entram e o ritmo '
+          'da partida.',
+    ),
+    (
+      title: 'Seu avatar na cartela',
+      icon: Icons.emoji_emotions_rounded,
+      body:
+          'Personagem, cor e apelido ficam salvos no seu celular e '
+          'valem para todas as partidas. Na validação, no placar e '
+          'no pódio, seu avatar aparece junto das suas respostas.',
+    ),
+  ],
+  win:
+      'Vence quem somar mais pontos ao fim das rodadas — respostas '
+      'únicas e STOPs bem dados fazem a diferença.',
+  tip:
+      'Resposta óbvia todo mundo dá: pense na segunda ideia, a que '
+      'ninguém vai repetir. E não enrole na última categoria: '
+      'alguém pode dar STOP antes de você!',
+);
+
+/// Guias exibidos no app, na ordem do catálogo.
+const List<GameGuide> turmoraGameGuides = [completeFraseGuide, stopGuide];
 
 /// Busca o guia pelo slug; retorna null se o jogo não tiver guia.
-/// Aceita `ultima-palavra` (catálogo) e `complete-a-frase` (sala).
+/// Aceita `ultima-palavra` (catálogo), `complete-a-frase` (sala) e
+/// `stop`.
 GameGuide? gameGuideBySlug(String slug) {
   if (slug == 'complete-a-frase') return completeFraseGuide;
   for (final guide in turmoraGameGuides) {
@@ -320,7 +422,7 @@ class _GameGuideSheet extends StatelessWidget {
                     child: Stack(
                       children: [
                         Image.asset(
-                          'assets/images/complete-frase/capa.webp',
+                          guide.capa,
                           height: 148,
                           width: double.infinity,
                           fit: BoxFit.cover,

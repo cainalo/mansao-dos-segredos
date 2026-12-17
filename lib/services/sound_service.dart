@@ -1,4 +1,4 @@
-/// Trilha sonora e efeitos do Turmora e do Complete a frase.
+/// Trilha sonora e efeitos do Turmora, do Complete a frase e do Stop.
 ///
 /// ## Áudio de mídia, não de toque/notificação
 ///
@@ -32,6 +32,9 @@
 /// som.tocarMomento(MomentoSonoro.escrita);    // Complete a frase
 /// som.tocarMomento(MomentoSonoro.votacao);
 /// som.tocarCueFrase(CueSonoroFrase.suspense); // efeito com ducking
+/// som.tocarMomentoStop(MomentoSonoro.escrita); // Stop: escrita
+/// som.tocarMomentoStop(MomentoSonoro.validacao);
+/// som.tocarCueStop(CueSonoroStop.botao);      // alguém apertou STOP!
 /// som.pausarParaSegundoPlano();               // app foi para trás
 /// som.retomarDoSegundoPlano();                // app voltou
 /// ```
@@ -69,6 +72,10 @@ enum MomentoSonoro {
   /// Escrita das respostas.
   escrita,
 
+  /// Validação das respostas da rodada (Stop: tribunal brincalhão que
+  /// decide se a palavra vale).
+  validacao,
+
   /// Votação nos confrontos.
   votacao,
 
@@ -91,6 +98,9 @@ enum ClimaSonoro {
 
   /// Trilha de escrita do Complete a frase (cartaz/auditório).
   cartaz('Complete a frase', 'audio/complete_frase_escrita.ogg'),
+
+  /// Trilha de escrita do Stop (corrida de caderno, papel e lápis).
+  stop('Stop', 'audio/stop_escrita.ogg'),
 
   /// Legado (jogos removidos); sem arquivo, toca em silêncio.
   misterio('Noite de mistério', 'audio/ambiente_misterio.ogg'),
@@ -167,7 +177,23 @@ enum EfeitoSonoro {
   pontos('audio/efeito_pontos.ogg'),
 
   /// Empate num confronto ou na partida.
-  empate('audio/efeito_empate.ogg');
+  empate('audio/efeito_empate.ogg'),
+
+  /// Stop: roleta de cliques parando na letra sorteada, com sino e
+  /// arpejo de revelação.
+  stopLetra('audio/stop_letra.ogg'),
+
+  /// Stop: botão STOP! apertado — impacto de tambor, sino, stab de
+  /// metais e o lápis caindo na mesa.
+  stopBotao('audio/stop_botao.ogg'),
+
+  /// Stop: voto na validação — martelo de juiz em batida dupla com
+  /// carimbo grave e confirmação de marimba.
+  stopValidacaoVoto('audio/stop_validacao_voto.ogg'),
+
+  /// Stop: pontos da rodada somando — riscos de lápis na folha e
+  /// escala de marimba subindo.
+  stopPontos('audio/stop_pontos.ogg');
 
   const EfeitoSonoro(this.arquivo);
 
@@ -229,6 +255,45 @@ enum CueSonoroFrase {
   final bool abaixarMusica;
 }
 
+/// Cue sonoro de cada momento do Stop: a tela diz o que aconteceu e o
+/// serviço escolhe efeito, volume relativo e ducking, no mesmo desenho
+/// do [CueSonoroFrase]. As trilhas dos momentos vêm de
+/// [ServicoDeSom.trilhasPorJogo] (`stop`: escrita, validação e pódio).
+enum CueSonoroStop {
+  /// Letra sorteada (roleta parando e revelação).
+  letra(EfeitoSonoro.stopLetra, volumeRelativo: 0.95, abaixarMusica: true),
+
+  /// Alguém apertou o botão STOP! e a escrita acabou.
+  botao(EfeitoSonoro.stopBotao, volumeRelativo: 1, abaixarMusica: true),
+
+  /// Voto registrado na validação de uma palavra.
+  validacaoVoto(EfeitoSonoro.stopValidacaoVoto, volumeRelativo: 0.9),
+
+  /// Pontos da rodada somando no placar.
+  pontos(EfeitoSonoro.stopPontos, volumeRelativo: 0.95, abaixarMusica: true),
+
+  /// Pódio/fim de partida (fanfarra, reaproveita a vitória geral).
+  podio(EfeitoSonoro.vitoria, volumeRelativo: 1, abaixarMusica: true),
+
+  /// Toque leve de botão/confirmação.
+  toque(EfeitoSonoro.toque, volumeRelativo: 0.7),
+
+  /// Erro suave (ação recusada, palavra repetida etc.).
+  erro(EfeitoSonoro.erro, volumeRelativo: 0.8);
+
+  const CueSonoroStop(
+    this.efeito, {
+    this.volumeRelativo = 1,
+    this.abaixarMusica = false,
+  });
+
+  final EfeitoSonoro efeito;
+  final double volumeRelativo;
+
+  /// Se a música ambiente abaixa por ~2 s enquanto o efeito toca.
+  final bool abaixarMusica;
+}
+
 /// Cue de cada fase do apresentador, para a tela ligar som e Turi com
 /// uma chamada só: `ServicoDeSom.instancia.tocarFase(fase)`.
 CueSonoroFrase cueParaFase(CompleteFrasePhase fase) => switch (fase) {
@@ -276,9 +341,10 @@ EfeitoSonoro? efeitoParaMomento(HostMoment momento) => switch (momento) {
 
 /// Clima recomendado para um jogo pelo título (ou slug) dele.
 ///
-/// Só o Complete a frase existe: qualquer variação do nome dele (com
-/// ou sem acento/quebra de linha) cai em [ClimaSonoro.cartaz]; o resto
-/// cai no [ClimaSonoro.tema] das telas neutras.
+/// Qualquer variação do nome do Complete a frase (com ou sem
+/// acento/quebra de linha) cai em [ClimaSonoro.cartaz] e o Stop cai em
+/// [ClimaSonoro.stop]; o resto cai no [ClimaSonoro.tema] das telas
+/// neutras.
 ClimaSonoro climaParaJogo(String titulo) {
   final nome = titulo
       .toLowerCase()
@@ -294,6 +360,9 @@ ClimaSonoro climaParaJogo(String titulo) {
       nome.contains('complete-a-frase') ||
       nome.contains('ultima-palavra')) {
     return ClimaSonoro.cartaz;
+  }
+  if (nome == 'stop' || nome.contains('stop ')) {
+    return ClimaSonoro.stop;
   }
   return ClimaSonoro.tema;
 }
@@ -341,6 +410,9 @@ class ServicoDeSom {
   /// Slug do Complete a frase no registro de trilhas.
   static const String jogoCompleteFrase = 'complete-a-frase';
 
+  /// Slug do Stop no registro de trilhas.
+  static const String jogoStop = 'stop';
+
   /// Registro de trilhas por jogo e momento (caminhos dentro de
   /// `assets/`). Jogo novo entra aqui com os momentos que usa; não é
   /// preciso mexer no restante do serviço.
@@ -352,6 +424,11 @@ class ServicoDeSom {
       MomentoSonoro.votacao: 'audio/complete_frase_votacao.ogg',
       MomentoSonoro.revelacao: 'audio/complete_frase_revelacao.ogg',
       MomentoSonoro.podio: 'audio/complete_frase_podio.ogg',
+    },
+    jogoStop: {
+      MomentoSonoro.escrita: 'audio/stop_escrita.ogg',
+      MomentoSonoro.validacao: 'audio/stop_validacao.ogg',
+      MomentoSonoro.podio: 'audio/stop_podio.ogg',
     },
   };
 
@@ -474,8 +551,9 @@ class ServicoDeSom {
 
   String? _jogoAtual;
 
-  /// Jogo da trilha atual ([jogoApp], [jogoCompleteFrase] ou um slug
-  /// futuro), ou `null` se nenhuma trilha foi pedida/parada.
+  /// Jogo da trilha atual ([jogoApp], [jogoCompleteFrase], [jogoStop]
+  /// ou um slug futuro), ou `null` se nenhuma trilha foi
+  /// pedida/parada.
   String? get jogoAtual => _jogoAtual;
 
   AudioPlayer? _musica;
@@ -568,8 +646,15 @@ class ServicoDeSom {
   ClimaSonoro? _climaParaMomento(String jogo, MomentoSonoro momento) {
     if (jogo == jogoApp) return ClimaSonoro.tema;
     if (jogo == jogoCompleteFrase) return ClimaSonoro.cartaz;
+    if (jogo == jogoStop) return ClimaSonoro.stop;
     return null;
   }
+
+  /// Toca a trilha de [momento] do Stop (escrita, validação ou pódio),
+  /// com o mesmo crossfade/ducking dos outros jogos. Atalho para
+  /// `tocarMomento(momento, jogo: jogoStop)`.
+  Future<void> tocarMomentoStop(MomentoSonoro momento) =>
+      tocarMomento(momento, jogo: jogoStop);
 
   /// Toca a trilha de escrita do Complete a frase. É a chamada que a
   /// tela do jogo faz ao entrar; ao voltar ao início, quem chama
@@ -603,6 +688,9 @@ class ServicoDeSom {
         momentoAtual.value = MomentoSonoro.appHome;
       case ClimaSonoro.cartaz:
         _jogoAtual = jogoCompleteFrase;
+        momentoAtual.value = MomentoSonoro.escrita;
+      case ClimaSonoro.stop:
+        _jogoAtual = jogoStop;
         momentoAtual.value = MomentoSonoro.escrita;
       default:
         _jogoAtual = null;
@@ -769,6 +857,14 @@ class ServicoDeSom {
   /// ducking certos para ele. Seguro de chamar de qualquer fase:
   /// mudo/efeitos desligados/falha de áudio viram silêncio.
   void tocarCueFrase(CueSonoroFrase cue) {
+    if (cue.abaixarMusica) _abaixarMusicaTemporariamente();
+    efeito(cue.efeito, volumeRelativo: cue.volumeRelativo);
+  }
+
+  /// Toca o cue de um momento do Stop, com o volume e o ducking
+  /// certos para ele. Seguro de chamar de qualquer fase:
+  /// mudo/efeitos desligados/falha de áudio viram silêncio.
+  void tocarCueStop(CueSonoroStop cue) {
     if (cue.abaixarMusica) _abaixarMusicaTemporariamente();
     efeito(cue.efeito, volumeRelativo: cue.volumeRelativo);
   }

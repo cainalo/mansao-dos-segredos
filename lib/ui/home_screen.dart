@@ -1,9 +1,9 @@
 /// Tela inicial da Turmora: catálogo de jogos da turma.
 ///
 /// Decisão do Cainã (2026-12-17): o catálogo de 25 jogos saiu e o app
-/// foca em um jogo por vez. O **Complete a frase** é o jogo atual e
-/// define o padrão de qualidade; os próximos só entram depois da
-/// aprovação dele. Esta tela é o **catálogo** da Turmora: perfil do
+/// foca em um jogo por vez, na fila decidida por ele: **Complete a
+/// frase** e agora o **Stop!**, cada um no padrão de qualidade do
+/// anterior. Esta tela é o **catálogo** da Turmora: perfil do
 /// jogador e um card por jogo; criar partida, jogar sozinho, entrar
 /// na sala e como jogar ficam dentro de cada jogo.
 library;
@@ -20,7 +20,9 @@ import 'complete_frase_screen.dart';
 import 'game_guide.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
+import 'stop_screen.dart';
 import 'sound_control.dart';
+import 'update_modal.dart';
 
 class TurmoraApp extends StatelessWidget {
   const TurmoraApp({super.key});
@@ -52,7 +54,12 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
   AppUpdate? _availableUpdate;
   File? _downloadedUpdate;
   bool _checkingUpdate = true;
-  bool _updateNoticeShown = false;
+
+  /// Regra do Cainã (2026-12-17): atualização disponível bloqueia o
+  /// app com modal em tela cheia; sem atualização, a primeira abertura
+  /// após atualizar mostra o tour de novidades uma única vez.
+  bool _modalAtualizacaoMostrado = false;
+  bool _tourVerificado = false;
   bool _downloadingUpdate = false;
   bool _installPermissionRequired = false;
   double _downloadProgress = 0;
@@ -180,52 +187,41 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
         _installPermissionRequired = false;
         _checkingUpdate = false;
       });
-      if (update != null && !_updateNoticeShown) {
-        _updateNoticeShown = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          showDialog<void>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              backgroundColor: TurmoraColors.surface,
-              title: const Text(
-                'Nova atualização disponível',
-                style: TextStyle(
-                  color: TurmoraColors.paper,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              content: Text(
-                '${update.releaseName} está pronta para baixar. A atualização será instalada por cima da versão atual, preservando seus dados.',
-                style: const TextStyle(
-                  color: TurmoraColors.muted,
-                  height: 1.45,
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Depois'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop();
-                    _downloadUpdate();
-                  },
-                  child: const Text('Baixar agora'),
-                ),
-              ],
-            ),
-          );
-        });
+      if (update != null) {
+        // Atualização disponível: modal bloqueante em tela cheia, sem
+        // fechar/pular. O tour de novidades fica para a primeira
+        // abertura já na versão nova.
+        if (!_modalAtualizacaoMostrado) {
+          _modalAtualizacaoMostrado = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            mostrarModalAtualizacaoBloqueante(context, update: update);
+          });
+        }
+      } else {
+        await _mostrarTourSePendente();
       }
     } catch (_) {
+      // Sem internet/sem como verificar: não bloqueia e não inventa
+      // atualização. O tour de uma atualização já instalada pode
+      // aparecer mesmo assim.
       if (!mounted) return;
       setState(() {
         _checkingUpdate = false;
         _updateError = 'Não foi possível verificar as atualizações agora.';
       });
+      await _mostrarTourSePendente();
     }
+  }
+
+  /// Tour de novidades da primeira abertura após atualizar (uma vez
+  /// só; a persistência fica em `update_modal.dart`).
+  Future<void> _mostrarTourSePendente() async {
+    if (_tourVerificado) return;
+    _tourVerificado = true;
+    final versaoInstalada = await _updateService.installedVersion();
+    if (!mounted || versaoInstalada == null) return;
+    await mostrarTourSePendente(context, versaoInstalada: versaoInstalada);
   }
 
   Future<void> _downloadUpdate() async {
@@ -606,6 +602,29 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
                           TurmoraColors.background,
                         ],
                         accent: TurmoraColors.yellow,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TurmoraEntrance(
+                  index: 5,
+                  child: _GameCard(
+                    nome: 'Stop!',
+                    jogadores: '1 a 12 jogadores',
+                    capa: 'assets/images/stop/capa.webp',
+                    onTap: () => _open(const StopSetupScreen()),
+                    onComoJogar: () {
+                      final guide = gameGuideBySlug('stop');
+                      if (guide == null) return;
+                      showGameGuide(
+                        context,
+                        guide,
+                        colors: const [
+                          TurmoraColors.backgroundLight,
+                          TurmoraColors.background,
+                        ],
+                        accent: TurmoraColors.coral,
                       );
                     },
                   ),

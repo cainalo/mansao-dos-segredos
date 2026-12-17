@@ -99,6 +99,48 @@ autorizada para aquele participante.
 - [ ] Testar instalação da atualização pelo app em dispositivos
       Android com diferentes versões do sistema.
 
+## Regra geral de ritmo (Cainã, 2026-12-17)
+
+**Tempo só na hora de responder.** Todas as outras etapas avançam pela
+confirmação das pessoas, sem relógio empurrando: criação de frase no
+começo, apresentação, votação, visualização do resultado, placar e
+transições. A apresentação pode ter ritmo temporizado, mas ao terminar
+de mostrar o resultado a tela fica parada esperando todo mundo clicar
+para passar para frente; só quando todos confirmarem avança. No solo,
+o humano confirma e os bots confirmam nos ritmos deles, sem travar.
+Na sala, mostrar quem já confirmou (avatares); desconectado não trava.
+Vale para o Stop e todos os próximos jogos; o Complete a frase será
+ajustado em frente própria.
+
+**Enviar é enviar (Cainã, 2026-12-17).** Na hora de responder, nada
+de confirmar uma resposta, confirmar outra e depois confirmar geral,
+nem editar depois de enviar. Enviou, está travado; enviou tudo que
+tinha para responder, a participação na rodada encerra
+automaticamente, sem botão extra de confirmar/passar para frente.
+No Stop, STOP/enviar encerra de vez. No Complete a frase, enviar cada
+frase trava aquela frase e enviar as duas encerra (ajuste em frente
+própria).
+
+**Visual colorido, poucos elementos (Cainã, 2026-12-17).**
+Simplificar é tirar elementos simultâneos da tela, não tirar as
+cores: cards coloridos com borda/efeito, títulos com letras
+diferenciadas e identidade divertida, sem muita coisa competindo ao
+mesmo tempo. Nada de visual apagado/branco genérico. Vale para o
+Stop e, no próximo ajuste, para o Complete a frase.
+
+**Orientação do celular (ideia para testar, Cainã, 2026-12-17).**
+Em pé (vertical) para explicar a rodada e responder/digitar; deitado
+(horizontal) para apresentar e votar nos confrontos, frase em cima e
+resposta de cada jogador uma de cada lado. Transição suave, sem
+perder estado, aviso discreto para girar. No Stop: escrita vertical,
+validação/resultados horizontal. Teste principal no Complete a frase.
+
+**Atualização bloqueante com tour (regra geral, Cainã, 2026-12-17).**
+Havendo atualização, o app mostra modal bonito com imagem indicando a
+atualização e fica bloqueado até baixar/atualizar; depois de
+atualizar, tour de novidades mostrando o que mudou e como usar as
+novas funções, na primeira abertura da versão nova.
+
 ## Próximos jogos (só após aprovação do Cainã)
 
 Um de cada vez, no mesmo padrão do Complete a frase: regras que cabem
@@ -109,6 +151,19 @@ estilo do jogo, guia "Como jogar" coerente com as regras reais e
 "jogar de novo" na mesma sala. Fora por direção do Cainã: Eu nunca,
 Verdade ou desafio e clichês meio adultos.
 
-Ideias antigas (Stop, desenho, impostor, quiz etc.) não são fila: o
-próximo jogo é escolhido e aprovado pelo Cainã quando o Complete a
-frase estiver redondo.
+Fila decidida pelo Cainã em 2026-12-17 (um por vez, cada um só entra
+após o anterior estar redondo e aprovado):
+
+1. **Complete a frase** — jogo atual, refinando.
+2. **Stop** (inspirado no Stopots) — primeiro modelo jogável pronto
+   na 3.6.0 (aguardando envio/teste do Cainã): letra sorteada,
+   categorias prontas e da turma, escrita simultânea, botão STOP com
+   respostas travadas, validação pela turma com confirmação de
+   todos, personalização ampla, solo simulado, sala via QR,
+   visual colorido, orientação por fase, trilha/sons próprios.
+3. **Desenho estilo Gartic Phone** — escolha do Cainã para depois do Stop.
+4. **Impostor** — palavra secreta para todos menos um, blefe e votação.
+5. **Mímica e adivinhar a palavra**.
+6. **Quem sou eu?** — personagem na testa virtual, perguntas sim/não.
+7. **Quiz da turma** — perguntas rápidas, pontos por velocidade.
+8. **Cidade Dorme** — papéis secretos, noite/dia, votação.

@@ -1164,7 +1164,7 @@ void main() {
       expect(find.text('Criar sala e mostrar QR codes'), findsNothing);
       expect(find.textContaining('Jogar sozinho'), findsNothing);
       expect(find.textContaining('Entrar na sala'), findsNothing);
-      expect(find.byTooltip('Como jogar'), findsOneWidget);
+      expect(find.byTooltip('Como jogar'), findsNWidgets(2)); // um por jogo
 
       // Tocar no card abre a tela do jogo, onde as ações moram.
       await tester.tap(find.text('Complete a frase!'));

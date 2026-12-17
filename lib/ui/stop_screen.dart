@@ -1,0 +1,4453 @@
+/// **Stop!** — telas do jogo, com direção artística própria.
+///
+/// Arte do jogo: **papel pautado colorido, estilo cartaz**. A cartela
+/// clássica da adedonha reinventada: papel creme com pauta azul e
+/// margem vermelha, cards com cor viva por categoria/jogador, bordas
+/// grossas coloridas, sombra dura deslocada, títulos pesados com
+/// sombra de cartaz e a letra sorteada como carimbo forte. Simplificar
+/// é tirar elementos simultâneos da tela, NÃO tirar as cores (direção
+/// do Cainã, 2026-12-17): partida em tela inteira, sem moldura/card
+/// externo, sem cardzinhos de etapas e sem apresentador — mas nada de
+/// card branco genérico nem visual apagado.
+///
+/// Fluxo: antes de cada rodada, UMA tela de explicação com o sorteio
+/// da letra (roleta rápida e legível) que só avança no toque, com o
+/// relógio pausado (`cena_aberta`/`cena_fechada`); escrita simultânea
+/// com um campo por categoria e botão STOP grande (só habilita com
+/// tudo preenchido); quem dá STOP abre uma graça curta para os
+/// outros terminarem; transição de tela inteira para a validação,
+/// categoria por categoria, com a turma votando vale/não vale nas
+/// respostas dos outros; placar da rodada simples e pódio com
+/// avatares e revanche.
+///
+/// **Orientação por fase** (ideia do Cainã, 2026-12-17, para testar):
+/// celular em pé para explicar a rodada e escrever/digitar; celular
+/// deitado para apresentar e votar — validação com a categoria em
+/// cima e as respostas distribuídas pela largura, placar e pódio
+/// aproveitando a horizontal, confirmar sempre visível. A troca é por
+/// `SystemChrome.setPreferredOrientations` na virada de fase, com
+/// aviso discreto para girar; girar não perde estado (controllers,
+/// votos e confirmações vivem no estado da tela) e sair da partida
+/// restaura o retrato padrão do app.
+///
+/// **Tempo só na hora de responder** (regra geral da Turmora,
+/// 2026-12-17): a escrita tem tempo limite e graça do STOP; todas
+/// as outras etapas avançam pela confirmação das pessoas, sem
+/// relógio empurrando — cada categoria da validação e o placar da
+/// rodada só avançam quando todos os jogadores conectados
+/// confirmarem (ação `confirmar`; a visão expõe `confirmados` e
+/// `todosConfirmaram`), e explicação/transição só saem no toque de
+/// cada um. O `avancar` do anfitrião é só saída de emergência.
+/// A confirmação de todos nunca vale para a escrita: **enviar é
+/// enviar** — preencheu e deu STOP, as respostas travam na tela,
+/// sem editar depois e sem botão extra de confirmar.
+///
+/// **Personalização da partida** (2026-12-17): configuração por
+/// etapas, uma decisão por vez — modo/tema, categorias, ritmo
+/// (rodadas, tempo, categorias por rodada), letras difíceis e
+/// resumo. Nas categorias, o anfitrião escolhe a fonte: sorteio do
+/// banco do tema, banco misturado com as categorias da turma, ou só
+/// as escolhidas à mão (do banco e/ou da turma). Categorias criadas
+/// ficam guardadas no aparelho (`SharedPreferences`, chave
+/// `turmora_stop_categorias_turma`, JSON de `{id, nome, criadaEm}`)
+/// para partidas futuras, com apagar na própria etapa. O pool
+/// escolhido entra de verdade na partida pela injeção que o motor já
+/// aceita (`StopAdapter(categorias:)` / `StopSoloSession(categorias:)`,
+/// `null` = banco do tema); categoria da turma entra com todos os
+/// temas e sem banco de respostas (bots podem deixar em branco nela).
+/// Se a frente do motor entregar store/sugestões dos bots, é trocar
+/// a leitura/gravação daqui e alimentar as sugestões da etapa.
+///
+/// Contratos das outras frentes (programado contra eles):
+/// - visão do motor (`StopGame.viewFor`): `fase`
+///   (`escrita`/`validacao`/`placar`/`fim`), `rodada`,
+///   `totalRodadas`, `letra`, `categorias` (lista de `{id, nome}`),
+///   `segundosRestantes`, `relogioPausado`, `minhasRespostas` (mapa
+///   categoriaId → texto), `preenchidas`, `possoStop`, `stopPor`,
+///   `gracaRestante`, `validacaoCategoria`, `validacaoTotal`,
+///   `validacaoRespostas` (lista de `{jogadorId, nome, personagem,
+///   cor, texto, invalidaAutomatica, meuVoto, votosVale,
+///   votosNaoVale}`), `placar` (lista de `{jogadorId, nome,
+///   personagem, cor, pontos, pontosRodada}`) e `jogadores`;
+/// - ações emitidas por [StopView.onAction] com `kind` e `tipo`
+///   iguais: `resposta` (`categoriaId` + `texto`), `stop`,
+///   `voto_validacao` (`jogadorId` + `vale`), `confirmar`,
+///   `avancar` (emergência do anfitrião),
+///   `cena_aberta`, `cena_fechada` e `revanche` — os mesmos tipos da
+///   sessão solo (`StopSoloSession.action(tipo, dados, now)`);
+/// - sala: [StopAdapter] (`gameId` `stop`) nas telas existentes de
+///   anfitrião/convidado; a visão da sala despacha para [StopView]
+///   quando `view['gameId'] == 'stop'` (mesma assinatura de
+///   `CompleteFraseView`: `view`, `onAction`, `isHost`, `topInset`);
+/// - som: trilha por momento com `tocarMomento(..., jogo: 'stop')`
+///   (escrita, validação e pódio) e efeitos existentes.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart'
+    show DeviceOrientation, HapticFeedback, SystemChrome;
+import 'package:material_ui/material_ui.dart';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/stop_categories.dart'
+    show StopCategoria, stopCategorias, stopCategoriasDoTema;
+import '../game/stop_engine.dart' show StopConfig;
+import '../game/stop_solo.dart' show StopSoloSession;
+import '../multiplayer/stop_adapter.dart' show StopAdapter;
+import '../services/sound_service.dart';
+import 'brand.dart';
+import 'game_guide.dart';
+import 'host_room_screen.dart';
+import 'join_room_screen.dart';
+import 'motion.dart';
+import 'player_avatar.dart';
+import 'sound_control.dart';
+
+/// Paleta própria do Stop: papel pautado, tinta e carimbo.
+abstract final class StopColors {
+  static const papel = Color(0xFFFFF8EB);
+  static const papelEscuro = Color(0xFFF3E8D2);
+  static const tinta = Color(0xFF1B2A5C);
+  static const tintaSuave = Color(0xFF55618C);
+  static const pauta = Color(0xFFA8C4E0);
+  static const margem = Color(0xFFE87882);
+  static const vermelho = Color(0xFFD62839);
+  static const vermelhoEscuro = Color(0xFFA81C2C);
+  static const amarelo = Color(0xFFFFC83D);
+  static const verde = Color(0xFF2EA471);
+  static const branco = Colors.white;
+  static const azul = Color(0xFF1976D2);
+  static const roxo = Color(0xFF7B2FF7);
+  static const rosa = Color(0xFFD81B60);
+  static const laranja = Color(0xFFF57C00);
+  static const turquesa = Color(0xFF0097A7);
+}
+
+/// Par de cores de um card do Stop: [forte] para borda, sombra dura,
+/// título e detalhes; [fundo] é o tom claro da mesma cor, para o texto
+/// escuro (tinta) continuar legível por cima.
+class _CorStop {
+  const _CorStop(this.forte, this.fundo);
+
+  final Color forte;
+  final Color fundo;
+}
+
+/// Paleta que gira por categoria (escrita, chips da explicação, título
+/// da validação) e por modo de partida: cada card tem a sua cor.
+const List<_CorStop> _paletaStop = [
+  _CorStop(StopColors.vermelho, Color(0xFFFFE3E6)),
+  _CorStop(StopColors.azul, Color(0xFFDCEEFF)),
+  _CorStop(StopColors.verde, Color(0xFFD9F4E5)),
+  _CorStop(StopColors.laranja, Color(0xFFFFEAD1)),
+  _CorStop(StopColors.roxo, Color(0xFFEBDFFF)),
+  _CorStop(StopColors.rosa, Color(0xFFFFDFF0)),
+  _CorStop(StopColors.turquesa, Color(0xFFD2F2F5)),
+  _CorStop(Color(0xFFC49000), Color(0xFFFFF0BF)),
+];
+
+_CorStop _corStop(int indice) => _paletaStop[indice.abs() % _paletaStop.length];
+
+/// Tom claro da cor do jogador, para o fundo dos cards de resposta e
+/// do placar (a borda e a sombra usam a cor forte do jogador).
+Color _fundoDoJogador(String corId) => Color.alphaBlend(
+  corDoJogador(corId).withValues(alpha: 0.22),
+  StopColors.papel,
+);
+
+/// Sombra dura deslocada de cartaz (sem blur), na cor do card.
+List<BoxShadow> _sombraDura(Color cor, [double deslocamento = 4]) => [
+  BoxShadow(color: cor, offset: Offset(deslocamento, deslocamento)),
+];
+
+/// Título com personalidade de cartaz: peso máximo, cor forte e
+/// sombra dura deslocada atrás das letras. Sem fonte nova no app, é o
+/// peso + cor + sombra + espaçamento que dão a identidade.
+TextStyle _tituloCartaz({
+  required Color cor,
+  required double tamanho,
+  Color sombra = StopColors.amarelo,
+  double letterSpacing = 0.2,
+}) {
+  return TextStyle(
+    color: cor,
+    fontSize: tamanho,
+    fontWeight: FontWeight.w900,
+    letterSpacing: letterSpacing,
+    height: 1.08,
+    shadows: [Shadow(color: sombra, offset: const Offset(2.5, 2.5))],
+  );
+}
+
+/// O "STOP!" de cartaz: vermelho com sombra amarela e contorno de
+/// tinta deslocado, sempre o mesmo nas telas do jogo.
+TextStyle _estiloStop(double tamanho) {
+  return TextStyle(
+    color: StopColors.vermelho,
+    fontSize: tamanho,
+    fontWeight: FontWeight.w900,
+    letterSpacing: 1,
+    height: 1,
+    shadows: const [
+      Shadow(color: StopColors.amarelo, offset: Offset(3, 3)),
+      Shadow(color: StopColors.tinta, offset: Offset(6, 6)),
+    ],
+  );
+}
+
+const String _capaStop = 'assets/images/stop/capa.webp';
+
+/// Slug do jogo no registro de trilhas e na sala.
+const String stopGameId = 'stop';
+
+/// A fase pede o celular deitado? Explicação e escrita são em pé
+/// (digitar); validação, placar e pódio são deitados (apresentar e
+/// votar com as respostas espalhadas pela largura).
+bool stopFaseDeitada(String fase) =>
+    fase == 'validacao' || fase == 'placar' || fase == 'fim';
+
+/// Orientações preferidas da fase, para
+/// `SystemChrome.setPreferredOrientations`. Função pura, testável sem
+/// aparelho: em pé só retrato; deitado, os dois lados da paisagem.
+List<DeviceOrientation> orientacoesPreferidasStop(String fase) =>
+    stopFaseDeitada(fase)
+    ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+    : const [DeviceOrientation.portraitUp];
+
+// ---------------------------------------------------------------------------
+// Leitura tolerante da visão (a rede pode entregar num/String/Map)
+// ---------------------------------------------------------------------------
+
+String _str(Object? value, [String fallback = '']) =>
+    value is String && value.isNotEmpty ? value : fallback;
+
+int _int(Object? value, [int fallback = 0]) =>
+    value is num ? value.round() : fallback;
+
+bool _bool(Object? value) => value == true;
+
+Map<String, Object?> _map(Object? value) =>
+    value is Map ? value.map((k, v) => MapEntry(k.toString(), v)) : const {};
+
+List<Map<String, Object?>> _mapList(Object? value) => value is List
+    ? [
+        for (final item in value)
+          if (item is Map) _map(item),
+      ]
+    : const [];
+
+/// Remove acentos e baixa a caixa, para conferir a letra inicial.
+String _semAcento(String texto) {
+  const de = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+  const para = 'aaaaaeeeeiiiiooooouuuucn';
+  final buffer = StringBuffer();
+  for (final char in texto.toLowerCase().split('')) {
+    final i = de.indexOf(char);
+    buffer.write(i >= 0 ? para[i] : char);
+  }
+  return buffer.toString();
+}
+
+bool _comecaComLetra(String texto, String letra) {
+  final limpo = _semAcento(texto.trim());
+  if (limpo.isEmpty || letra.isEmpty) return false;
+  return limpo.startsWith(_semAcento(letra.trim()));
+}
+
+/// A visão traz `personagem`/`cor` como índice no catálogo do
+/// jogador (contrato do motor); a tela aceita também o id em texto.
+String _avatarIdDe(Object? personagem, [Object? avatarId]) {
+  if (personagem is num) {
+    final i = personagem.round();
+    if (i >= 0 && i < playerAvatarOptions.length) {
+      return playerAvatarOptions[i].id;
+    }
+  }
+  return _str(personagem, _str(avatarId));
+}
+
+String _corIdDe(Object? cor, [Object? corId]) {
+  if (cor is num) {
+    final i = cor.round();
+    if (i >= 0 && i < playerColorOptions.length) {
+      return playerColorOptions[i].id;
+    }
+  }
+  return _str(cor, _str(corId));
+}
+
+// ---------------------------------------------------------------------------
+// Modos e configuração (ponto de integração com o motor)
+// ---------------------------------------------------------------------------
+
+/// Modo/tema da partida, como a tela o conhece. O `id` é o valor de
+/// `StopConfig.modo`; escolher o modo já acerta rodadas, tempo e
+/// categorias por rodada (o anfitrião pode ajustar depois).
+class _ModoStop {
+  const _ModoStop({
+    required this.id,
+    required this.nome,
+    required this.descricao,
+    required this.icon,
+    required this.rodadas,
+    required this.tempoEscrita,
+    required this.categoriasPorRodada,
+  });
+
+  final String id;
+  final String nome;
+  final String descricao;
+  final IconData icon;
+  final int rodadas;
+
+  /// Tempo de escrita da rodada, em segundos.
+  final int tempoEscrita;
+  final int categoriasPorRodada;
+
+  String get ritmo =>
+      '$rodadas rodadas · ${tempoEscrita}s para escrever · '
+      '$categoriasPorRodada categorias';
+}
+
+const List<_ModoStop> _modosStop = [
+  _ModoStop(
+    id: 'classico',
+    nome: 'Clássico',
+    descricao:
+        'A adedonha de sempre: categorias variadas e corrida '
+        'pelo STOP.',
+    icon: Icons.edit_note_rounded,
+    rodadas: 5,
+    tempoEscrita: 90,
+    categoriasPorRodada: 6,
+  ),
+  _ModoStop(
+    id: 'familia',
+    nome: 'Família',
+    descricao:
+        'Categorias leves para jogar com todo mundo, de '
+        'qualquer idade.',
+    icon: Icons.family_restroom_rounded,
+    rodadas: 5,
+    tempoEscrita: 90,
+    categoriasPorRodada: 6,
+  ),
+  _ModoStop(
+    id: 'polemica',
+    nome: 'Polêmico leve',
+    descricao:
+        'Categorias de opinião boba para a validação virar '
+        'debate e risada.',
+    icon: Icons.forum_rounded,
+    rodadas: 5,
+    tempoEscrita: 90,
+    categoriasPorRodada: 6,
+  ),
+  _ModoStop(
+    id: 'relampago',
+    nome: 'Relâmpago',
+    descricao:
+        'Poucas rodadas e relógio apertado: pensou, escreveu, '
+        'STOP!',
+    icon: Icons.bolt_rounded,
+    rodadas: 3,
+    tempoEscrita: 45,
+    categoriasPorRodada: 5,
+  ),
+  _ModoStop(
+    id: 'maratona',
+    nome: 'Maratona',
+    descricao: 'Muitas rodadas e cartela cheia, para a noite render.',
+    icon: Icons.emoji_events_rounded,
+    rodadas: 10,
+    tempoEscrita: 90,
+    categoriasPorRodada: 8,
+  ),
+];
+
+/// De onde vêm as categorias da partida (etapa Categorias).
+enum _FonteCategorias {
+  /// Sorteio automático do banco do tema do modo.
+  tema,
+
+  /// Banco do tema misturado com as categorias da turma escolhidas.
+  misturar,
+
+  /// Só as categorias marcadas à mão (banco e/ou turma).
+  escolhidas,
+}
+
+/// Uma categoria criada pela turma, guardada no aparelho para
+/// partidas futuras. Leitura tolerante: registro inválido é ignorado
+/// sem quebrar as demais.
+class _CategoriaTurma {
+  const _CategoriaTurma({
+    required this.id,
+    required this.nome,
+    required this.criadaEm,
+  });
+
+  final String id;
+  final String nome;
+  final DateTime criadaEm;
+
+  /// Para o motor: todos os temas (entra em qualquer modo) e sem
+  /// banco de respostas — quem responde é a turma; no solo, os bots
+  /// podem deixar essa categoria em branco.
+  StopCategoria toCategoria() => StopCategoria(
+    id: id,
+    nome: nome,
+    temas: const {'classico', 'familia', 'polemica', 'criativa'},
+    respostas: const [],
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'nome': nome,
+    'criadaEm': criadaEm.toIso8601String(),
+  };
+
+  static _CategoriaTurma? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final nome = _str(json['nome']).trim();
+    if (nome.isEmpty || nome.length > 40) return null;
+    final id = _str(json['id']).trim();
+    return _CategoriaTurma(
+      id: id.isEmpty ? _idCategoriaTurma(nome) : id,
+      nome: nome,
+      criadaEm:
+          DateTime.tryParse('${json['criadaEm'] ?? ''}') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+    );
+  }
+}
+
+/// Id estável de uma categoria da turma, a partir do nome.
+String _idCategoriaTurma(String nome) {
+  final slug = _semAcento(nome)
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
+  return 'turma_${slug.isEmpty ? 'categoria' : slug}';
+}
+
+/// Nome normalizado para dedupe (sem acento, minúsculas, espaços
+/// simples): "Desculpa Boa" e "desculpa boa" são a mesma categoria.
+String _normalizarNomeCategoria(String nome) =>
+    _semAcento(nome).replaceAll(RegExp(r'\s+'), ' ').trim();
+
+const String _chaveCategoriasTurma = 'turmora_stop_categorias_turma';
+
+/// Sugestões rápidas para inspirar a turma (um toque guarda e usa).
+/// Quando a frente do solo entregar sugestões dos bots, elas entram
+/// nesta mesma fileira.
+const List<String> _sugestoesCategorias = [
+  'Desculpa para chegar atrasado',
+  'Nome de banda inventada',
+  'Coisa que tem na geladeira da vó',
+  'Superpoder inútil',
+  'Nome de Wi-Fi engraçado',
+  'Motivo para faltar na segunda',
+  'Apelido de professor',
+  'Coisa que sempre some em casa',
+];
+
+Future<List<_CategoriaTurma>> _carregarCategoriasTurma() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final bruto = prefs.getString(_chaveCategoriasTurma);
+    if (bruto == null || bruto.isEmpty) return const [];
+    final lista = jsonDecode(bruto);
+    if (lista is! List) return const [];
+    final vistas = <String>{};
+    return [
+      for (final item in lista)
+        if (_CategoriaTurma.fromJson(item) case final categoria?)
+          if (vistas.add(_normalizarNomeCategoria(categoria.nome))) categoria,
+    ];
+  } catch (_) {
+    // Dado velho/corrompido nunca trava a configuração.
+    return const [];
+  }
+}
+
+Future<void> _guardarCategoriasTurma(List<_CategoriaTurma> categorias) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _chaveCategoriasTurma,
+      jsonEncode([for (final c in categorias) c.toJson()]),
+    );
+  } catch (_) {
+    // Sem persistência, a categoria vale ao menos nesta partida.
+  }
+}
+
+/// Monta a [StopConfig] da partida a partir das escolhas da tela.
+///
+/// Ponto de integração único com o motor: se a assinatura de
+/// `StopConfig` mudar, é aqui (e em [_criarSessaoSolo]) que se ajusta.
+StopConfig _stopConfig({
+  required String modo,
+  required int rodadas,
+  required int tempoEscrita,
+  required int categoriasPorRodada,
+  required bool letrasDificeis,
+}) {
+  return StopConfig(
+    modo: modo,
+    rodadas: rodadas,
+    tempoEscrita: tempoEscrita,
+    categoriasPorRodada: categoriasPorRodada,
+    letrasDificeis: letrasDificeis,
+  );
+}
+
+/// Cria a sessão solo simulada (ponto de integração único com a
+/// frente do solo, espelhando a configuração da sala).
+StopSoloSession _criarSessaoSolo({
+  required PlayerProfile profile,
+  required StopConfig config,
+  required int quantidadeBots,
+  required bool ritmoRapido,
+  List<StopCategoria>? categorias,
+}) {
+  final nome = profile.nome.trim();
+  return StopSoloSession(
+    nome: nome.isEmpty ? 'Você' : nome,
+    personagem: profile.avatarId,
+    cor: profile.corId,
+    config: config,
+    quantidadeBots: quantidadeBots,
+    ritmoRapido: ritmoRapido,
+    categorias: categorias,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Fundo de papel pautado e peças simples
+// ---------------------------------------------------------------------------
+
+/// Papel pautado em tela inteira: creme, pauta azul, margem vermelha
+/// discreta. Nada se mexe atrás do conteúdo.
+class _PapelPautado extends StatelessWidget {
+  const _PapelPautado({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Papel quente com degradê suave (creme → rosado): cor e
+        // energia sem competir com os cards coloridos por cima.
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFFFF3D6), StopColors.papel, Color(0xFFFFE9EC)],
+            ),
+          ),
+        ),
+        const Positioned.fill(child: CustomPaint(painter: _PautaPainter())),
+        child,
+      ],
+    );
+  }
+}
+
+class _PautaPainter extends CustomPainter {
+  const _PautaPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pauta = Paint()
+      ..color = StopColors.azul.withValues(alpha: 0.32)
+      ..strokeWidth = 1.6;
+    for (var y = 44.0; y < size.height; y += 38) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), pauta);
+    }
+    final margem = Paint()
+      ..color = StopColors.vermelho.withValues(alpha: 0.5)
+      ..strokeWidth = 2.4;
+    canvas.drawLine(const Offset(30, 0), Offset(30, size.height), margem);
+    // Furos do caderno na margem, em cores da paleta: energia discreta
+    // na borda, sem virar elemento competindo com o conteúdo.
+    const coresFuro = [
+      StopColors.vermelho,
+      StopColors.azul,
+      StopColors.verde,
+      StopColors.laranja,
+      StopColors.roxo,
+      StopColors.rosa,
+    ];
+    var i = 0;
+    for (var y = 70.0; y < size.height; y += 150, i++) {
+      canvas.drawCircle(
+        Offset(15, y),
+        5,
+        Paint()
+          ..color = coresFuro[i % coresFuro.length].withValues(alpha: 0.55),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Botão principal do Stop: tinta (ou vermelho) com sombra dura curta,
+/// como carimbo no papel.
+class _StopButton extends StatelessWidget {
+  const _StopButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.color = StopColors.tinta,
+    this.foreground = StopColors.branco,
+    this.height = 56,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final Color color;
+  final Color foreground;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return AnimatedOpacity(
+      duration: TurmoraMotion.micro,
+      opacity: enabled ? 1 : 0.45,
+      child: TurmoraPressable(
+        enabled: enabled,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: enabled ? _sombraDura(StopColors.tinta, 5) : null,
+          ),
+          child: Material(
+            color: color,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              onTap: onPressed,
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                height: height,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: StopColors.tinta, width: 3),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, color: foreground, size: 21),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: foreground,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.3,
+                          shadows: [
+                            Shadow(
+                              color: StopColors.tinta.withValues(alpha: 0.35),
+                              offset: const Offset(1.5, 1.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Chip de escolha da configuração (modo, ritmo, bots).
+class _StopChip extends StatelessWidget {
+  const _StopChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TurmoraPressable(
+      scale: 0.96,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: _sombraDura(
+            selected ? StopColors.tinta : StopColors.amarelo,
+            3,
+          ),
+        ),
+        child: Material(
+          color: selected ? StopColors.roxo : const Color(0xFFFFF0BF),
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            onTap: () {
+              ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+              onTap();
+            },
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: StopColors.tinta, width: 2.5),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? StopColors.branco : StopColors.tinta,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Título de seção da configuração, em tinta sobre o papel.
+class _SecaoTitulo extends StatelessWidget {
+  const _SecaoTitulo(this.texto);
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      texto,
+      style: _tituloCartaz(cor: StopColors.tinta, tamanho: 17),
+    );
+  }
+}
+
+void _abrirGuiaStop(BuildContext context) {
+  final guide = gameGuideBySlug(stopGameId);
+  if (guide == null) return;
+  showGameGuide(
+    context,
+    guide,
+    colors: const [TurmoraColors.backgroundLight, TurmoraColors.background],
+    accent: StopColors.vermelho,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tela do jogo (setup): ações dentro do jogo, como no catálogo
+// ---------------------------------------------------------------------------
+
+/// Tela do **Stop!** dentro do catálogo: criar partida (configuração
+/// do anfitrião por etapas simples), jogar sozinho simulado, entrar
+/// na sala pelo QR code e como jogar — tudo dentro do jogo.
+class StopSetupScreen extends StatefulWidget {
+  const StopSetupScreen({super.key});
+
+  @override
+  State<StopSetupScreen> createState() => _StopSetupScreenState();
+}
+
+class _StopSetupScreenState extends State<StopSetupScreen> {
+  static const _etapas = ['Modo', 'Categorias', 'Ritmo', 'Letras', 'Resumo'];
+
+  int _etapa = 0;
+  _ModoStop _modo = _modosStop.first;
+  int _rodadas = _modosStop.first.rodadas;
+  int _tempoEscrita = _modosStop.first.tempoEscrita;
+  int _categoriasPorRodada = _modosStop.first.categoriasPorRodada;
+  bool _letrasDificeis = false;
+
+  // Categorias: fonte, guardadas no aparelho e escolhas à mão.
+  _FonteCategorias _fonteCategorias = _FonteCategorias.tema;
+  List<_CategoriaTurma> _categoriasGuardadas = const [];
+  final Set<String> _turmaSelecionadas = {};
+  final Set<String> _bancoSelecionadas = {};
+  final TextEditingController _novaCategoria = TextEditingController();
+  String? _avisoCategoria;
+
+  StopConfig get _config => _stopConfig(
+    modo: _modo.id,
+    rodadas: _rodadas,
+    tempoEscrita: _tempoEscrita,
+    categoriasPorRodada: _categoriasPorRodada,
+    letrasDificeis: _letrasDificeis,
+  );
+
+  int get _minutosEstimados =>
+      math.max(1, (_rodadas * (_tempoEscrita + 60) / 60).ceil());
+
+  /// Tema de categorias do modo (relâmpago/maratona são ritmos sobre
+  /// o tema clássico, como o motor sanitiza).
+  String get _temaEfetivo => switch (_modo.id) {
+    'familia' => 'familia',
+    'polemica' => 'polemica',
+    'criativa' => 'criativa',
+    _ => 'classico',
+  };
+
+  List<_CategoriaTurma> get _turmaEscolhidas => [
+    for (final categoria in _categoriasGuardadas)
+      if (_turmaSelecionadas.contains(categoria.id)) categoria,
+  ];
+
+  /// Pool de categorias que entra na partida, ou `null` para o motor
+  /// usar o banco do tema. Fonte "só as escolhidas" vazia cai para o
+  /// banco do tema (com aviso na etapa), nunca trava a partida.
+  List<StopCategoria>? get _poolCategorias {
+    switch (_fonteCategorias) {
+      case _FonteCategorias.tema:
+        return null;
+      case _FonteCategorias.misturar:
+        if (_turmaEscolhidas.isEmpty) return null;
+        return [
+          ...stopCategoriasDoTema(_temaEfetivo),
+          for (final categoria in _turmaEscolhidas) categoria.toCategoria(),
+        ];
+      case _FonteCategorias.escolhidas:
+        final pool = [
+          for (final categoria in stopCategorias)
+            if (_bancoSelecionadas.contains(categoria.id)) categoria,
+          for (final categoria in _turmaEscolhidas) categoria.toCategoria(),
+        ];
+        return pool.isEmpty ? null : pool;
+    }
+  }
+
+  String get _resumoCategorias => switch (_fonteCategorias) {
+    _FonteCategorias.tema => 'Sorteio do tema ${_modo.nome}',
+    _FonteCategorias.misturar =>
+      _turmaEscolhidas.isEmpty
+          ? 'Tema ${_modo.nome} (nenhuma da turma marcada)'
+          : 'Tema + ${_turmaEscolhidas.length} da turma',
+    _FonteCategorias.escolhidas =>
+      _poolCategorias == null
+          ? 'Nenhuma escolhida (vale o tema)'
+          : '${_poolCategorias!.length} escolhidas à mão',
+  };
+
+  String? get _avisoPool {
+    final pool = _poolCategorias;
+    if (_fonteCategorias == _FonteCategorias.escolhidas && pool == null) {
+      return 'Marque pelo menos uma categoria, ou a partida usa o '
+          'sorteio do tema.';
+    }
+    if (pool != null && pool.length < _categoriasPorRodada) {
+      return 'Só ${pool.length} categorias no sorteio para '
+          '$_categoriasPorRodada por rodada: as rodadas ficam mais '
+          'curtas ou repetem categorias.';
+    }
+    return null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarCategoriasTurma().then((guardadas) {
+      if (!mounted) return;
+      setState(() {
+        _categoriasGuardadas = guardadas;
+        // Guardadas já entram marcadas: misturar é um toque só.
+        _turmaSelecionadas.addAll(guardadas.map((c) => c.id));
+      });
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Entrou no jogo: sai a trilha do app, entra a base do Stop
+      // (escrita) até a partida começar e os momentos assumirem.
+      ServicoDeSom.instancia.tocarMomento(
+        MomentoSonoro.escrita,
+        jogo: stopGameId,
+      );
+    });
+  }
+
+  /// Abre uma tela do jogo e, ao voltar, retoma a trilha base do Stop.
+  Future<void> _abrir(Widget tela) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => tela));
+    if (mounted) {
+      ServicoDeSom.instancia.tocarMomento(
+        MomentoSonoro.escrita,
+        jogo: stopGameId,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _novaCategoria.dispose();
+    super.dispose();
+  }
+
+  void _criarSala() {
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
+    _abrir(
+      HostRoomScreen(
+        adapter: StopAdapter(config: _config, categorias: _poolCategorias),
+      ),
+    );
+  }
+
+  void _jogarSolo() {
+    _abrir(StopSoloSetupScreen(config: _config, categorias: _poolCategorias));
+  }
+
+  /// Cria (ou reaproveita) uma categoria da turma: guarda no
+  /// aparelho, marca para esta partida e, se a fonte era só o tema,
+  /// passa a misturar para ela entrar de verdade.
+  void _adicionarCategoriaTurma(String nomeBruto) {
+    final nome = nomeBruto.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (nome.isEmpty) return;
+    if (nome.length > 40) {
+      setState(() => _avisoCategoria = 'Nome muito longo (máx. 40 letras).');
+      return;
+    }
+    final normalizado = _normalizarNomeCategoria(nome);
+    final jaGuardada = _categoriasGuardadas.where(
+      (c) => _normalizarNomeCategoria(c.nome) == normalizado,
+    );
+    final doBanco = stopCategorias.any(
+      (c) => _normalizarNomeCategoria(c.nome) == normalizado,
+    );
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.acerto, volumeRelativo: 0.7);
+    setState(() {
+      _avisoCategoria = null;
+      if (jaGuardada.isNotEmpty) {
+        _turmaSelecionadas.add(jaGuardada.first.id);
+      } else if (doBanco) {
+        _avisoCategoria = '"$nome" já está no banco do jogo.';
+        return;
+      } else {
+        final categoria = _CategoriaTurma(
+          id: _idCategoriaTurma(nome),
+          nome: nome,
+          criadaEm: DateTime.now(),
+        );
+        _categoriasGuardadas = [..._categoriasGuardadas, categoria];
+        _turmaSelecionadas.add(categoria.id);
+        _guardarCategoriasTurma(_categoriasGuardadas);
+      }
+      if (_fonteCategorias == _FonteCategorias.tema) {
+        _fonteCategorias = _FonteCategorias.misturar;
+      }
+      _novaCategoria.clear();
+    });
+  }
+
+  void _apagarCategoriaTurma(_CategoriaTurma categoria) {
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+    setState(() {
+      _categoriasGuardadas = [
+        for (final c in _categoriasGuardadas)
+          if (c.id != categoria.id) c,
+      ];
+      _turmaSelecionadas.remove(categoria.id);
+    });
+    _guardarCategoriasTurma(_categoriasGuardadas);
+  }
+
+  void _escolherModo(_ModoStop modo) {
+    setState(() {
+      _modo = modo;
+      _rodadas = modo.rodadas;
+      _tempoEscrita = modo.tempoEscrita;
+      _categoriasPorRodada = modo.categoriasPorRodada;
+    });
+  }
+
+  Widget _modoCard(_ModoStop modo, int indice) {
+    final cor = _corStop(indice);
+    final selected = _modo == modo;
+    return TurmoraPressable(
+      scale: 0.98,
+      child: Material(
+        color: cor.fundo,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: () {
+            ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+            _escolherModo(modo);
+          },
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected ? StopColors.tinta : cor.forte,
+                width: selected ? 3.5 : 2.5,
+              ),
+              boxShadow: _sombraDura(cor.forte, selected ? 6 : 4),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: cor.forte,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: StopColors.tinta, width: 2.5),
+                  ),
+                  child: Icon(modo.icon, size: 22, color: StopColors.branco),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        modo.nome,
+                        style: _tituloCartaz(
+                          cor: StopColors.tinta,
+                          tamanho: 17.5,
+                          sombra: cor.forte.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        modo.descricao,
+                        style: const TextStyle(
+                          color: StopColors.tinta,
+                          fontSize: 12.5,
+                          height: 1.35,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        modo.ritmo,
+                        style: TextStyle(
+                          color: cor.forte,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  size: 25,
+                  color: cor.forte,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _opcoes(
+    String titulo,
+    List<int> opcoes,
+    int valor,
+    ValueChanged<int> aoEscolher,
+    String Function(int) rotulo,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SecaoTitulo(titulo),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 9,
+          runSpacing: 9,
+          children: [
+            for (final opcao in opcoes)
+              _StopChip(
+                label: rotulo(opcao),
+                selected: valor == opcao,
+                onTap: () => setState(() => aoEscolher(opcao)),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _etapaModo() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < _modosStop.length; i++) ...[
+          _modoCard(_modosStop[i], i),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+
+  Widget _etapaRitmo() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _opcoes(
+          'Rodadas',
+          const [3, 5, 7, 10],
+          _rodadas,
+          (v) => _rodadas = v,
+          (v) => '$v rodadas',
+        ),
+        const SizedBox(height: 22),
+        _opcoes(
+          'Tempo para escrever',
+          const [45, 60, 90, 120],
+          _tempoEscrita,
+          (v) => _tempoEscrita = v,
+          (v) => '${v}s',
+        ),
+        const SizedBox(height: 22),
+        _opcoes(
+          'Categorias por rodada',
+          const [4, 5, 6, 8, 10],
+          _categoriasPorRodada,
+          (v) => _categoriasPorRodada = v,
+          (v) => '$v categorias',
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'Partida de cerca de $_minutosEstimados min, contando a '
+          'validação de cada rodada.',
+          style: const TextStyle(
+            color: StopColors.tintaSuave,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            height: 1.4,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _resumoLinha(IconData icon, String rotulo, String valor, Color cor) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Icon(icon, size: 19, color: cor),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              rotulo,
+              style: const TextStyle(
+                color: StopColors.tintaSuave,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Flexible(
+            child: Text(
+              valor,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                color: StopColors.tinta,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Card de uma opção da configuração (fonte das categorias, letras):
+  /// colorido, borda grossa, sombra dura e check quando escolhido.
+  Widget _opcaoCard({
+    required int indice,
+    required IconData icon,
+    required String titulo,
+    required String descricao,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final cor = _corStop(indice);
+    return TurmoraPressable(
+      scale: 0.98,
+      child: Material(
+        color: cor.fundo,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: () {
+            ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+            onTap();
+          },
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected ? StopColors.tinta : cor.forte,
+                width: selected ? 3.5 : 2.5,
+              ),
+              boxShadow: _sombraDura(cor.forte, selected ? 6 : 4),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: cor.forte,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: StopColors.tinta, width: 2.5),
+                  ),
+                  child: Icon(icon, size: 22, color: StopColors.branco),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        titulo,
+                        style: _tituloCartaz(
+                          cor: StopColors.tinta,
+                          tamanho: 16.5,
+                          sombra: cor.forte.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        descricao,
+                        style: const TextStyle(
+                          color: StopColors.tinta,
+                          fontSize: 12.5,
+                          height: 1.35,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  size: 25,
+                  color: cor.forte,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Chip de categoria marcável (banco e sugestões), na cor da vez.
+  Widget _categoriaChip({
+    required String nome,
+    required int indice,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final cor = _corStop(indice);
+    return TurmoraPressable(
+      scale: 0.96,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: _sombraDura(selected ? StopColors.tinta : cor.forte, 3),
+        ),
+        child: Material(
+          color: selected ? cor.forte : cor.fundo,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            onTap: () {
+              ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+              onTap();
+            },
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: selected ? StopColors.tinta : cor.forte,
+                  width: 2.5,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (selected) ...[
+                    const Icon(
+                      Icons.check_rounded,
+                      size: 15,
+                      color: StopColors.branco,
+                    ),
+                    const SizedBox(width: 5),
+                  ],
+                  Flexible(
+                    child: Text(
+                      nome,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: selected ? StopColors.branco : StopColors.tinta,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _etapaCategorias() {
+    final bancoTema = stopCategoriasDoTema(_temaEfetivo);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SecaoTitulo('De onde vêm as categorias?'),
+        const SizedBox(height: 12),
+        _opcaoCard(
+          indice: 1,
+          icon: Icons.shuffle_rounded,
+          titulo: 'Sorteio do tema',
+          descricao:
+              'O banco do modo ${_modo.nome} sorteia as categorias de '
+              'cada rodada (${bancoTema.length} possíveis).',
+          selected: _fonteCategorias == _FonteCategorias.tema,
+          onTap: () => setState(() => _fonteCategorias = _FonteCategorias.tema),
+        ),
+        const SizedBox(height: 12),
+        _opcaoCard(
+          indice: 4,
+          icon: Icons.groups_rounded,
+          titulo: 'Tema + categorias da turma',
+          descricao:
+              'Mistura o banco do tema com as categorias inventadas '
+              'pela turma e guardadas neste aparelho.',
+          selected: _fonteCategorias == _FonteCategorias.misturar,
+          onTap: () =>
+              setState(() => _fonteCategorias = _FonteCategorias.misturar),
+        ),
+        const SizedBox(height: 12),
+        _opcaoCard(
+          indice: 5,
+          icon: Icons.checklist_rounded,
+          titulo: 'Só as escolhidas',
+          descricao:
+              'Você marca à mão as categorias do banco e da turma que '
+              'podem cair. Nada fora da sua lista.',
+          selected: _fonteCategorias == _FonteCategorias.escolhidas,
+          onTap: () =>
+              setState(() => _fonteCategorias = _FonteCategorias.escolhidas),
+        ),
+        if (_fonteCategorias == _FonteCategorias.tema) ...[
+          const SizedBox(height: 18),
+          const _SecaoTitulo('Exemplos do banco'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < math.min(10, bancoTema.length); i++)
+                _categoriaChip(
+                  nome: bancoTema[i].nome,
+                  indice: i,
+                  selected: false,
+                  onTap: () => setState(
+                    () => _fonteCategorias = _FonteCategorias.escolhidas,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Toque num exemplo para montar a lista à mão, ou crie uma '
+            'categoria da turma aqui embaixo.',
+            style: TextStyle(
+              color: StopColors.tintaSuave,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
+            ),
+          ),
+        ],
+        if (_fonteCategorias != _FonteCategorias.tema) ...[
+          const SizedBox(height: 20),
+          const _SecaoTitulo('Categorias da turma'),
+          const SizedBox(height: 4),
+          const Text(
+            'Guardadas neste aparelho para as próximas partidas. '
+            'Marque as que entram nesta.',
+            style: TextStyle(
+              color: StopColors.tintaSuave,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_categoriasGuardadas.isEmpty)
+            const Text(
+              'Nenhuma guardada ainda — crie a primeira aqui embaixo!',
+              style: TextStyle(
+                color: StopColors.tinta,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+              ),
+            )
+          else
+            for (var i = 0; i < _categoriasGuardadas.length; i++) ...[
+              Builder(
+                builder: (context) {
+                  final categoria = _categoriasGuardadas[i];
+                  final cor = _corStop(i + 2);
+                  final marcada = _turmaSelecionadas.contains(categoria.id);
+                  return Container(
+                    padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+                    decoration: BoxDecoration(
+                      color: cor.fundo,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: marcada ? StopColors.tinta : cor.forte,
+                        width: marcada ? 3 : 2.5,
+                      ),
+                      boxShadow: _sombraDura(cor.forte),
+                    ),
+                    child: Row(
+                      children: [
+                        Checkbox(
+                          value: marcada,
+                          activeColor: cor.forte,
+                          checkColor: StopColors.branco,
+                          side: const BorderSide(
+                            color: StopColors.tinta,
+                            width: 2,
+                          ),
+                          onChanged: (v) => setState(() {
+                            if (v == true) {
+                              _turmaSelecionadas.add(categoria.id);
+                            } else {
+                              _turmaSelecionadas.remove(categoria.id);
+                            }
+                          }),
+                        ),
+                        Expanded(
+                          child: Text(
+                            categoria.nome,
+                            style: const TextStyle(
+                              color: StopColors.tinta,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Apagar categoria guardada',
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: StopColors.vermelho,
+                          ),
+                          onPressed: () => _apagarCategoriaTurma(categoria),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
+        ],
+        const SizedBox(height: 20),
+        const _SecaoTitulo('Criar categoria da turma'),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _novaCategoria,
+          maxLength: 40,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.done,
+          style: const TextStyle(
+            color: StopColors.tinta,
+            fontSize: 15.5,
+            fontWeight: FontWeight.w700,
+          ),
+          decoration: InputDecoration(
+            hintText: 'Ex.: Desculpa para chegar atrasado',
+            hintStyle: TextStyle(
+              color: StopColors.roxo.withValues(alpha: 0.55),
+              fontWeight: FontWeight.w700,
+            ),
+            counterText: '',
+            filled: true,
+            fillColor: StopColors.branco,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 15,
+              vertical: 13,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: StopColors.roxo, width: 2.5),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: StopColors.roxo, width: 2.5),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: StopColors.tinta, width: 3.5),
+            ),
+          ),
+          onSubmitted: _adicionarCategoriaTurma,
+        ),
+        if (_avisoCategoria != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            _avisoCategoria!,
+            style: const TextStyle(
+              color: StopColors.vermelho,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        _StopButton(
+          label: 'Guardar e usar nesta partida',
+          icon: Icons.add_circle_rounded,
+          color: StopColors.roxo,
+          height: 52,
+          onPressed: () => _adicionarCategoriaTurma(_novaCategoria.text),
+        ),
+        const SizedBox(height: 16),
+        const _SecaoTitulo('Sugestões para inspirar'),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (var i = 0; i < _sugestoesCategorias.length; i++)
+              _categoriaChip(
+                nome: _sugestoesCategorias[i],
+                indice: i + 3,
+                selected: _categoriasGuardadas.any(
+                  (c) =>
+                      _normalizarNomeCategoria(c.nome) ==
+                          _normalizarNomeCategoria(_sugestoesCategorias[i]) &&
+                      _turmaSelecionadas.contains(c.id),
+                ),
+                onTap: () => _adicionarCategoriaTurma(_sugestoesCategorias[i]),
+              ),
+          ],
+        ),
+        if (_fonteCategorias == _FonteCategorias.escolhidas) ...[
+          const SizedBox(height: 20),
+          _SecaoTitulo(
+            'Escolha do banco (${_bancoSelecionadas.length} marcadas)',
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < stopCategorias.length; i++)
+                _categoriaChip(
+                  nome: stopCategorias[i].nome,
+                  indice: i,
+                  selected: _bancoSelecionadas.contains(stopCategorias[i].id),
+                  onTap: () => setState(() {
+                    final id = stopCategorias[i].id;
+                    if (!_bancoSelecionadas.remove(id)) {
+                      _bancoSelecionadas.add(id);
+                    }
+                  }),
+                ),
+            ],
+          ),
+        ],
+        if (_avisoPool != null) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF0BF),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: StopColors.laranja, width: 2.5),
+              boxShadow: _sombraDura(StopColors.laranja, 3),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.info_rounded,
+                  color: StopColors.laranja,
+                  size: 20,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    _avisoPool!,
+                    style: const TextStyle(
+                      color: StopColors.tinta,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _etapaLetras() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SecaoTitulo('Quais letras entram no sorteio?'),
+        const SizedBox(height: 12),
+        _opcaoCard(
+          indice: 2,
+          icon: Icons.abc_rounded,
+          titulo: 'Só letras boas',
+          descricao:
+              'Letras com resposta fácil em quase toda categoria. '
+              'Partida rápida e justa para todo mundo.',
+          selected: !_letrasDificeis,
+          onTap: () => setState(() => _letrasDificeis = false),
+        ),
+        const SizedBox(height: 12),
+        _opcaoCard(
+          indice: 0,
+          icon: Icons.whatshot_rounded,
+          titulo: 'Com letras difíceis',
+          descricao:
+              'Entram também H, K, Q, W, X, Y e Z no sorteio. '
+              'Para quem gosta de sofrer um pouquinho.',
+          selected: _letrasDificeis,
+          onTap: () => setState(() => _letrasDificeis = true),
+        ),
+      ],
+    );
+  }
+
+  Widget _etapaResumo() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SecaoTitulo('Resumo da partida'),
+        const SizedBox(height: 8),
+        _resumoLinha(
+          Icons.edit_note_rounded,
+          'Modo',
+          _modo.nome,
+          StopColors.vermelho,
+        ),
+        _resumoLinha(
+          Icons.category_rounded,
+          'Categorias',
+          '$_categoriasPorRodada por rodada · $_resumoCategorias',
+          StopColors.roxo,
+        ),
+        _resumoLinha(
+          Icons.repeat_rounded,
+          'Rodadas',
+          '$_rodadas · cerca de $_minutosEstimados min',
+          StopColors.azul,
+        ),
+        _resumoLinha(
+          Icons.timer_rounded,
+          'Tempo de escrita',
+          '${_tempoEscrita}s por rodada',
+          StopColors.laranja,
+        ),
+        _resumoLinha(
+          Icons.abc_rounded,
+          'Letras difíceis',
+          _letrasDificeis ? 'Entram no sorteio' : 'Fora do sorteio',
+          StopColors.rosa,
+        ),
+        if (_avisoPool != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _avisoPool!,
+            style: const TextStyle(
+              color: StopColors.vermelho,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w900,
+              height: 1.35,
+            ),
+          ),
+        ],
+        const SizedBox(height: 18),
+        _StopButton(
+          label: 'Criar sala e mostrar QR codes',
+          icon: Icons.qr_code_2_rounded,
+          color: StopColors.vermelho,
+          onPressed: _criarSala,
+        ),
+        const SizedBox(height: 10),
+        _StopButton(
+          label: 'Jogar sozinho (simulado)',
+          icon: Icons.smart_toy_rounded,
+          color: StopColors.azul,
+          onPressed: _jogarSolo,
+        ),
+      ],
+    );
+  }
+
+  Widget _indicadorEtapas() {
+    return Row(
+      children: [
+        for (var i = 0; i < _etapas.length; i++) ...[
+          if (i > 0)
+            Expanded(
+              child: Container(
+                height: 3,
+                margin: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  color: i <= _etapa
+                      ? StopColors.verde
+                      : StopColors.azul.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+          GestureDetector(
+            onTap: i < _etapa
+                ? () {
+                    ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+                    setState(() => _etapa = i);
+                  }
+                : null,
+            child: Container(
+              width: i == _etapa ? 34 : 28,
+              height: i == _etapa ? 34 : 28,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: i < _etapa
+                    ? StopColors.verde
+                    : i == _etapa
+                    ? StopColors.vermelho
+                    : StopColors.amarelo,
+                shape: BoxShape.circle,
+                border: Border.all(color: StopColors.tinta, width: 2.5),
+                boxShadow: _sombraDura(StopColors.tinta, 2.5),
+              ),
+              child: i < _etapa
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: StopColors.branco,
+                    )
+                  : Text(
+                      '${i + 1}',
+                      style: TextStyle(
+                        color: i == _etapa
+                            ? StopColors.branco
+                            : StopColors.tinta,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: StopColors.papel,
+      body: _PapelPautado(
+        child: Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Voltar',
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: StopColors.tinta,
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    const Text(
+                      'CADA UM NO SEU CELULAR',
+                      style: TextStyle(
+                        color: StopColors.vermelho,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.6,
+                      ),
+                    ),
+                    const Spacer(),
+                    const BotaoDeSom(tamanho: 36),
+                    IconButton(
+                      tooltip: 'Como jogar',
+                      icon: const Icon(
+                        Icons.menu_book_rounded,
+                        color: StopColors.tinta,
+                      ),
+                      onPressed: () => _abrirGuiaStop(context),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TurmoraEntrance(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: StopColors.tinta, width: 3),
+                          boxShadow: _sombraDura(StopColors.vermelho, 6),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(17),
+                          child: Image.asset(
+                            _capaStop,
+                            height: 190,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            cacheWidth: 1000,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'STOP!',
+                      textAlign: TextAlign.center,
+                      style: _estiloStop(56),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Uma letra, várias categorias e a corrida para '
+                      'preencher tudo primeiro. Quem termina aperta '
+                      'STOP — e a turma valida resposta por resposta!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: StopColors.tintaSuave,
+                        fontSize: 14.5,
+                        height: 1.45,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    _StopButton(
+                      label: 'Criar partida · modo ${_modo.nome}',
+                      icon: Icons.play_arrow_rounded,
+                      color: StopColors.vermelho,
+                      onPressed: _criarSala,
+                    ),
+                    const SizedBox(height: 10),
+                    _StopButton(
+                      label: 'Jogar sozinho (simulado)',
+                      icon: Icons.smart_toy_rounded,
+                      color: StopColors.azul,
+                      onPressed: _jogarSolo,
+                    ),
+                    const SizedBox(height: 10),
+                    _StopButton(
+                      label: 'Entrar na sala pelo QR code',
+                      icon: Icons.qr_code_scanner_rounded,
+                      color: StopColors.amarelo,
+                      foreground: StopColors.tinta,
+                      onPressed: () => _abrir(const JoinRoomScreen()),
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'MONTE A PARTIDA',
+                            style: TextStyle(
+                              color: StopColors.tinta,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            'ETAPA ${_etapa + 1} DE ${_etapas.length} · '
+                            '${_etapas[_etapa].toUpperCase()}',
+                            textAlign: TextAlign.end,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: StopColors.vermelho,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    _indicadorEtapas(),
+                    const SizedBox(height: 20),
+                    TurmoraAnimatedSwap(
+                      child: KeyedSubtree(
+                        key: ValueKey('stop-setup-etapa-$_etapa'),
+                        child: switch (_etapa) {
+                          0 => _etapaModo(),
+                          1 => _etapaCategorias(),
+                          2 => _etapaRitmo(),
+                          3 => _etapaLetras(),
+                          _ => _etapaResumo(),
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        if (_etapa > 0)
+                          Expanded(
+                            child: _StopButton(
+                              label: 'Voltar',
+                              icon: Icons.arrow_back_rounded,
+                              color: StopColors.turquesa,
+                              foreground: StopColors.branco,
+                              height: 50,
+                              onPressed: () => setState(() => _etapa--),
+                            ),
+                          ),
+                        if (_etapa > 0 && _etapa < _etapas.length - 1)
+                          const SizedBox(width: 12),
+                        if (_etapa < _etapas.length - 1)
+                          Expanded(
+                            flex: 2,
+                            child: _StopButton(
+                              label: 'Continuar: ${_etapas[_etapa + 1]}',
+                              icon: Icons.arrow_forward_rounded,
+                              color: StopColors.roxo,
+                              height: 50,
+                              onPressed: () => setState(() => _etapa++),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Todos na mesma rede Wi-Fi. O anfitrião mostra os '
+                      'QR codes e a turma entra pelo próprio celular.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: StopColors.tintaSuave,
+                        fontSize: 12.5,
+                        height: 1.4,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Jogar sozinho (simulado)
+// ---------------------------------------------------------------------------
+
+/// Configuração rápida da partida solo: quantidade de bots e ritmo,
+/// sobre o modo/ritmo escolhidos na tela do jogo.
+class StopSoloSetupScreen extends StatefulWidget {
+  const StopSoloSetupScreen({super.key, required this.config, this.categorias});
+
+  final StopConfig config;
+
+  /// Pool de categorias escolhido na configuração (`null` = banco do
+  /// tema), incluindo as categorias da turma guardadas no aparelho.
+  final List<StopCategoria>? categorias;
+
+  @override
+  State<StopSoloSetupScreen> createState() => _StopSoloSetupScreenState();
+}
+
+class _StopSoloSetupScreenState extends State<StopSoloSetupScreen> {
+  int _quantidadeBots = 5;
+  bool _ritmoRapido = true;
+  PlayerProfile _profile = const PlayerProfile();
+
+  @override
+  void initState() {
+    super.initState();
+    ServicoDeSom.instancia.tocarMomento(
+      MomentoSonoro.escrita,
+      jogo: stopGameId,
+    );
+    PlayerProfile.load().then((profile) {
+      if (mounted) setState(() => _profile = profile);
+    });
+  }
+
+  Future<void> _comecar() async {
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => StopSoloGameScreen(
+          profile: _profile,
+          config: widget.config,
+          quantidadeBots: _quantidadeBots,
+          ritmoRapido: _ritmoRapido,
+          categorias: widget.categorias,
+        ),
+      ),
+    );
+    if (mounted) {
+      ServicoDeSom.instancia.tocarMomento(
+        MomentoSonoro.escrita,
+        jogo: stopGameId,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: StopColors.papel,
+      body: _PapelPautado(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      color: StopColors.tinta,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    'JOGAR SOZINHO',
+                    style: TextStyle(
+                      color: StopColors.vermelho,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.8,
+                    ),
+                  ),
+                  const Spacer(),
+                  const BotaoDeSom(tamanho: 36),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Você contra a turma\nsimulada!',
+                style: _tituloCartaz(
+                  cor: StopColors.vermelho,
+                  tamanho: 36,
+                  sombra: StopColors.amarelo,
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Partida completa de Stop com jogadores simulados: '
+                'letra sorteada, categorias, corrida pelo botão STOP '
+                'e validação resposta por resposta. Sem Wi-Fi, sem '
+                'esperar ninguém.',
+                style: TextStyle(
+                  color: StopColors.tintaSuave,
+                  fontSize: 14.5,
+                  height: 1.45,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 18),
+              // O cartão de perfil é da plataforma (fundo escuro); no
+              // papel ele entra como está, igual ao resto do app.
+              PlayerProfileCard(
+                profile: _profile,
+                onTap: () async {
+                  final profile = await showPlayerProfileSheet(
+                    context,
+                    initial: _profile,
+                  );
+                  if (profile != null && mounted) {
+                    setState(() => _profile = profile);
+                  }
+                },
+              ),
+              if (widget.categorias != null) ...[
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEBDFFF),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: StopColors.roxo, width: 2.5),
+                    boxShadow: _sombraDura(StopColors.roxo, 3),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.category_rounded,
+                        color: StopColors.roxo,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          widget.categorias!.any(
+                                (c) => c.id.startsWith('turma_'),
+                              )
+                              ? '${widget.categorias!.length} categorias no '
+                                    'sorteio, incluindo as da turma. Os '
+                                    'bots podem não conhecer as inventadas '
+                                    'e deixar em branco — vantagem sua!'
+                              : '${widget.categorias!.length} categorias '
+                                    'escolhidas no sorteio.',
+                          style: const TextStyle(
+                            color: StopColors.tinta,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              const _SecaoTitulo('Jogadores simulados'),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 9,
+                runSpacing: 9,
+                children: [
+                  for (final quantidade in const [3, 5, 7, 9, 11])
+                    _StopChip(
+                      label: '$quantidade bots',
+                      selected: _quantidadeBots == quantidade,
+                      onTap: () => setState(() => _quantidadeBots = quantidade),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _SecaoTitulo('Ritmo rápido para testar'),
+                        SizedBox(height: 3),
+                        Text(
+                          'Bots respondem e votam mais depressa e os '
+                          'tempos da rodada encurtam.',
+                          style: TextStyle(
+                            color: StopColors.tintaSuave,
+                            fontSize: 12.5,
+                            height: 1.35,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Switch(
+                    value: _ritmoRapido,
+                    activeThumbColor: StopColors.branco,
+                    activeTrackColor: StopColors.vermelho,
+                    onChanged: (v) => setState(() => _ritmoRapido = v),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+              _StopButton(
+                label: 'Começar partida solo',
+                icon: Icons.play_arrow_rounded,
+                color: StopColors.vermelho,
+                onPressed: _comecar,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Partida solo em andamento, na mesma tela de partida da sala
+/// ([StopView]), alimentada pela [StopSoloSession] local: o timer da
+/// tela chama `step` e as ações da tela viram
+/// `action(tipo, dados, now)`.
+class StopSoloGameScreen extends StatefulWidget {
+  const StopSoloGameScreen({
+    super.key,
+    required this.profile,
+    required this.config,
+    required this.quantidadeBots,
+    required this.ritmoRapido,
+    this.categorias,
+  });
+
+  final PlayerProfile profile;
+  final StopConfig config;
+  final int quantidadeBots;
+  final bool ritmoRapido;
+  final List<StopCategoria>? categorias;
+
+  @override
+  State<StopSoloGameScreen> createState() => _StopSoloGameScreenState();
+}
+
+class _StopSoloGameScreenState extends State<StopSoloGameScreen> {
+  late final StopSoloSession _session;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _session = _criarSessaoSolo(
+      profile: widget.profile,
+      config: widget.config,
+      quantidadeBots: widget.quantidadeBots,
+      ritmoRapido: widget.ritmoRapido,
+      categorias: widget.categorias,
+    );
+    _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      _session.step(DateTime.now());
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: StopColors.papel,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: StopView(
+              view: _session.view(DateTime.now()),
+              isHost: true,
+              topInset: 56,
+              onAction: (action) {
+                final tipo = _str(action['tipo'], _str(action['kind']));
+                if (tipo.isEmpty) return;
+                _session.action(tipo, action, DateTime.now());
+                if (mounted) setState(() {});
+              },
+            ),
+          ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8, top: 4),
+                child: IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 22),
+                  color: StopColors.tinta.withValues(alpha: 0.75),
+                  tooltip: 'Sair da partida solo',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Partida em tela inteira
+// ---------------------------------------------------------------------------
+
+/// A partida do Stop em tela inteira, a partir da visão que o
+/// anfitrião enviou para este jogador (ou da sessão solo). Devolve
+/// ações por [onAction] com `kind` e `tipo` iguais (ver o cabeçalho
+/// do arquivo). Mesma assinatura de `CompleteFraseView`, para a sala
+/// despachar por `view['gameId'] == 'stop'`.
+class StopView extends StatefulWidget {
+  const StopView({
+    super.key,
+    required this.view,
+    required this.onAction,
+    required this.isHost,
+    this.topInset = 16,
+  });
+
+  final Map<String, Object?> view;
+  final void Function(Map<String, Object?> action) onAction;
+  final bool isHost;
+
+  /// Respiro no topo do conteúdo (o X de sair sobreposto no solo e
+  /// na sala pede um respiro maior para não cobrir o cronômetro).
+  final double topInset;
+
+  @override
+  State<StopView> createState() => _StopViewState();
+}
+
+class _StopViewState extends State<StopView> {
+  /// Um campo por categoria da rodada, guardado por
+  /// rodada+categoria para a digitação sobreviver às atualizações da
+  /// visão (o cronômetro redesenha a tela a cada segundo).
+  final Map<String, TextEditingController> _controllers = {};
+  final Map<String, Timer> _debounce = {};
+
+  /// Campos que o jogador já mexeu: a visão não sobrescreve a
+  /// digitação dele ao ecoar a resposta enviada.
+  final Set<String> _touched = {};
+
+  /// Rodadas cuja explicação já foi mostrada (uma por rodada) e
+  /// rodadas cuja transição de validação já passou.
+  final Set<int> _explicacoesMostradas = {};
+  final Set<int> _transicoesValidacao = {};
+  bool _explicacaoAberta = false;
+  bool _transicaoValidacaoAberta = false;
+  int _ultimaRodada = -1;
+
+  /// Cena explicativa/transição já avisada ao jogo (`cena_aberta`),
+  /// para o relógio pausar durante a leitura.
+  String? _cenaAvisada;
+  bool _cenaSyncAgendado = false;
+
+  /// Último momento sonoro pedido (a trilha só troca quando o momento
+  /// muda de verdade, nunca a cada rebuild do cronômetro).
+  MomentoSonoro? _ultimoMomento;
+
+  /// Voto otimista local por jogadorId na categoria atual, até a
+  /// visão confirmar em `meuVoto`.
+  final Map<String, bool> _votoLocal = {};
+  String _votoLocalCategoria = '';
+
+  /// Confirmação otimista local (chave fase+rodada+categoria), até a
+  /// visão confirmar em `confirmados`/`euConfirmei`.
+  String? _confirmadoLocal;
+
+  /// Rodada em que eu apertei STOP: enviar é enviar, as respostas
+  /// travam na hora (sem esperar a visão confirmar).
+  int? _deiStopRodada;
+
+  /// Orientação já pedida ao sistema (`true` deitado, `false` em pé):
+  /// só chama `setPreferredOrientations` quando a fase vira de grupo.
+  bool? _deitadaAplicada;
+
+  /// Aviso discreto para girar o celular, logo após a virada de fase
+  /// (some sozinho; se a tela ainda não girou, o aviso fica).
+  bool _mostrarAvisoGirar = false;
+  Timer? _avisoGirarTimer;
+
+  Map<String, Object?> get view => widget.view;
+  String get _fase => _str(view['fase'], 'aguardando');
+  int get _rodada => _int(view['rodada'], 1);
+  int get _totalRodadas => _int(view['totalRodadas'], 5);
+  String get _letra => _str(view['letra'], '?').toUpperCase();
+  int get _segundosRestantes => _int(view['segundosRestantes']);
+  bool get _relogioPausado => _bool(view['relogioPausado']);
+  List<Map<String, Object?>> get _categorias => _mapList(view['categorias']);
+  Map<String, Object?> get _minhasRespostas => _map(view['minhasRespostas']);
+  List<Map<String, Object?>> get _jogadores => _mapList(view['jogadores']);
+  List<Map<String, Object?>> get _placar => _mapList(view['placar']);
+
+  String get _meuId =>
+      _str(view['meuId'], _str(view['euId'], _str(view['jogadorId'])));
+
+  void _acao(String tipo, [Map<String, Object?> dados = const {}]) {
+    widget.onAction({'kind': tipo, 'tipo': tipo, ...dados});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _ultimaRodada = _rodada;
+    _sincronizarOrientacao();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _sincronizarMomento();
+      _talvezOverlays();
+    });
+  }
+
+  @override
+  void didUpdateWidget(StopView old) {
+    super.didUpdateWidget(old);
+    final faseAntiga = _str(old.view['fase'], 'aguardando');
+    // Revanche: a nova partida merece explicação e transição outra vez.
+    if (faseAntiga == 'fim' && _fase == 'escrita') {
+      _explicacoesMostradas.clear();
+      _transicoesValidacao.clear();
+      _transicaoValidacaoAberta = false;
+      _limparCampos();
+    }
+    if (_rodada != _ultimaRodada) {
+      _ultimaRodada = _rodada;
+      if (_fase == 'escrita') _limparCampos();
+    }
+    if (_fase != 'validacao') _transicaoValidacaoAberta = false;
+    if (_fase != 'escrita') _explicacaoAberta = false;
+    _sincronizarOrientacao();
+    _reagirMudancas(old);
+    _sincronizarMomento();
+    _talvezOverlays();
+  }
+
+  @override
+  void dispose() {
+    _avisoGirarTimer?.cancel();
+    // Sair da partida restaura a orientação padrão do app (retrato,
+    // como no `main`): home, lobby e setup são em pé.
+    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+    for (final timer in _debounce.values) {
+      timer.cancel();
+    }
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Pede a orientação da fase ao sistema, só quando o grupo muda
+  /// (em pé ↔ deitado). Girar a tela não recria o estado: respostas
+  /// digitadas, votos e confirmações ficam onde estavam.
+  void _sincronizarOrientacao() {
+    final deitada = stopFaseDeitada(_fase);
+    if (_deitadaAplicada == deitada) return;
+    final virou = _deitadaAplicada != null;
+    _deitadaAplicada = deitada;
+    SystemChrome.setPreferredOrientations(orientacoesPreferidasStop(_fase));
+    if (virou && mounted) {
+      _avisoGirarTimer?.cancel();
+      setState(() => _mostrarAvisoGirar = true);
+      _avisoGirarTimer = Timer(const Duration(milliseconds: 2800), () {
+        if (mounted) setState(() => _mostrarAvisoGirar = false);
+      });
+    }
+  }
+
+  /// A tela está deitada agora (largura maior que a altura)?
+  bool get _telaDeitada {
+    final tamanho = MediaQuery.sizeOf(context);
+    return tamanho.width > tamanho.height;
+  }
+
+  /// Pílula discreta pedindo para girar o celular: aparece na virada
+  /// de fase e enquanto a tela ainda não girou para a orientação da
+  /// fase. Não bloqueia toque nenhum.
+  Widget _avisoGirar() {
+    final querDeitada = stopFaseDeitada(_fase);
+    final visivel = _mostrarAvisoGirar || querDeitada != _telaDeitada;
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 16,
+      child: IgnorePointer(
+        child: AnimatedOpacity(
+          duration: TurmoraMotion.swap,
+          opacity: visivel ? 1 : 0,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              decoration: BoxDecoration(
+                color: StopColors.tinta,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: StopColors.amarelo, width: 2.5),
+                boxShadow: _sombraDura(StopColors.tinta, 3),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    querDeitada
+                        ? Icons.stay_current_landscape_rounded
+                        : Icons.stay_current_portrait_rounded,
+                    size: 18,
+                    color: StopColors.amarelo,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    querDeitada
+                        ? 'Vire o celular deitado'
+                        : 'Vire o celular em pé',
+                    style: const TextStyle(
+                      color: StopColors.branco,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _limparCampos() {
+    for (final timer in _debounce.values) {
+      timer.cancel();
+    }
+    _debounce.clear();
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    _controllers.clear();
+    _touched.clear();
+    _votoLocal.clear();
+    _votoLocalCategoria = '';
+    _confirmadoLocal = null;
+    _deiStopRodada = null;
+  }
+
+  /// Momento sonoro da fase atual, no registro do jogo `stop`
+  /// (escrita, validação e pódio; o placar mantém a validação).
+  MomentoSonoro get _momentoAtual => switch (_fase) {
+    'validacao' || 'placar' => MomentoSonoro.validacao,
+    'fim' => MomentoSonoro.podio,
+    _ => MomentoSonoro.escrita,
+  };
+
+  void _sincronizarMomento() {
+    final momento = _momentoAtual;
+    if (momento == _ultimoMomento) return;
+    _ultimoMomento = momento;
+    ServicoDeSom.instancia.tocarMomento(momento, jogo: stopGameId);
+  }
+
+  /// Telas inteiras que esperam o toque: a explicação da rodada (uma
+  /// por rodada, ao abrir a escrita, com o sorteio da letra) e a
+  /// transição para a validação (uma por rodada). Enquanto qualquer
+  /// uma estiver aberta, a cena pausa o relógio da fase.
+  void _talvezOverlays() {
+    if (!mounted) return;
+    if (!_explicacaoAberta &&
+        _fase == 'escrita' &&
+        !_explicacoesMostradas.contains(_rodada)) {
+      _explicacoesMostradas.add(_rodada);
+      ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta, volumeRelativo: 0.8);
+      HapticFeedback.lightImpact();
+      setState(() => _explicacaoAberta = true);
+      return;
+    }
+    if (_explicacaoAberta || _transicaoValidacaoAberta) return;
+    if (_fase == 'validacao' && !_transicoesValidacao.contains(_rodada)) {
+      _transicoesValidacao.add(_rodada);
+      ServicoDeSom.instancia.efeito(EfeitoSonoro.tensao, volumeRelativo: 0.9);
+      HapticFeedback.mediumImpact();
+      setState(() => _transicaoValidacaoAberta = true);
+    }
+  }
+
+  /// Som e háptico nas viradas (a visão chega a cada segundo por
+  /// causa do cronômetro; nada aqui pode repetir).
+  void _reagirMudancas(StopView old) {
+    final som = ServicoDeSom.instancia;
+    final faseAntiga = _str(old.view['fase'], 'aguardando');
+    if (faseAntiga != _fase) {
+      switch (_fase) {
+        case 'validacao':
+          HapticFeedback.heavyImpact();
+        case 'placar':
+          som.tocarCueStop(CueSonoroStop.pontos);
+        case 'fim':
+          som.tocarCueStop(CueSonoroStop.podio);
+          HapticFeedback.heavyImpact();
+      }
+    }
+    // Alguém deu STOP: a graça começou.
+    if (old.view['stopPor'] == null && view['stopPor'] != null) {
+      som.tocarCueStop(CueSonoroStop.botao);
+      HapticFeedback.heavyImpact();
+    }
+    // Contagem final do relógio da escrita.
+    final segundosAntigos = _int(old.view['segundosRestantes'], -1);
+    if (_fase == 'escrita' &&
+        _segundosRestantes != segundosAntigos &&
+        !_relogioPausado) {
+      if (_segundosRestantes == 2) {
+        som.efeito(EfeitoSonoro.contagem, volumeRelativo: 0.85);
+      }
+      if (_segundosRestantes >= 1 && _segundosRestantes <= 3) {
+        HapticFeedback.lightImpact();
+      }
+    }
+  }
+
+  /// Avisa o jogo quando uma cena abre/fecha (pós-frame, para não
+  /// chamar `setState` do pai no meio do build).
+  String? get _chaveCena => _explicacaoAberta
+      ? 'explicacao-$_rodada'
+      : _transicaoValidacaoAberta
+      ? 'validacao-$_rodada'
+      : null;
+
+  void _sincronizarCena() {
+    final chave = _chaveCena;
+    if (chave == _cenaAvisada || _cenaSyncAgendado) return;
+    _cenaSyncAgendado = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _cenaSyncAgendado = false;
+      if (!mounted) return;
+      final atual = _chaveCena;
+      if (atual == _cenaAvisada) return;
+      _cenaAvisada = atual;
+      _acao(atual == null ? 'cena_fechada' : 'cena_aberta');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _sincronizarCena();
+    return _PapelPautado(
+      child: Stack(
+        children: [
+          Positioned.fill(child: _conteudo()),
+          if (_explicacaoAberta)
+            Positioned.fill(
+              child: _ExplicacaoRodada(
+                rodada: _rodada,
+                totalRodadas: _totalRodadas,
+                letra: _letra,
+                categorias: [
+                  for (final categoria in _categorias)
+                    _str(categoria['nome'], _str(categoria['id'])),
+                ],
+                onDone: () {
+                  if (mounted) setState(() => _explicacaoAberta = false);
+                },
+              ),
+            ),
+          if (_transicaoValidacaoAberta)
+            Positioned.fill(
+              child: _TransicaoValidacao(
+                stopPorNome: _nomeStopPor(),
+                onDone: () {
+                  if (mounted) {
+                    setState(() => _transicaoValidacaoAberta = false);
+                  }
+                },
+              ),
+            ),
+          _avisoGirar(),
+        ],
+      ),
+    );
+  }
+
+  Widget _conteudo() {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, widget.topInset, 20, 20),
+        child: TurmoraAnimatedSwap(
+          child: KeyedSubtree(
+            key: ValueKey('stop-fase-$_fase-$_rodada'),
+            child: switch (_fase) {
+              'escrita' => _escrita(),
+              'validacao' => _validacao(),
+              'placar' => _placarRodada(),
+              'fim' => _podio(),
+              _ => _aguardando(),
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _aguardando() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('STOP!', style: _estiloStop(52)),
+          const SizedBox(height: 10),
+          const Text(
+            'A partida já vai começar.\nPrepare a caneta!',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: StopColors.tintaSuave,
+              fontSize: 15,
+              height: 1.45,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Nome de quem deu STOP, resolvido da visão (`stopPor` pode vir
+  /// como nome, id ou mapa com nome).
+  String? _nomeStopPor() {
+    final stopPor = view['stopPor'];
+    if (stopPor == null) return null;
+    if (stopPor is Map) {
+      final nome = _str(stopPor['nome']);
+      return nome.isEmpty ? null : nome;
+    }
+    final texto = _str(stopPor);
+    if (texto.isEmpty) return null;
+    for (final jogador in _jogadores) {
+      if (_str(jogador['jogadorId'], _str(jogador['id'])) == texto) {
+        final nome = _str(jogador['nome']);
+        return nome.isEmpty ? texto : nome;
+      }
+    }
+    return texto;
+  }
+
+  // --- Confirmação de todos (tempo só na escrita) ---
+
+  /// Chave da etapa que espera confirmação: validação por categoria
+  /// e placar da rodada.
+  String get _chaveConfirmacao => _fase == 'validacao'
+      ? 'validacao-$_rodada-$_validacaoCategoriaId'
+      : '$_fase-$_rodada';
+
+  /// Ids de quem já confirmou nesta etapa (visão: `confirmados`,
+  /// lista de ids; aceita também lista de mapas).
+  Set<String> get _confirmados {
+    final ids = <String>{};
+    final bruto = view['confirmados'];
+    if (bruto is List) {
+      for (final item in bruto) {
+        if (item is Map) {
+          final id = _str(item['jogadorId'], _str(item['id']));
+          if (id.isNotEmpty) ids.add(id);
+        } else if (item != null) {
+          ids.add(item.toString());
+        }
+      }
+    }
+    return ids;
+  }
+
+  bool get _euConfirmei =>
+      view['euConfirmei'] == true ||
+      _confirmadoLocal == _chaveConfirmacao ||
+      (_meuId.isNotEmpty && _confirmados.contains(_meuId)) ||
+      _jogadores.any(
+        (j) =>
+            j['souEu'] == true &&
+            _confirmados.contains(_str(j['jogadorId'], _str(j['id']))),
+      );
+
+  void _confirmar() {
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.acerto, volumeRelativo: 0.8);
+    HapticFeedback.selectionClick();
+    setState(() => _confirmadoLocal = _chaveConfirmacao);
+    _acao('confirmar');
+  }
+
+  /// Quem já confirmou, em avatares com check — sem relógio: a etapa
+  /// avança quando todos confirmarem.
+  Widget _quemConfirmou() {
+    final confirmados = _confirmados;
+    final jogadores = _jogadores;
+    if (jogadores.isEmpty) return const SizedBox.shrink();
+    final total = jogadores.where((j) => j['conectado'] != false).length;
+    final quantos = jogadores.where((j) {
+      final id = _str(j['jogadorId'], _str(j['id']));
+      return confirmados.contains(id) || (j['souEu'] == true && _euConfirmei);
+    }).length;
+    return Column(
+      children: [
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            for (final jogador in jogadores)
+              Builder(
+                builder: (context) {
+                  final id = _str(jogador['jogadorId'], _str(jogador['id']));
+                  final confirmou =
+                      confirmados.contains(id) ||
+                      (jogador['souEu'] == true && _euConfirmei);
+                  return Opacity(
+                    opacity: jogador['conectado'] == false ? 0.35 : 1,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        PlayerAvatar(
+                          avatarId: _avatarIdDe(
+                            jogador['personagem'],
+                            jogador['avatarId'],
+                          ),
+                          corId: _corIdDe(jogador['cor'], jogador['corId']),
+                          size: 34,
+                        ),
+                        if (confirmou)
+                          Positioned(
+                            right: -3,
+                            bottom: -3,
+                            child: Container(
+                              width: 16,
+                              height: 16,
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(
+                                color: StopColors.verde,
+                                shape: BoxShape.circle,
+                                border: Border.fromBorderSide(
+                                  BorderSide(
+                                    color: StopColors.branco,
+                                    width: 1.6,
+                                  ),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.check_rounded,
+                                size: 11,
+                                color: StopColors.branco,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 7),
+        Text(
+          _bool(view['todosConfirmaram'])
+              ? 'Todos confirmaram!'
+              : '$quantos de $total confirmaram · avança quando '
+                    'todos confirmarem, sem pressa',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: StopColors.tintaSuave,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Botão Confirmar da etapa (validação/placar) + emergência do
+  /// anfitrião discreta. Sem relógio empurrando.
+  Widget _botaoConfirmar(String label) {
+    final botao = _StopButton(
+      label: _euConfirmei ? 'Confirmado · aguardando a turma' : label,
+      icon: _euConfirmei ? Icons.check_circle_rounded : Icons.check_rounded,
+      color: StopColors.verde,
+      height: 54,
+      onPressed: _euConfirmei ? null : _confirmar,
+    );
+    final emergencia = widget.isHost
+        ? TextButton(
+            onPressed: () => _acao('avancar'),
+            child: const Text(
+              'Avançar mesmo assim (emergência do anfitrião)',
+              style: TextStyle(
+                color: StopColors.tintaSuave,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          )
+        : null;
+    if (_telaDeitada) {
+      // Deitado: avatares de quem confirmou à esquerda, botão grande
+      // à direita — confirmar visível sem rolar a lista de respostas.
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(child: _quemConfirmou()),
+          const SizedBox(width: 16),
+          SizedBox(
+            width: 320,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [botao, ?emergencia],
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _quemConfirmou(),
+        const SizedBox(height: 12),
+        botao,
+        ?emergencia,
+      ],
+    );
+  }
+
+  /// Cabeçalho discreto da partida: rodada, letra em destaque e
+  /// cronômetro simples. Sem cardzinhos de etapas.
+  Widget _cabecalho({required String titulo}) {
+    final segundos = _segundosRestantes;
+    // Tempo só na hora de responder: fora da escrita, sem cronômetro.
+    final relogio = _fase == 'escrita' && segundos > 0
+        ? '${segundos ~/ 60}:${(segundos % 60).toString().padLeft(2, '0')}'
+        : null;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // A letra como carimbo: quadrado arredondado vermelho,
+        // levemente torto, borda grossa e sombra dura.
+        Transform.rotate(
+          angle: -0.07,
+          child: Container(
+            width: 60,
+            height: 60,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [StopColors.laranja, StopColors.vermelho],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: StopColors.tinta, width: 3),
+              boxShadow: _sombraDura(StopColors.tinta, 4),
+            ),
+            child: Text(
+              _letra,
+              style: const TextStyle(
+                color: StopColors.branco,
+                fontSize: 32,
+                fontWeight: FontWeight.w900,
+                height: 1,
+                shadows: [
+                  Shadow(color: StopColors.tinta, offset: Offset(2, 2)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                titulo,
+                style: _tituloCartaz(cor: StopColors.tinta, tamanho: 20),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Rodada $_rodada de $_totalRodadas',
+                style: const TextStyle(
+                  color: StopColors.tintaSuave,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (relogio != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+            decoration: BoxDecoration(
+              color: _relogioPausado
+                  ? const Color(0xFFD2F2F5)
+                  : segundos <= 10
+                  ? StopColors.vermelho
+                  : StopColors.amarelo,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: StopColors.tinta, width: 2.5),
+              boxShadow: _sombraDura(StopColors.tinta, 3),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  _relogioPausado ? Icons.pause_rounded : Icons.timer_rounded,
+                  size: 16,
+                  color: !_relogioPausado && segundos <= 10
+                      ? StopColors.branco
+                      : StopColors.tinta,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  relogio,
+                  style: TextStyle(
+                    color: !_relogioPausado && segundos <= 10
+                        ? StopColors.branco
+                        : StopColors.tinta,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  // --- Escrita ---
+
+  TextEditingController _campo(String categoriaId) {
+    final chave = '$_rodada-$categoriaId';
+    final existente = _controllers[chave];
+    if (existente != null) {
+      _preencher(chave, existente, categoriaId);
+      return existente;
+    }
+    final controller = TextEditingController();
+    _controllers[chave] = controller;
+    _preencher(chave, controller, categoriaId);
+    return controller;
+  }
+
+  void _preencher(
+    String chave,
+    TextEditingController controller,
+    String categoriaId,
+  ) {
+    if (_touched.contains(chave)) return;
+    final enviada = _minhasRespostas[categoriaId];
+    if (enviada is String && enviada.isNotEmpty && controller.text != enviada) {
+      controller.text = enviada;
+    }
+  }
+
+  void _enviarResposta(String categoriaId, String texto) {
+    _acao('resposta', {'categoriaId': categoriaId, 'texto': texto.trim()});
+  }
+
+  void _aoDigitar(String categoriaId, String texto) {
+    final chave = '$_rodada-$categoriaId';
+    _touched.add(chave);
+    // Envia com uma folga curta: a resposta vale ao vivo (STOP,
+    // graça), mas sem mandar uma ação por tecla pela rede.
+    _debounce[chave]?.cancel();
+    _debounce[chave] = Timer(const Duration(milliseconds: 450), () {
+      _enviarResposta(categoriaId, texto);
+    });
+    setState(() {});
+  }
+
+  int get _preenchidasLocais {
+    var total = 0;
+    for (final categoria in _categorias) {
+      final id = _str(categoria['id']);
+      final controller = _controllers['$_rodada-$id'];
+      final texto =
+          controller?.text.trim() ?? _str(_minhasRespostas[id]).trim();
+      if (texto.isNotEmpty) total++;
+    }
+    return total;
+  }
+
+  /// Eu dei o STOP (local ou pela visão): respostas travadas.
+  bool get _travado {
+    if (_deiStopRodada == _rodada) return true;
+    if (view['travado'] == true || view['jaEnviei'] == true) return true;
+    final stopPor = view['stopPor'];
+    if (stopPor == null) return false;
+    final id = stopPor is Map
+        ? _str(stopPor['jogadorId'], _str(stopPor['id']))
+        : _str(stopPor);
+    if (id.isEmpty) return false;
+    if (_meuId.isNotEmpty && id == _meuId) return true;
+    return _jogadores.any(
+      (j) => j['souEu'] == true && _str(j['jogadorId'], _str(j['id'])) == id,
+    );
+  }
+
+  Widget _escrita() {
+    final categorias = _categorias;
+    final total = categorias.length;
+    final preenchidas = math.max(
+      _preenchidasLocais,
+      math.min(_int(view['preenchidas']), total),
+    );
+    final stopPor = _nomeStopPor();
+    final graca = view['gracaRestante'] is num
+        ? (view['gracaRestante'] as num).ceil()
+        : 0;
+    final tudoPreenchido = total > 0 && preenchidas >= total;
+    final possoStop =
+        stopPor == null && (_bool(view['possoStop']) || tudoPreenchido);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _cabecalho(titulo: 'Escreva com a letra $_letra'),
+        const SizedBox(height: 12),
+        // Progresso discreto: quantas categorias já têm resposta.
+        Row(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: total == 0 ? 0 : preenchidas / total,
+                  minHeight: 9,
+                  color: StopColors.verde,
+                  backgroundColor: StopColors.azul.withValues(alpha: 0.25),
+                ),
+              ),
+            ),
+            const SizedBox(width: 11),
+            Text(
+              '$preenchidas de $total',
+              style: const TextStyle(
+                color: StopColors.tinta,
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+        if (stopPor != null && !_travado) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [StopColors.laranja, StopColors.vermelho],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: StopColors.tinta, width: 3),
+              boxShadow: _sombraDura(StopColors.tinta, 4),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.campaign_rounded,
+                  color: StopColors.branco,
+                  size: 22,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    graca > 0
+                        ? '$stopPor deu STOP! Você tem ${graca}s '
+                              'para terminar.'
+                        : '$stopPor deu STOP! Terminando…',
+                    style: const TextStyle(
+                      color: StopColors.branco,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w900,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Expanded(
+          child: ListView.separated(
+            // Respiro à direita/embaixo para a sombra dura dos cards
+            // não ser cortada pela área de rolagem.
+            padding: const EdgeInsets.fromLTRB(2, 2, 8, 10),
+            itemCount: total,
+            separatorBuilder: (_, _) => const SizedBox(height: 13),
+            itemBuilder: (context, index) {
+              final categoria = categorias[index];
+              final id = _str(categoria['id'], '$index');
+              final nome = _str(categoria['nome'], id);
+              final controller = _campo(id);
+              final texto = controller.text.trim();
+              final letraErrada =
+                  texto.isNotEmpty && !_comecaComLetra(texto, _letra);
+              // Cada categoria tem a sua cor: fundo claro colorido,
+              // borda grossa e sombra dura na cor forte.
+              final cor = _corStop(index);
+              return Container(
+                padding: const EdgeInsets.fromLTRB(13, 11, 13, 13),
+                decoration: BoxDecoration(
+                  color: cor.fundo,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: letraErrada ? StopColors.vermelho : cor.forte,
+                    width: 3,
+                  ),
+                  boxShadow: _sombraDura(
+                    letraErrada ? StopColors.vermelho : cor.forte,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            nome,
+                            style: _tituloCartaz(
+                              cor: cor.forte,
+                              tamanho: 16.5,
+                              sombra: StopColors.branco,
+                            ),
+                          ),
+                        ),
+                        if (_travado)
+                          Icon(Icons.lock_rounded, size: 19, color: cor.forte)
+                        else if (texto.isNotEmpty && !letraErrada)
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            size: 21,
+                            color: StopColors.verde,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: ValueKey('stop-campo-$_rodada-$id'),
+                      controller: controller,
+                      // Enviar é enviar: depois do STOP, sem editar.
+                      enabled: !_travado,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: index < total - 1
+                          ? TextInputAction.next
+                          : TextInputAction.done,
+                      style: const TextStyle(
+                        color: StopColors.tinta,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: '$_letra…',
+                        hintStyle: TextStyle(
+                          color: cor.forte.withValues(alpha: 0.55),
+                          fontWeight: FontWeight.w800,
+                        ),
+                        filled: true,
+                        fillColor: StopColors.branco,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 15,
+                          vertical: 13,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(color: cor.forte, width: 2.5),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: letraErrada
+                                ? StopColors.vermelho
+                                : cor.forte,
+                            width: 2.5,
+                          ),
+                        ),
+                        disabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(color: cor.forte, width: 2.5),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: letraErrada
+                                ? StopColors.vermelho
+                                : StopColors.tinta,
+                            width: 3.5,
+                          ),
+                        ),
+                      ),
+                      onChanged: (valor) => _aoDigitar(id, valor),
+                      onSubmitted: (valor) {
+                        _debounce['$_rodada-$id']?.cancel();
+                        _enviarResposta(id, valor);
+                      },
+                    ),
+                    if (letraErrada)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, left: 2),
+                        child: Text(
+                          'Precisa começar com a letra $_letra.',
+                          style: const TextStyle(
+                            color: StopColors.vermelho,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (_travado)
+          // Enviar é enviar: respostas travadas aguardando os
+          // outros, sem campos editáveis e sem confirmar extra.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [StopColors.roxo, StopColors.tinta],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: StopColors.tinta, width: 3),
+              boxShadow: _sombraDura(StopColors.amarelo, 5),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.lock_rounded,
+                  color: StopColors.amarelo,
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Respostas enviadas e travadas',
+                        style: TextStyle(
+                          color: StopColors.branco,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        graca > 0
+                            ? 'Você deu STOP! Aguardando os outros '
+                                  'terminarem (${graca}s de graça)…'
+                            : 'Aguardando os outros terminarem…',
+                        style: const TextStyle(
+                          color: Color(0xFFEBDFFF),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          // Botão STOP grande, só com tudo preenchido.
+          _StopButton(
+            label: stopPor != null
+                ? 'STOP dado por $stopPor'
+                : tudoPreenchido
+                ? 'STOP!'
+                : 'STOP! · faltam ${total - preenchidas}',
+            icon: Icons.pan_tool_rounded,
+            color: StopColors.vermelho,
+            height: 66,
+            onPressed: possoStop
+                ? () {
+                    // Garante as respostas finais antes do STOP.
+                    for (final categoria in categorias) {
+                      final id = _str(categoria['id']);
+                      _debounce['$_rodada-$id']?.cancel();
+                      final texto = _controllers['$_rodada-$id']?.text ?? '';
+                      if (texto.trim().isNotEmpty) {
+                        _enviarResposta(id, texto);
+                      }
+                    }
+                    ServicoDeSom.instancia.tocarCueStop(CueSonoroStop.botao);
+                    HapticFeedback.heavyImpact();
+                    // Enviar é enviar: trava na hora.
+                    setState(() => _deiStopRodada = _rodada);
+                    _acao('stop');
+                  }
+                : null,
+          ),
+      ],
+    );
+  }
+
+  // --- Validação ---
+
+  /// Nome da categoria em validação. O contrato traz o índice em
+  /// `validacaoCategoria` e nome/id em `validacaoCategoriaNome` /
+  /// `validacaoCategoriaId`; a leitura aceita também mapa/texto.
+  String get _validacaoCategoriaNome {
+    final nome = _str(view['validacaoCategoriaNome']);
+    if (nome.isNotEmpty) return nome;
+    final categoria = view['validacaoCategoria'];
+    if (categoria is Map) {
+      return _str(categoria['nome'], _str(categoria['id'], 'Categoria'));
+    }
+    if (categoria is num) {
+      final i = categoria.round();
+      if (i >= 0 && i < _categorias.length) {
+        return _str(_categorias[i]['nome'], 'Categoria');
+      }
+      return 'Categoria';
+    }
+    final texto = _str(categoria);
+    if (texto.isEmpty) return 'Categoria';
+    for (final item in _categorias) {
+      if (_str(item['id']) == texto) return _str(item['nome'], texto);
+    }
+    return texto;
+  }
+
+  String get _validacaoCategoriaId {
+    final id = _str(view['validacaoCategoriaId']);
+    if (id.isNotEmpty) return id;
+    final categoria = view['validacaoCategoria'];
+    if (categoria is Map) return _str(categoria['id']);
+    if (categoria is num) {
+      final i = categoria.round();
+      if (i >= 0 && i < _categorias.length) return _str(_categorias[i]['id']);
+      return '';
+    }
+    return _str(categoria);
+  }
+
+  int get _validacaoIndice {
+    final categoria = view['validacaoCategoria'];
+    if (categoria is num) return categoria.round();
+    return _int(view['validacaoIndice'], _int(view['categoriaIndice'], -1));
+  }
+
+  /// Meu voto numa resposta: `true` vale, `false` não vale, `null`
+  /// ainda não votei. Aceita bool ou texto da visão.
+  bool? _meuVoto(Map<String, Object?> resposta) {
+    final voto = resposta['meuVoto'];
+    if (voto is bool) return voto;
+    if (voto is String) {
+      if (voto == 'vale') return true;
+      if (voto == 'nao_vale' || voto == 'não_vale') return false;
+    }
+    final jogadorId = _str(resposta['jogadorId'], _str(resposta['id']));
+    if (_votoLocalCategoria == _validacaoCategoriaId) {
+      return _votoLocal[jogadorId];
+    }
+    return null;
+  }
+
+  bool _ehMinha(Map<String, Object?> resposta) {
+    if (resposta['souEu'] == true ||
+        resposta['minha'] == true ||
+        resposta['eu'] == true) {
+      return true;
+    }
+    final jogadorId = _str(resposta['jogadorId'], _str(resposta['id']));
+    return _meuId.isNotEmpty && jogadorId == _meuId;
+  }
+
+  void _votar(Map<String, Object?> resposta, bool vale) {
+    final jogadorId = _str(resposta['jogadorId'], _str(resposta['id']));
+    ServicoDeSom.instancia.tocarCueStop(CueSonoroStop.validacaoVoto);
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_votoLocalCategoria != _validacaoCategoriaId) {
+        _votoLocal.clear();
+        _votoLocalCategoria = _validacaoCategoriaId;
+      }
+      _votoLocal[jogadorId] = vale;
+    });
+    _acao('voto_validacao', {
+      'jogadorId': jogadorId,
+      'categoriaId': _validacaoCategoriaId,
+      'vale': vale,
+      'voto': vale ? 'vale' : 'nao_vale',
+    });
+  }
+
+  Widget _botaoVoto({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: TurmoraPressable(
+        scale: 0.96,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            boxShadow: _sombraDura(selected ? StopColors.tinta : color, 3),
+          ),
+          child: Material(
+            color: selected
+                ? color
+                : Color.alphaBlend(
+                    color.withValues(alpha: 0.18),
+                    StopColors.papel,
+                  ),
+            borderRadius: BorderRadius.circular(13),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(13),
+              child: Container(
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: selected ? StopColors.tinta : color,
+                    width: 2.5,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 18,
+                      color: selected ? StopColors.branco : color,
+                    ),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: selected ? StopColors.branco : color,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Card de uma resposta na validação, na cor do jogador, com os
+  /// botões vale/não vale. O mesmo card serve em pé (lista) e
+  /// deitado (grade, respostas uma de cada lado).
+  Widget _cardValidacao(Map<String, Object?> resposta) {
+    final nome = _str(resposta['nome'], 'Jogador');
+    final texto = _str(resposta['texto']);
+    final invalida = _bool(resposta['invalidaAutomatica']);
+    final minha = _ehMinha(resposta);
+    final meuVoto = _meuVoto(resposta);
+    final votosVale = _int(resposta['votosVale']);
+    final votosNaoVale = _int(resposta['votosNaoVale']);
+    // Card na cor do jogador: fundo claro da cor dele,
+    // borda grossa e sombra dura na cor forte. Inválida
+    // vira rosado com borda vermelha; a minha ganha o
+    // amarelo de destaque por cima da cor do jogador.
+    final corId = _corIdDe(resposta['cor'], resposta['corId']);
+    final corJogador = corDoJogador(corId);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: invalida ? const Color(0xFFF6E3E6) : _fundoDoJogador(corId),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(
+          color: invalida
+              ? StopColors.vermelho
+              : minha
+              ? StopColors.amarelo
+              : corJogador,
+          width: 3,
+        ),
+        boxShadow: _sombraDura(
+          invalida
+              ? StopColors.vermelho
+              : minha
+              ? StopColors.amarelo
+              : corJogador,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              PlayerAvatar(
+                avatarId: _avatarIdDe(
+                  resposta['personagem'],
+                  resposta['avatarId'],
+                ),
+                corId: _corIdDe(resposta['cor'], resposta['corId']),
+                size: 40,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      texto.isEmpty ? '— sem resposta —' : texto,
+                      style: TextStyle(
+                        color: invalida
+                            ? StopColors.tintaSuave
+                            : StopColors.tinta,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        decoration: invalida
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      minha ? '$nome · você' : nome,
+                      style: const TextStyle(
+                        color: StopColors.tinta,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (invalida)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: StopColors.vermelho,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'INVÁLIDA',
+                    style: TextStyle(
+                      color: StopColors.branco,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                )
+              else if (votosVale + votosNaoVale > 0)
+                Text(
+                  '✓ $votosVale · ✕ $votosNaoVale',
+                  style: const TextStyle(
+                    color: StopColors.tinta,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+            ],
+          ),
+          if (!invalida && !minha && resposta['possoVotar'] != false) ...[
+            const SizedBox(height: 11),
+            Row(
+              children: [
+                _botaoVoto(
+                  label: 'Vale',
+                  icon: Icons.check_rounded,
+                  selected: meuVoto == true,
+                  color: StopColors.verde,
+                  onTap: () => _votar(resposta, true),
+                ),
+                const SizedBox(width: 10),
+                _botaoVoto(
+                  label: 'Não vale',
+                  icon: Icons.close_rounded,
+                  selected: meuVoto == false,
+                  color: StopColors.vermelho,
+                  onTap: () => _votar(resposta, false),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _validacao() {
+    final respostas = _mapList(view['validacaoRespostas']);
+    final total = _int(view['validacaoTotal'], _categorias.length);
+    final indice = _validacaoIndice;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _cabecalho(titulo: 'Vale ou não vale?'),
+        const SizedBox(height: 14),
+        Text(
+          _validacaoCategoriaNome,
+          textAlign: TextAlign.center,
+          style: _tituloCartaz(
+            cor: _corStop(indice < 0 ? 0 : indice).forte,
+            tamanho: _telaDeitada ? 24 : 28,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          indice >= 0 && total > 0
+              ? 'Categoria ${indice + 1} de $total · respostas com a '
+                    'letra $_letra'
+              : 'Respostas com a letra $_letra · a turma decide',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: StopColors.tintaSuave,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Expanded(
+          child: _telaDeitada
+              // Deitado: categoria em cima e respostas distribuídas
+              // pela largura, uma de cada lado, vale/não vale dentro
+              // de cada card — votar sem rolar muito.
+              ? GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(2, 2, 8, 10),
+                  itemCount: respostas.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: MediaQuery.sizeOf(context).width > 900
+                        ? 3
+                        : 2,
+                    mainAxisSpacing: 13,
+                    crossAxisSpacing: 13,
+                    mainAxisExtent: 158,
+                  ),
+                  itemBuilder: (context, index) =>
+                      _cardValidacao(respostas[index]),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(2, 2, 8, 10),
+                  itemCount: respostas.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 13),
+                  itemBuilder: (context, index) =>
+                      _cardValidacao(respostas[index]),
+                ),
+        ),
+        const SizedBox(height: 12),
+        // Sem relógio: a categoria só avança quando todos
+        // confirmarem que terminaram de votar.
+        _botaoConfirmar('Confirmar meus votos'),
+      ],
+    );
+  }
+
+  // --- Placar da rodada e pódio ---
+
+  Widget _linhaPlacar(
+    Map<String, Object?> jogador,
+    int posicao, {
+    bool mostrarRodada = true,
+  }) {
+    final nome = _str(jogador['nome'], 'Jogador');
+    final pontos = _int(jogador['pontos']);
+    final pontosRodada = _int(jogador['pontosRodada']);
+    final corId = _corIdDe(jogador['cor'], jogador['corId']);
+    final corJogador = corDoJogador(corId);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: posicao == 0 ? const Color(0xFFFFF0BF) : _fundoDoJogador(corId),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: posicao == 0 ? StopColors.amarelo : corJogador,
+          width: 3,
+        ),
+        boxShadow: _sombraDura(posicao == 0 ? StopColors.amarelo : corJogador),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 30,
+            child: Text(
+              '${posicao + 1}º',
+              style: _tituloCartaz(
+                cor: posicao == 0 ? StopColors.vermelho : StopColors.tinta,
+                tamanho: 16,
+                sombra: StopColors.branco,
+              ),
+            ),
+          ),
+          PlayerAvatar(
+            avatarId: _avatarIdDe(jogador['personagem'], jogador['avatarId']),
+            corId: _corIdDe(jogador['cor'], jogador['corId']),
+            size: 40,
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              nome,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: StopColors.tinta,
+                fontSize: 15.5,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          if (mostrarRodada && pontosRodada != 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: pontosRodada > 0
+                    ? StopColors.verde
+                    : StopColors.vermelho,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: StopColors.tinta, width: 2),
+              ),
+              child: Text(
+                pontosRodada > 0 ? '+$pontosRodada' : '$pontosRodada',
+                style: const TextStyle(
+                  color: StopColors.branco,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          const SizedBox(width: 10),
+          Text(
+            '$pontos pts',
+            style: const TextStyle(
+              color: StopColors.tinta,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _placarRodada() {
+    final placar = _placar;
+    final ultima = _rodada >= _totalRodadas;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _cabecalho(titulo: 'Placar da rodada'),
+        const SizedBox(height: 16),
+        Expanded(
+          child: _telaDeitada
+              ? GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(2, 2, 8, 10),
+                  itemCount: placar.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: MediaQuery.sizeOf(context).width > 900
+                        ? 3
+                        : 2,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    mainAxisExtent: 74,
+                  ),
+                  itemBuilder: (context, index) =>
+                      _linhaPlacar(placar[index], index),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(2, 2, 8, 10),
+                  itemCount: placar.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) =>
+                      _linhaPlacar(placar[index], index),
+                ),
+        ),
+        const SizedBox(height: 12),
+        // Sem relógio: o placar só avança quando todos confirmarem.
+        _botaoConfirmar(
+          ultima ? 'Confirmar e ver o pódio' : 'Confirmar e continuar',
+        ),
+      ],
+    );
+  }
+
+  Widget _degrauPodio(Map<String, Object?> jogador, int posicao) {
+    const alturas = [118.0, 88.0, 66.0];
+    const cores = [StopColors.amarelo, Color(0xFF7FB3E8), Color(0xFFFF9E57)];
+    final nome = _str(jogador['nome'], 'Jogador');
+    return Expanded(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          PlayerAvatar(
+            avatarId: _avatarIdDe(jogador['personagem'], jogador['avatarId']),
+            corId: _corIdDe(jogador['cor'], jogador['corId']),
+            size: posicao == 0 ? 64 : 52,
+          ),
+          const SizedBox(height: 7),
+          Text(
+            nome,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: StopColors.tinta,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          Text(
+            '${_int(jogador['pontos'])} pts',
+            style: const TextStyle(
+              color: StopColors.tintaSuave,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 9),
+          Container(
+            height: alturas[posicao],
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: cores[posicao],
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(14),
+              ),
+              border: Border.all(color: StopColors.tinta, width: 3),
+              boxShadow: _sombraDura(StopColors.tinta),
+            ),
+            child: Text(
+              '${posicao + 1}º',
+              style: _tituloCartaz(
+                cor: StopColors.tinta,
+                tamanho: 28,
+                sombra: StopColors.branco,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _podio() {
+    final placar = _placar;
+    final topo = placar.take(3).toList();
+    final resto = placar.skip(3).toList();
+    final vencedor = placar.isEmpty ? null : _str(placar.first['nome']);
+    final trofeu = Center(
+      child: Transform.rotate(
+        angle: -0.06,
+        child: Container(
+          width: 76,
+          height: 76,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [StopColors.amarelo, StopColors.laranja],
+            ),
+            shape: BoxShape.circle,
+            border: Border.all(color: StopColors.tinta, width: 3),
+            boxShadow: _sombraDura(StopColors.vermelho, 5),
+          ),
+          child: const Icon(
+            Icons.emoji_events_rounded,
+            size: 40,
+            color: StopColors.tinta,
+          ),
+        ),
+      ),
+    );
+    final titulo = Text(
+      vencedor == null || vencedor.isEmpty
+          ? 'Fim da partida!'
+          : '$vencedor venceu!',
+      textAlign: TextAlign.center,
+      style: _tituloCartaz(cor: StopColors.vermelho, tamanho: 30),
+    );
+    const subtitulo = Text(
+      'Pódio do Stop!',
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: StopColors.tintaSuave,
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+    final degraus = topo.isEmpty
+        ? const SizedBox.shrink()
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (topo.length > 1) _degrauPodio(topo[1], 1),
+              if (topo.length > 1) const SizedBox(width: 10),
+              _degrauPodio(topo[0], 0),
+              if (topo.length > 2) const SizedBox(width: 10),
+              if (topo.length > 2) _degrauPodio(topo[2], 2),
+            ],
+          );
+    final restoLista = ListView.separated(
+      padding: const EdgeInsets.fromLTRB(2, 2, 8, 10),
+      itemCount: resto.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, index) =>
+          _linhaPlacar(resto[index], index + 3, mostrarRodada: false),
+    );
+    final revanche = widget.isHost
+        ? _StopButton(
+            label: 'Revanche',
+            icon: Icons.replay_rounded,
+            color: StopColors.vermelho,
+            onPressed: () {
+              ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
+              _acao('revanche');
+            },
+          )
+        : const Text(
+            'Aguardando o anfitrião pedir revanche…',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: StopColors.tintaSuave,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          );
+    if (_telaDeitada) {
+      // Deitado: vencedor e revanche à esquerda, degraus e o resto
+      // do placar à direita, aproveitando a largura.
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 4,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                trofeu,
+                const SizedBox(height: 10),
+                titulo,
+                const SizedBox(height: 4),
+                subtitulo,
+                const SizedBox(height: 18),
+                revanche,
+              ],
+            ),
+          ),
+          const SizedBox(width: 24),
+          Expanded(
+            flex: 6,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                degraus,
+                const SizedBox(height: 14),
+                Expanded(child: restoLista),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        trofeu,
+        const SizedBox(height: 8),
+        titulo,
+        const SizedBox(height: 4),
+        subtitulo,
+        const SizedBox(height: 20),
+        degraus,
+        const SizedBox(height: 16),
+        Expanded(child: restoLista),
+        const SizedBox(height: 10),
+        revanche,
+      ],
+    );
+  }
+}
+// ---------------------------------------------------------------------------
+// Explicação da rodada (sorteio da letra) e transição de validação
+// ---------------------------------------------------------------------------
+
+/// Explicação única antes de cada rodada: "Rodada N", roleta rápida
+/// de letras que para na letra sorteada, regra em uma frase e as
+/// categorias da rodada. Só sai no toque (o relógio fica pausado
+/// pela cena); tocar durante a roleta só revela a letra.
+class _ExplicacaoRodada extends StatefulWidget {
+  const _ExplicacaoRodada({
+    required this.rodada,
+    required this.totalRodadas,
+    required this.letra,
+    required this.categorias,
+    required this.onDone,
+  });
+
+  final int rodada;
+  final int totalRodadas;
+  final String letra;
+  final List<String> categorias;
+  final VoidCallback onDone;
+
+  @override
+  State<_ExplicacaoRodada> createState() => _ExplicacaoRodadaState();
+}
+
+class _ExplicacaoRodadaState extends State<_ExplicacaoRodada> {
+  static const _letrasRoleta = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  Timer? _timer;
+  int _passo = 0;
+  bool _revelada = false;
+
+  String get _letraMostrada => _revelada
+      ? widget.letra
+      : _letrasRoleta[(_passo * 7 + widget.rodada * 3) % _letrasRoleta.length];
+
+  @override
+  void initState() {
+    super.initState();
+    // Roleta curta e legível (~1,1 s), desacelerando no fim.
+    _timer = Timer.periodic(const Duration(milliseconds: 75), (timer) {
+      if (!mounted) return;
+      _passo++;
+      if (_passo >= 15) {
+        _revelar();
+      } else {
+        ServicoDeSom.instancia.efeito(EfeitoSonoro.toque, volumeRelativo: 0.35);
+        setState(() {});
+      }
+    });
+  }
+
+  void _revelar() {
+    _timer?.cancel();
+    _timer = null;
+    if (_revelada) return;
+    ServicoDeSom.instancia.tocarCueStop(CueSonoroStop.letra);
+    HapticFeedback.mediumImpact();
+    if (mounted) setState(() => _revelada = true);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: StopColors.papel,
+      child: InkWell(
+        onTap: () {
+          if (!_revelada) {
+            _revelar();
+            return;
+          }
+          ServicoDeSom.instancia.efeito(
+            EfeitoSonoro.escrita,
+            volumeRelativo: 0.8,
+          );
+          widget.onDone();
+        },
+        child: _PapelPautado(
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Spacer(),
+                  Text(
+                    'RODADA ${widget.rodada} DE ${widget.totalRodadas}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: StopColors.vermelho,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 2.2,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Center(
+                    child: Transform.rotate(
+                      angle: -0.05,
+                      child: AnimatedContainer(
+                        duration: TurmoraMotion.swap,
+                        width: 176,
+                        height: 176,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: _revelada
+                                ? const [
+                                    StopColors.laranja,
+                                    StopColors.vermelho,
+                                  ]
+                                : const [Color(0xFFFFF0BF), StopColors.amarelo],
+                          ),
+                          borderRadius: BorderRadius.circular(36),
+                          border: Border.all(color: StopColors.tinta, width: 4),
+                          boxShadow: [
+                            ..._sombraDura(StopColors.amarelo, 7),
+                            ..._sombraDura(StopColors.tinta, 12),
+                          ],
+                        ),
+                        child: Text(
+                          _letraMostrada,
+                          style: TextStyle(
+                            color: _revelada
+                                ? StopColors.branco
+                                : StopColors.tinta,
+                            fontSize: 104,
+                            fontWeight: FontWeight.w900,
+                            height: 1,
+                            shadows: [
+                              Shadow(
+                                color: _revelada
+                                    ? StopColors.tinta
+                                    : StopColors.branco,
+                                offset: const Offset(3, 3),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    _revelada
+                        ? 'A letra é ${widget.letra}!'
+                        : 'Sorteando a letra…',
+                    textAlign: TextAlign.center,
+                    style: _tituloCartaz(cor: StopColors.vermelho, tamanho: 28),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Escreva uma resposta com essa letra para cada '
+                    'categoria. Preencheu tudo? Aperte STOP! Resposta '
+                    'que ninguém repetiu vale mais.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: StopColors.tintaSuave,
+                      fontSize: 14.5,
+                      height: 1.45,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (widget.categorias.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var i = 0; i < widget.categorias.length; i++)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _corStop(i).fundo,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: _corStop(i).forte,
+                                width: 2.5,
+                              ),
+                              boxShadow: _sombraDura(_corStop(i).forte, 3),
+                            ),
+                            child: Text(
+                              widget.categorias[i],
+                              style: TextStyle(
+                                color: _corStop(i).forte,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const Spacer(),
+                  AnimatedOpacity(
+                    duration: TurmoraMotion.swap,
+                    opacity: _revelada ? 1 : 0.35,
+                    child: Text(
+                      _revelada
+                          ? 'Toque para começar a escrever'
+                          : 'Toque para revelar a letra',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: StopColors.vermelho,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Transição de tela inteira para a validação: anuncia o STOP e a
+/// conferência, e só sai no toque (relógio pausado pela cena).
+class _TransicaoValidacao extends StatelessWidget {
+  const _TransicaoValidacao({required this.stopPorNome, required this.onDone});
+
+  final String? stopPorNome;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: StopColors.papel,
+      child: InkWell(
+        onTap: () {
+          ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+          onDone();
+        },
+        child: _PapelPautado(
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Spacer(),
+                  Center(
+                    child: Transform.rotate(
+                      angle: -0.06,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 34,
+                          vertical: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [StopColors.laranja, StopColors.vermelho],
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: StopColors.tinta, width: 4),
+                          boxShadow: [
+                            ..._sombraDura(StopColors.amarelo, 6),
+                            ..._sombraDura(StopColors.tinta, 11),
+                          ],
+                        ),
+                        child: const Text(
+                          'STOP!',
+                          style: TextStyle(
+                            color: StopColors.branco,
+                            fontSize: 56,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1,
+                            height: 1,
+                            shadows: [
+                              Shadow(
+                                color: StopColors.tinta,
+                                offset: Offset(3, 3),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    stopPorNome == null
+                        ? 'Hora de validar!'
+                        : '$stopPorNome deu STOP!',
+                    textAlign: TextAlign.center,
+                    style: _tituloCartaz(cor: StopColors.tinta, tamanho: 29),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Agora a turma confere categoria por categoria: '
+                    'vote vale ou não vale nas respostas dos outros.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: StopColors.tintaSuave,
+                      fontSize: 14.5,
+                      height: 1.45,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  const Text(
+                    'Toque para validar',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: StopColors.vermelho,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
