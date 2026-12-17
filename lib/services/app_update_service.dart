@@ -10,7 +10,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 class AppUpdate {
-  const AppUpdate({required this.version, required this.releaseName, required this.downloadUri, required this.apkSize});
+  const AppUpdate({
+    required this.version,
+    required this.releaseName,
+    required this.downloadUri,
+    required this.apkSize,
+  });
   final String version;
   final String releaseName;
   final Uri downloadUri;
@@ -20,7 +25,8 @@ class AppUpdate {
 enum ApkInstallResult { launched, permissionRequired }
 
 class AppUpdateService {
-  static const _releaseApi = 'https://api.github.com/repos/cainalo/mansao-dos-segredos/releases/latest';
+  static const _releaseApi =
+      'https://api.github.com/repos/cainalo/mansao-dos-segredos/releases/latest';
   static const _channel = MethodChannel('turmora/update_installer');
 
   Future<AppUpdate?> checkForUpdate() async {
@@ -33,21 +39,31 @@ class AppUpdateService {
       request.headers
         ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json')
         ..set(HttpHeaders.userAgentHeader, 'Turmora-Android-Updater');
-      final response = await request.close().timeout(const Duration(seconds: 25));
+      final response = await request.close().timeout(
+        const Duration(seconds: 25),
+      );
       if (response.statusCode != HttpStatus.ok) {
-        throw HttpException('O servidor de atualizações respondeu ${response.statusCode}.');
+        throw HttpException(
+          'O servidor de atualizações respondeu ${response.statusCode}.',
+        );
       }
-      final payload = jsonDecode(await utf8.decoder.bind(response).join()) as Map<String, dynamic>;
+      final payload = jsonDecode(
+        await utf8.decoder.bind(response).join(),
+      ) as Map<String, dynamic>;
       final description = payload['body'] as String? ?? '';
-      final match = RegExp(r'Turmora-Version:\s*(\d+\.\d+\.\d+\+\d+)', caseSensitive: false)
-          .firstMatch(description);
+      final match = RegExp(
+        r'Turmora-Version:\s*(\d+\.\d+\.\d+\+\d+)',
+        caseSensitive: false,
+      ).firstMatch(description);
       if (match == null) return null;
       final latest = match.group(1)!;
       if (_compareVersions(latest, current) <= 0) return null;
 
       final assets = (payload['assets'] as List? ?? const [])
           .whereType<Map>()
-          .map((item) => item.map((key, value) => MapEntry(key.toString(), value)))
+          .map(
+            (item) => item.map((key, value) => MapEntry(key.toString(), value)),
+          )
           .toList();
       Map<String, Object?>? apk;
       for (final asset in assets) {
@@ -56,7 +72,11 @@ class AppUpdateService {
           break;
         }
       }
-      if (apk == null) throw const FormatException('A release mais recente ainda não contém o APK.');
+      if (apk == null) {
+        throw const FormatException(
+          'A release mais recente ainda não contém o APK.',
+        );
+      }
       final uri = Uri.tryParse(apk['browser_download_url'] as String? ?? '');
       if (uri == null || uri.scheme != 'https' || uri.host != 'github.com') {
         throw const FormatException('O endereço do APK não é válido.');
@@ -72,7 +92,10 @@ class AppUpdateService {
     }
   }
 
-  Future<File> downloadApk(AppUpdate update, {required void Function(double progress) onProgress}) async {
+  Future<File> downloadApk(
+    AppUpdate update, {
+    required void Function(double progress) onProgress,
+  }) async {
     final directory = await getTemporaryDirectory();
     final updateDirectory = Directory('${directory.path}/updates');
     await updateDirectory.create(recursive: true);
@@ -82,10 +105,17 @@ class AppUpdateService {
     final client = HttpClient();
     try {
       final request = await client.getUrl(update.downloadUri);
-      request.headers.set(HttpHeaders.userAgentHeader, 'Turmora-Android-Updater');
-      final response = await request.close().timeout(const Duration(seconds: 45));
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'Turmora-Android-Updater',
+      );
+      final response = await request.close().timeout(
+        const Duration(seconds: 45),
+      );
       if (response.statusCode != HttpStatus.ok) {
-        throw HttpException('Não foi possível baixar o APK (${response.statusCode}).');
+        throw HttpException(
+          'Não foi possível baixar o APK (${response.statusCode}).',
+        );
       }
       final total = response.contentLength;
       var received = 0;
@@ -94,14 +124,18 @@ class AppUpdateService {
         await for (final chunk in response) {
           sink.add(chunk);
           received += chunk.length;
-          if (total > 0) onProgress((received / total).clamp(0.0, 1.0).toDouble());
+          if (total > 0) {
+            onProgress((received / total).clamp(0.0, 1.0).toDouble());
+          }
         }
         await sink.flush();
       } finally {
         await sink.close();
       }
       if (!await file.exists() || await file.length() == 0) {
-        throw const FileSystemException('O arquivo de atualização ficou vazio.');
+        throw const FileSystemException(
+          'O arquivo de atualização ficou vazio.',
+        );
       }
       onProgress(1);
       return file;
@@ -114,8 +148,11 @@ class AppUpdateService {
   }
 
   Future<ApkInstallResult> installApk(File apk) async {
-    if (!Platform.isAndroid) throw UnsupportedError('A instalação direta está disponível no Android.');
-    final canInstall = await _channel.invokeMethod<bool>('canInstallApk') ?? false;
+    if (!Platform.isAndroid) {
+      throw UnsupportedError('A instalação direta está disponível no Android.');
+    }
+    final canInstall =
+        await _channel.invokeMethod<bool>('canInstallApk') ?? false;
     if (!canInstall) {
       await _channel.invokeMethod<void>('openInstallPermission');
       return ApkInstallResult.permissionRequired;
@@ -127,13 +164,17 @@ class AppUpdateService {
   static int _compareVersions(String left, String right) {
     List<int> parse(String version) {
       final parts = version.split('+');
-      final numbers = parts.first.split('.').map((part) => int.parse(part)).toList();
+      final numbers = parts.first
+          .split('.')
+          .map((part) => int.parse(part))
+          .toList();
       while (numbers.length < 3) {
         numbers.add(0);
       }
       numbers.add(parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
       return numbers;
     }
+
     final a = parse(left);
     final b = parse(right);
     for (var index = 0; index < a.length; index++) {

@@ -18,8 +18,9 @@ class HostServer {
     required this.room,
     this.port = multiplayerPort,
     Uint8List? installerApk,
-  }) : _installerApk =
-           installerApk == null ? null : Uint8List.fromList(installerApk);
+  }) : _installerApk = installerApk == null
+           ? null
+           : Uint8List.fromList(installerApk);
 
   final Room room;
   final int port;
@@ -114,7 +115,10 @@ class HostServer {
           'html',
           charset: 'utf-8',
         );
-        request.response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+        request.response.headers.set(
+          HttpHeaders.cacheControlHeader,
+          'no-store',
+        );
         request.response.write(
           _landingPage(installation: request.uri.path != '/join'),
         );
@@ -169,10 +173,10 @@ class HostServer {
         : 'Você recebeu um convite para jogar. Use o código abaixo para entrar na sala pelo aplicativo Turmora.';
     final primaryAction = installation
         ? hasInstallerApk
-            ? '''
+              ? '''
   <a href="$downloadUrl" class="button">Baixar APK da Turmora</a>
   <p class="muted small">Download direto deste celular, pela rede Wi-Fi local.</p>'''
-            : '''
+              : '''
   <p class="notice">Este build não contém o pacote de instalação offline. Atualize o aplicativo do anfitrião para habilitar o download local.</p>'''
         : '''
   <p class="muted">Abra a Turmora e use “Entrar na sala” para escanear o QR de entrada.</p>

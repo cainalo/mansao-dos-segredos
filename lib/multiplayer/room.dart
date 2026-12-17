@@ -223,7 +223,8 @@ class Room {
         'Já há um jogador com esse nome na sala.',
       );
     }
-    if (_players.length >= maxPlayers || _players.length >= adapter.maxPlayers) {
+    if (_players.length >= maxPlayers ||
+        _players.length >= adapter.maxPlayers) {
       return RoomResult.error(
         'sala_cheia',
         'A sala está cheia (máximo de ${adapter.maxPlayers} jogadores).',

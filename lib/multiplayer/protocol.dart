@@ -18,8 +18,7 @@ String installUrl({
   required String host,
   required String code,
   int port = multiplayerPort,
-}) =>
-    _roomUrl(host: host, code: code, path: '/install', port: port);
+}) => _roomUrl(host: host, code: code, path: '/install', port: port);
 
 /// QR de entrada: o leitor interno do aplicativo interpreta esta URL e
 /// conecta diretamente à sala. É distinto do QR /install.
@@ -27,22 +26,20 @@ String joinUrl({
   required String host,
   required String code,
   int port = multiplayerPort,
-}) =>
-    _roomUrl(host: host, code: code, path: '/join', port: port);
+}) => _roomUrl(host: host, code: code, path: '/join', port: port);
 
 String _roomUrl({
   required String host,
   required String code,
   required String path,
   required int port,
-}) =>
-    Uri(
-      scheme: 'http',
-      host: host,
-      port: port,
-      path: path,
-      queryParameters: {'code': code.toUpperCase()},
-    ).toString();
+}) => Uri(
+  scheme: 'http',
+  host: host,
+  port: port,
+  path: path,
+  queryParameters: {'code': code.toUpperCase()},
+).toString();
 
 /// Tipos de mensagem do protocolo.
 abstract final class MsgType {
