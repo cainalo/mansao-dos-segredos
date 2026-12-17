@@ -49,6 +49,7 @@ import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
+import 'solo_frase_screen.dart';
 
 /// Paleta própria do Complete a frase.
 abstract final class FraseColors {
@@ -2762,6 +2763,17 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                         icon: Icons.play_arrow_rounded,
                         color: FraseColors.verde,
                         onPressed: _criarSala,
+                      ),
+                      const SizedBox(height: 10),
+                      _FraseButton(
+                        label: 'Jogar sozinho (simulado)',
+                        icon: Icons.smart_toy_rounded,
+                        color: FraseColors.azul,
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const SoloFraseSetupScreen(),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 10),
                       Text(

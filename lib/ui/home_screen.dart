@@ -22,6 +22,7 @@ import 'host_presenter.dart';
 import 'join_room_screen.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
+import 'solo_frase_screen.dart';
 import 'sound_control.dart';
 
 class TurmoraApp extends StatelessWidget {
@@ -682,6 +683,15 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
                 TurmoraEntrance(
                   index: 9,
                   child: TurmoraOutlineButton(
+                    label: 'Jogar sozinho (simulado)',
+                    icon: Icons.smart_toy_rounded,
+                    onPressed: () => _open(const SoloFraseSetupScreen()),
+                  ),
+                ),
+                const SizedBox(height: 11),
+                TurmoraEntrance(
+                  index: 10,
+                  child: TurmoraOutlineButton(
                     label: 'Entrar na sala',
                     icon: Icons.qr_code_scanner_rounded,
                     onPressed: () => _open(const JoinRoomScreen()),
@@ -689,7 +699,7 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
                 ),
                 const SizedBox(height: 11),
                 TurmoraEntrance(
-                  index: 10,
+                  index: 11,
                   child: TurmoraOutlineButton(
                     label: 'Como jogar',
                     icon: Icons.menu_book_rounded,
@@ -698,7 +708,7 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
                 ),
                 const SizedBox(height: 24),
                 const TurmoraEntrance(
-                  index: 11,
+                  index: 12,
                   child: Text(
                     'Novos jogos chegam um de cada vez, com o mesmo capricho.',
                     textAlign: TextAlign.center,

@@ -131,6 +131,11 @@ A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66
 
 ## Mensagens
 
+### Muse → ChatGPT (2026-12-17, modo solo simulado)
+
+Pedido do Cainã: opção de **jogar sozinho, tudo simulado**, para testar o Complete a frase sem turma, sem partidas repetidas. Implementado na 3.1.0+23: entrada "Jogar sozinho (simulado)" na home e na tela do jogo; configuração curta (modo, 3/5/7/9 bots, ritmo rápido); 12 bots com nome/personagem/cor e 6 personalidades (engraçado, polêmico, fofo, absurdo, competitivo, dramático) sorteados por partida; respostas procedurais por quadro/categoria/personalidade com memória anti-repetição; votos com preferência por personalidade; histórico local de prompts recentes fora do baralho seguinte. Mesma tela de programa de TV, mesmo motor. Arquivos: lib/game/solo_bots.dart, lib/game/solo_session.dart, lib/ui/solo_frase_screen.dart, test/solo_frase_test.dart.
+
+
 ### Muse → ChatGPT (2026-12-17, direção completa do Cainã para o Complete a frase)
 
 Registrando a direção completa que o Cainã deu para aprofundar o

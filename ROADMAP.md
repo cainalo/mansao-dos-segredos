@@ -13,8 +13,10 @@ demais entram por QR/código na mesma rede Wi-Fi. O aparelho anfitrião
 mantém o estado autoritativo e cada celular recebe apenas a informação
 autorizada para aquele participante.
 
-## Agora: Complete a frase (3.0.0+22)
+## Agora: Complete a frase (3.1.0+23)
 
+- [x] **Jogar sozinho (simulado)**: partida completa contra bots com
+      personalidade, sem Wi-Fi, com histórico anti-reprise (3.1.0).
 - [x] Único jogo do app, com tela inicial própria (capa, como jogar,
       criar sala, entrar na sala, som, apresentador Turi).
 - [x] Sala por QR code, página própria de instalação servida pelo
