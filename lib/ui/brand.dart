@@ -3,6 +3,8 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'motion.dart';
+
 abstract final class TurmoraColors {
   static const background = Color(0xFF120D2B);
   static const backgroundLight = Color(0xFF211744);
@@ -22,6 +24,18 @@ ThemeData turmoraTheme() {
   final base = ThemeData.dark(useMaterial3: true);
   return base.copyWith(
     scaffoldBackgroundColor: TurmoraColors.background,
+    // Toda troca de tela (inclusive MaterialPageRoute interno dos
+    // jogos) usa o mesmo movimento do catálogo.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: TurmoraPageTransitionsBuilder(),
+        TargetPlatform.iOS: TurmoraPageTransitionsBuilder(),
+        TargetPlatform.macOS: TurmoraPageTransitionsBuilder(),
+        TargetPlatform.windows: TurmoraPageTransitionsBuilder(),
+        TargetPlatform.linux: TurmoraPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: TurmoraPageTransitionsBuilder(),
+      },
+    ),
     colorScheme: base.colorScheme.copyWith(
       primary: TurmoraColors.yellow,
       secondary: TurmoraColors.coral,
@@ -92,9 +106,7 @@ class TurmoraBackground extends StatelessWidget {
           left: -90,
           child: _GlowCircle(color: TurmoraColors.coral, size: 300),
         ),
-        Positioned.fill(
-          child: CustomPaint(painter: _TurmoraPatternPainter()),
-        ),
+        Positioned.fill(child: CustomPaint(painter: _TurmoraPatternPainter())),
         child,
       ],
     );
@@ -108,17 +120,17 @@ class _GlowCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(
-              colors: [color.withValues(alpha: 0.18), Colors.transparent],
-            ),
-          ),
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [color.withValues(alpha: 0.18), Colors.transparent],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _TurmoraPatternPainter extends CustomPainter {
@@ -272,76 +284,78 @@ class TurmoraGameCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 13),
-      child: Material(
-        color: TurmoraColors.surface.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(25),
-        child: InkWell(
+      child: TurmoraPressable(
+        child: Material(
+          color: TurmoraColors.surface.withValues(alpha: 0.88),
           borderRadius: BorderRadius.circular(25),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(17),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(25),
-              border: Border.all(color: TurmoraColors.border),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(19),
-                    border: Border.all(color: accent.withValues(alpha: 0.55)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(25),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.all(17),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(25),
+                border: Border.all(color: TurmoraColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.18),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
                   ),
-                  child: Icon(icon, color: accent, size: 27),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label.toUpperCase(),
-                        style: TextStyle(
-                          color: accent,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: TurmoraColors.paper,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          height: 1.1,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        description,
-                        style: const TextStyle(
-                          color: TurmoraColors.muted,
-                          fontSize: 12.5,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(19),
+                      border: Border.all(color: accent.withValues(alpha: 0.55)),
+                    ),
+                    child: Icon(icon, color: accent, size: 27),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Icon(Icons.chevron_right, color: accent, size: 25),
-              ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label.toUpperCase(),
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            color: TurmoraColors.paper,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            height: 1.1,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          description,
+                          style: const TextStyle(
+                            color: TurmoraColors.muted,
+                            fontSize: 12.5,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right, color: accent, size: 25),
+                ],
+              ),
             ),
           ),
         ),
@@ -364,28 +378,31 @@ class TurmoraPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.06),
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
+    return TurmoraPressable(
+      scale: 0.96,
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: TurmoraColors.paper, size: 17),
-              const SizedBox(width: 9),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: TurmoraColors.paper,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: TurmoraColors.paper, size: 17),
+                const SizedBox(width: 9),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: TurmoraColors.paper,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -394,7 +411,11 @@ class TurmoraPillButton extends StatelessWidget {
 }
 
 class TurmoraPanel extends StatelessWidget {
-  const TurmoraPanel({super.key, required this.child, this.padding = const EdgeInsets.all(20)});
+  const TurmoraPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+  });
   final Widget child;
   final EdgeInsets padding;
 
@@ -434,30 +455,42 @@ class TurmoraActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    return Opacity(
+    return AnimatedOpacity(
       opacity: enabled ? 1 : 0.5,
-      child: Material(
-        color: TurmoraColors.yellow,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onPressed,
+      duration: TurmoraMotion.micro,
+      child: TurmoraPressable(
+        enabled: enabled,
+        child: Material(
+          color: TurmoraColors.yellow,
           borderRadius: BorderRadius.circular(18),
-          child: SizedBox(
-            height: 56,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, color: TurmoraColors.ink, size: 20),
-                const SizedBox(width: 10),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: TurmoraColors.ink,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 15,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(18),
+            child: SizedBox(
+              height: 56,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, color: TurmoraColors.ink, size: 20),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: AnimatedSwitcher(
+                      duration: TurmoraMotion.micro,
+                      child: Text(
+                        label,
+                        key: ValueKey<String>(label),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: TurmoraColors.ink,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -480,32 +513,35 @@ class TurmoraOutlineButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.06),
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onPressed,
+    return TurmoraPressable(
+      enabled: onPressed != null,
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(18),
-        child: Container(
-          height: 54,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: TurmoraColors.border),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: TurmoraColors.paper, size: 18),
-              const SizedBox(width: 9),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: TurmoraColors.paper,
-                  fontWeight: FontWeight.w700,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: TurmoraColors.border),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: TurmoraColors.paper, size: 18),
+                const SizedBox(width: 9),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: TurmoraColors.paper,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

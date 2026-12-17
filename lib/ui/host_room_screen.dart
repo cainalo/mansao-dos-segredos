@@ -4,7 +4,8 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,9 +14,11 @@ import '../multiplayer/host_server.dart';
 import '../multiplayer/local_ip.dart';
 import '../multiplayer/protocol.dart';
 import '../multiplayer/room.dart';
-import 'complete_frase_screen.dart';
-import 'lobby_screen.dart';
 import 'brand.dart';
+import 'complete_frase_screen.dart';
+import 'host_presenter.dart';
+import 'lobby_screen.dart';
+import 'motion.dart';
 
 class HostRoomScreen extends StatefulWidget {
   const HostRoomScreen({super.key, this.adapter});
@@ -35,6 +38,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   String? _detectedIp;
   String? _error;
   bool _starting = false;
+  bool _announcingStart = false;
 
   String get _hostIp => _ipController.text.trim().isNotEmpty
       ? _ipController.text.trim()
@@ -117,6 +121,37 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       _server = server;
       _starting = false;
     });
+    // O Turi anuncia a sala aberta sem bloquear o QR code.
+    showHostMomentBanner(
+      context,
+      moment: HostMoment.espera,
+      slug: widget.adapter?.gameId,
+      gameTitle: widget.adapter?.title,
+      bottomOffset: 20,
+      cooldownKey: 'sala-aberta-${room.code}',
+    );
+  }
+
+  /// Chamada de abertura do programa antes de a partida começar para
+  /// todo mundo: o anfitrião vê a vinheta (pulável) e só então a sala
+  /// entra no jogo.
+  Future<void> _startWithHost(HostServer server) async {
+    if (_announcingStart) return;
+    _announcingStart = true;
+    await showHostPhaseCall(
+      context,
+      moment: HostMoment.comecou,
+      slug: widget.adapter?.gameId,
+      gameTitle: widget.adapter?.title,
+    );
+    _announcingStart = false;
+    if (!mounted) return;
+    final result = server.startGame();
+    if (!result.ok && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.errorMessage!)));
+    }
+    setState(() {});
   }
 
   @override
@@ -136,12 +171,19 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
                   child: Row(
                     children: [
                       const Expanded(
-                        child: TurmoraLogo(markSize: 42, compact: true, showTagline: false),
+                        child: TurmoraLogo(
+                          markSize: 42,
+                          compact: true,
+                          showTagline: false,
+                        ),
                       ),
                       IconButton(
                         tooltip: 'Fechar',
                         onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close, color: TurmoraColors.paper),
+                        icon: const Icon(
+                          Icons.close,
+                          color: TurmoraColors.paper,
+                        ),
                       ),
                     ],
                   ),
@@ -149,8 +191,23 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
               ),
               Expanded(
                 child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(19, 12, 19, 28),
-                  child: server == null ? _buildSetup() : _buildRoom(server),
+                  child: TurmoraAnimatedSwap(
+                    child: server == null
+                        ? KeyedSubtree(
+                            key: const ValueKey<String>('criar-sala'),
+                            child: _buildSetup(),
+                          )
+                        : KeyedSubtree(
+                            key: ValueKey<String>(
+                              server.room.phase == RoomPhase.lobby
+                                  ? 'sala-aberta'
+                                  : 'partida',
+                            ),
+                            child: _buildRoom(server),
+                          ),
+                  ),
                 ),
               ),
             ],
@@ -177,16 +234,38 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
         const SizedBox(height: 9),
         const Text(
           'Seu celular organiza a partida. Os amigos entram pelo QR code, na mesma rede Wi-Fi, e cada um joga no próprio aparelho.',
-          style: TextStyle(color: TurmoraColors.muted, height: 1.45, fontSize: 14),
+          style: TextStyle(
+            color: TurmoraColors.muted,
+            height: 1.45,
+            fontSize: 14,
+          ),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 18),
+        HostSpeechCard(
+          line: HostLine(
+            eyebrow: 'VOCÊ COMANDA A SALA',
+            title: widget.adapter == null
+                ? 'Pronto para apresentar a noite?'
+                : 'Hoje o programa é ${widget.adapter!.title}!',
+            body:
+                'Crie a sala, mostre o QR code e eu conduzo as chamadas. '
+                'Quem decide é a turma.',
+          ),
+          family: HostLines.familyForSlug(widget.adapter?.gameId),
+          mood: HostMood.welcome,
+          compact: true,
+        ),
+        const SizedBox(height: 18),
         TurmoraPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
                 'Seu nome',
-                style: TextStyle(color: TurmoraColors.yellow, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  color: TurmoraColors.yellow,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 9),
               TextField(
@@ -201,7 +280,10 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
               const SizedBox(height: 16),
               const Text(
                 'IP do seu celular no Wi-Fi',
-                style: TextStyle(color: TurmoraColors.yellow, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  color: TurmoraColors.yellow,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 9),
               TextField(
@@ -217,13 +299,26 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
             ],
           ),
         ),
-        if (_error != null) ...[
-          const SizedBox(height: 14),
-          Text(_error!, style: const TextStyle(color: TurmoraColors.coral, height: 1.4)),
-        ],
+        AnimatedSize(
+          duration: TurmoraMotion.swap,
+          curve: TurmoraMotion.curve,
+          alignment: Alignment.topCenter,
+          child: _error == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(
+                      color: TurmoraColors.coral,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+        ),
         const SizedBox(height: 18),
         TurmoraActionButton(
-          label: _starting ? 'Abrindo a sala…' : 'Criar sala e mostrar QR codes',
+          label: _starting ? 'Abrindo a sala…' : 'Criar sala e mostrar QR code',
           icon: Icons.qr_code_2,
           onPressed: _starting ? null : _createRoom,
         ),
@@ -247,21 +342,34 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            'Mostre os QR codes para os amigos. Código da sala: ${room.code}',
-            style: const TextStyle(color: TurmoraColors.muted, fontSize: 14, height: 1.4),
+          const Text(
+            'Todo mundo no mesmo Wi-Fi. Quem já tem a Turmora entra pelo QR de entrada; quem ainda não tem, instala pelo QR de instalação — direto deste celular, sem internet.',
+            style: TextStyle(
+              color: TurmoraColors.muted,
+              fontSize: 14,
+              height: 1.45,
+            ),
           ),
+          const SizedBox(height: 14),
+          _RoomCodeChip(code: room.code),
           const SizedBox(height: 16),
           if (_hostIp.isEmpty)
             const _HostAddressNotice()
           else
-            _QrCard(
-              title: 'Entrar na partida',
-              subtitle: 'Este é o único QR code desta tela: ele conecta cada participante à sala atual. IP $_hostIp · código ${room.code}',
-              data: joinUrl(
-                host: _hostIp,
+            TurmoraEntrance(
+              child: _QrCard(
+                joinData: joinUrl(
+                  host: _hostIp,
+                  code: room.code,
+                  port: server.actualPort,
+                ),
+                installData: installUrl(
+                  host: _hostIp,
+                  code: room.code,
+                  port: server.actualPort,
+                ),
+                hostIp: _hostIp,
                 code: room.code,
-                port: server.actualPort,
               ),
             ),
           const SizedBox(height: 18),
@@ -269,15 +377,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
             lobby: room.lobbyJson(),
             myPlayerId: room.host.id,
             isHost: true,
-            onStart: () {
-              final result = server.startGame();
-              if (!result.ok && mounted) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(result.errorMessage!)));
-              }
-              setState(() {});
-            },
+            onStart: () => _startWithHost(server),
           ),
         ] else
           buildRoomGameView(
@@ -305,66 +405,280 @@ class _HostAddressNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     return const TurmoraPanel(
       child: Text(
-        'Não foi possível identificar o IP do anfitrião. Feche a sala, informe o IP do celular na tela anterior e abra uma nova sala para gerar os QR codes.',
-        style: TextStyle(
-          color: TurmoraColors.muted,
-          height: 1.4,
-          fontSize: 13,
+        'Não foi possível identificar o IP do anfitrião. Feche a sala, informe o IP do celular na tela anterior e abra uma nova sala para gerar o QR code.',
+        style: TextStyle(color: TurmoraColors.muted, height: 1.4, fontSize: 13),
+      ),
+    );
+  }
+}
+
+/// Código da sala em destaque, tocável para copiar.
+class _RoomCodeChip extends StatefulWidget {
+  const _RoomCodeChip({required this.code});
+
+  final String code;
+
+  @override
+  State<_RoomCodeChip> createState() => _RoomCodeChipState();
+}
+
+class _RoomCodeChipState extends State<_RoomCodeChip> {
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.code));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    Future<void>.delayed(const Duration(milliseconds: 1800), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TurmoraPressable(
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.055),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: _copy,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: TurmoraColors.border),
+            ),
+            child: Row(
+              children: [
+                const Text(
+                  'CÓDIGO DA SALA',
+                  style: TextStyle(
+                    color: TurmoraColors.muted,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.3,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  widget.code,
+                  style: const TextStyle(
+                    color: TurmoraColors.paper,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 3,
+                  ),
+                ),
+                const Spacer(),
+                AnimatedSwitcher(
+                  duration: TurmoraMotion.micro,
+                  child: Icon(
+                    _copied ? Icons.check_rounded : Icons.copy_rounded,
+                    key: ValueKey<bool>(_copied),
+                    size: 17,
+                    color: _copied ? TurmoraColors.mint : TurmoraColors.muted,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _copied ? 'Copiado' : 'Copiar',
+                  style: TextStyle(
+                    color: _copied ? TurmoraColors.mint : TurmoraColors.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _QrCard extends StatelessWidget {
+/// QR do anfitrião com dois modos bem separados: entrar na partida
+/// (para quem já tem o app) e instalar a Turmora (página própria
+/// servida por este celular, na rede local).
+class _QrCard extends StatefulWidget {
   const _QrCard({
-    required this.title,
-    required this.subtitle,
-    required this.data,
+    required this.joinData,
+    required this.installData,
+    required this.hostIp,
+    required this.code,
   });
 
-  final String title;
-  final String subtitle;
-  final String data;
+  final String joinData;
+  final String installData;
+  final String hostIp;
+  final String code;
+
+  @override
+  State<_QrCard> createState() => _QrCardState();
+}
+
+class _QrCardState extends State<_QrCard> {
+  bool _installing = false;
 
   @override
   Widget build(BuildContext context) {
+    final accent = _installing ? TurmoraColors.mint : TurmoraColors.yellow;
     return TurmoraPanel(
       child: Column(
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: TurmoraColors.paper,
-              fontWeight: FontWeight.w900,
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(19),
+              color: Colors.white.withValues(alpha: 0.055),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: TurmoraColors.border),
             ),
-            child: QrImageView(
-              data: data,
-              version: QrVersions.auto,
-              size: 190,
-              backgroundColor: Colors.white,
+            child: Row(
+              children: [
+                _QrModeTab(
+                  label: 'Entrar na sala',
+                  icon: Icons.qr_code_scanner,
+                  selected: !_installing,
+                  accent: TurmoraColors.yellow,
+                  onTap: () => setState(() => _installing = false),
+                ),
+                _QrModeTab(
+                  label: 'Instalar o app',
+                  icon: Icons.install_mobile,
+                  selected: _installing,
+                  accent: TurmoraColors.mint,
+                  onTap: () => setState(() => _installing = true),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 10),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: TurmoraColors.muted,
-              fontSize: 13,
-              height: 1.35,
+          const SizedBox(height: 16),
+          TurmoraAnimatedSwap(
+            alignment: Alignment.center,
+            child: Column(
+              key: ValueKey<bool>(_installing),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(19),
+                    border: Border.all(
+                      color: accent.withValues(alpha: 0.65),
+                      width: 2,
+                    ),
+                  ),
+                  child: QrImageView(
+                    data: _installing ? widget.installData : widget.joinData,
+                    version: QrVersions.auto,
+                    size: 190,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  _installing
+                      ? 'Quem ainda não tem a Turmora'
+                      : 'Quem já tem a Turmora',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: TurmoraColors.paper,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  _installing
+                      ? 'Aponte a câmera do celular para abrir a página de instalação servida por este aparelho e baixar o app pela rede local. Depois de instalar, volte aqui e use “Entrar na sala”.'
+                      : 'Abra a Turmora, toque em “Entrar na sala” e aponte para este código. IP ${widget.hostIp} · código ${widget.code}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: TurmoraColors.muted,
+                    fontSize: 12.5,
+                    height: 1.45,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _QrModeTab extends StatelessWidget {
+  const _QrModeTab({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: TurmoraPressable(
+        scale: 0.97,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: TurmoraMotion.swap,
+              curve: TurmoraMotion.curve,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected
+                    ? accent.withValues(alpha: 0.18)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: selected
+                      ? accent.withValues(alpha: 0.65)
+                      : Colors.transparent,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: selected ? accent : TurmoraColors.muted,
+                  ),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: selected
+                            ? TurmoraColors.paper
+                            : TurmoraColors.muted,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

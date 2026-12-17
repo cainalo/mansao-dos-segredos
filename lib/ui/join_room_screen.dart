@@ -10,9 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../multiplayer/guest_client.dart';
 import '../multiplayer/protocol.dart';
+import 'brand.dart';
 import 'complete_frase_screen.dart';
 import 'lobby_screen.dart';
-import 'brand.dart';
+import 'motion.dart';
 
 class JoinRoomScreen extends StatefulWidget {
   const JoinRoomScreen({super.key});
@@ -59,9 +60,8 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   }
 
   Future<void> _scan() async {
-    final target = await Navigator.of(context).push<JoinTarget>(
-      MaterialPageRoute(builder: (_) => const _ScannerScreen()),
-    );
+    final target = await Navigator.of(context)
+        .push<JoinTarget>(turmoraRoute<JoinTarget>(const _ScannerScreen()));
     if (target == null || !mounted) return;
     _ipController.text = target.host;
     _codeController.text = target.code;
@@ -115,9 +115,8 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
           final text = message.stringField('message');
           setState(() => _error = text);
           if (_started && text != null && mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(text)));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(text)));
           }
       }
     });
@@ -160,11 +159,18 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                   child: Row(
                     children: [
                       const Expanded(
-                        child: TurmoraLogo(markSize: 42, compact: true, showTagline: false),
+                        child: TurmoraLogo(
+                          markSize: 42,
+                          compact: true,
+                          showTagline: false,
+                        ),
                       ),
                       IconButton(
                         tooltip: 'Fechar',
-                        icon: const Icon(Icons.close, color: TurmoraColors.paper),
+                        icon: const Icon(
+                          Icons.close,
+                          color: TurmoraColors.paper,
+                        ),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
@@ -173,11 +179,18 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
               ),
               Expanded(
                 child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 26),
-                  child: !inRoom
-                      ? _buildEntry()
-                      : _started && _view != null
-                          ? Column(
+                  child: TurmoraAnimatedSwap(
+                    child: !inRoom
+                        ? KeyedSubtree(
+                            key: const ValueKey<String>('entrada'),
+                            child: _buildEntry(),
+                          )
+                        : _started && _view != null
+                        ? KeyedSubtree(
+                            key: const ValueKey<String>('partida'),
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 if (_connection == GuestConnection.disconnected)
@@ -188,47 +201,16 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                                   onAction: client.sendAction,
                                 ),
                               ],
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                const Text(
-                                  'Você entrou!',
-                                  style: TextStyle(
-                                    color: TurmoraColors.paper,
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 27,
-                                  ),
-                                ),
-                                const SizedBox(height: 7),
-                                const Text(
-                                  'Espere o anfitrião começar a partida.',
-                                  style: TextStyle(color: TurmoraColors.muted, fontSize: 14),
-                                ),
-                                const SizedBox(height: 16),
-                                if (_connection == GuestConnection.disconnected)
-                                  _reconnectCard(client),
-                                LobbyView(
-                                  lobby: _lobby!,
-                                  myPlayerId: client.playerId,
-                                  isHost: false,
-                                  onReadyChanged: client.setReady,
-                                ),
-                                const SizedBox(height: 14),
-                                TurmoraOutlineButton(
-                                  label: 'Sair da sala',
-                                  icon: Icons.logout,
-                                  onPressed: () async {
-                                    await client.leave();
-                                    if (!mounted) return;
-                                    setState(() {
-                                      _client = null;
-                                      _lobby = null;
-                                    });
-                                  },
-                                ),
-                              ],
                             ),
+                          )
+                        : KeyedSubtree(
+                            key: const ValueKey<String>('lobby'),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: _lobbyChildren(client),
+                            ),
+                          ),
+                  ),
                 ),
               ),
             ],
@@ -236,6 +218,45 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
         ),
       ),
     );
+  }
+
+  List<Widget> _lobbyChildren(GuestClient client) {
+    return [
+      const Text(
+        'Você entrou!',
+        style: TextStyle(
+          color: TurmoraColors.paper,
+          fontWeight: FontWeight.w900,
+          fontSize: 27,
+        ),
+      ),
+      const SizedBox(height: 7),
+      const Text(
+        'Espere o anfitrião começar a partida.',
+        style: TextStyle(color: TurmoraColors.muted, fontSize: 14),
+      ),
+      const SizedBox(height: 16),
+      if (_connection == GuestConnection.disconnected) _reconnectCard(client),
+      LobbyView(
+        lobby: _lobby!,
+        myPlayerId: client.playerId,
+        isHost: false,
+        onReadyChanged: client.setReady,
+      ),
+      const SizedBox(height: 14),
+      TurmoraOutlineButton(
+        label: 'Sair da sala',
+        icon: Icons.logout,
+        onPressed: () async {
+          await client.leave();
+          if (!mounted) return;
+          setState(() {
+            _client = null;
+            _lobby = null;
+          });
+        },
+      ),
+    ];
   }
 
   Widget _reconnectCard(GuestClient client) {
@@ -279,7 +300,11 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
         const SizedBox(height: 8),
         const Text(
           'Escaneie o QR code exibido no celular do anfitrião. Todos precisam estar na mesma rede Wi-Fi.',
-          style: TextStyle(color: TurmoraColors.muted, height: 1.45, fontSize: 14),
+          style: TextStyle(
+            color: TurmoraColors.muted,
+            height: 1.45,
+            fontSize: 14,
+          ),
         ),
         const SizedBox(height: 20),
         TurmoraPanel(
@@ -288,7 +313,10 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
             children: [
               const Text(
                 'Seu nome',
-                style: TextStyle(color: TurmoraColors.yellow, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  color: TurmoraColors.yellow,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 9),
               TextField(
@@ -309,7 +337,10 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
               const SizedBox(height: 20),
               const Text(
                 'Ou digite manualmente',
-                style: TextStyle(color: TurmoraColors.yellow, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  color: TurmoraColors.yellow,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 9),
               TextField(
@@ -338,14 +369,26 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
             ],
           ),
         ),
-        if (_error != null) ...[
-          const SizedBox(height: 14),
-          Text(_error!, style: const TextStyle(color: TurmoraColors.coral, height: 1.4)),
-        ],
+        AnimatedSize(
+          duration: TurmoraMotion.swap,
+          curve: TurmoraMotion.curve,
+          alignment: Alignment.topCenter,
+          child: _error == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(
+                      color: TurmoraColors.coral,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+        ),
       ],
     );
   }
-
 }
 
 /// Leitor de QR code da sala.
@@ -407,22 +450,50 @@ class _ScannerScreenState extends State<_ScannerScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 11,
+                  ),
                   decoration: BoxDecoration(
                     color: TurmoraColors.surface.withValues(alpha: 0.94),
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: TurmoraColors.mint.withValues(alpha: 0.7)),
+                    border: Border.all(
+                      color: TurmoraColors.mint.withValues(alpha: 0.7),
+                    ),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.qr_code_scanner, size: 17, color: TurmoraColors.mint),
+                      Icon(
+                        Icons.qr_code_scanner,
+                        size: 17,
+                        color: TurmoraColors.mint,
+                      ),
                       SizedBox(width: 8),
                       Text(
                         'Aponte para o QR code da sala',
-                        style: TextStyle(color: TurmoraColors.paper, fontWeight: FontWeight.w800, fontSize: 12),
+                        style: TextStyle(
+                          color: TurmoraColors.paper,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: IgnorePointer(
+              child: Container(
+                width: 248,
+                height: 248,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: TurmoraColors.mint.withValues(alpha: 0.85),
+                    width: 2.5,
                   ),
                 ),
               ),

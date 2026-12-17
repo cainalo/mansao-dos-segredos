@@ -14,6 +14,7 @@
 library;
 
 import 'board_games_screen.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -96,10 +97,7 @@ Widget buildRoomGameView({
     case 'telefone-desenhado':
       return TelefoneDesenhadoView(view: view, onAction: onAction);
     default:
-      return DemoGameView(
-        view: view,
-        onTap: () => onAction({'kind': 'toque'}),
-      );
+      return DemoGameView(view: view, onTap: () => onAction({'kind': 'toque'}));
   }
 }
 
@@ -112,9 +110,7 @@ class _FraseBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const DecoratedBox(
-          decoration: BoxDecoration(color: FraseColors.fundo),
-        ),
+        const DecoratedBox(decoration: BoxDecoration(color: FraseColors.fundo)),
         Positioned(
           top: -120,
           right: -90,
@@ -124,7 +120,10 @@ class _FraseBackground extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
-                colors: [FraseColors.turquesa.withValues(alpha: 0.23), Colors.transparent],
+                colors: [
+                  FraseColors.turquesa.withValues(alpha: 0.23),
+                  Colors.transparent,
+                ],
               ),
             ),
           ),
@@ -138,7 +137,10 @@ class _FraseBackground extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
-                colors: [FraseColors.rosa.withValues(alpha: 0.2), Colors.transparent],
+                colors: [
+                  FraseColors.rosa.withValues(alpha: 0.2),
+                  Colors.transparent,
+                ],
               ),
             ),
           ),
@@ -188,9 +190,7 @@ class _PosterCard extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: radius,
-              boxShadow: [
-                BoxShadow(color: accent, offset: const Offset(6, 6)),
-              ],
+              boxShadow: [BoxShadow(color: accent, offset: const Offset(6, 6))],
             ),
             child: Material(
               color: FraseColors.papel,
@@ -234,6 +234,8 @@ class _EntranceState extends State<_Entrance>
   late final AnimationController _controller;
   Timer? _delay;
 
+  bool _reducedMotion = false;
+
   @override
   void initState() {
     super.initState();
@@ -241,10 +243,23 @@ class _EntranceState extends State<_Entrance>
       vsync: this,
       duration: const Duration(milliseconds: 480),
     );
+    // Cascata com teto: com 12 respostas, o último card não espera
+    // quase um segundo para aparecer.
+    final step = widget.index > 8 ? 8 : widget.index;
     _delay = Timer(
-      Duration(milliseconds: 70 * widget.index),
-      () => mounted ? _controller.forward() : null,
+      Duration(milliseconds: 70 * step),
+      () => mounted && !_reducedMotion ? _controller.forward() : null,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _reducedMotion = true;
+      _delay?.cancel();
+      _controller.value = 1;
+    }
   }
 
   @override
@@ -408,7 +423,11 @@ class _Countdown extends StatelessWidget {
     return Row(
       children: [
         AnimatedScale(
-          scale: seconds <= 10 && seconds.isEven ? 1.18 : 1,
+          scale: seconds <= 5
+              ? (seconds.isEven ? 1.22 : 1.08)
+              : seconds <= 10 && seconds.isEven
+              ? 1.18
+              : 1,
           duration: const Duration(milliseconds: 280),
           curve: Curves.easeOutBack,
           child: Container(
@@ -491,6 +510,9 @@ class _ConfettiBurstState extends State<_ConfettiBurst>
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return const SizedBox.shrink();
+    }
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _controller,
@@ -522,13 +544,15 @@ class _ConfettiPainter extends CustomPainter {
       final y = -0.06 + t * 1.18 * speed;
       if (y > 1.05) continue;
       final x = x0 + drift * t + math.sin(phase + t * 9) * 0.012;
-      paint.color = FraseColors.acento(i).withValues(
-        alpha: (1 - t * 0.55).clamp(0, 1),
-      );
+      paint.color = FraseColors.acento(i)
+          .withValues(alpha: (1 - t * 0.55).clamp(0, 1));
       canvas.save();
       canvas.translate(x * size.width, y * size.height);
       canvas.rotate(phase + t * (4 + i % 5));
-      canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: w, height: h), paint);
+      canvas.drawRect(
+        Rect.fromCenter(center: Offset.zero, width: w, height: h),
+        paint,
+      );
       canvas.restore();
     }
   }
@@ -880,16 +904,25 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 9,
+                      ),
                       decoration: BoxDecoration(
                         color: FraseColors.fundoClaro,
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: FraseColors.turquesa.withValues(alpha: 0.6)),
+                        border: Border.all(
+                          color: FraseColors.turquesa.withValues(alpha: 0.6),
+                        ),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.people, size: 16, color: FraseColors.turquesa),
+                          Icon(
+                            Icons.people,
+                            size: 16,
+                            color: FraseColors.turquesa,
+                          ),
                           SizedBox(width: 8),
                           Text(
                             'CADA UM NO SEU CELULAR',
@@ -934,10 +967,10 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                     ),
                     const SizedBox(height: 20),
                     const Text(
-                      'COMPLETE\nA FRASE!',
+                      'ÚLTIMA PALAVRA\nDA FRASE!',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 42,
+                        fontSize: 38,
                         height: 1.02,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.5,
@@ -952,7 +985,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                     ),
                     const SizedBox(height: 10),
                     const BodyText(
-                      'Todos recebem o mesmo começo de frase. Cada participante escreve um final inesperado no próprio celular, e a turma vota nas respostas mais engraçadas. De 3 a 12 jogadores, todos na mesma rede Wi-Fi.',
+                      'Todos recebem o mesmo começo de frase. Cada participante escreve um final inesperado no próprio celular, e a turma vota nas respostas mais engraçadas: 100 pontos por voto, bônus para a mais votada e pontos em dobro na rodada final. Quem não responder a tempo é substituído pelo Robô da Mansão! De 3 a 12 jogadores, todos na mesma rede Wi-Fi.',
                       muted: true,
                       size: 15,
                     ),
@@ -1081,6 +1114,11 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   @override
   void didUpdateWidget(CompleteFraseView old) {
     super.didUpdateWidget(old);
+    // Jogar de novo: a nova partida merece abertura e transições outra vez.
+    if (old.view['fase'] == 'fim' && _fase == 'escrita') {
+      _shownOverlays.clear();
+      _answerController.clear();
+    }
     if (_rodada != _lastRound) {
       _lastRound = _rodada;
       if (_fase == 'escrita') _answerController.clear();
@@ -1103,28 +1141,28 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         asset: '$_videos/abertura.mp4',
         title: 'ÚLTIMA PALAVRA DA FRASE',
         subtitle: 'Escreva a continuação mais engraçada',
-        max: const Duration(milliseconds: 4800),
+        max: const Duration(milliseconds: 4200),
       ),
       'votacao' => (
         key: 'votacao-$rodada',
         asset: '$_videos/votacao.mp4',
         title: 'HORA DE VOTAR!',
         subtitle: 'Qual resposta é a mais engraçada?',
-        max: const Duration(milliseconds: 3400),
+        max: const Duration(milliseconds: 2600),
       ),
       'resultados' => (
         key: 'resultados-$rodada',
         asset: '$_videos/resultados.mp4',
         title: 'E O POVO ESCOLHEU…',
         subtitle: 'Vamos revelar os autores',
-        max: const Duration(milliseconds: 3400),
+        max: const Duration(milliseconds: 2600),
       ),
       'fim' => (
         key: 'podio',
         asset: '$_videos/podio.mp4',
         title: 'TEMOS UM VENCEDOR!',
         subtitle: 'Confira o pódio final',
-        max: const Duration(milliseconds: 4800),
+        max: const Duration(milliseconds: 4200),
       ),
       _ => null,
     };
@@ -1154,7 +1192,13 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               subtitle: overlay.subtitle,
               maxDuration: overlay.max,
               onDone: () {
-                if (mounted) setState(() => _overlay = null);
+                if (!mounted) return;
+                setState(() => _overlay = null);
+                // Se a fase virou enquanto o vídeo passava, mostra a
+                // transição da fase atual em seguida.
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => _maybeOverlay(),
+                );
               },
             ),
           ),
@@ -1191,7 +1235,9 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               ),
               if (_fase == 'resultados' || _fase == 'fim')
                 Positioned.fill(
-                  child: _ConfettiBurst(key: ValueKey('confete-$_fase-$_rodada')),
+                  child: _ConfettiBurst(
+                    key: ValueKey('confete-$_fase-$_rodada'),
+                  ),
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
@@ -1268,6 +1314,43 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             total: view['tempoDaFase'] as int? ?? 0,
           ),
         ],
+        if (view['rodadaFinal'] == true &&
+            (_fase == 'escrita' || _fase == 'votacao')) ...[
+          const SizedBox(height: 12),
+          Transform.rotate(
+            angle: -0.01,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(
+                color: FraseColors.amarelo,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: FraseColors.tinta, width: 3),
+                boxShadow: const [
+                  BoxShadow(color: FraseColors.rosa, offset: Offset(4, 4)),
+                ],
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.bolt, size: 19, color: FraseColors.tinta),
+                  SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      'RODADA FINAL · PONTOS EM DOBRO!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                        color: FraseColors.tinta,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -1325,7 +1408,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
             decoration: BoxDecoration(
-              color: (voting
+              color:
+                  (voting
                       ? jogadores[i]['jaVotou'] == true
                       : jogadores[i]['jaRespondeu'] == true)
                   ? FraseColors.verde
@@ -1343,7 +1427,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                       ? Icons.check
                       : Icons.hourglass_empty,
                   size: 14,
-                  color: (voting
+                  color:
+                      (voting
                           ? jogadores[i]['jaVotou'] == true
                           : jogadores[i]['jaRespondeu'] == true)
                       ? FraseColors.tinta
@@ -1355,7 +1440,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: (voting
+                    color:
+                        (voting
                             ? jogadores[i]['jaVotou'] == true
                             : jogadores[i]['jaRespondeu'] == true)
                         ? FraseColors.tinta
@@ -1406,13 +1492,56 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 ),
               ),
               const SizedBox(height: 8),
-              _FraseButton(
-                label: minha == null ? 'Enviar resposta' : 'Trocar resposta',
-                icon: Icons.send,
-                onPressed: () {
-                  final texto = _answerController.text.trim();
-                  if (texto.isEmpty) return;
-                  widget.onAction({'kind': 'resposta', 'texto': texto});
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _answerController,
+                builder: (context, value, _) {
+                  final texto = value.text.trim();
+                  final frase = (view['frase'] as String? ?? '')
+                      .replaceAll('…', '')
+                      .trim();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (texto.isNotEmpty && frase.isNotEmpty) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: FraseColors.amarelo.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: FraseColors.tinta,
+                              width: 2,
+                            ),
+                          ),
+                          child: Text(
+                            '$frase $texto',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              height: 1.3,
+                              fontWeight: FontWeight.w800,
+                              color: FraseColors.tinta,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      _FraseButton(
+                        label: minha == null
+                            ? 'Enviar resposta'
+                            : 'Trocar resposta',
+                        icon: Icons.send,
+                        onPressed: texto.isEmpty
+                            ? null
+                            : () => widget.onAction({
+                                'kind': 'resposta',
+                                'texto': texto,
+                              }),
+                      ),
+                    ],
+                  );
                 },
               ),
               if (minha != null) ...[
@@ -1443,7 +1572,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         if (widget.isHost) ...[
           const SizedBox(height: 16),
           _FraseButton(
-            label: 'Encerrar escrita e votar',
+            label: 'Encerrar escrita e votar ($responderam/$total)',
             icon: Icons.how_to_vote,
             color: FraseColors.azul,
             onPressed: () => widget.onAction({'kind': 'avancar'}),
@@ -1473,6 +1602,25 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             color: Colors.white,
           ),
         ),
+        if (meuVoto != null) ...[
+          const SizedBox(height: 8),
+          const Row(
+            children: [
+              Icon(Icons.check_circle, size: 17, color: FraseColors.verde),
+              SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'Voto registrado — pode trocar até o tempo acabar.',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 12),
         for (var i = 0; i < respostas.length; i++) ...[
           _Entrance(
@@ -1490,6 +1638,25 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     }),
               child: Row(
                 children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: FraseColors.acento(i),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: FraseColors.tinta, width: 2.5),
+                    ),
+                    child: Text(
+                      String.fromCharCode(65 + i),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       '${respostas[i]['texto']}',
@@ -1546,7 +1713,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         if (widget.isHost) ...[
           const SizedBox(height: 16),
           _FraseButton(
-            label: 'Encerrar votação',
+            label: 'Encerrar votação ($votaram/$total)',
             icon: Icons.emoji_events,
             color: FraseColors.azul,
             onPressed: () => widget.onAction({'kind': 'avancar'}),
@@ -1560,9 +1727,18 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
 
   Widget _results() {
     final resultados = _mapList(view['resultados'])
-      ..sort(
-        (a, b) => (b['votos'] as int? ?? 0).compareTo(a['votos'] as int? ?? 0),
-      );
+      ..sort((a, b) {
+        final byVotes = (b['votos'] as int? ?? 0).compareTo(
+          a['votos'] as int? ?? 0,
+        );
+        if (byVotes != 0) return byVotes;
+        return (b['pontos'] as int? ?? 0).compareTo(a['pontos'] as int? ?? 0);
+      });
+    final maxVotos = resultados.fold<int>(
+      0,
+      (best, r) =>
+          (r['votos'] as int? ?? 0) > best ? (r['votos'] as int? ?? 0) : best,
+    );
     final ultima = _rodada >= (view['totalRodadas'] as int? ?? 5);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1602,7 +1778,39 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
+                  // Barra de votos: cresce em cascata na revelação.
+                  Container(
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: FraseColors.tinta.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: FraseColors.tinta, width: 2),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(
+                          end: maxVotos == 0
+                              ? 0.0
+                              : (resultados[i]['votos'] as int? ?? 0) /
+                                    maxVotos,
+                        ),
+                        duration: Duration(milliseconds: 550 + i * 90),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, value, _) => FractionallySizedBox(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: value.clamp(0.0, 1.0),
+                          child: ColoredBox(
+                            color: resultados[i]['vencedora'] == true
+                                ? FraseColors.laranja
+                                : FraseColors.acento(i),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
@@ -1634,6 +1842,15 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                           'seu voto',
                           FraseColors.amarelo,
                           FraseColors.tinta,
+                        ),
+                      if (resultados[i]['robo'] == true &&
+                          resultados[i]['roboPontuou'] != true &&
+                          (resultados[i]['votos'] as int? ?? 0) > 0)
+                        _miniChip(
+                          Icons.smart_toy,
+                          'só a melhor do robô pontua',
+                          FraseColors.tinta,
+                          FraseColors.amarelo,
                         ),
                     ],
                   ),
@@ -1775,11 +1992,40 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         .map((e) => '$e')
         .toList();
     final top = placar.take(3).toList();
-    // Ordem visual do pódio: 2º, 1º, 3º.
+    // Posição de verdade: empatados dividem o degrau (dois 1º lugares
+    // sobem na mesma altura), em vez de fingir 1º/2º/3º.
+    int posicaoDe(Map<String, Object?> entry) =>
+        1 +
+        placar
+            .where(
+              (e) =>
+                  (e['pontos'] as int? ?? 0) > (entry['pontos'] as int? ?? 0),
+            )
+            .length;
+    double alturaDe(int posicao) => posicao == 1
+        ? 112.0
+        : posicao == 2
+        ? 74.0
+        : 54.0;
+    Color corDe(int posicao) => posicao == 1
+        ? FraseColors.amarelo
+        : posicao == 2
+        ? FraseColors.turquesa
+        : FraseColors.laranja;
+    // Ordem visual do pódio: segundo card, primeiro, terceiro.
+    final visual = [
+      if (top.length > 1) top[1],
+      if (top.isNotEmpty) top[0],
+      if (top.length > 2) top[2],
+    ];
     final ordem = [
-      if (top.length > 1) (top[1], 2, 74.0, FraseColors.turquesa),
-      if (top.isNotEmpty) (top[0], 1, 112.0, FraseColors.amarelo),
-      if (top.length > 2) (top[2], 3, 54.0, FraseColors.laranja),
+      for (final entry in visual)
+        (
+          entry,
+          posicaoDe(entry),
+          alturaDe(posicaoDe(entry)),
+          corDe(posicaoDe(entry)),
+        ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1794,18 +2040,33 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         Text(
           vencedores.length > 1
               ? 'EMPATE NO TOPO!'
-              : '${vencedores.isEmpty ? 'FIM DE JOGO' : vencedores.first} VENCEU!',
+              : vencedores.isEmpty
+              ? 'NINGUÉM PONTUOU!'
+              : vencedores.first == CompleteFraseGame.robotName
+              ? 'O ROBÔ VENCEU!'
+              : '${vencedores.first} VENCEU!',
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 30,
             height: 1.1,
             fontWeight: FontWeight.w900,
             color: FraseColors.amarelo,
-            shadows: [
-              Shadow(color: FraseColors.tinta, offset: Offset(3, 3)),
-            ],
+            shadows: [Shadow(color: FraseColors.tinta, offset: Offset(3, 3))],
           ),
         ),
+        if (vencedores.length == 1 &&
+            vencedores.first == CompleteFraseGame.robotName) ...[
+          const SizedBox(height: 6),
+          const Text(
+            'Vergonha geral: a máquina foi a mais engraçada da noite.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+        ],
         if (vencedores.length > 1) ...[
           const SizedBox(height: 6),
           Text(

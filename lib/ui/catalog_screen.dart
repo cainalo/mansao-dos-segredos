@@ -15,12 +15,16 @@ import '../multiplayer/group_games_adapter.dart';
 import '../multiplayer/party_adapters.dart';
 import '../multiplayer/drawing_games_adapter.dart';
 import '../services/app_update_service.dart';
+import '../services/sound_service.dart';
 
 import '../multiplayer/cidade_dorme_adapter.dart';
 import 'brand.dart';
 import 'complete_frase_screen.dart';
 import 'game_guide.dart';
+import 'host_presenter.dart';
 import 'join_room_screen.dart';
+import 'motion.dart';
+import 'sound_control.dart';
 import 'multiplayer_entry.dart';
 
 class TurmoraCatalogApp extends StatelessWidget {
@@ -45,6 +49,23 @@ class GameCatalogScreen extends StatefulWidget {
 
 class _GameCatalogScreenState extends State<GameCatalogScreen> {
   final _updateService = AppUpdateService();
+  final _scrollController = ScrollController();
+  bool _showFloatingBar = false;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    final show = notification.metrics.pixels > 430;
+    if (show != _showFloatingBar) {
+      setState(() => _showFloatingBar = show);
+    }
+    return false;
+  }
+
   AppUpdate? _availableUpdate;
   File? _downloadedUpdate;
   bool _checkingUpdate = true;
@@ -58,6 +79,8 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
   void initState() {
     super.initState();
     _checkForUpdates();
+    // Tema festivo baixinho no catálogo (respeita volume/mudo salvos).
+    ServicoDeSom.instancia.tocarAmbiente(ClimaSonoro.tema);
   }
 
   Future<void> _checkForUpdates() async {
@@ -450,31 +473,14 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
     );
   }
 
-  void _open(BuildContext context, Widget screen) {
-    Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 380),
-        reverseTransitionDuration: const Duration(milliseconds: 280),
-        pageBuilder: (_, _, _) => screen,
-        transitionsBuilder: (_, animation, _, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-            reverseCurve: Curves.easeInCubic,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.045),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
-      ),
-    );
+  Future<void> _open(BuildContext context, Widget screen) async {
+    // Vinheta de abertura do jogo; ao voltar, o tema do catálogo retoma
+    // (a tela do jogo pode trocar o clima enquanto estiver aberta).
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
+    await Navigator.of(context).push(turmoraRoute<void>(screen));
+    if (mounted) {
+      ServicoDeSom.instancia.tocarAmbiente(ClimaSonoro.tema);
+    }
   }
 
   void _showGameModePicker(
@@ -486,6 +492,7 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.55),
       builder: (sheetContext) => Container(
         decoration: const BoxDecoration(
           color: TurmoraColors.surface,
@@ -498,6 +505,17 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.28),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
               const Text(
                 'ESCOLHA COMO JOGAR',
                 style: TextStyle(
@@ -551,699 +569,926 @@ class _GameCatalogScreenState extends State<GameCatalogScreen> {
     return Scaffold(
       backgroundColor: TurmoraColors.background,
       body: TurmoraBackground(
-        child: SafeArea(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(19, 16, 19, 30),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const TurmoraLogo(
-                      markSize: 43,
-                      showTagline: false,
-                      compact: true,
-                    ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: _showDownloadQr,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.07),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: TurmoraColors.border),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
+        child: Stack(
+          children: [
+            SafeArea(
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(19, 16, 19, 96),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TurmoraEntrance(
+                        index: 0,
+                        offsetY: 14,
+                        child: Row(
                           children: [
-                            Icon(
-                              Icons.qr_code_2_rounded,
-                              color: TurmoraColors.mint,
-                              size: 14,
+                            const TurmoraLogo(
+                              markSize: 43,
+                              showTagline: false,
+                              compact: true,
                             ),
-                            SizedBox(width: 7),
-                            Text(
-                              'BAIXAR APP',
-                              style: TextStyle(
-                                color: TurmoraColors.paper,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.1,
+                            const Spacer(),
+                            const BotaoDeSom(),
+                            const SizedBox(width: 8),
+                            TurmoraPressable(
+                              scale: 0.94,
+                              child: GestureDetector(
+                                onTap: _showDownloadQr,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.07),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: TurmoraColors.border,
+                                    ),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.qr_code_2_rounded,
+                                        color: TurmoraColors.mint,
+                                        size: 14,
+                                      ),
+                                      SizedBox(width: 7),
+                                      Text(
+                                        'BAIXAR APP',
+                                        style: TextStyle(
+                                          color: TurmoraColors.paper,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 1.1,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                _updatePanel(),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Container(
-                      width: 25,
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: TurmoraColors.yellow,
-                        borderRadius: BorderRadius.circular(99),
+                      AnimatedSize(
+                        duration: TurmoraMotion.swap,
+                        curve: TurmoraMotion.curve,
+                        alignment: Alignment.topCenter,
+                        child: _updatePanel(),
                       ),
-                    ),
-                    const SizedBox(width: 9),
-                    const Text(
-                      'NOITE DE JOGOS',
-                      style: TextStyle(
-                        color: TurmoraColors.yellow,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 2.1,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                const Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: 'Qual vai ser\n'),
-                      TextSpan(
-                        text: 'a brincadeira?',
-                        style: TextStyle(color: TurmoraColors.mint),
-                      ),
-                    ],
-                  ),
-                  style: TextStyle(
-                    color: TurmoraColors.paper,
-                    fontSize: 34,
-                    fontWeight: FontWeight.w900,
-                    height: 1.02,
-                    letterSpacing: -1.2,
-                  ),
-                ),
-                const SizedBox(height: 23),
-                Row(
-                  children: [
-                    Container(
-                      width: 25,
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: TurmoraColors.yellow,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    const Text(
-                      'TODOS OS JOGOS',
-                      style: TextStyle(
-                        color: TurmoraColors.yellow,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 2.1,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 13),
-                _GamePoster(
-                  guideSlug: 'cidade-dorme',
-                  eyebrow: 'MISTÉRIO  /  DEDUÇÃO',
-                  title: 'Cidade\nDorme',
-                  detail: 'Descubra em quem confiar.',
-                  players: '4–12 JOGADORES',
-                  height: 255,
-                  colors: const [
-                    Color(0xFF142D62),
-                    Color(0xFF253B82),
-                    Color(0xFF4E3B91),
-                  ],
-                  painter: _NightCityPainter(),
-                  accent: TurmoraColors.yellow,
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: CidadeDormeAdapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'ultima-palavra',
-                  eyebrow: 'CRIATIVIDADE  /  VOTAÇÃO',
-                  title: 'Última palavra\nda frase',
-                  detail: 'Complete. Surpreenda. Conquiste votos.',
-                  players: '3–12 JOGADORES',
-                  height: 228,
-                  colors: const [
-                    Color(0xFFB83262),
-                    Color(0xFFE65364),
-                    Color(0xFFEF8050),
-                  ],
-                  painter: _PhraseBubblesPainter(),
-                  accent: const Color(0xFFFFD65A),
-                  onTap: () => _open(context, const CompleteFraseSetupScreen()),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'sintonia',
-                  eyebrow: 'COOPERATIVO  /  SINTONIA',
-                  title: 'Sintonia',
-                  detail: 'Descubram quantas escolhas combinam.',
-                  players: '2–8 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF087D86),
-                    Color(0xFF13A89B),
-                    Color(0xFF2D7F91),
-                  ],
-                  painter: _SintoniaPainter(),
-                  accent: const Color(0xFFFFD66B),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: SintoniaAdapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'duelo-de-pistas',
-                  eyebrow: 'COMPETITIVO  /  ADIVINHAÇÃO',
-                  title: 'Duelo de Pistas',
-                  detail: 'Dê pistas. O grupo tenta descobrir.',
-                  players: '2–8 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF813C21),
-                    Color(0xFFC05D31),
-                    Color(0xFF8A3C56),
-                  ],
-                  painter: _PistasPainter(),
-                  accent: const Color(0xFFFFD078),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: DueloPistasAdapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'quiz-em-equipe',
-                  eyebrow: 'EQUIPES  /  CONHECIMENTO',
-                  title: 'Quiz em Equipe',
-                  detail: 'Disputa de conhecimento em tempo real.',
-                  players: '2–12 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF9C4C18),
-                    Color(0xFFE28B31),
-                    Color(0xFFB64D58),
-                  ],
-                  painter: _QuizGroupPainter(),
-                  accent: const Color(0xFFFFD66B),
-                  onTap: () => _showGameModePicker(
-                    context,
-                    gameTitle: 'Quiz em Equipe',
-                    soloScreen: const SoloQuizScreen(),
-                    multiplayerScreen: MultiplayerEntryScreen(
-                      adapter: QuizEmEquipeAdapter(),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'quiz-classico',
-                  eyebrow: 'QUIZ  /  DISPUTA INDIVIDUAL',
-                  title: 'Quiz Clássico',
-                  detail:
-                      'Dez perguntas. Cada pessoa responde no próprio celular.',
-                  players: '2–8 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF9C4C18),
-                    Color(0xFFE28B31),
-                    Color(0xFFB64D58),
-                  ],
-                  painter: _QuizGroupPainter(),
-                  accent: const Color(0xFFFFD66B),
-                  onTap: () => _showGameModePicker(
-                    context,
-                    gameTitle: 'Quiz Clássico',
-                    soloScreen: const SoloQuizScreen(),
-                    multiplayerScreen: MultiplayerEntryScreen(
-                      adapter: QuizClassicoAdapter(),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'forca-cooperativa',
-                  eyebrow: 'PALAVRAS  /  COOPERAÇÃO',
-                  title: 'Forca Cooperativa',
-                  detail: 'A equipe divide as letras e as tentativas.',
-                  players: '2–8 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF5F2E36),
-                    Color(0xFFBD6757),
-                    Color(0xFF80516B),
-                  ],
-                  painter: _BoardGameScenePainter(kind: 6),
-                  accent: const Color(0xFFFFD477),
-                  onTap: () => _showGameModePicker(
-                    context,
-                    gameTitle: 'Palavra Oculta / Forca Cooperativa',
-                    soloScreen: const SoloWordScreen(),
-                    multiplayerScreen: MultiplayerEntryScreen(
-                      adapter: ForcaCooperativaAdapter(),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'mimica-relampago',
-                  eyebrow: 'IMPROVISO  /  ADIVINHAÇÃO',
-                  title: 'Mímica Relâmpago',
-                  detail: 'Interprete sem falar. Faça o grupo acertar.',
-                  players: '2–12 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF9B3F68),
-                    Color(0xFFD75D78),
-                    Color(0xFF7D4E92),
-                  ],
-                  painter: _MimePosterPainter(),
-                  accent: const Color(0xFFFFD66B),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: MimicaRelampagoAdapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'stop-da-turma',
-                  eyebrow: 'PALAVRAS  /  VELOCIDADE',
-                  title: 'Stop da Turma',
-                  detail: 'Uma letra. Cinco categorias. Quem para primeiro?',
-                  players: '2–12 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF176A62),
-                    Color(0xFF269A80),
-                    Color(0xFF4A9872),
-                  ],
-                  painter: _StopPosterPainter(),
-                  accent: const Color(0xFFB9F18B),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: StopDaTurmaAdapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'desenho-relampago',
-                  eyebrow: 'DESENHO  /  PALPITES',
-                  title: 'Desenho Relâmpago',
-                  detail: 'Transforme uma palavra em traços.',
-                  players: '2–12 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF23539B),
-                    Color(0xFF477FCA),
-                    Color(0xFF654A9B),
-                  ],
-                  painter: _DrawingPosterPainter(),
-                  accent: const Color(0xFFB9D8FF),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: DesenhoRelampagoAdapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'telefone-desenhado',
-                  eyebrow: 'TELEFONE  /  CRIATIVIDADE',
-                  title: 'Telefone Desenhado',
-                  detail: 'Frase, desenho e uma interpretação inesperada.',
-                  players: '3–12 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF4F387F),
-                    Color(0xFF7757B5),
-                    Color(0xFFB05D91),
-                  ],
-                  painter: _TelephonePosterPainter(),
-                  accent: const Color(0xFFE7B7FF),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: TelefoneDesenhadoAdapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'infiltrado',
-                  eyebrow: 'BLEFE  /  OBSERVAÇÃO  /  VOTAÇÃO',
-                  title: 'Infiltrado',
-                  detail: 'Descubra quem recebeu uma palavra diferente.',
-                  players: '4–12 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF54274F),
-                    Color(0xFF8B375D),
-                    Color(0xFFB45A61),
-                  ],
-                  painter: _InfiltradoPosterPainter(),
-                  accent: const Color(0xFFFFD66B),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: InfiltradoAdapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'contagem-silenciosa',
-                  eyebrow: 'COOPERAÇÃO  /  RITMO',
-                  title: 'Contagem Silenciosa',
-                  detail: 'Contem juntos sem combinar a próxima pessoa.',
-                  players: '2–12 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF164E67),
-                    Color(0xFF247A86),
-                    Color(0xFF259E91),
-                  ],
-                  painter: _CountPosterPainter(),
-                  accent: const Color(0xFFBDF8E7),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(
-                      adapter: ContagemSilenciosaAdapter(),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'historia-em-cadeia',
-                  eyebrow: 'HISTÓRIA  /  IMAGINAÇÃO',
-                  title: 'História em Cadeia',
-                  detail: 'Cada pessoa acrescenta um trecho à aventura.',
-                  players: '3–12 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF50366E),
-                    Color(0xFF8356A5),
-                    Color(0xFFB05D91),
-                  ],
-                  painter: _StoryPosterPainter(),
-                  accent: const Color(0xFFE7B7FF),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: HistoriaEmCadeiaAdapter()),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'rastro-sombrio',
-                  eyebrow: 'PERSEGUIÇÃO  /  ESTRATÉGIA',
-                  title: 'Rastro Sombrio',
-                  detail: 'Uma cidade inteira. Um fugitivo. Uma caçada.',
-                  players: '2–6 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF17284B),
-                    Color(0xFF304A79),
-                    Color(0xFF6B4B81),
-                  ],
-                  painter: _BoardGameScenePainter(kind: 0),
-                  accent: const Color(0xFFFFD477),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: RastroSombrioAdapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'territorios',
-                  eyebrow: 'CONQUISTA  /  TÁTICA',
-                  title: 'Territórios',
-                  detail: 'Comande exércitos e redesenhe as fronteiras.',
-                  players: '2–5 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF174C4A),
-                    Color(0xFF287B68),
-                    Color(0xFFB18A49),
-                  ],
-                  painter: _BoardGameScenePainter(kind: 1),
-                  accent: const Color(0xFFFFD477),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: TerritoriosAdapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'mansao-13',
-                  eyebrow: 'INVESTIGAÇÃO  /  DEDUÇÃO',
-                  title: 'Mansão 13',
-                  detail: 'Um caso impossível. Cartas, suspeitos e segredos.',
-                  players: '3–6 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF342B4F),
-                    Color(0xFF67405E),
-                    Color(0xFF9B6457),
-                  ],
-                  painter: _BoardGameScenePainter(kind: 2),
-                  accent: const Color(0xFFFFD477),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: Mansao13Adapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'perfil-secreto',
-                  eyebrow: 'CONHECIMENTO  /  PISTAS',
-                  title: 'Perfil Secreto',
-                  detail: 'Leia as pistas. Descubra quem está por trás do mistério.',
-                  players: '2–8 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF4A3568),
-                    Color(0xFF7B4D91),
-                    Color(0xFFB36B83),
-                  ],
-                  painter: _BoardGameScenePainter(kind: 3),
-                  accent: const Color(0xFFEBC7FF),
-                  onTap: () => _showGameModePicker(
-                    context,
-                    gameTitle: 'Perfil Secreto',
-                    soloScreen: const SoloProfileScreen(),
-                    multiplayerScreen: MultiplayerEntryScreen(
-                      adapter: PerfilSecretoAdapter(),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'imperio-urbano',
-                  eyebrow: 'ECONOMIA  /  NEGÓCIOS',
-                  title: 'Império Urbano',
-                  detail: 'Construa seu império, propriedade por propriedade.',
-                  players: '2–6 JOGADORES',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF68411F),
-                    Color(0xFF9A632B),
-                    Color(0xFFB68B49),
-                  ],
-                  painter: _BoardGameScenePainter(kind: 4),
-                  accent: const Color(0xFFFFE08A),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: ImperioUrbanoAdapter()),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'grande-expedicao',
-                  eyebrow: 'AVENTURA  /  COOPERAÇÃO',
-                  title: 'A Grande Expedição',
-                  detail: 'Explore ruínas antigas e atravesse o desconhecido.',
-                  players: '2–6 JOGADORES · COOPERATIVO',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF1D574D),
-                    Color(0xFF367A62),
-                    Color(0xFF9B8751),
-                  ],
-                  painter: _BoardGameScenePainter(kind: 5),
-                  accent: const Color(0xFFFFD477),
-                  onTap: () => _open(
-                    context,
-                    MultiplayerEntryScreen(adapter: GrandeExpedicaoAdapter()),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'cronicas-valedorn',
-                  eyebrow: 'AVENTURA  /  RPG',
-                  title: 'Crônicas de\nValedorn',
-                  detail: 'Escolha sua classe e avance por quatro capítulos.',
-                  players: 'JOGO INDIVIDUAL',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF282E63),
-                    Color(0xFF5B4B91),
-                    Color(0xFF9B638F),
-                  ],
-                  painter: _BoardGameScenePainter(kind: 0),
-                  accent: const Color(0xFFE7C5FF),
-                  onTap: () => _open(context, const SoloRpgScreen()),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'memoria',
-                  eyebrow: 'MEMÓRIA  /  RACIOCÍNIO',
-                  title: 'Memória',
-                  detail: 'Encontre os pares e tente superar seu recorde.',
-                  players: 'JOGO INDIVIDUAL',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF126B68),
-                    Color(0xFF269A91),
-                    Color(0xFF3F718B),
-                  ],
-                  painter: _StopPosterPainter(),
-                  accent: const Color(0xFFBDF8E7),
-                  onTap: () => _open(context, const SoloMemoryScreen()),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'dossie-vespera',
-                  eyebrow: 'INVESTIGAÇÃO  /  DEDUÇÃO',
-                  title: 'Dossiê Véspera',
-                  detail:
-                      'Cruze depoimentos e evidências para resolver o caso.',
-                  players: 'CAMPANHA SOLO',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF3A2C46),
-                    Color(0xFF75505C),
-                    Color(0xFFB17A59),
-                  ],
-                  painter: _BoardGameScenePainter(kind: 2),
-                  accent: const Color(0xFFE9C58F),
-                  onTap: () => _open(
-                    context,
-                    soloCampaignPage(SoloCampaignKind.dossier),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'linha-de-ruptura',
-                  eyebrow: 'SOBREVIVÊNCIA  /  RECURSOS',
-                  title: 'Linha de Ruptura',
-                  detail: 'Gerencie recursos e resista em uma região remota.',
-                  players: 'CAMPANHA SOLO',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF174C4A),
-                    Color(0xFF287B68),
-                    Color(0xFF9B8751),
-                  ],
-                  painter: _BoardGameScenePainter(kind: 5),
-                  accent: const Color(0xFFBDE6C7),
-                  onTap: () => _open(
-                    context,
-                    soloCampaignPage(SoloCampaignKind.expedition),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _GamePoster(
-                  guideSlug: 'conselho-de-ferro',
-                  eyebrow: 'ESTRATÉGIA  /  POLÍTICA',
-                  title: 'Conselho de Ferro',
-                  detail: 'Governe uma Coroa em crise e enfrente suas consequências.',
-                  players: 'CAMPANHA SOLO',
-                  height: 225,
-                  colors: const [
-                    Color(0xFF4A3433),
-                    Color(0xFF80534A),
-                    Color(0xFFB58C5A),
-                  ],
-                  painter: _BoardGameScenePainter(kind: 1),
-                  accent: const Color(0xFFFFD69A),
-                  onTap: () => _open(
-                    context,
-                    soloCampaignPage(SoloCampaignKind.council),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const SizedBox(height: 19),
-                Material(
-                  color: TurmoraColors.paper,
-                  borderRadius: BorderRadius.circular(22),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(22),
-                    onTap: () => _open(context, const JoinRoomScreen()),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 15, 14, 15),
-                      child: Row(
+                      const SizedBox(height: 20),
+                      Row(
                         children: [
                           Container(
-                            width: 43,
-                            height: 43,
+                            width: 25,
+                            height: 3,
                             decoration: BoxDecoration(
-                              color: TurmoraColors.ink,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: const Icon(
-                              Icons.qr_code_scanner,
                               color: TurmoraColors.yellow,
-                              size: 22,
+                              borderRadius: BorderRadius.circular(99),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          const SizedBox(width: 9),
+                          const Text(
+                            'NOITE DE JOGOS',
+                            style: TextStyle(
+                              color: TurmoraColors.yellow,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 2.1,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: 'Qual vai ser\n'),
+                            TextSpan(
+                              text: 'a brincadeira?',
+                              style: TextStyle(color: TurmoraColors.mint),
+                            ),
+                          ],
+                        ),
+                        style: TextStyle(
+                          color: TurmoraColors.paper,
+                          fontSize: 34,
+                          fontWeight: FontWeight.w900,
+                          height: 1.02,
+                          letterSpacing: -1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      // O Turi recebe a turma e apresenta a noite;
+                      // dispensável no X e some da frente do catálogo.
+                      HostSpeechCard(
+                        line: HostLines.forMoment(HostMoment.boasVindas),
+                        mood: HostMood.welcome,
+                        compact: true,
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Container(
+                            width: 25,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: TurmoraColors.yellow,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          const Text(
+                            'TODOS OS JOGOS',
+                            style: TextStyle(
+                              color: TurmoraColors.yellow,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 2.1,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 13),
+                      _GamePoster(
+                        guideSlug: 'cidade-dorme',
+                        index: 1,
+                        eyebrow: 'MISTÉRIO  /  DEDUÇÃO',
+                        title: 'Cidade\nDorme',
+                        detail: 'Descubra em quem confiar.',
+                        players: '4–12 JOGADORES',
+                        height: 255,
+                        colors: const [
+                          Color(0xFF142D62),
+                          Color(0xFF253B82),
+                          Color(0xFF4E3B91),
+                        ],
+                        painter: _NightCityPainter(),
+                        accent: TurmoraColors.yellow,
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(adapter: CidadeDormeAdapter()),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'ultima-palavra',
+                        index: 2,
+                        eyebrow: 'CRIATIVIDADE  /  VOTAÇÃO',
+                        title: 'Última palavra\nda frase',
+                        detail: 'Complete. Surpreenda. Conquiste votos.',
+                        players: '3–12 JOGADORES',
+                        height: 228,
+                        colors: const [
+                          Color(0xFFB83262),
+                          Color(0xFFE65364),
+                          Color(0xFFEF8050),
+                        ],
+                        painter: _PhraseBubblesPainter(),
+                        accent: const Color(0xFFFFD65A),
+                        onTap: () =>
+                            _open(context, const CompleteFraseSetupScreen()),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'sintonia',
+                        index: 3,
+                        eyebrow: 'COOPERATIVO  /  SINTONIA',
+                        title: 'Sintonia',
+                        detail: 'Descubram quantas escolhas combinam.',
+                        players: '2–8 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF087D86),
+                          Color(0xFF13A89B),
+                          Color(0xFF2D7F91),
+                        ],
+                        painter: _SintoniaPainter(),
+                        accent: const Color(0xFFFFD66B),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(adapter: SintoniaAdapter()),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'duelo-de-pistas',
+                        index: 4,
+                        eyebrow: 'COMPETITIVO  /  ADIVINHAÇÃO',
+                        title: 'Duelo de Pistas',
+                        detail: 'Dê pistas. O grupo tenta descobrir.',
+                        players: '2–8 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF813C21),
+                          Color(0xFFC05D31),
+                          Color(0xFF8A3C56),
+                        ],
+                        painter: _PistasPainter(),
+                        accent: const Color(0xFFFFD078),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(adapter: DueloPistasAdapter()),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'quiz-em-equipe',
+                        index: 5,
+                        eyebrow: 'EQUIPES  /  CONHECIMENTO',
+                        title: 'Quiz em Equipe',
+                        detail: 'Disputa de conhecimento em tempo real.',
+                        players: '2–12 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF9C4C18),
+                          Color(0xFFE28B31),
+                          Color(0xFFB64D58),
+                        ],
+                        painter: _QuizGroupPainter(),
+                        accent: const Color(0xFFFFD66B),
+                        onTap: () => _showGameModePicker(
+                          context,
+                          gameTitle: 'Quiz em Equipe',
+                          soloScreen: const SoloQuizScreen(),
+                          multiplayerScreen: MultiplayerEntryScreen(
+                            adapter: QuizEmEquipeAdapter(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'quiz-classico',
+                        index: 6,
+                        eyebrow: 'QUIZ  /  DISPUTA INDIVIDUAL',
+                        title: 'Quiz Clássico',
+                        detail: 'Dez perguntas. Cada pessoa responde no próprio celular.',
+                        players: '2–8 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF9C4C18),
+                          Color(0xFFE28B31),
+                          Color(0xFFB64D58),
+                        ],
+                        painter: _QuizGroupPainter(),
+                        accent: const Color(0xFFFFD66B),
+                        onTap: () => _showGameModePicker(
+                          context,
+                          gameTitle: 'Quiz Clássico',
+                          soloScreen: const SoloQuizScreen(),
+                          multiplayerScreen: MultiplayerEntryScreen(
+                            adapter: QuizClassicoAdapter(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'forca-cooperativa',
+                        index: 7,
+                        eyebrow: 'PALAVRAS  /  COOPERAÇÃO',
+                        title: 'Forca Cooperativa',
+                        detail: 'A equipe divide as letras e as tentativas.',
+                        players: '2–8 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF5F2E36),
+                          Color(0xFFBD6757),
+                          Color(0xFF80516B),
+                        ],
+                        painter: _BoardGameScenePainter(kind: 6),
+                        accent: const Color(0xFFFFD477),
+                        onTap: () => _showGameModePicker(
+                          context,
+                          gameTitle: 'Palavra Oculta / Forca Cooperativa',
+                          soloScreen: const SoloWordScreen(),
+                          multiplayerScreen: MultiplayerEntryScreen(
+                            adapter: ForcaCooperativaAdapter(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'mimica-relampago',
+                        index: 8,
+                        eyebrow: 'IMPROVISO  /  ADIVINHAÇÃO',
+                        title: 'Mímica Relâmpago',
+                        detail: 'Interprete sem falar. Faça o grupo acertar.',
+                        players: '2–12 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF9B3F68),
+                          Color(0xFFD75D78),
+                          Color(0xFF7D4E92),
+                        ],
+                        painter: _MimePosterPainter(),
+                        accent: const Color(0xFFFFD66B),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(
+                            adapter: MimicaRelampagoAdapter(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'stop-da-turma',
+                        index: 9,
+                        eyebrow: 'PALAVRAS  /  VELOCIDADE',
+                        title: 'Stop da Turma',
+                        detail:
+                            'Uma letra. Cinco categorias. Quem para primeiro?',
+                        players: '2–12 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF176A62),
+                          Color(0xFF269A80),
+                          Color(0xFF4A9872),
+                        ],
+                        painter: _StopPosterPainter(),
+                        accent: const Color(0xFFB9F18B),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(adapter: StopDaTurmaAdapter()),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'desenho-relampago',
+                        index: 10,
+                        eyebrow: 'DESENHO  /  PALPITES',
+                        title: 'Desenho Relâmpago',
+                        detail: 'Transforme uma palavra em traços.',
+                        players: '2–12 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF23539B),
+                          Color(0xFF477FCA),
+                          Color(0xFF654A9B),
+                        ],
+                        painter: _DrawingPosterPainter(),
+                        accent: const Color(0xFFB9D8FF),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(
+                            adapter: DesenhoRelampagoAdapter(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'telefone-desenhado',
+                        index: 11,
+                        eyebrow: 'TELEFONE  /  CRIATIVIDADE',
+                        title: 'Telefone Desenhado',
+                        detail:
+                            'Frase, desenho e uma interpretação inesperada.',
+                        players: '3–12 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF4F387F),
+                          Color(0xFF7757B5),
+                          Color(0xFFB05D91),
+                        ],
+                        painter: _TelephonePosterPainter(),
+                        accent: const Color(0xFFE7B7FF),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(
+                            adapter: TelefoneDesenhadoAdapter(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'infiltrado',
+                        index: 12,
+                        eyebrow: 'BLEFE  /  OBSERVAÇÃO  /  VOTAÇÃO',
+                        title: 'Infiltrado',
+                        detail: 'Descubra quem recebeu uma palavra diferente.',
+                        players: '4–12 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF54274F),
+                          Color(0xFF8B375D),
+                          Color(0xFFB45A61),
+                        ],
+                        painter: _InfiltradoPosterPainter(),
+                        accent: const Color(0xFFFFD66B),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(adapter: InfiltradoAdapter()),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'contagem-silenciosa',
+                        index: 13,
+                        eyebrow: 'COOPERAÇÃO  /  RITMO',
+                        title: 'Contagem Silenciosa',
+                        detail: 'Contem juntos sem combinar a próxima pessoa.',
+                        players: '2–12 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF164E67),
+                          Color(0xFF247A86),
+                          Color(0xFF259E91),
+                        ],
+                        painter: _CountPosterPainter(),
+                        accent: const Color(0xFFBDF8E7),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(
+                            adapter: ContagemSilenciosaAdapter(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'historia-em-cadeia',
+                        index: 14,
+                        eyebrow: 'HISTÓRIA  /  IMAGINAÇÃO',
+                        title: 'História em Cadeia',
+                        detail: 'Cada pessoa acrescenta um trecho à aventura.',
+                        players: '3–12 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF50366E),
+                          Color(0xFF8356A5),
+                          Color(0xFFB05D91),
+                        ],
+                        painter: _StoryPosterPainter(),
+                        accent: const Color(0xFFE7B7FF),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(
+                            adapter: HistoriaEmCadeiaAdapter(),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'rastro-sombrio',
+                        index: 15,
+                        eyebrow: 'PERSEGUIÇÃO  /  ESTRATÉGIA',
+                        title: 'Rastro Sombrio',
+                        detail: 'Uma cidade inteira. Um fugitivo. Uma caçada.',
+                        players: '2–6 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF17284B),
+                          Color(0xFF304A79),
+                          Color(0xFF6B4B81),
+                        ],
+                        painter: _BoardGameScenePainter(kind: 0),
+                        accent: const Color(0xFFFFD477),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(
+                            adapter: RastroSombrioAdapter(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'territorios',
+                        index: 16,
+                        eyebrow: 'CONQUISTA  /  TÁTICA',
+                        title: 'Territórios',
+                        detail: 'Comande exércitos e redesenhe as fronteiras.',
+                        players: '2–5 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF174C4A),
+                          Color(0xFF287B68),
+                          Color(0xFFB18A49),
+                        ],
+                        painter: _BoardGameScenePainter(kind: 1),
+                        accent: const Color(0xFFFFD477),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(adapter: TerritoriosAdapter()),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'mansao-13',
+                        index: 17,
+                        eyebrow: 'INVESTIGAÇÃO  /  DEDUÇÃO',
+                        title: 'Mansão 13',
+                        detail:
+                            'Um caso impossível. Cartas, suspeitos e segredos.',
+                        players: '3–6 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF342B4F),
+                          Color(0xFF67405E),
+                          Color(0xFF9B6457),
+                        ],
+                        painter: _BoardGameScenePainter(kind: 2),
+                        accent: const Color(0xFFFFD477),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(adapter: Mansao13Adapter()),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'perfil-secreto',
+                        index: 18,
+                        eyebrow: 'CONHECIMENTO  /  PISTAS',
+                        title: 'Perfil Secreto',
+                        detail: 'Leia as pistas. Descubra quem está por trás do mistério.',
+                        players: '2–8 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF4A3568),
+                          Color(0xFF7B4D91),
+                          Color(0xFFB36B83),
+                        ],
+                        painter: _BoardGameScenePainter(kind: 3),
+                        accent: const Color(0xFFEBC7FF),
+                        onTap: () => _showGameModePicker(
+                          context,
+                          gameTitle: 'Perfil Secreto',
+                          soloScreen: const SoloProfileScreen(),
+                          multiplayerScreen: MultiplayerEntryScreen(
+                            adapter: PerfilSecretoAdapter(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'imperio-urbano',
+                        index: 19,
+                        eyebrow: 'ECONOMIA  /  NEGÓCIOS',
+                        title: 'Império Urbano',
+                        detail: 'Construa seu império, propriedade por propriedade.',
+                        players: '2–6 JOGADORES',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF68411F),
+                          Color(0xFF9A632B),
+                          Color(0xFFB68B49),
+                        ],
+                        painter: _BoardGameScenePainter(kind: 4),
+                        accent: const Color(0xFFFFE08A),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(
+                            adapter: ImperioUrbanoAdapter(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'grande-expedicao',
+                        index: 20,
+                        eyebrow: 'AVENTURA  /  COOPERAÇÃO',
+                        title: 'A Grande Expedição',
+                        detail: 'Explore ruínas antigas e atravesse o desconhecido.',
+                        players: '2–6 JOGADORES · COOPERATIVO',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF1D574D),
+                          Color(0xFF367A62),
+                          Color(0xFF9B8751),
+                        ],
+                        painter: _BoardGameScenePainter(kind: 5),
+                        accent: const Color(0xFFFFD477),
+                        onTap: () => _open(
+                          context,
+                          MultiplayerEntryScreen(
+                            adapter: GrandeExpedicaoAdapter(),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'cronicas-valedorn',
+                        index: 21,
+                        eyebrow: 'AVENTURA  /  RPG',
+                        title: 'Crônicas de\nValedorn',
+                        detail: 'Uma história em 5 capítulos: escolhas, aliados e batalhas.',
+                        players: 'JOGO INDIVIDUAL',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF282E63),
+                          Color(0xFF5B4B91),
+                          Color(0xFF9B638F),
+                        ],
+                        painter: _BoardGameScenePainter(kind: 0),
+                        accent: const Color(0xFFE7C5FF),
+                        onTap: () => _open(context, const SoloRpgScreen()),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'memoria',
+                        index: 22,
+                        eyebrow: 'MEMÓRIA  /  RACIOCÍNIO',
+                        title: 'Memória',
+                        detail:
+                            'Encontre os pares e tente superar seu recorde.',
+                        players: 'JOGO INDIVIDUAL',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF126B68),
+                          Color(0xFF269A91),
+                          Color(0xFF3F718B),
+                        ],
+                        painter: _StopPosterPainter(),
+                        accent: const Color(0xFFBDF8E7),
+                        onTap: () => _open(context, const SoloMemoryScreen()),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'dossie-vespera',
+                        index: 23,
+                        eyebrow: 'INVESTIGAÇÃO  /  DEDUÇÃO',
+                        title: 'Dossiê Véspera',
+                        detail: 'Cruze depoimentos e evidências para resolver o caso.',
+                        players: 'CAMPANHA SOLO',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF3A2C46),
+                          Color(0xFF75505C),
+                          Color(0xFFB17A59),
+                        ],
+                        painter: _BoardGameScenePainter(kind: 2),
+                        accent: const Color(0xFFE9C58F),
+                        onTap: () => _open(
+                          context,
+                          soloCampaignPage(SoloCampaignKind.dossier),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'linha-de-ruptura',
+                        index: 24,
+                        eyebrow: 'SOBREVIVÊNCIA  /  RECURSOS',
+                        title: 'Linha de Ruptura',
+                        detail:
+                            'Gerencie recursos e resista em uma região remota.',
+                        players: 'CAMPANHA SOLO',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF174C4A),
+                          Color(0xFF287B68),
+                          Color(0xFF9B8751),
+                        ],
+                        painter: _BoardGameScenePainter(kind: 5),
+                        accent: const Color(0xFFBDE6C7),
+                        onTap: () => _open(
+                          context,
+                          soloCampaignPage(SoloCampaignKind.expedition),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _GamePoster(
+                        guideSlug: 'conselho-de-ferro',
+                        index: 25,
+                        eyebrow: 'ESTRATÉGIA  /  POLÍTICA',
+                        title: 'Conselho de Ferro',
+                        detail: 'Governe uma Coroa em crise e enfrente suas consequências.',
+                        players: 'CAMPANHA SOLO',
+                        height: 225,
+                        colors: const [
+                          Color(0xFF4A3433),
+                          Color(0xFF80534A),
+                          Color(0xFFB58C5A),
+                        ],
+                        painter: _BoardGameScenePainter(kind: 1),
+                        accent: const Color(0xFFFFD69A),
+                        onTap: () => _open(
+                          context,
+                          soloCampaignPage(SoloCampaignKind.council),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const SizedBox(height: 19),
+                      Material(
+                        color: TurmoraColors.paper,
+                        borderRadius: BorderRadius.circular(22),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(22),
+                          onTap: () => _open(context, const JoinRoomScreen()),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 15, 14, 15),
+                            child: Row(
                               children: [
-                                Text(
-                                  'Já tem uma sala?',
-                                  style: TextStyle(
+                                Container(
+                                  width: 43,
+                                  height: 43,
+                                  decoration: BoxDecoration(
                                     color: TurmoraColors.ink,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w900,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: const Icon(
+                                    Icons.qr_code_scanner,
+                                    color: TurmoraColors.yellow,
+                                    size: 22,
                                   ),
                                 ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Entre pelo QR code ou código da sala',
-                                  style: TextStyle(
-                                    color: Color(0xFF655C75),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Já tem uma sala?',
+                                        style: TextStyle(
+                                          color: TurmoraColors.ink,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                      SizedBox(height: 2),
+                                      Text(
+                                        'Entre pelo QR code ou código da sala',
+                                        style: TextStyle(
+                                          color: Color(0xFF655C75),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
                                   ),
+                                ),
+                                const Icon(
+                                  Icons.arrow_forward,
+                                  color: TurmoraColors.ink,
+                                  size: 22,
                                 ),
                               ],
                             ),
                           ),
-                          const Icon(
-                            Icons.arrow_forward,
-                            color: TurmoraColors.ink,
-                            size: 22,
-                          ),
-                        ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const _PlayTogetherStrip(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Barra flutuante: aparece ao rolar a vitrine e some no
+            // topo, sem ocupar faixa fixa da tela.
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 14,
+              child: SafeArea(
+                top: false,
+                child: IgnorePointer(
+                  ignoring: !_showFloatingBar,
+                  child: AnimatedSlide(
+                    offset: _showFloatingBar
+                        ? Offset.zero
+                        : const Offset(0, 1.6),
+                    duration: TurmoraMotion.swap,
+                    curve: TurmoraMotion.curve,
+                    child: AnimatedOpacity(
+                      opacity: _showFloatingBar ? 1 : 0,
+                      duration: TurmoraMotion.micro,
+                      child: _CatalogFloatingBar(
+                        onJoin: () => _open(context, const JoinRoomScreen()),
+                        onDownload: _showDownloadQr,
+                        onTop: () => _scrollController.animateTo(
+                          0,
+                          duration: TurmoraMotion.page,
+                          curve: TurmoraMotion.curve,
+                        ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
-                const _PlayTogetherStrip(),
-              ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ações sempre ao alcance do polegar enquanto a vitrine rola:
+/// entrar numa sala, compartilhar o app e voltar ao topo.
+class _CatalogFloatingBar extends StatelessWidget {
+  const _CatalogFloatingBar({
+    required this.onJoin,
+    required this.onDownload,
+    required this.onTop,
+  });
+
+  final VoidCallback onJoin;
+  final VoidCallback onDownload;
+  final VoidCallback onTop;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: TurmoraColors.surface.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: TurmoraColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.38),
+            blurRadius: 26,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TurmoraPressable(
+              child: Material(
+                color: TurmoraColors.paper,
+                borderRadius: BorderRadius.circular(17),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(17),
+                  onTap: onJoin,
+                  child: const SizedBox(
+                    height: 48,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.qr_code_scanner,
+                          color: TurmoraColors.ink,
+                          size: 19,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Entrar na sala',
+                          style: TextStyle(
+                            color: TurmoraColors.ink,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _FloatingBarIcon(
+            icon: Icons.qr_code_2_rounded,
+            tooltip: 'Baixar o aplicativo',
+            onTap: onDownload,
+          ),
+          const SizedBox(width: 8),
+          _FloatingBarIcon(
+            icon: Icons.arrow_upward_rounded,
+            tooltip: 'Voltar ao topo',
+            onTap: onTop,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FloatingBarIcon extends StatelessWidget {
+  const _FloatingBarIcon({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: TurmoraPressable(
+        scale: 0.92,
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(17),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(17),
+            onTap: onTap,
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Icon(icon, color: TurmoraColors.paper, size: 20),
             ),
           ),
         ),
@@ -1269,56 +1514,58 @@ class _GameModeChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.055),
-      borderRadius: BorderRadius.circular(17),
-      child: InkWell(
-        onTap: onTap,
+    return TurmoraPressable(
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.055),
         borderRadius: BorderRadius.circular(17),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(color: accent.withValues(alpha: 0.36)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 43,
-                height: 43,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(13),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(17),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: accent.withValues(alpha: 0.36)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 43,
+                  height: 43,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.13),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(icon, color: accent, size: 23),
                 ),
-                child: Icon(icon, color: accent, size: 23),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: TurmoraColors.paper,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          color: TurmoraColors.paper,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: TurmoraColors.muted,
-                        fontSize: 10,
-                        height: 1.3,
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          color: TurmoraColors.muted,
+                          fontSize: 10,
+                          height: 1.3,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Icon(Icons.arrow_forward_rounded, color: accent, size: 19),
-            ],
+                Icon(Icons.arrow_forward_rounded, color: accent, size: 19),
+              ],
+            ),
           ),
         ),
       ),
@@ -1326,8 +1573,34 @@ class _GameModeChoice extends StatelessWidget {
   }
 }
 
+/// Capas ilustradas por jogo (integração da revisão jogo a jogo).
+/// Jogos sem capa própria continuam com o pôster pintado em código.
+const _coverBySlug = <String, String>{
+  'cidade-dorme': 'assets/images/cidade-dorme/capa.webp',
+  'ultima-palavra': 'assets/images/complete-frase/capa.webp',
+  'quiz-em-equipe': 'assets/images/quiz/capa.webp',
+  'quiz-classico': 'assets/images/quiz/capa.webp',
+  'mimica-relampago': 'assets/images/mimica-relampago/capa.webp',
+  'stop-da-turma': 'assets/images/stop-da-turma/capa.webp',
+  'desenho-relampago': 'assets/images/desenho-relampago/capa.webp',
+  'infiltrado': 'assets/images/infiltrado/capa.webp',
+};
+
+/// Vídeo de abertura por jogo, exibido uma vez ao abrir o jogo pelo
+/// catálogo (pulável ao toque, com reserva para a capa).
+const _openingVideoBySlug = <String, String>{
+  'cidade-dorme': 'assets/videos/cidade-dorme/abertura.mp4',
+  'quiz-em-equipe': 'assets/videos/quiz/abertura.mp4',
+  'quiz-classico': 'assets/videos/quiz/abertura.mp4',
+  'mimica-relampago': 'assets/videos/mimica-relampago/abertura.mp4',
+  'stop-da-turma': 'assets/videos/stop-da-turma/abertura.mp4',
+  'desenho-relampago': 'assets/videos/desenho-relampago/abertura.mp4',
+  'infiltrado': 'assets/videos/infiltrado/abertura.mp4',
+};
+
 class _GamePoster extends StatefulWidget {
   const _GamePoster({
+    this.index = 0,
     required this.guideSlug,
     required this.eyebrow,
     required this.title,
@@ -1340,6 +1613,7 @@ class _GamePoster extends StatefulWidget {
     required this.onTap,
   });
 
+  final int index;
   final String guideSlug;
   final String eyebrow;
   final String title;
@@ -1357,6 +1631,31 @@ class _GamePoster extends StatefulWidget {
 
 class _GamePosterState extends State<_GamePoster> {
   bool _pressed = false;
+  bool _opening = false;
+
+  Future<void> _handleTap() async {
+    if (_opening) return;
+    _opening = true;
+    // Vinheta de abertura do programa: o Turi apresenta o jogo (com o
+    // vídeo/capa quando existirem), curta e pulável ao toque.
+    await showHostOpening(
+      context,
+      slug: widget.guideSlug,
+      gameTitle: widget.title.replaceAll('\n', ' '),
+      eyebrow: widget.eyebrow,
+      accent: widget.accent,
+      colors: widget.colors,
+      videoAsset: _openingVideoBySlug[widget.guideSlug],
+      posterAsset: _coverBySlug[widget.guideSlug],
+    );
+    _opening = false;
+    // Clima sonoro próprio do jogo enquanto a tela dele estiver aberta;
+    // ao voltar, o _open retoma o tema do catálogo.
+    ServicoDeSom.instancia.tocarAmbiente(
+      climaParaJogo(widget.title.replaceAll('\n', ' ')),
+    );
+    if (mounted) widget.onTap();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1370,17 +1669,8 @@ class _GamePosterState extends State<_GamePoster> {
     final accent = widget.accent;
     final guide = gameGuideBySlug(widget.guideSlug);
     final radius = BorderRadius.circular(28);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 650),
-      curve: Curves.easeOutCubic,
-      builder: (context, value, child) => Opacity(
-        opacity: value,
-        child: Transform.translate(
-          offset: Offset(0, 26 * (1 - value)),
-          child: child,
-        ),
-      ),
+    return TurmoraEntrance(
+      index: widget.index,
       child: AnimatedScale(
         scale: _pressed ? 0.975 : 1,
         duration: const Duration(milliseconds: 140),
@@ -1390,7 +1680,9 @@ class _GamePosterState extends State<_GamePoster> {
           borderRadius: radius,
           child: InkWell(
             borderRadius: radius,
-            onTap: widget.onTap,
+            splashColor: accent.withValues(alpha: 0.22),
+            highlightColor: Colors.white.withValues(alpha: 0.06),
+            onTap: _handleTap,
             onTapDown: (_) => setState(() => _pressed = true),
             onTapUp: (_) => setState(() => _pressed = false),
             onTapCancel: () => setState(() => _pressed = false),
@@ -1417,7 +1709,29 @@ class _GamePosterState extends State<_GamePoster> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    CustomPaint(painter: painter),
+                    if (_coverBySlug[widget.guideSlug] != null) ...[
+                      Image.asset(
+                        _coverBySlug[widget.guideSlug]!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            CustomPaint(painter: painter),
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0x22000000),
+                              Color(0x00000000),
+                              Color(0x99000000),
+                            ],
+                            stops: [0, 0.45, 1],
+                          ),
+                        ),
+                      ),
+                    ] else
+                      CustomPaint(painter: painter),
                     Positioned(
                       top: 16,
                       left: 17,
@@ -1519,7 +1833,7 @@ class _GamePosterState extends State<_GamePoster> {
                               guide,
                               colors: colors,
                               accent: accent,
-                              onPlay: widget.onTap,
+                              onPlay: _handleTap,
                             ),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -1558,24 +1872,29 @@ class _GamePosterState extends State<_GamePoster> {
                     Positioned(
                       right: 17,
                       bottom: 18,
-                      child: Container(
-                        width: 49,
-                        height: 49,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.2),
-                              blurRadius: 12,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.arrow_forward,
-                          color: Color(0xFF21183E),
-                          size: 24,
+                      child: AnimatedSlide(
+                        offset: _pressed ? const Offset(0.14, 0) : Offset.zero,
+                        duration: TurmoraMotion.press,
+                        curve: Curves.easeOut,
+                        child: Container(
+                          width: 49,
+                          height: 49,
+                          decoration: BoxDecoration(
+                            color: accent,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.2),
+                                blurRadius: 12,
+                                offset: const Offset(0, 5),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.arrow_forward,
+                            color: Color(0xFF21183E),
+                            size: 24,
+                          ),
                         ),
                       ),
                     ),
