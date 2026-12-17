@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mansao_dos_segredos/ui/solo_classics_screen.dart';
 
 void main() {
-  testWidgets('catálogo solo apresenta jogos clássicos com identidade visual', (tester) async {
+  testWidgets('catálogo solo apresenta jogos clássicos com identidade visual', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: SoloClassicsScreen()));
 
     expect(find.text('JOGOS INDIVIDUAIS'), findsOneWidget);
