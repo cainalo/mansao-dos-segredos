@@ -1,51 +1,63 @@
-/// Motor puro do jogo **Complete a frase** (Última palavra da frase).
+/// Motor puro do jogo **Complete a frase**, no formato um contra um
+/// (estilo Quiplash).
 ///
 /// A partida é um programa de TV com quadros: a abertura é o clássico
-/// completar a frase, as rodadas do meio sorteiam quadros diferentes
-/// (uma palavra só, a pior desculpa, título de filme, legenda, slogan
-/// absurdo, bilhete de geladeira, letra inventada, personagem,
-/// polêmica leve…), sem repetir o mesmo quadro em sequência quando dá,
-/// e a rodada final é um quadro especial valendo o dobro (se o
-/// anfitrião mantiver o dobro ligado). O **modo** da partida
-/// (`classico`, `polemica`, `familia`, `relampago` ou `maratona`) é
-/// um preset de clima, rodadas e tempos — ver [FraseConfig] para a
-/// regra de conflito com os campos explícitos. O clima da partida
-/// (`familia`, `misto` ou `polemica`) filtra as polêmicas leves. Em
-/// todo quadro, todos escrevem no próprio celular dentro do
-/// tempo do quadro, as respostas aparecem
-/// embaralhadas e anônimas (em ordem girada por jogador, para ninguém
-/// ancorar na primeira da lista), e cada um vota na mais engraçada —
-/// sem votar na própria, podendo trocar de resposta e de voto até a
-/// fase fechar. A fase fecha quando todos os **conectados** agiram ou
-/// quando o tempo zera; quem desconectou ou não respondeu nunca trava
-/// a turma, e o anfitrião pode forçar o avanço a qualquer momento.
+/// completar a frase, a rodada 3 e a rodada final são a **tripla**
+/// (três itens por resposta) e as demais rodadas sorteiam quadros
+/// diferentes (uma palavra só, a pior desculpa, título de filme,
+/// legenda, slogan absurdo, bilhete de geladeira, letra inventada,
+/// personagem, polêmica leve…), sem repetir o mesmo quadro em
+/// sequência quando dá. O **modo** da partida (`classico`, `polemica`,
+/// `familia`, `relampago` ou `maratona`) é um preset de clima,
+/// rodadas e tempos — ver [FraseConfig] para a regra de conflito com
+/// os campos explícitos. O clima (`familia`, `misto` ou `polemica`)
+/// filtra as polêmicas leves.
 ///
-/// Pontuação (configurável pelo anfitrião): por padrão 100 por voto
-/// recebido e bônus de 50 para a(s) resposta(s) mais votada(s) — mas
-/// só quando há destaque de verdade: se todas as respostas empatam,
-/// ninguém leva o bônus. Na **rodada final** (partidas com mais de
-/// uma rodada), se o dobro estiver ligado, o total da rodada (votos
-/// + bônus) vale o dobro, para a virada ser possível até o fim. Quem
-/// não responde a tempo é substituído pelo **Robô da Mansão** (se o
-/// anfitrião mantiver o robô ligado; desligado, quem não responde
-/// fica sem resposta na votação), com teto justo para ele não
-/// dominar: só a resposta dele mais votada da rodada pontua, e mesmo
-/// assim só **metade** dos pontos.
+/// **Mecânica de cada rodada:** um quadro para todos e N prompts
+/// sorteados dele (N = número de jogadores, 3–12; cerca de um terço
+/// são prompts com nome, que citam um participante real da partida).
+/// Cada jogador recebe exatamente 2 prompts para responder e cada
+/// prompt vai para exatamente 2 jogadores, num ciclo embaralhado que
+/// evita repetir os pares de oponentes da rodada anterior quando a
+/// turma permite. Os confrontos são **secretos** durante a escrita:
+/// ninguém sabe quem é o oponente nem quem mais tem a frase. A
+/// votação é **um contra um, confronto por confronto** em ordem
+/// embaralhada: votam todos menos os dois autores, as respostas são
+/// anônimas e os autores só são revelados depois que o confronto
+/// fecha. Dá para trocar a resposta e o voto até fechar. A
+/// fase/confronto fecha quando todos os **conectados** elegíveis
+/// agiram ou quando o tempo zera; quem desconectou nunca trava a
+/// turma, e o anfitrião pode forçar o avanço a qualquer momento.
+///
+/// Pontuação por confronto (configurável pelo anfitrião): por padrão
+/// 100 por voto recebido e bônus de 50 para quem tiver mais votos no
+/// confronto; empate com votos divide o bônus (metade arredondada
+/// para cada um) e empate sem voto não rende bônus. Quem perde mas
+/// recebeu votos pontua pelos votos. Na **rodada final** (partidas
+/// com mais de uma rodada), se o dobro estiver ligado, tudo vale o
+/// dobro. Quem não responde um prompt a tempo é substituído naquele
+/// slot pelo **Robô da Mansão** (se ligado; desligado, o confronto
+/// fica com uma resposta só, que vence por W.O. nos votos que
+/// receber e só leva o bônus se receber pelo menos um voto), com
+/// teto justo para ele não dominar: só a resposta dele mais votada
+/// da rodada pontua, e mesmo assim só **metade** dos pontos.
 ///
 /// Jogar de novo na mesma sala mantém a **série**: vitórias e pontos
-/// somados entre partidas ficam no placar da série, e as frases da
-/// partida anterior só voltam ao baralho depois das inéditas.
+/// somados entre partidas ficam no placar da série, e as frases das
+/// partidas anteriores só voltam ao baralho depois das inéditas.
 ///
 /// O motor não conhece rede nem relógio do sistema: quem chama passa o
-/// instante atual (`now`) nas ações e em [tick], o que deixa os testes
-/// determinísticos. A visão de cada jogador ([viewFor]) nunca vaza os
+/// instante atual (`now`) nas ações e em [CompleteFraseGame.tick], o
+/// que deixa os testes determinísticos. A visão de cada jogador
+/// ([CompleteFraseGame.viewFor]) nunca vaza oponentes na escrita nem
 /// autores durante a votação.
 ///
 /// As cenas explicativas (abertura, explicação do quadro, chamada de
-/// votação, resultados) **pausam o relógio da fase** enquanto estiverem
-/// abertas em qualquer celular ([setSceneOpen]): ler a explicação sem
-/// pressa nunca come o tempo de escrever ou votar. O prazo só volta a
-/// correr quando o último jogador toca para avançar.
+/// votação, revelação entre confrontos, resultados) **pausam o
+/// relógio** enquanto estiverem abertas em qualquer celular
+/// ([CompleteFraseGame.setSceneOpen]): ler a explicação sem pressa
+/// nunca come o tempo de escrever ou votar. O prazo só volta a correr
+/// quando o último jogador toca para avançar.
 library;
 
 import 'dart:math';
@@ -526,31 +538,115 @@ class FrasePlayer {
   int seriesScore = 0;
 }
 
-/// Uma resposta da rodada atual.
+/// Uma resposta de um confronto da rodada atual.
 class FraseAnswer {
-  FraseAnswer({required this.id, required this.authorId, required this.text});
+  FraseAnswer({
+    required this.id,
+    required this.authorId,
+    required this.ownerId,
+    required this.desafioId,
+    required this.text,
+  });
 
   final String id;
 
-  /// Id do jogador, ou [CompleteFraseGame.robotId] para o Robô da Mansão.
+  /// Id do jogador que escreveu, ou [CompleteFraseGame.robotId] quando
+  /// o Robô da Mansão cobriu o slot de quem não respondeu.
   final String authorId;
+
+  /// Dono do slot no confronto (o jogador sorteado para aquela frase),
+  /// mesmo quando quem escreveu foi o robô. É o dono que não vota no
+  /// próprio confronto.
+  final String ownerId;
+
+  /// Desafio (confronto) a que esta resposta pertence.
+  final String desafioId;
   final String text;
 
   /// Ids de quem votou nesta resposta.
   final Set<String> votes = {};
 
-  /// Pontos ganhos nesta rodada (preenchido ao entrar nos resultados).
+  /// Pontos brutos do confronto (votos + bônus, já com o dobro da
+  /// final), calculados quando o confronto fecha. Para o robô, é o
+  /// valor antes do teto (só a melhor resposta dele soma, pela metade).
+  int grossPoints = 0;
+
+  /// Pontos que de fato somam no placar. Para jogadores, é o bruto;
+  /// para o robô, só é definido nos resultados, quando o teto da
+  /// rodada é aplicado (antes disso, mostra o bruto provisório).
   int pointsEarned = 0;
 
-  /// Ganhou o bônus de mais votada nesta rodada.
+  /// Ganhou (parte do) bônus de vencedora do confronto.
   bool wonBonus = false;
 
   /// Só para respostas do robô: `true` se foi a resposta dele que somou
   /// pontos na rodada (a mais votada entre as do robô, valendo metade).
-  /// As demais ficam com [pointsEarned] zerado mesmo recebendo votos.
   bool scoredForRobot = false;
 
   bool get isRobot => authorId == CompleteFraseGame.robotId;
+}
+
+/// Um desafio da rodada: um prompt sorteado para exatamente dois
+/// jogadores, que se enfrentam um contra um na votação. Durante a
+/// escrita, nenhum dos dois sabe quem é o oponente.
+class _Desafio {
+  _Desafio({
+    required this.id,
+    required this.promptIndex,
+    required this.textoOriginal,
+    required this.frase,
+    required this.categoria,
+    required this.formato,
+    required this.polemica,
+    required this.comNome,
+    required this.nomeCitado,
+    required this.autorIds,
+  });
+
+  final String id;
+
+  /// Índice no banco de prompts (para o anti-repetição); -1 se veio de
+  /// JSON antigo sem banco correspondente.
+  final int promptIndex;
+
+  /// Texto do banco, com o marcador `{nome}` se houver.
+  final String textoOriginal;
+
+  /// Frase exibida aos dois autores, já com `{nome}` substituído pelo
+  /// nome sorteado (a mesma para os dois).
+  final String frase;
+  final String categoria;
+  final String formato;
+  final bool polemica;
+  final bool comNome;
+
+  /// Nome de participante citado na frase, se o prompt é com nome.
+  final String? nomeCitado;
+
+  /// Os dois jogadores sorteados para este prompt (ordem do ciclo).
+  final List<String> autorIds;
+
+  /// Respostas enviadas na escrita, por dono do slot.
+  final Map<String, String> submitted = {};
+
+  /// Respostas do confronto (0, 1 ou 2), montadas ao abrir a votação.
+  List<FraseAnswer> answers = [];
+
+  /// Ordem de exibição das respostas na votação (embaralhada uma vez
+  /// por confronto, igual para todos os votantes).
+  List<String> displayOrder = [];
+
+  /// Confronto já votado e revelado.
+  bool fechado = false;
+
+  bool get empate =>
+      answers.length == 2 && answers[0].votes.length == answers[1].votes.length;
+
+  List<FraseAnswer> get displayAnswers => [
+    for (final id in displayOrder)
+      for (final answer in answers)
+        if (answer.id == id) answer,
+  ];
 }
 
 class CompleteFraseGame {
@@ -603,6 +699,10 @@ class CompleteFraseGame {
   static const int winnerBonus = 50;
   static const int maxAnswerLength = 90;
 
+  /// Desafios que cada jogador responde por rodada (e autores por
+  /// prompt): o coração do um contra um.
+  static const int desafiosPorJogador = 2;
+
   final String hostId;
   final FraseConfig config;
   final List<FrasePlayer> players;
@@ -623,20 +723,40 @@ class CompleteFraseGame {
   int robotSeriesWins = 0;
   int robotSeriesScore = 0;
 
-  FrasePrompt? _currentPrompt;
+  String? _roundFormatId;
+
+  /// Os N desafios (confrontos) da rodada, um por prompt sorteado.
+  List<_Desafio> _desafios = [];
+
+  /// Ordem embaralhada em que os confrontos com resposta são votados
+  /// (índices em [_desafios]); confronto sem nenhuma resposta (robô
+  /// desligado e os dois autores ausentes) não entra na sequência.
+  List<int> _confrontoOrder = [];
+
+  /// Posição atual na sequência de confrontos da votação.
+  int _confrontoCursor = 0;
+
+  /// Último confronto fechado e revelado na rodada, se houver.
+  int? _ultimoConfrontoIndex;
+
   DateTime? _deadline;
 
   /// Jogadores com uma cena explicativa aberta agora. Enquanto houver
   /// alguém lendo, o relógio da fase fica pausado em [_pausedAt] e o
-  /// prazo é deslocado na retomada, sem punir a leitura.
+  /// prazo é deslocado na retomada, sem punir a leitura. Vale em todas
+  /// as fases, inclusive entre confrontos da votação.
   final Set<String> _sceneReaders = {};
   DateTime? _pausedAt;
 
-  /// Baralho de quadros das rodadas do meio, embaralhado e sem repetir
-  /// o mesmo quadro em sequência enquanto houver alternativa.
+  /// Baralho de quadros das rodadas sorteadas, embaralhado e sem
+  /// repetir o mesmo quadro em sequência enquanto houver alternativa.
   List<String> _formatDeck = [];
   String? _lastFormatId;
-  int _lastPromptIndex = -1;
+
+  /// Pares de oponentes da rodada anterior (chave "idA|idB" ordenada),
+  /// para o pareamento da próxima rodada evitar repetir os mesmos
+  /// confrontos quando o tamanho da turma permite.
+  Set<String> _lastOpponentPairs = {};
 
   /// Prompts já usados na série: só voltam depois dos inéditos, para a
   /// revanche não repetir o jogo.
@@ -646,29 +766,46 @@ class CompleteFraseGame {
   final Map<String, List<int>> _robotDecks = {};
   final Map<String, int> _robotDeckIndexes = {};
 
-  /// Respostas enviadas na fase de escrita, por jogador.
-  final Map<String, String> _submitted = {};
-
-  /// Respostas da rodada em ordem embaralhada (a partir da votação).
-  List<FraseAnswer> _answers = [];
-
   /// Pontos da rodada por jogador (preenchido nos resultados).
   final Map<String, int> _roundPoints = {};
   int _robotRoundPoints = 0;
+  bool _scoresApplied = false;
 
   bool _started = false;
   bool _seriesRecorded = false;
 
-  FrasePrompt get currentPrompt => _currentPrompt!;
+  /// Primeiro prompt da rodada (compatibilidade: a rodada agora tem N
+  /// prompts; para os do jogador, ver `meusDesafios` na visão).
+  FrasePrompt get currentPrompt {
+    if (_desafios.isEmpty) return _prompts.first;
+    final desafio = _desafios.first;
+    return FrasePrompt(
+      desafio.textoOriginal,
+      desafio.categoria,
+      formato: desafio.formato,
+      polemica: desafio.polemica,
+      comNome: desafio.comNome,
+    );
+  }
+
+  /// Textos originais dos prompts da rodada (para o histórico
+  /// anti-reprise do modo solo).
+  List<String> get roundPromptTexts => [
+    for (final desafio in _desafios) desafio.textoOriginal,
+  ];
+
   bool get isStarted => _started;
   bool get isFinished => phase == FrasePhase.fim;
 
   /// Quadro da rodada atual (regra, tempo e limite próprios).
-  FraseFormato get currentFormat =>
-      formatoPorId(_currentPrompt?.formato ?? 'completar');
+  FraseFormato get currentFormat => formatoPorId(_roundFormatId ?? 'completar');
 
-  /// Limite de caracteres da resposta neste quadro.
+  /// Limite de caracteres de cada item da resposta neste quadro.
   int get answerLimit => currentFormat.limiteCaracteres;
+
+  /// Quantos itens a resposta tem neste quadro (3 na tripla, 1 nos
+  /// demais), separados por quebra de linha.
+  int get answerItems => currentFormat.itens;
 
   /// Categorias de fato sorteáveis nesta partida, já cruzando a
   /// escolha do anfitrião com o clima do modo: no clima família, uma
@@ -688,32 +825,51 @@ class CompleteFraseGame {
   /// Última rodada da partida (com ou sem dobro).
   bool get isLastRound => round >= config.rounds;
 
-  /// Rodada final de uma partida com mais de uma rodada (quadro
-  /// especial de encerramento; o dobro depende de
-  /// [FraseConfig.rodadaFinalDobro]).
+  /// Rodada final de uma partida com mais de uma rodada (a tripla de
+  /// encerramento; o dobro depende de [FraseConfig.rodadaFinalDobro]).
   bool get isFinalRound => config.rounds > 1 && isLastRound;
 
   /// Multiplicador de pontos da rodada atual: 2 na final com o dobro
   /// ligado, 1 nas demais (e na final com o dobro desligado).
   int get pointsMultiplier => isFinalRound && config.rodadaFinalDobro ? 2 : 1;
 
-  /// Tempo real de escrita: o tempo base vezes o fator do quadro
-  /// (uma palavra só é rápido; personagem e polêmica pedem o tempo
-  /// cheio). Todos escrevem ao mesmo tempo, então não escala com a turma.
+  /// Tempo real de escrita: tempo base × fator do quadro × 1,5 (são
+  /// duas respostas por jogador), arredondado.
   int get writeDurationSeconds =>
-      (config.writeSeconds * currentFormat.fatorEscrita).round();
+      (config.writeSeconds * currentFormat.fatorEscrita * 1.5).round();
 
-  /// Tempo real de votação: tempo base vezes o fator do quadro, mais
-  /// 2s extras por jogador acima de 6 (mais respostas para ler).
-  int get voteDurationSeconds =>
-      (config.voteSeconds * currentFormat.fatorVotacao).round() +
-      (players.length > 6 ? (players.length - 6) * 2 : 0);
+  /// Tempo de votação **por confronto**: tempo base × fator do quadro,
+  /// com mínimo de 10s para dar tempo de ler as duas respostas (tempo
+  /// base zerado continua encerrando na hora).
+  int get voteDurationSeconds {
+    if (config.voteSeconds <= 0) return 0;
+    return max(10, (config.voteSeconds * currentFormat.fatorVotacao).round());
+  }
 
   /// Tempo real dos resultados: 2s extras por jogador acima de 4 (até
   /// +16s), para dar tempo de ler autores e votos antes de avançar.
   int get resultsDurationSeconds =>
       config.resultsSeconds +
       (players.length > 4 ? min(16, (players.length - 4) * 2) : 0);
+
+  /// Confrontos votáveis da rodada (com pelo menos uma resposta).
+  int get confrontosTotal => _confrontoOrder.length;
+
+  /// Índice 1-based do confronto em votação; 0 na escrita e o total
+  /// nos resultados/fim.
+  int get confrontoIndice => switch (phase) {
+    FrasePhase.escrita => 0,
+    FrasePhase.votacao => min(_confrontoCursor + 1, confrontosTotal),
+    FrasePhase.resultados || FrasePhase.fim => confrontosTotal,
+  };
+
+  _Desafio? get _currentConfronto {
+    if (phase != FrasePhase.votacao) return null;
+    if (_confrontoCursor < 0 || _confrontoCursor >= _confrontoOrder.length) {
+      return null;
+    }
+    return _desafios[_confrontoOrder[_confrontoCursor]];
+  }
 
   FrasePlayer? playerById(String id) {
     for (final player in players) {
@@ -735,6 +891,7 @@ class CompleteFraseGame {
       player.seriesScore = 0;
     }
     _usedPromptIndexes.clear();
+    _lastOpponentPairs = {};
     _beginMatch(now);
   }
 
@@ -774,11 +931,6 @@ class CompleteFraseGame {
     _beginWriting(now);
   }
 
-  /// Quadro especial da rodada final: polêmica no clima polêmico, a
-  /// mensagem que você nunca mandaria nos demais.
-  String get _finalFormatId =>
-      config.clima == FraseConfig.climaPolemica ? 'polemica' : 'mensagem-nunca';
-
   /// Prompts sorteáveis de um quadro, respeitando categorias ativas e
   /// clima. O clima manda mais que a categoria: no família, polêmica
   /// nunca entra, mesmo se a categoria escolhida for a das polêmicas.
@@ -817,25 +969,31 @@ class CompleteFraseGame {
         formato,
   ];
 
-  /// Quadro da rodada: abertura clássica, meio sorteado sem repetir em
-  /// sequência, final especial. O quadro da final fica fora do baralho
-  /// do meio para a estreia dele ser o clímax.
+  /// Quadro da rodada: abertura no completar, tripla na rodada 3 e na
+  /// rodada final (partidas com mais de uma rodada — no relâmpago de
+  /// 3 rodadas, a tripla é a final), e as demais sorteadas dos outros
+  /// quadros sem repetir em sequência. Se o banco (customizado) não
+  /// tiver o quadro pedido, cai para o disponível sem quebrar.
   String _formatForRound() {
     final available = formatosDisponiveis.map((f) => f.id).toSet();
-    if (available.isEmpty) return 'completar';
-    if (round == 1) {
-      return available.contains('completar') ? 'completar' : available.first;
+    String pick(String preferred) {
+      if (available.contains(preferred)) return preferred;
+      if (available.contains('completar')) return 'completar';
+      return available.isEmpty ? 'completar' : available.first;
     }
-    if (isLastRound && config.rounds > 1) {
-      if (available.contains(_finalFormatId)) return _finalFormatId;
-      return available.contains('completar') ? 'completar' : available.first;
-    }
+
+    if (round == 1) return pick('completar');
+    if (isLastRound && config.rounds > 1) return pick('tripla');
+    if (round == 3) return pick('tripla');
+    // Rodadas sorteadas: fora o completar (abertura) e a tripla
+    // (especial), para a estreia deles ser o clímax.
+    final sorteaveis = available
+        .where((id) => id != 'completar' && id != 'tripla')
+        .toSet();
+    if (sorteaveis.isEmpty) return pick('completar');
+    _formatDeck.removeWhere((id) => !sorteaveis.contains(id));
     if (_formatDeck.isEmpty) {
-      _formatDeck =
-          available
-              .where((id) => id != 'completar' && id != _finalFormatId)
-              .toList()
-            ..shuffle(_random);
+      _formatDeck = sorteaveis.toList()..shuffle(_random);
       // Não repetir o quadro anterior ao reembaralhar, se der.
       if (_formatDeck.length > 1 && _formatDeck.first == _lastFormatId) {
         final tmp = _formatDeck[0];
@@ -843,45 +1001,141 @@ class CompleteFraseGame {
         _formatDeck[1] = tmp;
       }
     }
-    if (_formatDeck.isEmpty) return 'completar';
+    // Dentro do baralho, também evita repetir o quadro anterior.
+    if (_formatDeck.length > 1 && _formatDeck.first == _lastFormatId) {
+      final tmp = _formatDeck[0];
+      _formatDeck[0] = _formatDeck[1];
+      _formatDeck[1] = tmp;
+    }
     return _formatDeck.removeAt(0);
   }
 
-  /// Sorteia o prompt do quadro: inédito na série primeiro, categoria
-  /// diferente da rodada anterior quando dá, sem repetir na partida
-  /// enquanto houver prompt novo do quadro.
-  int _drawPromptIndex(String formato) {
+  /// Sorteia [count] prompts do quadro: inéditos na série primeiro
+  /// (sem repetir na partida nem entre revanches enquanto houver
+  /// inédito), mirando cerca de um terço de prompts com nome quando o
+  /// banco do quadro permite, sem forçar se faltar. Se o banco do
+  /// quadro tiver menos prompts que o necessário (banco customizado
+  /// pequeno), completa repetindo o que há.
+  List<int> _drawPromptIndexes(String formato, int count) {
     var pool = _promptPool(formato);
     if (pool.isEmpty) pool = [for (var i = 0; i < _prompts.length; i++) i];
-    var candidates = pool
-        .where((i) => !_usedPromptIndexes.contains(i))
-        .toList();
-    if (candidates.isEmpty) {
-      candidates = pool.where((i) => i != _lastPromptIndex).toList();
-      if (candidates.isEmpty) candidates = pool;
+    final unused = pool.where((i) => !_usedPromptIndexes.contains(i)).toList()
+      ..shuffle(_random);
+    final used = pool.where(_usedPromptIndexes.contains).toList()
+      ..shuffle(_random);
+    // Candidatos em ordem de preferência: inéditos, depois repetidos.
+    final candidates = [...unused, ...used];
+    bool comNome(int i) =>
+        _prompts[i].comNome || _prompts[i].texto.contains('{nome}');
+    final targetComNome = (count / 3).round();
+    final selected = <int>[];
+    final comNomePool = candidates.where(comNome).toList();
+    final semNomePool = candidates.where((i) => !comNome(i)).toList();
+    selected.addAll(comNomePool.take(min(targetComNome, count)));
+    selected.addAll(semNomePool.take(count - selected.length));
+    if (selected.length < count) {
+      selected.addAll(
+        comNomePool
+            .where((i) => !selected.contains(i))
+            .take(count - selected.length),
+      );
     }
-    final lastCategory = _lastPromptIndex >= 0
-        ? _prompts[_lastPromptIndex].categoria
-        : null;
-    final differentCategory = candidates
-        .where((i) => _prompts[i].categoria != lastCategory)
-        .toList();
-    if (differentCategory.isNotEmpty) candidates = differentCategory;
-    return candidates[_random.nextInt(candidates.length)];
+    if (selected.length < count) {
+      // Banco menor que a turma: repete prompts do quadro (com nomes
+      // citados diferentes, quando houver) em vez de quebrar.
+      var i = 0;
+      while (selected.length < count) {
+        selected.add(candidates[i % candidates.length]);
+        i++;
+      }
+    }
+    selected.shuffle(_random);
+    _usedPromptIndexes.addAll(selected);
+    return selected;
+  }
+
+  static String _pairKey(String a, String b) =>
+      a.compareTo(b) <= 0 ? '$a|$b' : '$b|$a';
+
+  /// Ordem do ciclo de pareamento: embaralhada a cada rodada, tentando
+  /// (até 60 embaralhamentos) não repetir nenhum par de oponentes da
+  /// rodada anterior; se a turma é pequena demais para isso (com 3
+  /// jogadores, todo mundo enfrenta todo mundo), fica com o
+  /// embaralhamento que menos repete.
+  List<String> _pairingOrder() {
+    final ids = [for (final player in players) player.id];
+    int repeats(List<String> order) {
+      var count = 0;
+      for (var i = 0; i < order.length; i++) {
+        if (_lastOpponentPairs.contains(
+          _pairKey(order[i], order[(i + 1) % order.length]),
+        )) {
+          count++;
+        }
+      }
+      return count;
+    }
+
+    var best = [...ids]..shuffle(_random);
+    var bestRepeats = repeats(best);
+    for (var attempt = 0; attempt < 60 && bestRepeats > 0; attempt++) {
+      final order = [...ids]..shuffle(_random);
+      final count = repeats(order);
+      if (count < bestRepeats) {
+        best = order;
+        bestRepeats = count;
+      }
+    }
+    return best;
   }
 
   void _beginWriting(DateTime now) {
     phase = FrasePhase.escrita;
-    _submitted.clear();
-    _answers = [];
     _roundPoints.clear();
     _robotRoundPoints = 0;
+    _scoresApplied = false;
+    _confrontoOrder = [];
+    _confrontoCursor = 0;
+    _ultimoConfrontoIndex = null;
     final formato = _formatForRound();
-    final promptIndex = _drawPromptIndex(formato);
-    _usedPromptIndexes.add(promptIndex);
-    _lastPromptIndex = promptIndex;
-    _lastFormatId = _prompts[promptIndex].formato;
-    _currentPrompt = _prompts[promptIndex];
+    _roundFormatId = formato;
+    _lastFormatId = formato;
+    final count = players.length;
+    final promptIndexes = _drawPromptIndexes(formato, count);
+    final order = _pairingOrder();
+    // Nomes citados nos prompts com nome: participantes reais da
+    // partida (no solo, bots inclusive), embaralhados e sem repetir
+    // enquanto houver nome novo para citar.
+    final nomes = [for (final player in players) player.name]..shuffle(_random);
+    var nomeCursor = 0;
+    _desafios = [
+      for (var i = 0; i < count; i++)
+        () {
+          final prompt = _prompts[promptIndexes[i]];
+          final comNome = prompt.comNome || prompt.texto.contains('{nome}');
+          final nomeCitado = comNome
+              ? nomes[nomeCursor++ % nomes.length]
+              : null;
+          return _Desafio(
+            id: 'p${matchNumber}r${round}d$i',
+            promptIndex: promptIndexes[i],
+            textoOriginal: prompt.texto,
+            frase: nomeCitado == null
+                ? prompt.texto
+                : prompt.texto.replaceAll('{nome}', nomeCitado),
+            categoria: prompt.categoria,
+            formato: prompt.formato,
+            polemica: prompt.polemica,
+            comNome: comNome,
+            nomeCitado: nomeCitado,
+            autorIds: [order[i], order[(i + 1) % count]],
+          );
+        }(),
+    ];
+    _lastOpponentPairs = {
+      for (final desafio in _desafios)
+        _pairKey(desafio.autorIds[0], desafio.autorIds[1]),
+    };
     _deadline = now.add(Duration(seconds: writeDurationSeconds));
   }
 
@@ -894,7 +1148,8 @@ class CompleteFraseGame {
 
   /// Próxima resposta do robô: prefere inédita na rodada; se o banco
   /// acabar, repete outra resposta do robô — mas nunca copia a de um
-  /// jogador (senão o voto se divide), salvo se não houver alternativa.
+  /// jogador do confronto (senão o voto se divide), salvo se não
+  /// houver alternativa.
   String _nextRobotAnswer(
     Set<String> playerNormalized,
     Set<String> robotUsedNormalized,
@@ -927,91 +1182,176 @@ class CompleteFraseGame {
     return fallback ?? answers[deck.last];
   }
 
-  void _beginVoting(DateTime now) {
-    // Quem não respondeu é substituído pelo Robô da Mansão — se o
-    // robô estiver ligado. Desligado, quem não respondeu fica sem
-    // resposta: não entra na votação nem pontua na rodada.
-    final playerTexts = {
-      for (final text in _submitted.values) _normalizeForCompare(text),
-    };
-    final robotUsed = <String>{};
-    final answers = <FraseAnswer>[];
-    for (final player in players) {
-      final text = _submitted[player.id];
-      if (text != null) {
-        answers.add(FraseAnswer(id: '', authorId: player.id, text: text));
-      } else if (config.roboAtivo) {
-        final robotText = _nextRobotAnswer(playerTexts, robotUsed);
-        robotUsed.add(_normalizeForCompare(robotText));
-        answers.add(FraseAnswer(id: '', authorId: robotId, text: robotText));
+  /// Texto do robô para um slot, já no formato do quadro: na tripla,
+  /// garante os 3 itens separados por quebra de linha (completando com
+  /// outras respostas do repertório se a sorteada vier com menos).
+  String _robotText(
+    Set<String> playerNormalized,
+    Set<String> robotUsedNormalized,
+  ) {
+    final itens = answerItems;
+    var text = _nextRobotAnswer(playerNormalized, robotUsedNormalized);
+    if (itens <= 1) return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final lines = [
+      for (final line in text.split('\n'))
+        if (line.trim().isNotEmpty) line.trim(),
+    ];
+    var guard = 0;
+    while (lines.length < itens && guard++ < itens * 3) {
+      final extra = _nextRobotAnswer(playerNormalized, robotUsedNormalized);
+      for (final line in extra.split('\n')) {
+        if (lines.length >= itens) break;
+        final clean = line.trim();
+        if (clean.isNotEmpty && !lines.contains(clean)) lines.add(clean);
       }
     }
-    if (answers.isEmpty) {
-      // Ninguém respondeu e o robô está desligado: não há o que
+    while (lines.length < itens) {
+      lines.add('e mais uma surpresa');
+    }
+    return lines.take(itens).join('\n');
+  }
+
+  void _beginVoting(DateTime now) {
+    // Quem não respondeu um prompt é substituído pelo Robô da Mansão
+    // naquele slot — se o robô estiver ligado. Desligado, o confronto
+    // fica com uma resposta só (vence por W.O. nos votos que receber)
+    // ou sem nenhuma (não entra na sequência de votação).
+    final robotUsed = <String>{};
+    for (final desafio in _desafios) {
+      final playerTexts = {
+        for (final text in desafio.submitted.values) _normalizeForCompare(text),
+      };
+      final answers = <FraseAnswer>[];
+      for (var slot = 0; slot < desafio.autorIds.length; slot++) {
+        final ownerId = desafio.autorIds[slot];
+        final text = desafio.submitted[ownerId];
+        if (text != null) {
+          answers.add(
+            FraseAnswer(
+              id: '${desafio.id}a$slot',
+              authorId: ownerId,
+              ownerId: ownerId,
+              desafioId: desafio.id,
+              text: text,
+            ),
+          );
+        } else if (config.roboAtivo) {
+          final robotText = _robotText(playerTexts, robotUsed);
+          robotUsed.add(_normalizeForCompare(robotText));
+          answers.add(
+            FraseAnswer(
+              id: '${desafio.id}a$slot',
+              authorId: robotId,
+              ownerId: ownerId,
+              desafioId: desafio.id,
+              text: robotText,
+            ),
+          );
+        }
+      }
+      desafio.answers = answers;
+      // Ordem das duas respostas embaralhada por confronto, para
+      // ninguém ancorar na primeira da lista.
+      desafio.displayOrder = [for (final a in answers) a.id]..shuffle(_random);
+      desafio.fechado = false;
+    }
+    _confrontoOrder = [
+      for (var i = 0; i < _desafios.length; i++)
+        if (_desafios[i].answers.isNotEmpty) i,
+    ]..shuffle(_random);
+    _confrontoCursor = 0;
+    _ultimoConfrontoIndex = null;
+    if (_confrontoOrder.isEmpty) {
+      // Ninguém respondeu nada e o robô está desligado: não há o que
       // votar, a rodada vai direto aos resultados (zerada).
-      _answers = [];
       _beginResults(now);
       return;
     }
-    answers.shuffle(_random);
-    // Ids só depois de embaralhar, para não denunciarem a ordem de
-    // envio; o número da partida evita voto fantasma da revanche.
-    _answers = [
-      for (var i = 0; i < answers.length; i++)
-        FraseAnswer(
-          id: 'p${matchNumber}r${round}a$i',
-          authorId: answers[i].authorId,
-          text: answers[i].text,
-        ),
-    ];
     phase = FrasePhase.votacao;
     _deadline = now.add(Duration(seconds: voteDurationSeconds));
   }
 
-  void _beginResults(DateTime now) {
-    var maxVotes = 0;
-    var bestRobotVotes = 0;
-    for (final answer in _answers) {
-      if (answer.votes.length > maxVotes) maxVotes = answer.votes.length;
-      if (answer.isRobot && answer.votes.length > bestRobotVotes) {
-        bestRobotVotes = answer.votes.length;
-      }
-    }
-    // Bônus só com destaque de verdade: se todas empatam, ninguém é
-    // "a mais votada" e o bônus não infla o placar à toa.
-    final hasStandout =
-        maxVotes > 0 && _answers.any((a) => a.votes.length < maxVotes);
+  /// Fecha o confronto atual: calcula os pontos brutos de cada
+  /// resposta e revela os autores (visão expõe o último fechado).
+  ///
+  /// Pontuação por confronto: votos × pontosPorVoto, mais o bônus de
+  /// vencedora para quem tiver mais votos. Empate com votos divide o
+  /// bônus: metade para cada, arredondada (`.round()`, então bônus
+  /// ímpar rende metade arredondada para cima aos dois). Empate sem
+  /// nenhum voto não rende bônus a ninguém. Resposta única (W.O., robô
+  /// desligado e oponente ausente) leva o bônus inteiro se receber
+  /// pelo menos um voto; sem voto, fica só com os pontos de voto (0).
+  /// O dobro da rodada final multiplica tudo.
+  void _closeCurrentConfronto(DateTime now) {
+    final desafio = _currentConfronto;
+    if (desafio == null) return;
     final multiplier = pointsMultiplier;
-    var robotAlreadyScored = false;
-    _roundPoints.clear();
-    _robotRoundPoints = 0;
-    for (final answer in _answers) {
-      answer.wonBonus = hasStandout && answer.votes.length == maxVotes;
-      // Pontuação do anfitrião; o dobro da final multiplica o total
-      // da rodada (votos + bônus), não só uma das parcelas.
-      var points = answer.votes.length * config.pontosPorVoto;
-      if (answer.wonBonus) points += config.bonusMaisVotada;
-      points *= multiplier;
-      if (answer.isRobot) {
-        // Teto do robô: ele pode ter várias respostas na rodada (uma
-        // por jogador ausente), mas só a mais votada soma no placar
-        // dele — e só metade dos pontos, para nunca dominar a turma.
-        if (!robotAlreadyScored &&
-            bestRobotVotes > 0 &&
-            answer.votes.length == bestRobotVotes) {
-          answer.pointsEarned = points ~/ 2;
-          answer.scoredForRobot = true;
-          robotScore += answer.pointsEarned;
-          _robotRoundPoints = answer.pointsEarned;
-          robotAlreadyScored = true;
-        } else {
-          answer.pointsEarned = 0;
-          answer.scoredForRobot = false;
+    final answers = desafio.answers;
+    final maxVotes = answers.fold<int>(
+      0,
+      (best, a) => a.votes.length > best ? a.votes.length : best,
+    );
+    final tied = answers.length == 2 && desafio.empate;
+    for (final answer in answers) {
+      var bonus = 0;
+      if (maxVotes > 0 && answer.votes.length == maxVotes) {
+        bonus = tied
+            ? (config.bonusMaisVotada / 2).round()
+            : config.bonusMaisVotada;
+      }
+      answer.wonBonus = bonus > 0;
+      answer.grossPoints =
+          (answer.votes.length * config.pontosPorVoto + bonus) * multiplier;
+      answer.pointsEarned = answer.grossPoints;
+    }
+    desafio.fechado = true;
+    _ultimoConfrontoIndex = _confrontoOrder[_confrontoCursor];
+    _confrontoCursor++;
+    if (_confrontoCursor >= _confrontoOrder.length) {
+      _beginResults(now);
+    } else {
+      _deadline = now.add(Duration(seconds: voteDurationSeconds));
+    }
+  }
+
+  void _beginResults(DateTime now) {
+    if (!_scoresApplied) {
+      _scoresApplied = true;
+      // Teto do robô: ele pode cobrir vários slots na rodada, mas só
+      // a resposta dele mais votada soma no placar dele — e só metade
+      // dos pontos brutos, para nunca dominar a turma. Empate entre
+      // respostas do robô: vale a primeira na ordem dos confrontos.
+      FraseAnswer? bestRobot;
+      for (final desafio in _desafios) {
+        for (final answer in desafio.answers) {
+          if (!answer.isRobot) continue;
+          if (bestRobot == null ||
+              answer.votes.length > bestRobot.votes.length) {
+            bestRobot = answer;
+          }
         }
-      } else {
-        answer.pointsEarned = points;
-        playerById(answer.authorId)?.score += points;
-        _roundPoints[answer.authorId] = points;
+      }
+      _roundPoints.clear();
+      _robotRoundPoints = 0;
+      for (final desafio in _desafios) {
+        for (final answer in desafio.answers) {
+          if (answer.isRobot) {
+            if (identical(answer, bestRobot) && answer.votes.isNotEmpty) {
+              answer.pointsEarned = answer.grossPoints ~/ 2;
+              answer.scoredForRobot = true;
+            } else {
+              answer.pointsEarned = 0;
+              answer.scoredForRobot = false;
+            }
+            robotScore += answer.pointsEarned;
+            _robotRoundPoints += answer.pointsEarned;
+          } else {
+            answer.pointsEarned = answer.grossPoints;
+            playerById(answer.authorId)?.score += answer.pointsEarned;
+            _roundPoints[answer.authorId] =
+                (_roundPoints[answer.authorId] ?? 0) + answer.pointsEarned;
+          }
+        }
       }
     }
     phase = FrasePhase.resultados;
@@ -1032,9 +1372,10 @@ class CompleteFraseGame {
   /// cena explicativa.
   bool get clockPaused => _pausedAt != null;
 
-  /// Segundos restantes da fase atual (0 se não há cronômetro).
-  /// Com o relógio pausado, o valor fica congelado no instante em
-  /// que a primeira cena abriu, por mais que o tempo real passe.
+  /// Segundos restantes da fase/confronto atual (0 se não há
+  /// cronômetro). Com o relógio pausado, o valor fica congelado no
+  /// instante em que a primeira cena abriu, por mais que o tempo real
+  /// passe.
   int secondsLeft(DateTime now) {
     final deadline = _deadline;
     if (deadline == null || phase == FrasePhase.fim) return 0;
@@ -1049,11 +1390,12 @@ class CompleteFraseGame {
       !clockPaused && _expired && !now.isBefore(_deadline!);
 
   /// Abre/fecha a cena explicativa de um jogador (abertura, quadro,
-  /// votação, resultados, pódio). Enquanto qualquer jogador estiver
-  /// com a cena aberta, o relógio da fase não corre; quando o último
-  /// toca para avançar, o prazo é deslocado pelo tempo de leitura e
-  /// a fase continua com o tempo que tinha. Avisar de novo a mesma
-  /// cena aberta é inofensivo. Retorna erro legível ou `null` se ok.
+  /// votação, revelação entre confrontos, resultados, pódio). Enquanto
+  /// qualquer jogador estiver com a cena aberta, o relógio não corre;
+  /// quando o último toca para avançar, o prazo é deslocado pelo tempo
+  /// de leitura e a fase/confronto continua com o tempo que tinha.
+  /// Avisar de novo a mesma cena aberta é inofensivo. Retorna erro
+  /// legível ou `null` se ok.
   String? setSceneOpen(String playerId, bool open, DateTime now) {
     if (!_started) return 'A partida ainda não começou.';
     if (playerById(playerId) == null) return 'Você não está nesta partida.';
@@ -1080,34 +1422,51 @@ class CompleteFraseGame {
   List<FrasePlayer> get _connectedPlayers =>
       players.where((p) => p.connected).toList();
 
-  /// Todos os conectados já responderam (desconectado não trava; se
-  /// ninguém está conectado, só o tempo ou o anfitrião avançam).
+  /// Slots respondidos por um jogador na escrita (0, 1 ou 2).
+  int _submittedCount(String playerId) =>
+      _desafios.where((d) => d.submitted.containsKey(playerId)).length;
+
+  bool _respondeuTudo(String playerId) =>
+      _submittedCount(playerId) >= desafiosPorJogador;
+
+  /// Todos os conectados responderam os dois desafios (desconectado
+  /// não trava; se ninguém está conectado, só o tempo ou o anfitrião
+  /// avançam).
   bool get _allSubmitted {
     final connected = _connectedPlayers;
-    return connected.isNotEmpty &&
-        connected.every((p) => _submitted.containsKey(p.id));
+    return connected.isNotEmpty && connected.every((p) => _respondeuTudo(p.id));
   }
 
-  bool get _allVoted {
-    final connected = _connectedPlayers;
-    if (connected.isEmpty) return false;
-    final voted = <String>{for (final answer in _answers) ...answer.votes};
-    // Quem não tem em quem votar (ex.: robô desligado e só a própria
-    // resposta na rodada) não trava a fase esperando um voto
-    // impossível.
-    return connected.every(
-      (p) =>
-          voted.contains(p.id) ||
-          !_answers.any((answer) => answer.authorId != p.id),
-    );
+  /// Elegíveis a votar no confronto atual: todos menos os dois donos
+  /// dos slots (mesmo se o robô cobriu o slot de um deles).
+  List<FrasePlayer> _eligibleVoters(_Desafio desafio) => [
+    for (final player in players)
+      if (!desafio.autorIds.contains(player.id)) player,
+  ];
+
+  bool _votouNoConfronto(_Desafio desafio, String playerId) =>
+      desafio.answers.any((a) => a.votes.contains(playerId));
+
+  /// Todos os elegíveis conectados já votaram neste confronto.
+  /// Desconectado não trava; se nenhum elegível está conectado (mas há
+  /// alguém na sala), o confronto também fecha, para a turma não ficar
+  /// esperando quem caiu.
+  bool get _allVotedCurrent {
+    final desafio = _currentConfronto;
+    if (desafio == null) return false;
+    if (_connectedPlayers.isEmpty) return false;
+    return _eligibleVoters(desafio)
+        .where((p) => p.connected)
+        .every((p) => _votouNoConfronto(desafio, p.id));
   }
 
-  /// Avança o relógio: encerra fases por tempo ou por todo mundo ter
-  /// agido. Retorna `true` se algo mudou (fase nova).
+  /// Avança o relógio: encerra fases/confrontos por tempo ou por todo
+  /// mundo ter agido. Retorna `true` se algo mudou.
   bool tick(DateTime now) {
     if (!_started || phase == FrasePhase.fim) return false;
-    // Alguém lendo a cena explicativa: a fase fica congelada, sem
-    // encerrar por tempo nem por todo mundo ter agido.
+    // Alguém lendo a cena explicativa: tudo fica congelado, sem
+    // encerrar por tempo nem por todo mundo ter agido — inclusive
+    // entre confrontos da votação.
     if (clockPaused) return false;
     final expired = _isExpiredAt(now);
     switch (phase) {
@@ -1117,8 +1476,20 @@ class CompleteFraseGame {
           return true;
         }
       case FrasePhase.votacao:
-        if (_allVoted || expired) {
+        if (_currentConfronto == null) {
           _beginResults(now);
+          return true;
+        }
+        if (expired) {
+          // Tempo zerado fecha o confronto; com tempo de votação
+          // zerado, fecha todos em sequência de uma vez.
+          while (phase == FrasePhase.votacao && _isExpiredAt(now)) {
+            _closeCurrentConfronto(now);
+          }
+          return true;
+        }
+        if (_allVotedCurrent) {
+          _closeCurrentConfronto(now);
           return true;
         }
       case FrasePhase.resultados:
@@ -1132,9 +1503,10 @@ class CompleteFraseGame {
     return false;
   }
 
-  /// Marca presença de um jogador. Desconectar pode fechar a fase na
-  /// hora (se os demais já agiram); reconectar só devolve o jogador
-  /// ao jogo, sem punição. Retorna `false` para jogador desconhecido.
+  /// Marca presença de um jogador. Desconectar pode fechar a
+  /// fase/confronto na hora (se os demais já agiram); reconectar só
+  /// devolve o jogador ao jogo, sem punição. Retorna `false` para
+  /// jogador desconhecido.
   bool setConnected(String playerId, bool connected, DateTime now) {
     final player = playerById(playerId);
     if (player == null) return false;
@@ -1149,49 +1521,70 @@ class CompleteFraseGame {
     return true;
   }
 
-  /// Envia (ou troca) a resposta do jogador na fase de escrita.
-  /// Retorna erro legível ou `null` se ok. Resposta igual à de outro
-  /// jogador (ignorando caixa, acentos e pontuação) é recusada: duas
-  /// continuações idênticas dividiriam os votos sem graça nenhuma.
-  String? submitAnswer(String playerId, String text, DateTime now) {
+  /// Envia (ou troca) a resposta do jogador para um dos dois desafios
+  /// dele, identificado por [desafioId] (o `id` de `meusDesafios` na
+  /// visão). Retorna erro legível ou `null` se ok. A visão de escrita
+  /// nunca revela o oponente: responder a um desafio que não é seu é
+  /// recusado sem dizer de quem ele é.
+  String? submitAnswer(
+    String playerId,
+    String desafioId,
+    String text,
+    DateTime now,
+  ) {
     if (!_started) return 'A partida ainda não começou.';
     if (phase != FrasePhase.escrita || _isExpiredAt(now)) {
       tick(now);
       return 'A fase de escrita já acabou.';
     }
     if (playerById(playerId) == null) return 'Você não está nesta partida.';
-    // Normaliza para o cartaz ficar limpo: espaços/quebras repetidos
-    // viram um espaço só e reticências digitadas no começo somem (a
-    // frase já termina com elas).
-    final trimmed = text
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim()
-        .replaceFirst(RegExp(r'^[.…]+\s*'), '')
-        .trim();
-    if (trimmed.isEmpty) return 'Escreva uma resposta antes de enviar.';
-    if (currentFormat.umaPalavra && trimmed.contains(' ')) {
-      return 'Neste quadro vale UMA palavra só!';
+    _Desafio? desafio;
+    for (final d in _desafios) {
+      if (d.id == desafioId) desafio = d;
     }
-    if (trimmed.length > answerLimit) {
-      return 'Resposta muito longa (máximo de $answerLimit caracteres '
-          'neste quadro).';
+    if (desafio == null || !desafio.autorIds.contains(playerId)) {
+      return 'Esse desafio não é seu.';
     }
-    final normalized = _normalizeForCompare(trimmed);
-    final duplicate = _submitted.entries.any(
-      (entry) =>
-          entry.key != playerId &&
-          _normalizeForCompare(entry.value) == normalized,
-    );
-    if (duplicate) {
-      return 'Alguém já escreveu isso! Tente outra resposta.';
+    final itens = answerItems;
+    // Normaliza para o cartaz ficar limpo: espaços repetidos viram um
+    // só e reticências digitadas no começo somem (a frase já termina
+    // com elas). Na tripla, cada item é uma linha.
+    final parts = text.split('\n');
+    final cleaned = <String>[
+      for (final part in parts)
+        part
+            .replaceAll(RegExp(r'[ \t]+'), ' ')
+            .trim()
+            .replaceFirst(RegExp(r'^[.…]+\s*'), '')
+            .trim(),
+    ];
+    final items = itens > 1
+        ? cleaned.where((item) => item.isNotEmpty).toList()
+        : [cleaned.where((item) => item.isNotEmpty).join(' ')]
+              .where((item) => item.isNotEmpty)
+              .toList();
+    if (items.isEmpty) return 'Escreva uma resposta antes de enviar.';
+    if (itens > 1 && items.length != itens) {
+      return 'Neste quadro são $itens itens, um por linha — '
+          'você mandou ${items.length}.';
     }
-    _submitted[playerId] = trimmed;
+    for (final item in items) {
+      if (currentFormat.umaPalavra && item.contains(' ')) {
+        return 'Neste quadro vale UMA palavra só!';
+      }
+      if (item.length > answerLimit) {
+        return 'Resposta muito longa (máximo de $answerLimit caracteres '
+            '${itens > 1 ? 'por item ' : ''}neste quadro).';
+      }
+    }
+    desafio.submitted[playerId] = items.join('\n');
     tick(now);
     return null;
   }
 
-  /// Vota numa resposta (pode trocar o voto até a fase acabar).
-  /// Retorna erro legível ou `null` se ok.
+  /// Vota numa resposta do confronto atual (pode trocar o voto
+  /// enquanto o confronto estiver aberto). Só vota quem não é autor
+  /// neste confronto. Retorna erro legível ou `null` se ok.
   String? vote(String playerId, String answerId, DateTime now) {
     if (!_started) return 'A partida ainda não começou.';
     if (phase != FrasePhase.votacao || _isExpiredAt(now)) {
@@ -1199,15 +1592,18 @@ class CompleteFraseGame {
       return 'A votação não está aberta.';
     }
     if (playerById(playerId) == null) return 'Você não está nesta partida.';
+    final desafio = _currentConfronto;
+    if (desafio == null) return 'A votação não está aberta.';
     FraseAnswer? target;
-    for (final answer in _answers) {
+    for (final answer in desafio.answers) {
       if (answer.id == answerId) target = answer;
     }
-    if (target == null) return 'Resposta não encontrada.';
-    if (target.authorId == playerId) {
-      return 'Não vale votar na própria resposta!';
+    if (target == null) return 'Resposta não encontrada neste confronto.';
+    if (desafio.autorIds.contains(playerId)) {
+      return 'Você é autor neste confronto: '
+          'agora é só torcer (e fazer cara de paisagem).';
     }
-    for (final answer in _answers) {
+    for (final answer in desafio.answers) {
       answer.votes.remove(playerId);
     }
     target.votes.add(playerId);
@@ -1215,7 +1611,7 @@ class CompleteFraseGame {
     return null;
   }
 
-  /// Retira o voto (arrependeu-se antes de a fase fechar).
+  /// Retira o voto do confronto atual (arrependeu-se antes de fechar).
   String? removeVote(String playerId, DateTime now) {
     if (!_started) return 'A partida ainda não começou.';
     if (phase != FrasePhase.votacao || _isExpiredAt(now)) {
@@ -1223,27 +1619,34 @@ class CompleteFraseGame {
       return 'A votação não está aberta.';
     }
     if (playerById(playerId) == null) return 'Você não está nesta partida.';
-    for (final answer in _answers) {
+    final desafio = _currentConfronto;
+    if (desafio == null) return 'A votação não está aberta.';
+    for (final answer in desafio.answers) {
       answer.votes.remove(playerId);
     }
     return null;
   }
 
-  /// O anfitrião força o avanço de fase (útil se alguém desconectou).
-  /// Avança uma fase só, mesmo se o tempo já tiver zerado.
+  /// O anfitrião força o avanço: na escrita abre a votação, na votação
+  /// fecha o confronto atual e passa ao próximo (ou aos resultados),
+  /// nos resultados avança a rodada.
   String? forceAdvance(String playerId, DateTime now) {
     if (!_started) return 'A partida ainda não começou.';
     if (playerId != hostId) return 'Só o anfitrião pode avançar a fase.';
     // Saída de emergência do anfitrião: mesmo com alguém parado numa
-    // cena, a fase avança e a nova começa com o relógio correndo
-    // (a cena seguinte, ao abrir, pausa de novo pelo aviso da tela).
+    // cena, avança e o novo prazo começa com o relógio correndo (a
+    // cena seguinte, ao abrir, pausa de novo pelo aviso da tela).
     _sceneReaders.clear();
     _pausedAt = null;
     switch (phase) {
       case FrasePhase.escrita:
         _beginVoting(now);
       case FrasePhase.votacao:
-        _beginResults(now);
+        if (_currentConfronto == null) {
+          _beginResults(now);
+        } else {
+          _closeCurrentConfronto(now);
+        }
       case FrasePhase.resultados:
         _advanceFromResults(now);
       case FrasePhase.fim:
@@ -1358,15 +1761,16 @@ class CompleteFraseGame {
     return entries;
   }
 
-  /// Desafio da rodada para a tela: quadro, regra, prompt, clima,
-  /// tempos e limite — tudo que o jogador precisa saber, num lugar só.
+  /// Desafio da rodada para a tela: quadro, regra, clima, tempos e
+  /// limite. Os prompts em si são secretos por jogador e vão em
+  /// `meusDesafios` na visão (por isso `prompt` aqui é nulo).
   Map<String, Object?> get desafioJson => {
     'formato': currentFormat.id,
     'nome': currentFormat.nome,
     'regra': currentFormat.regra,
-    'prompt': _currentPrompt?.texto,
-    'categoria': _currentPrompt?.categoria,
-    'polemica': _currentPrompt?.polemica ?? false,
+    'prompt': null,
+    'categoria': null,
+    'polemica': false,
     'modo': config.modo,
     'clima': config.clima,
     'rodada': round,
@@ -1382,11 +1786,15 @@ class CompleteFraseGame {
     'tempoVotacao': voteDurationSeconds,
     'limiteCaracteres': answerLimit,
     'umaPalavra': currentFormat.umaPalavra,
+    'itens': answerItems,
+    'desafiosPorJogador': desafiosPorJogador,
+    'confrontos': players.length,
   };
 
   /// Regras resumidas para a tela/guia não divergirem do motor:
-  /// modo e catálogo de modos, robô, dobro da final, pontuação
-  /// configurada, tempos base, clima, categorias e quadros.
+  /// modo e catálogo de modos, mecânica um contra um, robô, dobro da
+  /// final, pontuação configurada, tempos base, clima, categorias e
+  /// quadros.
   Map<String, Object?> get rulesJson => {
     'minJogadores': minPlayers,
     'maxJogadores': maxPlayers,
@@ -1406,13 +1814,20 @@ class CompleteFraseGame {
         : 1,
     'roboAtivo': config.roboAtivo,
     // Regra do robô quando ele está ligado; com o robô desligado,
-    // quem não responde simplesmente fica sem resposta.
+    // quem não responde fica sem resposta no confronto.
     'roboPontuaMetade': true,
     'maxCaracteresResposta': maxAnswerLength,
     'clima': config.clima,
     'climas': FraseConfig.climas,
     'categorias': categoriasAtivas,
     'configuracao': config.toJson(),
+    // Mecânica um contra um: cada jogador responde 2 prompts, cada
+    // prompt tem exatamente 2 autores, e a votação é confronto por
+    // confronto, só com quem não é autor nele.
+    'desafiosPorJogador': desafiosPorJogador,
+    'autoresPorPrompt': desafiosPorJogador,
+    'confrontosPorRodada': players.length,
+    'bonusEmpateDividido': true,
     'quadros': [
       for (final formato in formatosDisponiveis)
         {
@@ -1420,39 +1835,145 @@ class CompleteFraseGame {
           'nome': formato.nome,
           'regra': formato.regra,
           'limiteCaracteres': formato.limiteCaracteres,
-          'tempoEscrita': (config.writeSeconds * formato.fatorEscrita).round(),
-          'tempoVotacao': (config.voteSeconds * formato.fatorVotacao).round(),
+          'tempoEscrita': (config.writeSeconds * formato.fatorEscrita * 1.5)
+              .round(),
+          'tempoVotacao': config.voteSeconds <= 0
+              ? 0
+              : max(10, (config.voteSeconds * formato.fatorVotacao).round()),
           'umaPalavra': formato.umaPalavra,
+          'itens': formato.itens,
         },
     ],
   };
 
-  /// Visão serializável do jogo para um jogador, sem vazar segredos:
-  /// na escrita ninguém vê a resposta dos outros; na votação as respostas
-  /// são anônimas; autores só aparecem nos resultados.
-  Map<String, Object?> viewFor(String playerId, DateTime now) {
-    final votedIds = <String>{for (final answer in _answers) ...answer.votes};
-    String? myVote;
-    for (final answer in _answers) {
-      if (answer.votes.contains(playerId)) myVote = answer.id;
-    }
-    final maxVotes = _answers.fold<int>(
+  /// Um desafio do jogador na visão de escrita: frase já com o nome
+  /// substituído e a própria resposta, sem revelar o oponente nem
+  /// quem mais tem a frase.
+  Map<String, Object?> _meuDesafioJson(_Desafio desafio, String playerId) => {
+    'id': desafio.id,
+    'frase': desafio.frase,
+    'categoria': desafio.categoria,
+    'formato': desafio.formato,
+    'itens': answerItems,
+    'limiteCaracteres': answerLimit,
+    'umaPalavra': currentFormat.umaPalavra,
+    'comNome': desafio.comNome,
+    'nomeCitado': desafio.nomeCitado,
+    'minhaResposta': desafio.submitted[playerId],
+    'respondido': desafio.submitted.containsKey(playerId),
+  };
+
+  /// Resposta revelada de um confronto fechado (autores, votos e
+  /// pontos à mostra).
+  Map<String, Object?> _respostaReveladaJson(
+    _Desafio desafio,
+    FraseAnswer answer,
+    String playerId,
+  ) {
+    final maxVotes = desafio.answers.fold<int>(
       0,
       (best, a) => a.votes.length > best ? a.votes.length : best,
     );
-    final hasStandout =
-        maxVotes > 0 && _answers.any((a) => a.votes.length < maxVotes);
-    final connected = _connectedPlayers;
-    // Ordem das respostas girada por jogador: cada celular vê uma
-    // sequência diferente, sem vantagem para quem caiu no topo.
-    final viewerIndex = players.indexWhere((p) => p.id == playerId);
-    final rotation = _answers.isEmpty || viewerIndex < 0
-        ? 0
-        : (viewerIndex + round) % _answers.length;
-    final rotatedAnswers = [
-      ..._answers.skip(rotation),
-      ..._answers.take(rotation),
+    return {
+      'id': answer.id,
+      'texto': answer.text,
+      'autor': authorName(answer.authorId),
+      'autorId': answer.authorId,
+      'donoId': answer.ownerId,
+      'robo': answer.isRobot,
+      'roboPontuou': answer.scoredForRobot,
+      'minha': answer.ownerId == playerId,
+      'votos': answer.votes.length,
+      'pontos': answer.pointsEarned,
+      'pontosBrutos': answer.grossPoints,
+      'ganhouBonus': answer.wonBonus,
+      'vencedora':
+          maxVotes > 0 && answer.votes.length == maxVotes && !desafio.empate,
+      'voteiNela': answer.votes.contains(playerId),
+    };
+  }
+
+  /// Confronto fechado e revelado, no formato de `ultimoConfronto` e
+  /// da lista `confrontos` dos resultados.
+  Map<String, Object?> _confrontoReveladoJson(
+    _Desafio desafio,
+    String playerId,
+  ) => {
+    'id': desafio.id,
+    'frase': desafio.frase,
+    'categoria': desafio.categoria,
+    'formato': desafio.formato,
+    'itens': answerItems,
+    'comNome': desafio.comNome,
+    'nomeCitado': desafio.nomeCitado,
+    'empate': desafio.empate,
+    'respostas': [
+      for (final answer in desafio.displayAnswers)
+        _respostaReveladaJson(desafio, answer, playerId),
+    ],
+  };
+
+  /// Visão serializável do jogo para um jogador, sem vazar segredos:
+  /// na escrita, cada um só vê os próprios 2 desafios (sem oponente);
+  /// na votação, um confronto por vez, respostas anônimas e autores
+  /// só revelados depois que o confronto fecha.
+  Map<String, Object?> viewFor(String playerId, DateTime now) {
+    final meusDesafios = [
+      for (final desafio in _desafios)
+        if (desafio.autorIds.contains(playerId)) desafio,
     ];
+    final respostasEnviadas = _desafios.fold<int>(
+      0,
+      (sum, d) => sum + d.submitted.length,
+    );
+    final quantosResponderam = players
+        .where((p) => _respondeuTudo(p.id))
+        .length;
+    final connected = _connectedPlayers;
+    final confronto = _currentConfronto;
+    String? meuVoto;
+    var quantosVotaram = 0;
+    var faltamVotar = 0;
+    Map<String, Object?>? confrontoAtual;
+    if (confronto != null) {
+      for (final answer in confronto.answers) {
+        if (answer.votes.contains(playerId)) meuVoto = answer.id;
+      }
+      final elegiveis = _eligibleVoters(confronto);
+      quantosVotaram = elegiveis
+          .where((p) => _votouNoConfronto(confronto, p.id))
+          .length;
+      faltamVotar = elegiveis
+          .where((p) => p.connected && !_votouNoConfronto(confronto, p.id))
+          .length;
+      confrontoAtual = {
+        'id': confronto.id,
+        'indice': confrontoIndice,
+        'total': confrontosTotal,
+        'frase': confronto.frase,
+        'categoria': confronto.categoria,
+        'formato': confronto.formato,
+        'itens': answerItems,
+        'comNome': confronto.comNome,
+        'nomeCitado': confronto.nomeCitado,
+        'possoVotar': !confronto.autorIds.contains(playerId),
+        'souAutor': confronto.autorIds.contains(playerId),
+        'meuVoto': meuVoto,
+        'respostas': [
+          for (final answer in confronto.displayAnswers)
+            {
+              'id': answer.id,
+              'texto': answer.text,
+              'minha': answer.ownerId == playerId,
+            },
+        ],
+      };
+    }
+    final ultimo = _ultimoConfrontoIndex == null
+        ? null
+        : _confrontoReveladoJson(_desafios[_ultimoConfrontoIndex!], playerId);
+    final emResultados =
+        phase == FrasePhase.resultados || phase == FrasePhase.fim;
     return {
       'gameId': 'complete-a-frase',
       'fase': phase.name,
@@ -1473,8 +1994,15 @@ class CompleteFraseGame {
       'configuracao': config.toJson(),
       'minJogadores': minPlayers,
       'maxJogadores': maxPlayers,
-      'frase': _currentPrompt?.texto,
-      'categoria': _currentPrompt?.categoria,
+      // Compatibilidade: na escrita, a primeira frase do jogador; na
+      // votação, a do confronto atual. O contrato novo é meusDesafios
+      // + confrontoAtual.
+      'frase':
+          confronto?.frase ??
+          (meusDesafios.isEmpty ? null : meusDesafios.first.frase),
+      'categoria':
+          confronto?.categoria ??
+          (meusDesafios.isEmpty ? null : meusDesafios.first.categoria),
       'categoriasAtivas': categoriasAtivas,
       'clima': config.clima,
       'formato': currentFormat.id,
@@ -1482,6 +2010,7 @@ class CompleteFraseGame {
       'regraDesafio': currentFormat.regra,
       'limiteCaracteres': answerLimit,
       'umaPalavra': currentFormat.umaPalavra,
+      'itens': answerItems,
       'desafio': desafioJson,
       'segundosRestantes': secondsLeft(now),
       // Relógio congelado enquanto alguém lê a cena explicativa.
@@ -1506,58 +2035,48 @@ class CompleteFraseGame {
             'souEu': player.id == playerId,
             'anfitriao': player.id == hostId,
             'conectado': player.connected,
-            'jaRespondeu': _submitted.containsKey(player.id),
-            'jaVotou': votedIds.contains(player.id),
+            // Respondeu os 2 desafios / votou no confronto atual.
+            'jaRespondeu': _respondeuTudo(player.id),
+            'respostasEnviadas': _submittedCount(player.id),
+            'jaVotou':
+                confronto != null && _votouNoConfronto(confronto, player.id),
           },
       ],
-      'minhaResposta': _submitted[playerId],
-      'quantosResponderam': _submitted.length,
-      'quantosVotaram': votedIds.length,
-      'faltamResponder': connected
-          .where((p) => !_submitted.containsKey(p.id))
-          .length,
-      // Só conta quem ainda pode votar (robô desligado e só a própria
-      // resposta na rodada: não há voto possível para cobrar).
-      'faltamVotar': connected
-          .where(
-            (p) =>
-                !votedIds.contains(p.id) &&
-                _answers.any((answer) => answer.authorId != p.id),
-          )
-          .length,
+      'meusDesafios': [
+        for (final desafio in meusDesafios) _meuDesafioJson(desafio, playerId),
+      ],
+      'minhaResposta': meusDesafios.isEmpty
+          ? null
+          : meusDesafios.first.submitted[playerId],
+      'respostasEnviadas': respostasEnviadas,
+      'totalRespostas': desafiosPorJogador * players.length,
+      'quantosResponderam': quantosResponderam,
+      'faltamResponder': connected.where((p) => !_respondeuTudo(p.id)).length,
+      'confrontoAtual': confrontoAtual,
+      'confrontoIndice': confrontoIndice,
+      'confrontosTotal': confrontosTotal,
+      'ultimoConfronto': ultimo,
+      'quantosVotaram': quantosVotaram,
+      'faltamVotar': faltamVotar,
       'totalJogadores': players.length,
-      if (phase == FrasePhase.votacao)
-        'respostas': [
-          for (final answer in rotatedAnswers)
-            {
-              'id': answer.id,
-              'texto': answer.text,
-              'minha': answer.authorId == playerId,
-            },
-        ],
-      'meuVoto': myVote,
-      if (phase == FrasePhase.resultados || phase == FrasePhase.fim)
+      if (confrontoAtual != null) 'respostas': confrontoAtual['respostas'],
+      'meuVoto': meuVoto,
+      'confrontos': emResultados
+          ? [
+              for (final desafio in _desafios)
+                _confrontoReveladoJson(desafio, playerId),
+            ]
+          : <Map<String, Object?>>[],
+      if (emResultados)
         'resultados': [
-          for (final answer in _answers)
-            {
-              'id': answer.id,
-              'texto': answer.text,
-              'autor': authorName(answer.authorId),
-              'autorId': answer.authorId,
-              'robo': answer.isRobot,
-              'roboPontuou': answer.scoredForRobot,
-              'minha': answer.authorId == playerId,
-              'votos': answer.votes.length,
-              'pontos': answer.pointsEarned,
-              'ganhouBonus': answer.wonBonus,
-              'vencedora': hasStandout && answer.votes.length == maxVotes,
-              'posicao':
-                  1 +
-                  _answers
-                      .where((a) => a.votes.length > answer.votes.length)
-                      .length,
-              'voteiNela': answer.votes.contains(playerId),
-            },
+          for (final desafio in _desafios)
+            for (final answer in desafio.displayAnswers)
+              {
+                ..._respostaReveladaJson(desafio, answer, playerId),
+                'desafioId': desafio.id,
+                'frase': desafio.frase,
+                'categoria': desafio.categoria,
+              },
         ],
       'placar': _scoreboard(playerId),
       'serie': _seriesBoard(playerId),
@@ -1567,7 +2086,9 @@ class CompleteFraseGame {
     };
   }
 
-  /// Estado completo serializável (para salvar/retomar a partida).
+  /// Estado completo serializável (para salvar/retomar a partida):
+  /// prompts da rodada com nomes substituídos, atribuições, respostas
+  /// por slot, confronto atual, votos e pontos.
   Map<String, Object?> toJson(DateTime now) => {
     'config': config.toJson(),
     'hostId': hostId,
@@ -1594,37 +2115,87 @@ class CompleteFraseGame {
     ],
     'formatDeck': _formatDeck,
     'lastFormatId': _lastFormatId,
-    'lastPromptIndex': _lastPromptIndex,
+    'roundFormatId': _roundFormatId,
+    'lastOpponentPairs': _lastOpponentPairs.toList(),
     'usedPromptIndexes': _usedPromptIndexes.toList(),
     'robotDecks': _robotDecks,
     'robotDeckIndexes': _robotDeckIndexes,
-    'currentPrompt': _currentPrompt == null
-        ? null
-        : {
-            'texto': _currentPrompt!.texto,
-            'categoria': _currentPrompt!.categoria,
-            'formato': _currentPrompt!.formato,
-            'polemica': _currentPrompt!.polemica,
-          },
-    'submitted': _submitted,
+    'desafios': [
+      for (final d in _desafios)
+        {
+          'id': d.id,
+          'promptIndex': d.promptIndex,
+          'textoOriginal': d.textoOriginal,
+          'frase': d.frase,
+          'categoria': d.categoria,
+          'formato': d.formato,
+          'polemica': d.polemica,
+          'comNome': d.comNome,
+          'nomeCitado': d.nomeCitado,
+          'autorIds': d.autorIds,
+          'submitted': d.submitted,
+          'displayOrder': d.displayOrder,
+          'fechado': d.fechado,
+          'answers': [
+            for (final a in d.answers)
+              {
+                'id': a.id,
+                'authorId': a.authorId,
+                'ownerId': a.ownerId,
+                'desafioId': a.desafioId,
+                'text': a.text,
+                'votes': a.votes.toList(),
+                'grossPoints': a.grossPoints,
+                'pointsEarned': a.pointsEarned,
+                'wonBonus': a.wonBonus,
+                'scoredForRobot': a.scoredForRobot,
+              },
+          ],
+        },
+    ],
+    'confrontoOrder': _confrontoOrder,
+    'confrontoCursor': _confrontoCursor,
+    'ultimoConfrontoIndex': _ultimoConfrontoIndex,
+    'scoresApplied': _scoresApplied,
     'roundPoints': _roundPoints,
     'robotRoundPoints': _robotRoundPoints,
+    // Compatibilidade com leitores antigos: primeiro prompt e
+    // respostas achatadas.
+    'currentPrompt': _desafios.isEmpty
+        ? null
+        : {
+            'texto': _desafios.first.textoOriginal,
+            'categoria': _desafios.first.categoria,
+            'formato': _desafios.first.formato,
+            'polemica': _desafios.first.polemica,
+            'comNome': _desafios.first.comNome,
+          },
+    'submitted': {
+      for (final player in players)
+        if (_desafios.any((d) => d.submitted.containsKey(player.id)))
+          player.id: _desafios
+              .firstWhere((d) => d.submitted.containsKey(player.id))
+              .submitted[player.id],
+    },
     'answers': [
-      for (final a in _answers)
-        {
-          'id': a.id,
-          'authorId': a.authorId,
-          'text': a.text,
-          'votes': a.votes.toList(),
-          'pointsEarned': a.pointsEarned,
-          'wonBonus': a.wonBonus,
-          'scoredForRobot': a.scoredForRobot,
-        },
+      for (final d in _desafios)
+        for (final a in d.answers)
+          {
+            'id': a.id,
+            'authorId': a.authorId,
+            'text': a.text,
+            'votes': a.votes.toList(),
+            'pointsEarned': a.pointsEarned,
+            'wonBonus': a.wonBonus,
+            'scoredForRobot': a.scoredForRobot,
+          },
     ],
   };
 
-  /// Restaura um estado salvo; JSON de versões antigas (sem série,
-  /// presença ou partida) continua legível com valores padrão.
+  /// Restaura um estado salvo; JSON de versões antigas (um prompt só,
+  /// sem confrontos) continua legível com valores padrão: os desafios
+  /// são reconstruídos em ciclo a partir do prompt salvo e as
+  /// respostas/votos antigos são encaixados no primeiro slot do autor.
   factory CompleteFraseGame.fromJson(
     Map<String, Object?> json, {
     required DateTime now,
@@ -1662,11 +2233,20 @@ class CompleteFraseGame {
         if (id is String) id,
     ];
     game._lastFormatId = json['lastFormatId'] as String?;
-    game._lastPromptIndex = _asInt(json['lastPromptIndex']) ?? -1;
+    game._roundFormatId = json['roundFormatId'] as String?;
+    game._lastOpponentPairs = {
+      for (final pair in (json['lastOpponentPairs'] as List? ?? const []))
+        if (pair is String) pair,
+    };
     game._usedPromptIndexes.addAll([
       for (final i in (json['usedPromptIndexes'] as List? ?? const []))
         if (_asInt(i) != null) _asInt(i)!,
     ]);
+    // JSON antigo guardava só o último prompt usado.
+    final lastPromptIndex = _asInt(json['lastPromptIndex']);
+    if (lastPromptIndex != null && lastPromptIndex >= 0) {
+      game._usedPromptIndexes.add(lastPromptIndex);
+    }
     for (final entry in ((json['robotDecks'] as Map?) ?? const {}).entries) {
       game._robotDecks[entry.key as String] = [
         for (final i in (entry.value as List? ?? const []))
@@ -1677,36 +2257,190 @@ class CompleteFraseGame {
         in ((json['robotDeckIndexes'] as Map?) ?? const {}).entries) {
       game._robotDeckIndexes[entry.key as String] = _asInt(entry.value) ?? 0;
     }
-    final prompt = json['currentPrompt'] as Map?;
-    if (prompt != null) {
-      game._currentPrompt = FrasePrompt(
-        prompt['texto'] as String,
-        prompt['categoria'] as String,
-        formato: prompt['formato'] as String? ?? 'completar',
-        polemica: prompt['polemica'] as bool? ?? false,
-      );
-      game._lastFormatId ??= game._currentPrompt!.formato;
-    }
-    game._submitted.addAll(
-      ((json['submitted'] as Map?) ?? const {}).cast<String, String>(),
-    );
     game._roundPoints.addAll({
       for (final entry in ((json['roundPoints'] as Map?) ?? const {}).entries)
         entry.key as String: _asInt(entry.value) ?? 0,
     });
     game._robotRoundPoints = _asInt(json['robotRoundPoints']) ?? 0;
-    game._answers = [
-      for (final a in (json['answers'] as List? ?? const []).cast<Map>())
+    game._scoresApplied =
+        json['scoresApplied'] as bool? ??
+        (game.phase == FrasePhase.resultados || game.phase == FrasePhase.fim);
+
+    FraseAnswer parseAnswer(Map a, String desafioId, String ownerId) =>
         FraseAnswer(
-            id: a['id'] as String,
-            authorId: a['authorId'] as String,
-            text: a['text'] as String,
+            id: a['id'] as String? ?? '',
+            authorId: a['authorId'] as String? ?? ownerId,
+            ownerId: a['ownerId'] as String? ?? ownerId,
+            desafioId: a['desafioId'] as String? ?? desafioId,
+            text: a['text'] as String? ?? '',
           )
-          ..votes.addAll((a['votes'] as List? ?? const []).cast<String>())
+          ..votes.addAll((a['votes'] as List? ?? const []).whereType<String>())
+          ..grossPoints =
+              _asInt(a['grossPoints']) ?? _asInt(a['pointsEarned']) ?? 0
           ..pointsEarned = _asInt(a['pointsEarned']) ?? 0
           ..wonBonus = a['wonBonus'] as bool? ?? false
-          ..scoredForRobot = a['scoredForRobot'] as bool? ?? false,
-    ];
+          ..scoredForRobot = a['scoredForRobot'] as bool? ?? false;
+
+    final desafiosJson = (json['desafios'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+    if (desafiosJson.isNotEmpty) {
+      game._desafios = [
+        for (final d in desafiosJson)
+          () {
+            final autorIds = [
+              for (final id in (d['autorIds'] as List? ?? const []))
+                if (id is String) id,
+            ];
+            final desafio = _Desafio(
+              id: d['id'] as String? ?? '',
+              promptIndex: _asInt(d['promptIndex']) ?? -1,
+              textoOriginal: d['textoOriginal'] as String? ?? '',
+              frase:
+                  d['frase'] as String? ?? d['textoOriginal'] as String? ?? '',
+              categoria: d['categoria'] as String? ?? '',
+              formato: d['formato'] as String? ?? 'completar',
+              polemica: d['polemica'] as bool? ?? false,
+              comNome: d['comNome'] as bool? ?? false,
+              nomeCitado: d['nomeCitado'] as String?,
+              autorIds: autorIds,
+            );
+            desafio.submitted.addEntries(
+              ((d['submitted'] as Map?) ?? const {}).entries
+                  .where((e) => e.key is String && e.value is String)
+                  .map((e) => MapEntry(e.key as String, e.value as String)),
+            );
+            desafio.answers = [
+              for (final a
+                  in (d['answers'] as List? ?? const []).whereType<Map>())
+                parseAnswer(
+                  a,
+                  desafio.id,
+                  a['ownerId'] as String? ??
+                      (autorIds.isEmpty ? '' : autorIds.first),
+                ),
+            ];
+            desafio.displayOrder = [
+              for (final id in (d['displayOrder'] as List? ?? const []))
+                if (id is String) id,
+            ];
+            if (desafio.displayOrder.isEmpty) {
+              desafio.displayOrder = [for (final a in desafio.answers) a.id];
+            }
+            desafio.fechado = d['fechado'] as bool? ?? false;
+            return desafio;
+          }(),
+      ];
+      game._confrontoOrder = [
+        for (final i in (json['confrontoOrder'] as List? ?? const []))
+          if (_asInt(i) != null &&
+              _asInt(i)! >= 0 &&
+              _asInt(i)! < game._desafios.length)
+            _asInt(i)!,
+      ];
+      if (game._confrontoOrder.isEmpty && game.phase != FrasePhase.escrita) {
+        game._confrontoOrder = [
+          for (var i = 0; i < game._desafios.length; i++)
+            if (game._desafios[i].answers.isNotEmpty) i,
+        ];
+      }
+      game._confrontoCursor = (_asInt(json['confrontoCursor']) ?? 0).clamp(
+        0,
+        game._confrontoOrder.length,
+      );
+      final ultimo = _asInt(json['ultimoConfrontoIndex']);
+      game._ultimoConfrontoIndex =
+          ultimo != null && ultimo >= 0 && ultimo < game._desafios.length
+          ? ultimo
+          : null;
+    } else {
+      // JSON antigo: um prompt para a rodada inteira. Reconstrói os
+      // desafios em ciclo com esse prompt e encaixa respostas/votos.
+      final prompt = json['currentPrompt'] as Map?;
+      final texto = prompt?['texto'] as String? ?? game._prompts.first.texto;
+      final categoria =
+          prompt?['categoria'] as String? ?? game._prompts.first.categoria;
+      final formato = prompt?['formato'] as String? ?? 'completar';
+      game._roundFormatId ??= formato;
+      final ids = [for (final p in game.players) p.id];
+      game._desafios = [
+        for (var i = 0; i < ids.length; i++)
+          _Desafio(
+            id: 'p${game.matchNumber}r${game.round}d$i',
+            promptIndex: lastPromptIndex ?? -1,
+            textoOriginal: texto,
+            frase: texto,
+            categoria: categoria,
+            formato: formato,
+            polemica: prompt?['polemica'] as bool? ?? false,
+            comNome: prompt?['comNome'] as bool? ?? false,
+            nomeCitado: null,
+            autorIds: [ids[i], ids[(i + 1) % ids.length]],
+          ),
+      ];
+      final submitted = ((json['submitted'] as Map?) ?? const {}).entries.where(
+        (e) => e.key is String && e.value is String,
+      );
+      for (final entry in submitted) {
+        for (final desafio in game._desafios) {
+          if (desafio.autorIds.contains(entry.key) &&
+              !desafio.submitted.containsKey(entry.key)) {
+            desafio.submitted[entry.key as String] = entry.value as String;
+            break;
+          }
+        }
+      }
+      for (final a in (json['answers'] as List? ?? const []).whereType<Map>()) {
+        final authorId = a['authorId'] as String? ?? '';
+        _Desafio? alvo;
+        for (final desafio in game._desafios) {
+          final slotLivre = desafio.autorIds.any(
+            (owner) =>
+                !desafio.answers.any((answer) => answer.ownerId == owner),
+          );
+          if (!slotLivre) continue;
+          if (desafio.autorIds.contains(authorId)) {
+            alvo = desafio;
+            break;
+          }
+          alvo ??= desafio;
+        }
+        if (alvo == null) continue;
+        final owner = alvo.autorIds.contains(authorId)
+            ? authorId
+            : alvo.autorIds.firstWhere(
+                (id) => !alvo!.answers.any((answer) => answer.ownerId == id),
+                orElse: () => alvo!.autorIds.first,
+              );
+        alvo.answers.add(parseAnswer(a, alvo.id, owner));
+        alvo.displayOrder = [for (final answer in alvo.answers) answer.id];
+      }
+      game._confrontoOrder = [
+        for (var i = 0; i < game._desafios.length; i++)
+          if (game._desafios[i].answers.isNotEmpty) i,
+      ];
+      game._confrontoCursor = 0;
+      if (game.phase == FrasePhase.resultados || game.phase == FrasePhase.fim) {
+        for (final desafio in game._desafios) {
+          desafio.fechado = desafio.answers.isNotEmpty;
+        }
+        game._confrontoCursor = game._confrontoOrder.length;
+        game._ultimoConfrontoIndex = game._confrontoOrder.isEmpty
+            ? null
+            : game._confrontoOrder.last;
+      }
+    }
+    game._roundFormatId ??= game._desafios.isEmpty
+        ? 'completar'
+        : game._desafios.first.formato;
+    game._lastFormatId ??= game._roundFormatId;
+    if (game._lastOpponentPairs.isEmpty) {
+      game._lastOpponentPairs = {
+        for (final desafio in game._desafios)
+          if (desafio.autorIds.length == 2)
+            _pairKey(desafio.autorIds[0], desafio.autorIds[1]),
+      };
+    }
     final left = _asInt(json['secondsLeft']) ?? 0;
     game._deadline = game.phase == FrasePhase.fim
         ? null

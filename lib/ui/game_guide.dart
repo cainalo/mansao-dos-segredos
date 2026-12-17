@@ -64,7 +64,7 @@ class GameGuide {
 const GameGuide completeFraseGuide = GameGuide(
   slug: 'ultima-palavra',
   title: 'Complete a frase',
-  objective: 'Escrever o final de frase mais engraçado e conquistar os votos da turma.',
+  objective: 'Vencer confrontos um contra um com o final mais engraçado e conquistar os votos da turma.',
   steps: [
     'De 3 a 12 pessoas, cada uma no seu celular, na mesma rede Wi-Fi. '
         'Antes de entrar, escolha seu personagem e sua cor: é o seu '
@@ -78,20 +78,25 @@ const GameGuide completeFraseGuide = GameGuide(
     'A partida é um programa de TV no palco do Turi: cada rodada é um '
         'quadro diferente, anunciado em chamada de cinema com a regra '
         'em uma frase. Os quadros vão ficando mais divertidos!',
-    'Etapa Escreva: todos recebem o mesmo desafio e escrevem a '
-        'resposta contra o relógio — dá para trocar até o tempo '
-        'acabar. Quem não responder pode ser substituído pelo Robô '
-        'da Mansão, se ele estiver ligado.',
-    'Etapa Vote: as respostas aparecem embaralhadas e anônimas. '
-        'Todos votam na mais engraçada, sem votar na própria. '
-        'No padrão, cada voto vale 100 pontos e a resposta mais '
-        'votada ganha um bônus de 50.',
-    'Etapa Revele: com a luz baixa, primeiro aparecem os votos, '
-        'depois os autores — avatar, cor e nome de quem brilhou — e '
-        'o placar sobe. Aí começa o próximo quadro.',
-    'Na rodada final, se o dobro estiver ligado, os pontos valem o '
-        'dobro e a virada é possível até o fim. Depois vem o pódio, '
-        'com holofote, confete e o campeão no degrau mais alto!',
+    'Etapa Escreva: cada jogador recebe DUAS frases secretas. '
+        'Outra pessoa recebeu a mesma frase que você, mas ninguém '
+        'sabe quem — os confrontos só aparecem na votação. Dá para '
+        'trocar as respostas até o tempo acabar. Quem não responder '
+        'pode ser substituído pelo Robô da Mansão, se ele estiver '
+        'ligado.',
+    'Etapa Vote: um contra um! Cada confronto mostra as duas '
+        'respostas da mesma frase, anônimas, e a turma vota na mais '
+        'engraçada — os dois autores não votam no próprio confronto. '
+        'No padrão, cada voto vale 100 pontos e quem vence o '
+        'confronto ganha um bônus de 50. Perdeu mas recebeu votos? '
+        'Pontua pelos votos também.',
+    'Etapa Revele: confronto a confronto, aparecem os votos e os '
+        'autores — avatar, cor e nome de quem venceu cada duelo. '
+        'Aí começa o próximo quadro, com pares novos e embaralhados.',
+    'Na rodada tripla, cada frase pede TRÊS itens — tipo três '
+        'coisas que você diria para um assaltante não te assaltar. '
+        'A final também é tripla e, se o dobro estiver ligado, vale '
+        'o dobro: virada possível até o fim. Depois vem o pódio!',
   ],
   sections: [
     (
@@ -129,9 +134,11 @@ const GameGuide completeFraseGuide = GameGuide(
       title: 'Quadros e climas',
       icon: Icons.auto_awesome_rounded,
       body:
-          'Cada rodada é um quadro: completar a frase, uma palavra só, '
-          'a pior desculpa, título de filme, legenda, slogan absurdo e '
-          'muito mais, sem repetir em sequência. O clima filtra o tom: '
+          'Cada rodada é um quadro: completar a frase, rodada tripla '
+          '(três itens), uma palavra só, a pior desculpa, título de '
+          'filme, legenda, slogan absurdo e muito mais, sem repetir '
+          'em sequência. Algumas frases citam o nome de quem está '
+          'jogando — aí a brincadeira é com a própria turma! O clima filtra o tom: '
           'família barra as polêmicas leves, polêmica as coloca em '
           'destaque e misto libera tudo.',
     ),

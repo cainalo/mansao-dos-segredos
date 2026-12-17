@@ -38,6 +38,11 @@ void main() {
       expect(passos, contains('anônimas'));
       expect(passos, contains('100 pontos'));
       expect(passos, contains('bônus de 50'));
+      // Mecânica um contra um (2026-12-17): duas frases secretas por
+      // jogador, confronto revelado na votação e rodada tripla.
+      expect(passos, contains('DUAS frases'));
+      expect(passos, contains('um contra um'));
+      expect(passos, contains('TRÊS itens'));
       // Quadro final em dobro e pódio.
       expect(passos, contains('dobro'));
       expect(passos, contains('pódio'));

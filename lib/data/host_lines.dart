@@ -495,7 +495,7 @@ abstract final class CompleteFraseLines {
       HostLine(
         eyebrow: 'COMO FUNCIONA',
         title: 'Eu dou o começo, vocês dão o final',
-        body: 'Todo mundo completa a mesma frase, vota na mais engraçada e pontua. Simples assim.',
+        body: 'Cada um recebe duas frases secretas. Outra pessoa tem a mesma frase que você — na votação, é um contra um!',
       ),
       HostLine(
         eyebrow: 'REGRA DA CASA',
@@ -543,7 +543,7 @@ abstract final class CompleteFraseLines {
       HostLine(
         eyebrow: 'DICA DO TURI',
         title: 'Cada voto vale 100 pontos',
-        body: 'A resposta mais votada ainda leva bônus. Seu voto pode mudar o placar.',
+        body: 'Quem vence o confronto leva bônus — e quem perde com votos pontua também.',
       ),
       HostLine(
         eyebrow: 'SEM COMBINAR',
@@ -554,8 +554,8 @@ abstract final class CompleteFraseLines {
     CompleteFrasePhase.revelacaoAutores: [
       HostLine(
         eyebrow: 'COMO PONTUA',
-        title: '100 por voto, bônus para a favorita',
-        body: 'Empate no topo divide o bônus. E o robô só pontua com a melhor resposta dele.',
+        title: '100 por voto, bônus para quem vence o confronto',
+        body: 'Empate no confronto divide o bônus. E o robô só pontua com a melhor resposta dele.',
       ),
     ],
     CompleteFrasePhase.placar: [
@@ -710,7 +710,7 @@ abstract final class CompleteFraseLines {
       HostLine(
         eyebrow: 'ANTES DE VOTAR',
         title: 'Autores escondidos!',
-        body: 'Leiam todas e votem na que fez vocês rirem de verdade.',
+        body: 'Um contra um: votem na resposta que fez vocês rirem de verdade.',
       ),
       HostLine(
         eyebrow: 'COMO FUNCIONA',
@@ -720,7 +720,7 @@ abstract final class CompleteFraseLines {
       HostLine(
         eyebrow: 'DICA DO TURI',
         title: 'O riso é o critério',
-        body: 'A mais votada leva bônus. Seu voto vale 100 pontos para alguém.',
+        body: 'Quem vence o confronto leva bônus. Seu voto vale 100 pontos para alguém.',
       ),
     ],
     CompleteFrasePhase.votacao: [

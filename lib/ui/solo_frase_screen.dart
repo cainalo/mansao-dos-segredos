@@ -2,9 +2,15 @@
 /// jogadores simulados, sem Wi-Fi nem turma, para testar o jogo a
 /// qualquer hora.
 ///
-/// A tela de configuração é curta (modo, quantidade de bots e ritmo)
-/// e a partida usa a mesma tela de programa de TV da sala
-/// ([CompleteFraseView]), alimentada pela [SoloSession] local. Os
+/// A mecânica é a mesma da sala, um contra um: o humano recebe duas
+/// frases secretas por rodada, responde uma por vez e vota confronto
+/// a confronto contra os bots (nos confrontos em que é autor, só
+/// acompanha a revelação). A tela de configuração é curta (modo,
+/// quantidade de bots e ritmo) e a partida usa a mesma tela de
+/// programa de TV da sala ([CompleteFraseView]), alimentada pela
+/// [SoloSession] local — a visão e as ações são exatamente as do
+/// contrato da sala (`meusDesafios`, `confrontoAtual`, `responder`,
+/// `votar`). Os
 /// prompts recentes das partidas solo ficam salvos no aparelho e
 /// saem do baralho da próxima, para não parecer reprise.
 library;
@@ -132,9 +138,10 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
               const SizedBox(height: 10),
               const Text(
                 'Partida completa do Complete a frase com jogadores '
-                'simulados, cada um com personagem e personalidade. '
-                'Sem Wi-Fi, sem esperar ninguém — e nunca a mesma '
-                'partida duas vezes.',
+                'simulados: você recebe duas frases secretas por '
+                'rodada e enfrenta um bot em cada confronto, um '
+                'contra um. Sem Wi-Fi, sem esperar ninguém — e nunca '
+                'a mesma partida duas vezes.',
                 style: TextStyle(
                   color: TurmoraColors.muted,
                   fontSize: 14.5,
@@ -203,7 +210,8 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
                   ),
                 ),
                 subtitle: const Text(
-                  'Tempos de escrita e votação menores.',
+                  'Tempos menores para escrever as duas frases e votar '
+                  'nos confrontos.',
                   style: TextStyle(color: TurmoraColors.muted),
                 ),
                 value: _fastPace,

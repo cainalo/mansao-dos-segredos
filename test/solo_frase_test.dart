@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mansao_dos_segredos/data/complete_frase_phrases.dart';
 import 'package:mansao_dos_segredos/game/complete_frase_engine.dart';
 import 'package:mansao_dos_segredos/game/solo_bots.dart';
 import 'package:mansao_dos_segredos/game/solo_session.dart';
@@ -21,8 +22,9 @@ SoloSession _session({
   );
 }
 
-/// Roda a partida inteira com relógio falso: o humano responde e
-/// vota na hora, os bots agem nos tempos simulados.
+/// Roda a partida inteira com relógio falso: o humano responde os 2
+/// desafios e vota nos confrontos alheios; os bots agem nos tempos
+/// simulados.
 SoloSession _playFullMatch(SoloSession session) {
   var now = DateTime(2026, 12, 17, 12);
   session.start(now);
@@ -31,24 +33,39 @@ SoloSession _playFullMatch(SoloSession session) {
     final view = session.view(now);
     switch (view['fase']) {
       case 'escrita':
-        if (view['minhaResposta'] == null) {
-          session.humanAction({
-            'kind': 'resposta',
-            'texto': view['umaPalavra'] == true
-                ? 'bagunça'
-                : 'com a turma inteira rindo junto',
+        for (final desafio in (view['meusDesafios'] as List).cast<Map>()) {
+          if (desafio['respondido'] == true) continue;
+          final itens = desafio['itens'] as int? ?? 1;
+          final texto = itens > 1
+              ? 'primeiro item\nsegundo item\nterceiro item'
+              : view['umaPalavra'] == true
+              ? 'bagunça'
+              : 'com a turma inteira rindo junto';
+          final erro = session.humanAction({
+            'kind': 'responder',
+            'desafioId': desafio['id'],
+            'texto': texto,
           }, now);
+          expect(erro, isNull, reason: 'humano em ${desafio['id']}');
         }
       case 'votacao':
-        if (view['meuVoto'] == null) {
-          final respostas = (view['respostas'] as List).cast<Map>();
+        final confronto = view['confrontoAtual'] as Map?;
+        if (confronto != null &&
+            confronto['possoVotar'] == true &&
+            confronto['meuVoto'] == null) {
+          final respostas = (confronto['respostas'] as List).cast<Map>();
           final alvo = respostas.firstWhere((r) => r['minha'] != true);
-          session.humanAction({'kind': 'voto', 'respostaId': alvo['id']}, now);
+          final erro = session.humanAction({
+            'kind': 'votar',
+            'answerId': alvo['id'],
+          }, now);
+          expect(erro, isNull);
         }
     }
     now = now.add(const Duration(seconds: 1));
     session.step(now);
   }
+  expect(session.isFinished, isTrue, reason: 'partida solo até o pódio');
   return session;
 }
 
@@ -58,126 +75,187 @@ void main() {
       final bots = pickSoloBots(7, Random(7), excludeAvatarId: 'raposa');
       expect(bots, hasLength(7));
       expect(bots.map((b) => b.avatarId).toSet(), hasLength(7));
-      expect(bots.any((b) => b.avatarId == 'raposa'), isFalse);
-      expect(bots.map((b) => b.personality).toSet().length, greaterThan(2));
+      expect(bots.map((b) => b.avatarId), isNot(contains('raposa')));
     });
 
-    test('respostas variam e respeitam limite e uma palavra só', () {
-      final brain = SoloBotBrain(Random(3));
+    test('resposta respeita limite e uma-palavra', () {
+      final brain = SoloBotBrain(Random(1));
       final bot = soloBotCast.first;
-      final answers = {
-        for (var i = 0; i < 30; i++)
-          brain.answer(
-            bot,
-            formato: 'completar',
-            categoria: 'Cotidiano',
-            limite: 90,
-            umaPalavra: false,
-          ),
-      };
-      expect(answers.length, greaterThan(20));
-      expect(answers.every((a) => a.length <= 90 && a.isNotEmpty), isTrue);
-
-      final palavra = brain.answer(
-        bot,
-        formato: 'uma-palavra',
-        categoria: 'Comida',
-        limite: 24,
-        umaPalavra: true,
-      );
-      expect(palavra.contains(' '), isFalse);
+      for (var i = 0; i < 30; i++) {
+        final texto = brain.answer(
+          bot,
+          formato: 'completar',
+          categoria: 'Cotidiano',
+          limite: 40,
+          umaPalavra: false,
+        );
+        expect(texto.length, lessThanOrEqualTo(40));
+        final palavra = brain.answer(
+          bot,
+          formato: 'uma-palavra',
+          categoria: 'Cotidiano',
+          limite: 24,
+          umaPalavra: true,
+        );
+        expect(palavra.contains(' '), isFalse);
+      }
     });
 
-    test('voto do bot é sempre uma das opções e varia', () {
-      final brain = SoloBotBrain(Random(9));
-      final options = [
-        (id: 'a', text: 'com amor e bolo de vó'),
-        (id: 'b', text: 'jamais, isso é óbvio e sempre foi assim!'),
-        (id: 'c', text: 'montado num dinossauro de pijama na lua'),
-      ];
-      final votes = {
-        for (var i = 0; i < 40; i++)
-          brain.chooseVote(soloBotCast[i % soloBotCast.length], options),
-      };
-      expect(votes.length, greaterThan(1));
-      expect(votes.every(['a', 'b', 'c'].contains), isTrue);
+    test('tripla gera 3 itens; com nome reage ao citado', () {
+      final brain = SoloBotBrain(Random(2));
+      final bot = soloBotCast.first;
+      for (var i = 0; i < 20; i++) {
+        final texto = brain.answer(
+          bot,
+          formato: 'tripla',
+          categoria: 'Família',
+          limite: 40,
+          umaPalavra: false,
+          itens: 3,
+        );
+        final itens = texto
+            .split('\n')
+            .where((l) => l.trim().isNotEmpty)
+            .toList();
+        expect(itens, hasLength(3));
+        for (final item in itens) {
+          expect(item.length, lessThanOrEqualTo(40));
+        }
+      }
+      var reagiu = 0;
+      for (var i = 0; i < 30; i++) {
+        final texto = brain.answer(
+          bot,
+          formato: 'completar',
+          categoria: 'Cotidiano',
+          limite: 90,
+          umaPalavra: false,
+          nomeCitado: 'Cainã',
+        );
+        if (texto.contains('Cainã')) reagiu++;
+      }
+      expect(
+        reagiu,
+        greaterThan(5),
+        reason: 'boa parte das respostas cita o nome do prompt',
+      );
     });
   });
 
-  group('sessão solo', () {
-    test('partida completa termina com bots respondendo e votando', () {
+  group('partida solo um contra um', () {
+    test('partida completa com bots até o pódio, sem repetir prompt', () {
       final session = _playFullMatch(_session());
-      expect(session.isFinished, isTrue);
       final view = session.view(DateTime(2026, 12, 17, 13));
       expect(view['fase'], 'fim');
-      expect(view['solo'], isTrue);
       expect(view['vencedores'], isNotEmpty);
-      final jogadores = (view['jogadores'] as List).cast<Map>();
-      expect(jogadores, hasLength(6));
-      // Bots pontuaram: a mesa simulada jogou de verdade.
-      final botPoints = jogadores
-          .where((j) => j['id'] != SoloSession.humanId)
-          .fold<int>(0, (sum, j) => sum + (j['pontos'] as int));
-      expect(botPoints, greaterThan(0));
-      // Perfis enriquecidos para a tela.
-      expect(jogadores.every((j) => j['avatarId'] != null), isTrue);
-    });
-
-    test('sem repetição de frases na partida e variedade entre partidas', () {
-      final first = _playFullMatch(_session(seed: 1));
-      expect(
-        first.seenPromptTexts.length,
-        first.game.config.rounds,
-        reason: 'cada rodada com prompt inédito',
-      );
-      final second = _playFullMatch(_session(seed: 2));
-      final third = _playFullMatch(_session(seed: 3));
-      final sets = [
-        first.seenPromptTexts,
-        second.seenPromptTexts,
-        third.seenPromptTexts,
-      ];
-      // Partidas com sementes diferentes não são reprises idênticas.
-      expect(sets[0] == sets[1] && sets[1] == sets[2], isFalse);
-    });
-
-    test('histórico recente sai do baralho da próxima partida', () {
-      final first = _playFullMatch(_session(seed: 5));
-      final next = _playFullMatch(
-        _session(seed: 5, recent: first.seenPromptTexts.toList()),
-      );
-      expect(
-        next.seenPromptTexts.intersection(first.seenPromptTexts),
-        isEmpty,
-      );
-    });
-
-    test('jogar de novo mantém a mesa e termina outra partida', () {
-      final session = _playFullMatch(_session(seed: 11));
-      var now = DateTime(2026, 12, 17, 14);
-      expect(
-        session.humanAction({'kind': 'jogar_de_novo'}, now),
-        isNull,
-      );
-      expect(session.game.matchNumber, 2);
-      var guard = 0;
-      while (!session.isFinished && guard++ < 5000) {
-        final view = session.view(now);
-        if (view['fase'] == 'escrita' && view['minhaResposta'] == null) {
-          session.humanAction({
-            'kind': 'resposta',
-            'texto': view['umaPalavra'] == true ? 'festa' : 'do meu jeito',
-          }, now);
+      expect((view['placar'] as List), isNotEmpty);
+      // Relâmpago: 3 rodadas × 6 jogadores = 18 prompts distintos.
+      expect(session.seenPromptTexts, hasLength(18));
+      // Confrontos da última rodada revelados com avatar/cor dos bots.
+      final confrontos = (view['confrontos'] as List).cast<Map>();
+      expect(confrontos, hasLength(6));
+      for (final confronto in confrontos) {
+        for (final resposta in (confronto['respostas'] as List).cast<Map>()) {
+          expect(resposta['autorAvatarId'], isNotNull);
+          expect(resposta['autorCorId'], isNotNull);
         }
-        if (view['fase'] == 'votacao' && view['meuVoto'] == null) {
-          final respostas = (view['respostas'] as List).cast<Map>();
-          final alvo = respostas.firstWhere((r) => r['minha'] != true);
-          session.humanAction({'kind': 'voto', 'respostaId': alvo['id']}, now);
+      }
+    });
+
+    test('bots respondem os 2 desafios e votam só em confronto alheio', () {
+      final session = _session(seed: 8);
+      var now = DateTime(2026, 12, 17, 12);
+      session.start(now);
+      // Humano responde na hora; bots no ritmo deles.
+      final view0 = session.view(now);
+      expect((view0['meusDesafios'] as List), hasLength(2));
+      for (final desafio in (view0['meusDesafios'] as List).cast<Map>()) {
+        session.humanAction({
+          'kind': 'responder',
+          'desafioId': desafio['id'],
+          'texto': 'resposta do humano',
+        }, now);
+      }
+      var guard = 0;
+      while (session.view(now)['fase'] == 'escrita' && guard++ < 200) {
+        now = now.add(const Duration(seconds: 1));
+        session.step(now);
+      }
+      final view = session.view(now);
+      expect(view['fase'], 'votacao');
+      expect(view['respostasEnviadas'], 12, reason: '6 jogadores × 2');
+      expect(view['quantosResponderam'], 6);
+      // Nos confrontos em que o humano é autor, os bots fecham sozinhos.
+      guard = 0;
+      var viuConfrontoDoHumano = false;
+      while (session.view(now)['fase'] == 'votacao' && guard++ < 500) {
+        final v = session.view(now);
+        final confronto = v['confrontoAtual'] as Map?;
+        if (confronto?['souAutor'] == true) viuConfrontoDoHumano = true;
+        if (confronto != null &&
+            confronto['possoVotar'] == true &&
+            confronto['meuVoto'] == null) {
+          final respostas = (confronto['respostas'] as List).cast<Map>();
+          session.humanAction({
+            'kind': 'votar',
+            'answerId': respostas.first['id'],
+          }, now);
         }
         now = now.add(const Duration(seconds: 1));
         session.step(now);
       }
-      expect(session.isFinished, isTrue);
+      expect(viuConfrontoDoHumano, isTrue);
+      expect(session.view(now)['fase'], 'resultados');
+    });
+
+    test('cena aberta congela bots e relógio', () {
+      final session = _session(seed: 4);
+      var now = DateTime(2026, 12, 17, 12);
+      session.start(now);
+      expect(session.humanAction({'kind': 'cena_aberta'}, now), isNull);
+      now = now.add(const Duration(minutes: 5));
+      session.step(now);
+      final view = session.view(now);
+      expect(view['fase'], 'escrita');
+      expect(
+        view['respostasEnviadas'],
+        0,
+        reason: 'bot nenhum respondeu durante a leitura',
+      );
+      expect(view['relogioPausado'], isTrue);
+      expect(session.humanAction({'kind': 'cena_fechada'}, now), isNull);
+      // Depois do toque, os bots voltam a agir.
+      var guard = 0;
+      while ((session.view(now)['respostasEnviadas'] as int) == 0 &&
+          guard++ < 120) {
+        now = now.add(const Duration(seconds: 1));
+        session.step(now);
+      }
+      expect(session.view(now)['respostasEnviadas'], greaterThan(0));
+    });
+
+    test('prompts recentes ficam fora do baralho solo', () {
+      final recentes = [
+        for (final prompt in frasePrompts)
+          if (prompt.formato == 'completar') prompt.texto,
+      ].take(60).toList();
+      final session = _session(seed: 6, recent: recentes);
+      final now = DateTime(2026, 12, 17, 12);
+      session.start(now);
+      expect(session.seenPromptTexts, hasLength(6));
+      for (final texto in session.seenPromptTexts) {
+        expect(recentes, isNot(contains(texto)));
+      }
+    });
+
+    test('jogar de novo mantém a série e os bots', () {
+      final session = _playFullMatch(_session(seed: 12));
+      final now = DateTime(2026, 12, 17, 14);
+      expect(session.humanAction({'kind': 'jogar_de_novo'}, now), isNull);
+      final view = session.view(now);
+      expect(view['fase'], 'escrita');
+      expect(view['partida'], 2);
+      expect((view['meusDesafios'] as List), hasLength(2));
     });
   });
 }

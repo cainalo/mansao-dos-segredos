@@ -1,18 +1,25 @@
 /// Sessão do **modo solo** do Complete a frase: um humano contra
 /// jogadores simulados, sem rede nem Wi-Fi.
 ///
-/// A sessão roda o mesmo motor da sala ([CompleteFraseGame]) com o
-/// jogador humano como anfitrião e os bots como os demais jogadores.
-/// Quem chama avança o relógio com [step]: os bots respondem e votam
-/// nos seus tempos simulados, cada um no ritmo da personalidade, e a
-/// visão devolvida é a mesma da sala (enriquecida com avatar/cor),
-/// então a tela do programa de TV é exatamente a mesma.
+/// A sessão roda o mesmo motor da sala ([CompleteFraseGame], um
+/// contra um) com o jogador humano como anfitrião e os bots como os
+/// demais jogadores. Quem chama avança o relógio com [step]: os bots
+/// respondem aos 2 desafios secretos de cada um e votam nos
+/// confrontos alheios (nunca no próprio), nos seus tempos simulados,
+/// cada um no ritmo da personalidade. Nomes dos bots e do humano
+/// entram nos prompts com nome. A visão devolvida é a mesma da sala
+/// (enriquecida com avatar/cor), então a tela do programa de TV é
+/// exatamente a mesma. Ações do humano: `responder` (desafioId +
+/// texto), `votar` (answerId), `cena_aberta`/`cena_fechada`,
+/// `avancar` e `jogar_de_novo` (as antigas `resposta`/`voto` também
+/// funcionam).
 ///
 /// Variedade: os bots são sorteados do elenco, os quadros e prompts
-/// vêm do sorteio do motor sem repetição na partida, as respostas
-/// dos bots são procedurais com memória anti-repetição, e os prompts
-/// recentes de partidas solo anteriores podem ser excluídos via
-/// [recentPromptTexts] para a próxima partida não parecer reprise.
+/// vêm do sorteio do motor sem repetição na partida (N prompts por
+/// rodada), as respostas dos bots são procedurais com memória
+/// anti-repetição, e os prompts recentes de partidas solo anteriores
+/// podem ser excluídos via [recentPromptTexts] para a próxima partida
+/// não parecer reprise.
 ///
 /// Enquanto a cena explicativa estiver aberta na tela do humano
 /// (ações `cena_aberta`/`cena_fechada`), o relógio da fase fica
@@ -74,13 +81,25 @@ class SoloSession {
       excludeAvatarId: humanAvatarId,
     );
     // Prompts recentes ficam fora do baralho enquanto sobrar banco
-    // suficiente para a partida inteira com folga.
+    // suficiente para a partida inteira: agora são N prompts por
+    // rodada (um por jogador), então a folga precisa cobrir
+    // rodadas × jogadores prompts inéditos. Se o histórico comer
+    // demais o banco, os recentes mais antigos voltam primeiro.
     final recent = recentPromptTexts.toSet();
     var prompts = [
       for (final prompt in frasePrompts)
         if (!recent.contains(prompt.texto)) prompt,
     ];
-    if (prompts.length < 80) prompts = frasePrompts;
+    final needed = config.effectiveFraseConfig.rounds * (bots.length + 1) + 20;
+    if (prompts.length < needed) {
+      final byText = {for (final prompt in frasePrompts) prompt.texto: prompt};
+      for (final texto in recentPromptTexts.reversed) {
+        if (prompts.length >= needed) break;
+        final prompt = byText[texto];
+        if (prompt != null && !prompts.contains(prompt)) prompts.add(prompt);
+      }
+    }
+    if (prompts.length < bots.length + 1) prompts = frasePrompts;
     _game = CompleteFraseGame(
       players: [
         (id: humanId, name: humanName),
@@ -105,10 +124,12 @@ class SoloSession {
   late final List<SoloBot> bots;
   late final CompleteFraseGame _game;
 
-  /// Ações de bots agendadas: instante em que cada um age na fase.
-  final Map<String, DateTime> _botDueAt = {};
+  /// Ações de bots agendadas: (instante, bot, desafio a responder).
+  /// Na votação, desafioId é nulo e a ação é votar no confronto atual.
+  final List<({DateTime at, String botId, String? desafioId})> _botQueue = [];
   int _scheduledRound = -1;
   FrasePhase? _scheduledPhase;
+  int _scheduledConfronto = -1;
 
   /// Instante em que a cena explicativa pausou a partida, para
   /// deslocar os horários dos bots na retomada.
@@ -134,15 +155,20 @@ class SoloSession {
     _game.restart(now);
     _scheduledRound = -1;
     _scheduledPhase = null;
+    _scheduledConfronto = -1;
     _scheduleBots(now);
   }
 
   void _scheduleBots(DateTime now) {
     _botsPausedAt = null;
-    _botDueAt.clear();
+    _botQueue.clear();
     _scheduledRound = _game.round;
     _scheduledPhase = _game.phase;
-    seenPromptTexts.add(_game.currentPrompt.texto);
+    _scheduledConfronto = _game.confrontoIndice;
+    if (_game.phase == FrasePhase.escrita) {
+      // Histórico anti-reprise: todos os prompts da rodada contam.
+      seenPromptTexts.addAll(_game.roundPromptTexts);
+    }
     final phaseSeconds = switch (_game.phase) {
       FrasePhase.escrita => _game.writeDurationSeconds,
       FrasePhase.votacao => _game.voteDurationSeconds,
@@ -150,33 +176,68 @@ class SoloSession {
     };
     if (phaseSeconds <= 0) return;
     for (final bot in bots) {
-      final delay = _brain.actionDelaySeconds(bot, phaseSeconds);
-      _botDueAt[bot.id] = now.add(
-        Duration(milliseconds: (delay * 1000).round()),
-      );
+      final view = _game.viewFor(bot.id, now);
+      switch (_game.phase) {
+        case FrasePhase.escrita:
+          // Os 2 desafios secretos do bot, em tempos próprios: o
+          // segundo vem um pouco depois do primeiro.
+          final desafios = (view['meusDesafios'] as List? ?? const [])
+              .whereType<Map>()
+              .where((d) => d['respondido'] != true)
+              .toList();
+          var delay = _brain.actionDelaySeconds(bot, phaseSeconds);
+          for (final desafio in desafios) {
+            _botQueue.add((
+              at: now.add(Duration(milliseconds: (delay * 1000).round())),
+              botId: bot.id,
+              desafioId: desafio['id'] as String?,
+            ));
+            delay += phaseSeconds * 0.16 * bot.speedFactor;
+            if (delay > phaseSeconds * 0.9) delay = phaseSeconds * 0.9;
+          }
+        case FrasePhase.votacao:
+          // Só vota quem não é autor neste confronto.
+          final confronto = view['confrontoAtual'];
+          if (confronto is Map && confronto['possoVotar'] == true) {
+            final delay = _brain.actionDelaySeconds(bot, phaseSeconds);
+            _botQueue.add((
+              at: now.add(Duration(milliseconds: (delay * 1000).round())),
+              botId: bot.id,
+              desafioId: null,
+            ));
+          }
+        case FrasePhase.resultados:
+        case FrasePhase.fim:
+          break;
+      }
     }
+    _botQueue.sort((a, b) => a.at.compareTo(b.at));
   }
 
+  bool get _needsReschedule =>
+      _game.phase != _scheduledPhase ||
+      _game.round != _scheduledRound ||
+      _game.confrontoIndice != _scheduledConfronto;
+
   /// Avança a partida até [now]: relógio do motor, ações vencidas
-  /// dos bots e reagendamento quando a fase ou a rodada vira.
-  /// Devolve `true` se algo mudou (para a tela redesenhar).
+  /// dos bots e reagendamento quando a fase, a rodada ou o confronto
+  /// vira. Devolve `true` se algo mudou (para a tela redesenhar).
   bool step(DateTime now) {
     // Cena explicativa aberta: relógio e bots congelados até o
     // humano tocar para avançar.
     if (_game.clockPaused) return false;
     var changed = _game.tick(now);
-    if (_game.phase != _scheduledPhase || _game.round != _scheduledRound) {
+    if (_needsReschedule) {
       _scheduleBots(now);
       changed = true;
     }
-    final due = [
-      for (final entry in _botDueAt.entries)
-        if (!entry.value.isAfter(now)) entry.key,
-    ];
-    for (final botId in due) {
-      _botDueAt.remove(botId);
-      if (_botAct(botId, now)) changed = true;
-      if (_game.phase != _scheduledPhase || _game.round != _scheduledRound) {
+    var guard = 0;
+    while (guard++ < 200) {
+      final dueIndex = _botQueue.indexWhere((e) => !e.at.isAfter(now));
+      if (dueIndex < 0) break;
+      final due = _botQueue.removeAt(dueIndex);
+      if (_botAct(due.botId, due.desafioId, now)) changed = true;
+      if (_needsReschedule) {
         _scheduleBots(now);
         changed = true;
       }
@@ -184,22 +245,35 @@ class SoloSession {
     return changed;
   }
 
-  bool _botAct(String botId, DateTime now) {
+  bool _botAct(String botId, String? desafioId, DateTime now) {
     final bot = bots.firstWhere((b) => b.id == botId);
     switch (_game.phase) {
       case FrasePhase.escrita:
+        if (desafioId == null) return false;
+        final view = _game.viewFor(botId, now);
+        Map? desafio;
+        for (final entry in (view['meusDesafios'] as List? ?? const [])) {
+          if (entry is Map && entry['id'] == desafioId) desafio = entry;
+        }
+        if (desafio == null || desafio['respondido'] == true) return false;
         final text = _brain.answer(
           bot,
-          formato: _game.currentFormat.id,
-          categoria: _game.currentPrompt.categoria,
-          limite: _game.answerLimit,
-          umaPalavra: _game.currentFormat.umaPalavra,
+          formato: desafio['formato'] as String? ?? _game.currentFormat.id,
+          categoria: desafio['categoria'] as String? ?? '',
+          limite: desafio['limiteCaracteres'] as int? ?? _game.answerLimit,
+          umaPalavra: desafio['umaPalavra'] as bool? ?? false,
+          itens: desafio['itens'] as int? ?? _game.answerItems,
+          nomeCitado: desafio['nomeCitado'] as String?,
         );
-        return _game.submitAnswer(botId, text, now) == null;
+        return _game.submitAnswer(botId, desafioId, text, now) == null;
       case FrasePhase.votacao:
         final view = _game.viewFor(botId, now);
+        final confronto = view['confrontoAtual'];
+        if (confronto is! Map || confronto['possoVotar'] != true) {
+          return false;
+        }
         final options = [
-          for (final entry in (view['respostas'] as List? ?? const []))
+          for (final entry in (confronto['respostas'] as List? ?? const []))
             if (entry is Map && entry['minha'] != true)
               (
                 id: entry['id'] as String,
@@ -207,8 +281,7 @@ class SoloSession {
               ),
         ];
         if (options.isEmpty) return false;
-        return _game.vote(botId, _brain.chooseVote(bot, options), now) ==
-            null;
+        return _game.vote(botId, _brain.chooseVote(bot, options), now) == null;
       case FrasePhase.resultados:
       case FrasePhase.fim:
         return false;
@@ -217,17 +290,25 @@ class SoloSession {
 
   /// Ação do jogador humano, no mesmo formato da sala.
   String? humanAction(Map<String, Object?> action, DateTime now) {
+    final texto = action['texto'] is String ? action['texto'] as String : '';
+    final desafioId = action['desafioId'];
+    final answerId = action['answerId'] ?? action['respostaId'];
     final error = switch (action['kind']) {
+      'responder' => _game.submitAnswer(
+        humanId,
+        desafioId is String ? desafioId : '',
+        texto,
+        now,
+      ),
+      // Ação antiga sem desafioId: primeiro desafio pendente do humano.
       'resposta' => _game.submitAnswer(
         humanId,
-        action['texto'] is String ? action['texto'] as String : '',
+        desafioId is String ? desafioId : _primeiroDesafioPendente(now),
+        texto,
         now,
       ),
-      'voto' => _game.vote(
-        humanId,
-        action['respostaId'] is String ? action['respostaId'] as String : '',
-        now,
-      ),
+      'votar' ||
+      'voto' => _game.vote(humanId, answerId is String ? answerId : '', now),
       'desvotar' => _game.removeVote(humanId, now),
       'cena_aberta' => _sceneAction(true, now),
       'cena_fechada' => _sceneAction(false, now),
@@ -235,11 +316,25 @@ class SoloSession {
       'jogar_de_novo' => _playAgainAction(now),
       _ => 'Ação desconhecida.',
     };
-    if (error == null &&
-        (_game.phase != _scheduledPhase || _game.round != _scheduledRound)) {
+    if (error == null && _needsReschedule) {
       _scheduleBots(now);
     }
     return error;
+  }
+
+  String _primeiroDesafioPendente(DateTime now) {
+    final desafios = _game.viewFor(humanId, now)['meusDesafios'];
+    if (desafios is List) {
+      for (final desafio in desafios) {
+        if (desafio is Map && desafio['respondido'] != true) {
+          return desafio['id'] as String? ?? '';
+        }
+      }
+      for (final desafio in desafios) {
+        if (desafio is Map) return desafio['id'] as String? ?? '';
+      }
+    }
+    return '';
   }
 
   /// Cena explicativa aberta/fechada na tela do humano: pausa o
@@ -256,8 +351,13 @@ class SoloSession {
       _botsPausedAt = null;
       if (pausedAt != null && now.isAfter(pausedAt)) {
         final shift = now.difference(pausedAt);
-        for (final botId in _botDueAt.keys.toList()) {
-          _botDueAt[botId] = _botDueAt[botId]!.add(shift);
+        for (var i = 0; i < _botQueue.length; i++) {
+          final entry = _botQueue[i];
+          _botQueue[i] = (
+            at: entry.at.add(shift),
+            botId: entry.botId,
+            desafioId: entry.desafioId,
+          );
         }
       }
     }
@@ -310,25 +410,40 @@ class SoloSession {
             entry,
       ];
     }
+    Map<String, Object?> enrichAnswer(Map entry) => {
+      for (final field in entry.entries) field.key.toString(): field.value,
+      'autorAvatarId':
+          profiles[entry['autorId']]?['avatarId'] ??
+          (entry['robo'] == true ? 'robo' : humanAvatarId),
+      'autorCorId':
+          profiles[entry['autorId']]?['corId'] ??
+          (entry['robo'] == true ? 'turquesa' : humanCorId),
+    };
+    Map<String, Object?> enrichConfronto(Map confronto) => {
+      for (final field in confronto.entries)
+        field.key.toString(): field.key == 'respostas' && field.value is List
+            ? [
+                for (final entry in field.value as List)
+                  if (entry is Map) enrichAnswer(entry) else entry,
+              ]
+            : field.value,
+    };
     final resultados = view['resultados'];
     if (resultados is List) {
       view['resultados'] = [
         for (final entry in resultados)
-          if (entry is Map)
-            {
-              for (final field in entry.entries)
-                field.key.toString(): field.value,
-              'autorAvatarId':
-                  profiles[entry['autorId']]?['avatarId'] ??
-                  (entry['robo'] == true ? 'robo' : humanAvatarId),
-              'autorCorId':
-                  profiles[entry['autorId']]?['corId'] ??
-                  (entry['robo'] == true ? 'turquesa' : humanCorId),
-            }
-          else
-            entry,
+          if (entry is Map) enrichAnswer(entry) else entry,
       ];
     }
+    final confrontos = view['confrontos'];
+    if (confrontos is List) {
+      view['confrontos'] = [
+        for (final entry in confrontos)
+          if (entry is Map) enrichConfronto(entry) else entry,
+      ];
+    }
+    final ultimo = view['ultimoConfronto'];
+    if (ultimo is Map) view['ultimoConfronto'] = enrichConfronto(ultimo);
     return view;
   }
 }

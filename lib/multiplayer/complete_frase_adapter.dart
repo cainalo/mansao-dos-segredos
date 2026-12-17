@@ -1,6 +1,8 @@
 /// Adaptador do **Última palavra da frase** para a sala multiplayer.
 ///
-/// Liga o motor puro ([CompleteFraseGame]) ao contrato [GameAdapter]:
+/// Liga o motor puro ([CompleteFraseGame], um contra um estilo
+/// Quiplash: cada jogador responde 2 prompts secretos e a votação é
+/// confronto por confronto) ao contrato [GameAdapter]:
 /// o anfitrião é a autoridade, um relógio interno avança as fases por
 /// tempo e avisa a sala a cada segundo (contagem regressiva) ou virada
 /// de fase, para todos os celulares verem o mesmo cronômetro.
@@ -16,8 +18,15 @@
 /// `modo`, `roboAtivo`, `rodadaFinalDobro`, `pontosPorVoto`,
 /// `bonusMaisVotada`, `modosDisponiveis` e `configuracao` no topo da
 /// visão e em `view['regras']`, para a tela de configurações e o
-/// guia. Antes de começar, [viewFor] já expõe esses campos a partir
-/// da configuração do adaptador.
+/// guia. A escrita expõe `meusDesafios` (os 2 prompts do jogador, sem
+/// revelar o oponente) e a votação expõe `confrontoAtual` +
+/// `ultimoConfronto` (autores revelados só ao fechar o confronto).
+/// Ações: `responder` (desafioId + texto), `votar` (answerId do
+/// confronto atual), `cena_aberta`/`cena_fechada`, `avancar` (na
+/// votação, fecha o confronto atual) e `jogar_de_novo`; as ações
+/// antigas `resposta`/`voto`/`desvotar` continuam aceitas. Antes de
+/// começar, [viewFor] já expõe esses campos a partir da configuração
+/// do adaptador.
 ///
 /// Presença: quem cuida da rede deve chamar [setConnected] quando um
 /// jogador cair ou reconectar — desconectado não trava a fase (os
@@ -57,6 +66,7 @@ class CompleteFraseAdapter extends GameAdapter {
   int _lastSeconds = -1;
   FrasePhase? _lastPhase;
   int _lastRound = -1;
+  int _lastConfronto = -1;
 
   @override
   String get gameId => 'complete-a-frase';
@@ -98,6 +108,7 @@ class CompleteFraseAdapter extends GameAdapter {
     _lastSeconds = -1;
     _lastPhase = null;
     _lastRound = -1;
+    _lastConfronto = -1;
     _startClock();
   }
 
@@ -120,10 +131,12 @@ class CompleteFraseAdapter extends GameAdapter {
     if (changed ||
         seconds != _lastSeconds ||
         game.phase != _lastPhase ||
-        game.round != _lastRound) {
+        game.round != _lastRound ||
+        game.confrontoIndice != _lastConfronto) {
       _lastSeconds = seconds;
       _lastPhase = game.phase;
       _lastRound = game.round;
+      _lastConfronto = game.confrontoIndice;
       onStateChanged?.call();
     }
     if (game.isFinished) {
@@ -145,6 +158,7 @@ class CompleteFraseAdapter extends GameAdapter {
     _lastSeconds = game.secondsLeft(now);
     _lastPhase = game.phase;
     _lastRound = game.round;
+    _lastConfronto = game.confrontoIndice;
     onStateChanged?.call();
     if (game.isFinished && phaseBefore != FrasePhase.fim) {
       _timer?.cancel();
@@ -179,6 +193,13 @@ class CompleteFraseAdapter extends GameAdapter {
         'pontosPorVoto': efetiva.pontosPorVoto,
         'bonusMaisVotada': efetiva.bonusMaisVotada,
         'configuracao': efetiva.toJson(),
+        'itens': 1,
+        'meusDesafios': const [],
+        'confrontoAtual': null,
+        'ultimoConfronto': null,
+        'confrontoIndice': 0,
+        'confrontosTotal': 0,
+        'confrontos': const [],
       };
     }
     return game.viewFor(playerId, _clock());
@@ -192,18 +213,27 @@ class CompleteFraseAdapter extends GameAdapter {
     // Ações vêm da rede: tipo inesperado vira texto vazio (erro legível
     // do motor), nunca uma exceção que derruba o anfitrião.
     final texto = action['texto'];
-    final respostaId = action['respostaId'];
+    final desafioId = action['desafioId'];
+    final answerId = action['answerId'] ?? action['respostaId'];
     final error = switch (action['kind']) {
-      'resposta' => game.submitAnswer(
+      'responder' => game.submitAnswer(
         playerId,
+        desafioId is String ? desafioId : '',
         texto is String ? texto : '',
         now,
       ),
-      'voto' => game.vote(
+      // Ação antiga sem desafioId: responde o primeiro desafio ainda
+      // sem resposta do jogador (ou o primeiro, para editar).
+      'resposta' => game.submitAnswer(
         playerId,
-        respostaId is String ? respostaId : '',
+        desafioId is String
+            ? desafioId
+            : _primeiroDesafioPendente(playerId, now),
+        texto is String ? texto : '',
         now,
       ),
+      'votar' ||
+      'voto' => game.vote(playerId, answerId is String ? answerId : '', now),
       'desvotar' => game.removeVote(playerId, now),
       'cena_aberta' => game.setSceneOpen(playerId, true, now),
       'cena_fechada' => game.setSceneOpen(playerId, false, now),
@@ -212,13 +242,31 @@ class CompleteFraseAdapter extends GameAdapter {
       _ => 'Ação desconhecida.',
     };
     if (error == null) {
-      // A ação pode ter encerrado a fase (todo mundo agiu): sincroniza
-      // os marcadores do relógio para não notificar em dobro.
+      // A ação pode ter encerrado a fase/confronto (todo mundo agiu):
+      // sincroniza os marcadores do relógio para não notificar em dobro.
       _lastSeconds = game.secondsLeft(now);
       _lastPhase = game.phase;
       _lastRound = game.round;
+      _lastConfronto = game.confrontoIndice;
     }
     return error;
+  }
+
+  /// Primeiro desafio do jogador ainda sem resposta (compatibilidade
+  /// com a ação antiga `resposta`, que não trazia desafioId).
+  String _primeiroDesafioPendente(String playerId, DateTime now) {
+    final desafios = _game!.viewFor(playerId, now)['meusDesafios'];
+    if (desafios is List) {
+      for (final desafio in desafios) {
+        if (desafio is Map && desafio['respondido'] != true) {
+          return desafio['id'] as String? ?? '';
+        }
+      }
+      for (final desafio in desafios) {
+        if (desafio is Map) return desafio['id'] as String? ?? '';
+      }
+    }
+    return '';
   }
 
   String? _playAgain(String playerId, DateTime now) {

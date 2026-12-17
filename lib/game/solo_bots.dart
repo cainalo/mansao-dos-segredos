@@ -8,10 +8,12 @@
 ///
 /// As respostas são geradas por combinação procedural: moldes por
 /// quadro, temperos por personalidade, elementos por categoria e
-/// fechos variados. Com os bancos abaixo, o mesmo bot raramente
-/// repete a mesma resposta, e a sessão ainda evita respostas já
-/// usadas na partida. Nada aqui conhece rede nem tela: é só o
-/// cérebro dos bots, testável com [Random] semeado.
+/// fechos variados. Na tripla, o bot gera os 3 itens (um por linha);
+/// em prompt com nome, ele pode reagir ao participante citado. Com os
+/// bancos abaixo, o mesmo bot raramente repete a mesma resposta, e a
+/// sessão ainda evita respostas já usadas na partida. Nada aqui
+/// conhece rede nem tela: é só o cérebro dos bots, testável com
+/// [Random] semeado.
 library;
 
 import 'dart:math';
@@ -187,28 +189,57 @@ class SoloBotBrain {
   T _pick<T>(List<T> options) => options[random.nextInt(options.length)];
 
   /// Gera a resposta de [bot] para o quadro [formato] e a [categoria]
-  /// do prompt, respeitando o [limite] de caracteres do quadro.
+  /// do prompt, respeitando o [limite] de caracteres (por item) do
+  /// quadro. Com [itens] maior que 1 (tripla), gera os itens
+  /// separados por quebra de linha. Com [nomeCitado], o bot pode
+  /// reagir ao participante citado no prompt.
   String answer(
     SoloBot bot, {
     required String formato,
     required String categoria,
     required int limite,
     required bool umaPalavra,
+    int itens = 1,
+    String? nomeCitado,
   }) {
     for (var attempt = 0; attempt < 24; attempt++) {
-      final text = _compose(bot, formato, categoria, umaPalavra);
-      final clean = _fit(text, limite, umaPalavra);
+      final text = _compose(
+        bot,
+        formato,
+        categoria,
+        umaPalavra,
+        itens: itens,
+        nomeCitado: nomeCitado,
+      );
+      final clean = _fitItens(text, limite, umaPalavra, itens);
       if (clean.isEmpty) continue;
       if (_usedAnswers.add(clean.toLowerCase())) return clean;
     }
     // Banco esgotado para este bot/quadro: varia com um fecho novo.
-    final fallback = _fit(
-      '${_compose(bot, formato, categoria, umaPalavra)} ${_pick(_fechos)}',
+    final fallback = _fitItens(
+      '${_compose(bot, formato, categoria, umaPalavra, itens: itens, nomeCitado: nomeCitado)} ${_pick(_fechos)}',
       limite,
       umaPalavra,
+      itens,
     );
     _usedAnswers.add(fallback.toLowerCase());
     return fallback;
+  }
+
+  /// Ajusta cada item da resposta ao limite, mantendo as quebras de
+  /// linha entre itens.
+  String _fitItens(String text, int limite, bool umaPalavra, int itens) {
+    if (itens <= 1) return _fit(text, limite, umaPalavra);
+    final lines = [
+      for (final line in text.split('\n'))
+        if (line.trim().isNotEmpty) _fit(line, limite, false),
+    ];
+    var guard = 0;
+    while (lines.length < itens && guard++ < itens * 2) {
+      final extra = _fit(_pick(_itensCurtos), limite, false);
+      if (!lines.contains(extra)) lines.add(extra);
+    }
+    return lines.take(itens).join('\n');
   }
 
   String _fit(String text, int limite, bool umaPalavra) {
@@ -228,13 +259,32 @@ class SoloBotBrain {
     SoloBot bot,
     String formato,
     String categoria,
-    bool umaPalavra,
-  ) {
-    final elemento = _pick(_elementos[categoria] ?? _elementosGerais);
-    final tempero = _pick(_temperos[bot.personality]!);
+    bool umaPalavra, {
+    int itens = 1,
+    String? nomeCitado,
+  }) {
     if (umaPalavra) {
       return _pick(_palavras[bot.personality]!);
     }
+    if (itens > 1) {
+      // Tripla: itens curtos e variados, um por linha; o primeiro
+      // pode reagir ao nome citado.
+      final lines = <String>{};
+      var guard = 0;
+      while (lines.length < itens && guard++ < itens * 8) {
+        final elemento = _pick(_elementos[categoria] ?? _elementosGerais);
+        var item = _pick(_itensTripla).replaceAll('{e}', elemento);
+        if (nomeCitado != null && lines.isEmpty && random.nextDouble() < 0.6) {
+          item = _pick(_reacoesAoNome)
+              .replaceAll('{nome}', nomeCitado)
+              .replaceAll('{e}', elemento);
+        }
+        lines.add(item);
+      }
+      return lines.join('\n');
+    }
+    final elemento = _pick(_elementos[categoria] ?? _elementosGerais);
+    final tempero = _pick(_temperos[bot.personality]!);
     final moldes = _moldes[formato] ?? _moldes['completar']!;
     var text = _pick(moldes)
         .replaceAll('{e}', elemento)
@@ -243,6 +293,15 @@ class SoloBotBrain {
     if (random.nextDouble() < 0.35) {
       text = text.replaceAll(', $tempero', '').replaceAll(' $tempero', '');
     }
+    // Prompt com nome: boa parte das respostas reage ao citado.
+    if (nomeCitado != null && random.nextDouble() < 0.65) {
+      final reacao = _pick(_reacoesAoNome)
+          .replaceAll('{nome}', nomeCitado)
+          .replaceAll('{e}', elemento);
+      text = random.nextDouble() < 0.5
+          ? reacao
+          : '$text (culpa do $nomeCitado)';
+    }
     return text;
   }
 
@@ -250,10 +309,7 @@ class SoloBotBrain {
   /// resposta — quem chama já filtra). Cada personalidade pesa a
   /// escolha de um jeito, com aleatoriedade: o mesmo conjunto de
   /// respostas nem sempre recebe o mesmo voto.
-  String chooseVote(
-    SoloBot bot,
-    List<({String id, String text})> options,
-  ) {
+  String chooseVote(SoloBot bot, List<({String id, String text})> options) {
     var best = options.first;
     var bestScore = -1.0;
     for (final option in options) {
@@ -588,3 +644,36 @@ const Map<String, List<String>> _moldes = {
     'Apaga depois de ler: {e}, {t}',
   ],
 };
+
+/// Itens curtos para a tripla (um por linha), com elemento da categoria.
+const List<String> _itensTripla = [
+  '{e}',
+  'um plano envolvendo {e}',
+  'culpa de {e}',
+  'ninguém sabe, mas {e} sabe',
+  'a versão oficial: {e}',
+  '{e} de novo',
+  'medo de {e}',
+  'o retorno de {e}',
+  'segredo guardado por {e}',
+  '{e} sem explicação',
+];
+
+/// Itens de reserva quando a tripla precisa completar a lista.
+const List<String> _itensCurtos = [
+  'um mistério',
+  'vergonha alheia',
+  'plot twist',
+  'ninguém filmou',
+  'culpa do destino',
+];
+
+/// Reações ao participante citado num prompt com nome.
+const List<String> _reacoesAoNome = [
+  'culpa do {nome}, como sempre',
+  'o {nome} fingindo que não é com ele',
+  '{nome} com {e} na mão e zero vergonha',
+  'pergunta pro {nome}, ele sabe de tudo',
+  'o {nome} jurando que foi {e}',
+  '{nome} entrando em cena com {e}',
+];

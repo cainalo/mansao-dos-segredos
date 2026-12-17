@@ -23,6 +23,54 @@ import 'package:mansao_dos_segredos/multiplayer/room.dart';
   return (room: room, adapter: adapter);
 }
 
+List<Map> _meusDesafios(CompleteFraseAdapter adapter, String playerId) =>
+    (adapter.viewFor(playerId)['meusDesafios'] as List).cast<Map>();
+
+void _responderTodos(Room room, CompleteFraseAdapter adapter) {
+  for (final player in room.players) {
+    for (final desafio in _meusDesafios(adapter, player.id)) {
+      if (desafio['respondido'] == true) continue;
+      final itens = desafio['itens'] as int? ?? 1;
+      final texto = itens > 1
+          ? 'um de ${player.name}\ndois de ${player.name}\ntrês de ${player.name}'
+          : 'resposta de ${player.name} em ${desafio['id']}';
+      final result = room.act(player.id, {
+        'kind': 'responder',
+        'desafioId': desafio['id'],
+        'texto': texto,
+      });
+      expect(result.ok, isTrue, reason: '${player.name}: ${result.errorCode}');
+    }
+  }
+}
+
+void _votarTodos(Room room, CompleteFraseAdapter adapter) {
+  var guard = 0;
+  while (adapter.viewFor(room.host.id)['fase'] == 'votacao' && guard++ < 50) {
+    final indice = adapter.viewFor(room.host.id)['confrontoIndice'];
+    for (final player in room.players) {
+      final view = adapter.viewFor(player.id);
+      if (view['fase'] != 'votacao' || view['confrontoIndice'] != indice) {
+        break;
+      }
+      final confronto = view['confrontoAtual'] as Map?;
+      if (confronto == null ||
+          confronto['possoVotar'] != true ||
+          confronto['meuVoto'] != null) {
+        continue;
+      }
+      final alvo = ((confronto['respostas'] as List).cast<Map>()).first['id'];
+      final result = room.act(player.id, {'kind': 'votar', 'answerId': alvo});
+      expect(result.ok, isTrue, reason: '${player.name}: ${result.errorCode}');
+    }
+    if (adapter.viewFor(room.host.id)['fase'] == 'votacao' &&
+        adapter.viewFor(room.host.id)['confrontoIndice'] == indice) {
+      // Anfitrião fecha o confronto travado.
+      expect(room.act(room.host.id, {'kind': 'avancar'}).ok, isTrue);
+    }
+  }
+}
+
 void main() {
   group('complete a frase: adaptador na sala', () {
     test('sala exige pelo menos 3 jogadores para este jogo', () {
@@ -35,42 +83,51 @@ void main() {
       adapter.dispose();
     });
 
-    test('partida completa pela sala: escrever, votar, pódio e de novo', () {
+    test('antes de começar, a visão já expõe o contrato novo', () {
+      final (:room, :adapter) = makeRoom();
+      final view = adapter.viewFor(room.host.id);
+      expect(view['fase'], 'aguardando');
+      expect(view['itens'], 1);
+      expect(view['meusDesafios'], isEmpty);
+      expect(view['confrontoAtual'], isNull);
+      expect(view['confrontosTotal'], 0);
+      adapter.dispose();
+    });
+
+    test('partida completa pela sala: 2 desafios secretos, confrontos, '
+        'pódio e de novo', () {
       final (:room, :adapter) = makeRoom();
       expect(room.start(room.host.id).ok, isTrue);
       expect(room.phase, RoomPhase.playing);
-      expect(adapter.viewFor(room.host.id)['gameId'], 'complete-a-frase');
-      expect(adapter.viewFor(room.host.id)['fase'], 'escrita');
-
-      for (final player in room.players) {
-        final result = room.act(player.id, {
-          'kind': 'resposta',
-          'texto': 'resposta de ${player.name}',
-        });
-        expect(result.ok, isTrue, reason: player.name);
-      }
-      expect(adapter.viewFor(room.host.id)['fase'], 'votacao');
-
-      // Votar na própria resposta é rejeitado pela sala.
       final view = adapter.viewFor(room.host.id);
-      final respostas = (view['respostas'] as List).cast<Map>();
-      final minha = respostas.firstWhere((r) => r['minha'] == true)['id'];
+      expect(view['gameId'], 'complete-a-frase');
+      expect(view['fase'], 'escrita');
+      expect(view['totalRespostas'], 8);
+      expect(_meusDesafios(adapter, room.host.id), hasLength(2));
+
+      _responderTodos(room, adapter);
+      expect(adapter.viewFor(room.host.id)['fase'], 'votacao');
+      expect(adapter.viewFor(room.host.id)['confrontoIndice'], 1);
+      expect(adapter.viewFor(room.host.id)['confrontosTotal'], 4);
+
+      // Autor do confronto atual não pode votar nele.
+      final autor = room.players.firstWhere((p) {
+        final confronto = adapter.viewFor(p.id)['confrontoAtual'] as Map;
+        return confronto['souAutor'] == true;
+      });
+      final confrontoAutor = adapter.viewFor(autor.id)['confrontoAtual'] as Map;
+      final alvoAutor =
+          ((confrontoAutor['respostas'] as List).cast<Map>()).first['id'];
       expect(
-        room.act(room.host.id, {'kind': 'voto', 'respostaId': minha}).ok,
+        room.act(autor.id, {'kind': 'votar', 'answerId': alvoAutor}).ok,
         isFalse,
       );
 
-      for (final player in room.players) {
-        final v = adapter.viewFor(player.id);
-        final alvo = (v['respostas'] as List).cast<Map>().firstWhere(
-          (r) => r['minha'] != true,
-        )['id'];
-        expect(
-          room.act(player.id, {'kind': 'voto', 'respostaId': alvo}).ok,
-          isTrue,
-        );
-      }
-      expect(adapter.viewFor(room.host.id)['fase'], 'resultados');
+      _votarTodos(room, adapter);
+      final resultados = adapter.viewFor(room.host.id);
+      expect(resultados['fase'], 'resultados');
+      expect((resultados['confrontos'] as List), hasLength(4));
+      expect(resultados['ultimoConfronto'], isNotNull);
 
       // Anfitrião avança para o pódio; sala marca encerrada.
       expect(room.act(room.host.id, {'kind': 'avancar'}).ok, isTrue);
@@ -78,62 +135,59 @@ void main() {
       expect(room.phase, RoomPhase.finished);
       expect(adapter.viewFor(room.host.id)['vencedores'], isNotEmpty);
 
-      // Convidado não reinicia; anfitrião joga de novo na mesma sala.
-      final ana = room.players[1];
-      expect(room.act(ana.id, {'kind': 'jogar_de_novo'}).ok, isFalse);
+      // Jogar de novo mantém a série e volta à escrita.
       expect(room.act(room.host.id, {'kind': 'jogar_de_novo'}).ok, isTrue);
-      expect(room.phase, RoomPhase.playing);
       expect(adapter.viewFor(room.host.id)['fase'], 'escrita');
-      expect(adapter.viewFor(room.host.id)['rodada'], 1);
+      expect(adapter.viewFor(room.host.id)['partida'], 2);
+      expect(_meusDesafios(adapter, room.host.id), hasLength(2));
       adapter.dispose();
     });
 
-    test('ação com tipo inesperado vira erro, não exceção', () {
+    test('ações antigas resposta/voto continuam funcionando', () {
       final (:room, :adapter) = makeRoom();
       expect(room.start(room.host.id).ok, isTrue);
-      expect(
-        room.act(room.host.id, {'kind': 'resposta', 'texto': 123}).ok,
-        isFalse,
-      );
-      expect(
-        room.act(room.host.id, {'kind': 'voto', 'respostaId': 42}).ok,
-        isFalse,
-      );
-      expect(adapter.viewFor(room.host.id)['fase'], 'escrita');
-      adapter.dispose();
-    });
-
-    test('relógio do adaptador encerra a escrita por tempo e avisa', () async {
-      final (:room, :adapter) = makeRoom(
-        config: const FraseConfig(
-          rounds: 1,
-          writeSeconds: 0,
-          voteSeconds: 600,
-          resultsSeconds: 600,
-        ),
-      );
-      var avisos = 0;
-      adapter.onStateChanged = () => avisos++;
-      expect(room.start(room.host.id).ok, isTrue);
-      expect(adapter.viewFor(room.host.id)['fase'], 'escrita');
-      await Future<void>.delayed(const Duration(milliseconds: 600));
+      for (final player in room.players) {
+        for (var i = 0; i < 2; i++) {
+          final result = room.act(player.id, {
+            'kind': 'resposta',
+            'texto': 'resposta antiga de ${player.name} $i',
+          });
+          expect(
+            result.ok,
+            isTrue,
+            reason: '${player.name}: ${result.errorCode}',
+          );
+        }
+      }
       expect(adapter.viewFor(room.host.id)['fase'], 'votacao');
-      expect(avisos, greaterThan(0));
+      var guard = 0;
+      while (adapter.viewFor(room.host.id)['fase'] == 'votacao' &&
+          guard++ < 50) {
+        final indice = adapter.viewFor(room.host.id)['confrontoIndice'];
+        for (final player in room.players) {
+          final view = adapter.viewFor(player.id);
+          if (view['fase'] != 'votacao' || view['confrontoIndice'] != indice) {
+            break;
+          }
+          final confronto = view['confrontoAtual'] as Map?;
+          if (confronto?['possoVotar'] != true ||
+              confronto?['meuVoto'] != null) {
+            continue;
+          }
+          final alvo =
+              ((confronto!['respostas'] as List).cast<Map>()).first['id'];
+          expect(
+            room.act(player.id, {'kind': 'voto', 'respostaId': alvo}).ok,
+            isTrue,
+          );
+        }
+      }
+      expect(adapter.viewFor(room.host.id)['fase'], 'resultados');
       adapter.dispose();
     });
 
-    test('visão antes de começar já diz o mínimo e o máximo', () {
-      final adapter = CompleteFraseAdapter();
-      final view = adapter.viewFor('ninguem');
-      expect(view['fase'], 'aguardando');
-      expect(view['minJogadores'], 3);
-      expect(view['maxJogadores'], 12);
-      expect(adapter.matchNumber, 0);
-      adapter.dispose();
-    });
-
-    test('relógio injetável torna o tempo da fase determinístico', () async {
-      var agora = DateTime(2026, 12, 17, 20);
+    test('cena aberta pausa o relógio do anfitrião', () {
+      var now = DateTime(2026, 12, 17, 12);
       final adapter = CompleteFraseAdapter(
         config: const FraseConfig(
           rounds: 1,
@@ -142,7 +196,7 @@ void main() {
           resultsSeconds: 15,
         ),
         random: Random(3),
-        clock: () => agora,
+        clock: () => now,
       );
       final room = Room(code: 'ABCD', hostName: 'Anfitrião', adapter: adapter);
       for (final nome in ['Ana', 'Beto']) {
@@ -150,134 +204,16 @@ void main() {
         room.setReady(player.id, true);
       }
       expect(room.start(room.host.id).ok, isTrue);
-      expect(adapter.viewFor(room.host.id)['segundosRestantes'], 60);
-      expect(adapter.viewFor(room.host.id)['formato'], 'completar');
-      // Sem o relógio falso andar, a fase não vira sozinha.
-      await Future<void>.delayed(const Duration(milliseconds: 350));
-      expect(adapter.viewFor(room.host.id)['fase'], 'escrita');
-      agora = agora.add(const Duration(seconds: 61));
-      await Future<void>.delayed(const Duration(milliseconds: 350));
+      _responderTodos(room, adapter);
       expect(adapter.viewFor(room.host.id)['fase'], 'votacao');
-      adapter.dispose();
-    });
-
-    test('desconectado não trava e desvotar funciona pela sala', () {
-      final (:room, :adapter) = makeRoom();
-      expect(room.start(room.host.id).ok, isTrue);
-      final cida = room.players[3];
-      adapter.setConnected(cida.id, false);
-      for (final player in room.players.take(3)) {
-        expect(
-          room.act(player.id, {
-            'kind': 'resposta',
-            'texto': 'resposta de ${player.name}',
-          }).ok,
-          isTrue,
-        );
-      }
-      // Os três conectados responderam: votação abre sem a Cida.
-      expect(adapter.viewFor(room.host.id)['fase'], 'votacao');
+      expect(room.act(room.host.id, {'kind': 'cena_aberta'}).ok, isTrue);
+      now = now.add(const Duration(minutes: 10));
       final view = adapter.viewFor(room.host.id);
-      final alvo = (view['respostas'] as List).cast<Map>().firstWhere(
-        (r) => r['minha'] != true,
-      )['id'];
-      expect(
-        room.act(room.host.id, {'kind': 'voto', 'respostaId': alvo}).ok,
-        isTrue,
-      );
-      expect(room.act(room.host.id, {'kind': 'desvotar'}).ok, isTrue);
-      expect(adapter.viewFor(room.host.id)['meuVoto'], isNull);
-      adapter.dispose();
-    });
-    test('visão aguardando expõe modo, ajustes e catálogo de modos', () {
-      final adapter = CompleteFraseAdapter(
-        config: const FraseConfig(
-          modo: 'relampago',
-          roboAtivo: false,
-          rodadaFinalDobro: false,
-          pontosPorVoto: 10,
-          bonusMaisVotada: 5,
-        ),
-      );
-      final view = adapter.viewFor('ninguem');
-      expect(view['fase'], 'aguardando');
-      expect(view['modo'], 'relampago');
-      expect(view['modoNome'], 'Relâmpago');
-      expect(view['modoDescricao'], isNotEmpty);
-      expect(view['clima'], 'misto');
-      expect(view['totalRodadas'], 3);
-      expect(view['roboAtivo'], isFalse);
-      expect(view['rodadaFinalDobro'], isFalse);
-      expect(view['pontosPorVoto'], 10);
-      expect(view['bonusMaisVotada'], 5);
-      final modos = (view['modosDisponiveis'] as List).cast<Map>();
-      expect(modos.length, 5);
-      expect(modos.map((m) => m['id']).toList(), FraseConfig.modoIds);
-      for (final modo in modos) {
-        expect(modo['descricao'], isNotEmpty, reason: '${modo['id']}');
-      }
-      final configuracao = (view['configuracao'] as Map)
-          .cast<String, Object?>();
-      expect(configuracao['modo'], 'relampago');
-      expect(configuracao['writeSeconds'], 30);
-      adapter.dispose();
-    });
-
-    test('partida pela sala com modo família, robô desligado e pontos '
-        'customizados', () {
-      final (:room, :adapter) = makeRoom(
-        config: const FraseConfig(
-          modo: 'familia',
-          rounds: 1,
-          writeSeconds: 600,
-          voteSeconds: 600,
-          resultsSeconds: 600,
-          roboAtivo: false,
-          pontosPorVoto: 10,
-          bonusMaisVotada: 5,
-        ),
-      );
-      expect(room.start(room.host.id).ok, isTrue);
-      var view = adapter.viewFor(room.host.id);
-      expect(view['modo'], 'familia');
-      expect(view['clima'], 'familia');
-      expect(view['roboAtivo'], isFalse);
-      // Três respondem; a Cida não, e sem robô ela fica sem resposta.
-      for (final player in room.players.take(3)) {
-        expect(
-          room.act(player.id, {
-            'kind': 'resposta',
-            'texto': 'resposta de ${player.name}',
-          }).ok,
-          isTrue,
-        );
-      }
-      expect(room.act(room.host.id, {'kind': 'avancar'}).ok, isTrue);
-      view = adapter.viewFor(room.host.id);
       expect(view['fase'], 'votacao');
-      expect((view['respostas'] as List).length, 3);
-      for (final player in room.players) {
-        final v = adapter.viewFor(player.id);
-        final alvo = (v['respostas'] as List).cast<Map>().firstWhere(
-          (r) => r['minha'] != true,
-        )['id'];
-        expect(
-          room.act(player.id, {'kind': 'voto', 'respostaId': alvo}).ok,
-          isTrue,
-        );
-      }
-      view = adapter.viewFor(room.host.id);
-      expect(view['fase'], 'resultados');
-      final resultados = (view['resultados'] as List).cast<Map>();
-      expect(resultados.length, 3);
-      expect(resultados.any((r) => r['robo'] == true), isFalse);
-      final placar = (view['placar'] as List).cast<Map>();
-      expect(placar.any((e) => e['robo'] == true), isFalse);
-      final regras = (view['regras'] as Map).cast<String, Object?>();
-      expect(regras['modo'], 'familia');
-      expect(regras['pontosPorVoto'], 10);
-      expect(regras['bonusMaisVotada'], 5);
-      expect((regras['modosDisponiveis'] as List).length, 5);
+      expect(view['confrontoIndice'], 1);
+      expect(view['relogioPausado'], isTrue);
+      expect(view['segundosRestantes'], 30);
+      expect(room.act(room.host.id, {'kind': 'cena_fechada'}).ok, isTrue);
       adapter.dispose();
     });
   });

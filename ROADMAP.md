@@ -13,7 +13,14 @@ demais entram por QR/código na mesma rede Wi-Fi. O aparelho anfitrião
 mantém o estado autoritativo e cada celular recebe apenas a informação
 autorizada para aquele participante.
 
-## Agora: Complete a frase (3.1.0+23)
+## Agora: Complete a frase (3.2.0+25)
+
+- [x] **Um contra um (3.2.0)**: cada jogador responde 2 frases
+      secretas por rodada, cada frase tem exatamente 2 autores,
+      confrontos revelados só na votação um contra um, pontos por
+      voto + bônus de vitória (empate divide), rodada tripla de
+      3 itens (3ª rodada e final) e banco novo de 889 frases, com
+      163 citando o nome de quem está jogando.
 
 - [x] **Jogar sozinho (simulado)**: partida completa contra bots com
       personalidade, sem Wi-Fi, com histórico anti-reprise (3.1.0).
