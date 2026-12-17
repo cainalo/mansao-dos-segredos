@@ -1,4 +1,5 @@
-/// Botão flutuante de som e folha de ajustes (volume, mudo e música).
+/// Botão flutuante de som e folha de ajustes do programa (volume,
+/// mudo, música do Complete a frase e efeitos das fases).
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -20,11 +21,16 @@ class BotaoDeSom extends StatelessWidget {
   Widget build(BuildContext context) {
     final som = ServicoDeSom.instancia;
     return AnimatedBuilder(
-      animation: Listenable.merge([som.mudo, som.musicaAtiva, som.volume]),
+      animation: Listenable.merge([
+        som.mudo,
+        som.musicaAtiva,
+        som.efeitosAtivos,
+        som.volume,
+      ]),
       builder: (context, _) {
         final silenciado = som.mudo.value || som.volume.value <= 0;
         return Tooltip(
-          message: 'Som',
+          message: 'Som do programa',
           child: TurmoraPressable(
             scale: 0.92,
             child: GestureDetector(
@@ -40,9 +46,11 @@ class BotaoDeSom extends StatelessWidget {
                 child: Icon(
                   silenciado
                       ? Icons.volume_off_rounded
-                      : som.musicaAtiva.value
-                      ? Icons.volume_up_rounded
-                      : Icons.music_off_rounded,
+                      : !som.musicaAtiva.value && !som.efeitosAtivos.value
+                      ? Icons.volume_mute_rounded
+                      : !som.musicaAtiva.value
+                      ? Icons.music_off_rounded
+                      : Icons.volume_up_rounded,
                   color: silenciado ? TurmoraColors.muted : TurmoraColors.mint,
                   size: tamanho * 0.5,
                 ),
@@ -85,6 +93,7 @@ class _FolhaDeSom extends StatelessWidget {
             som.volume,
             som.mudo,
             som.musicaAtiva,
+            som.efeitosAtivos,
             som.climaAtual,
           ]),
           builder: (context, _) {
@@ -105,7 +114,7 @@ class _FolhaDeSom extends StatelessWidget {
                   ),
                 ),
                 const Text(
-                  'SOM DA TURMA',
+                  'SOM DO PROGRAMA',
                   style: TextStyle(
                     color: TurmoraColors.yellow,
                     fontSize: 9,
@@ -125,11 +134,13 @@ class _FolhaDeSom extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   clima == null
-                      ? 'A música ambiente acompanha cada jogo, baixinho, '
-                            'para não atrapalhar a conversa.'
-                      : 'Agora: ${clima.rotulo.toLowerCase()}. A música '
-                            'acompanha cada jogo, baixinho, para não '
-                            'atrapalhar a conversa.',
+                      ? 'A trilha de cartaz e os efeitos do Turi '
+                            'acompanham o Complete a frase, baixinho, '
+                            'para não atrapalhar a conversa. O som '
+                            'respeita o silêncio do aparelho.'
+                      : 'Agora: ${clima.rotulo.toLowerCase()}. A trilha '
+                            'e os efeitos acompanham cada quadro, '
+                            'baixinho, e respeitam o silêncio do aparelho.',
                   style: const TextStyle(
                     color: TurmoraColors.muted,
                     fontSize: 12.5,
@@ -180,9 +191,17 @@ class _FolhaDeSom extends StatelessWidget {
                 _LinhaInterruptor(
                   icone: Icons.music_note_rounded,
                   titulo: 'Música ambiente',
-                  subtitulo: 'Trilha de fundo de cada jogo',
+                  subtitulo: 'Trilha de cartaz do Complete a frase',
                   valor: som.musicaAtiva.value,
                   aoMudar: som.definirMusicaAtiva,
+                ),
+                const SizedBox(height: 6),
+                _LinhaInterruptor(
+                  icone: Icons.graphic_eq_rounded,
+                  titulo: 'Efeitos do programa',
+                  subtitulo: 'Vinheta, escrita, voto, suspense e pódio',
+                  valor: som.efeitosAtivos.value,
+                  aoMudar: som.definirEfeitosAtivos,
                 ),
                 const SizedBox(height: 6),
                 _LinhaInterruptor(
@@ -191,6 +210,45 @@ class _FolhaDeSom extends StatelessWidget {
                   subtitulo: 'Música e efeitos desligados',
                   valor: som.mudo.value,
                   aoMudar: (valor) => som.alternarMudo(valor),
+                ),
+                const SizedBox(height: 16),
+                TurmoraPressable(
+                  scale: 0.97,
+                  child: GestureDetector(
+                    onTap: som.mudo.value || !som.efeitosAtivos.value
+                        ? null
+                        : () => som.tocarCueFrase(CueSonoroFrase.quadroNovo),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: TurmoraColors.yellow.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: TurmoraColors.yellow.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.play_arrow_rounded,
+                            size: 18,
+                            color: TurmoraColors.yellow,
+                          ),
+                          SizedBox(width: 7),
+                          Text(
+                            'Testar a vinheta do quadro',
+                            style: TextStyle(
+                              color: TurmoraColors.paper,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ],
             );

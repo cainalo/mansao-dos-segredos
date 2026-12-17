@@ -8,7 +8,6 @@ import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../multiplayer/host_server.dart';
 import '../multiplayer/local_ip.dart';
@@ -19,12 +18,13 @@ import 'complete_frase_screen.dart';
 import 'host_presenter.dart';
 import 'lobby_screen.dart';
 import 'motion.dart';
+import 'player_avatar.dart';
 
 class HostRoomScreen extends StatefulWidget {
-  const HostRoomScreen({super.key, this.adapter});
+  const HostRoomScreen({super.key, required this.adapter});
 
-  /// Jogo que a sala vai rodar; sem adaptador, usa a demonstração.
-  final GameAdapter? adapter;
+  /// Jogo que a sala vai rodar (hoje, o Complete a frase).
+  final GameAdapter adapter;
 
   @override
   State<HostRoomScreen> createState() => _HostRoomScreenState();
@@ -40,6 +40,9 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   bool _starting = false;
   bool _announcingStart = false;
 
+  /// Perfil salvo do anfitrião (personagem, cor e apelido).
+  PlayerProfile _profile = const PlayerProfile();
+
   String get _hostIp => _ipController.text.trim().isNotEmpty
       ? _ipController.text.trim()
       : (_detectedIp ?? '');
@@ -51,13 +54,36 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   }
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
+    final profile = await PlayerProfile.load();
     final ip = await detectLocalIp();
     if (!mounted) return;
     setState(() {
-      _nameController.text = prefs.getString('mp_nome') ?? '';
+      _profile = profile;
+      _nameController.text = profile.nome;
       _detectedIp = ip;
     });
+  }
+
+  Future<void> _personalizar() async {
+    final profile = await showPlayerProfileSheet(
+      context,
+      initial: _profile.copyWith(nome: _nameController.text.trim()),
+    );
+    if (!mounted) return;
+    if (profile != null) {
+      setState(() {
+        _profile = profile;
+        _nameController.text = profile.nome;
+      });
+    } else {
+      final saved = await PlayerProfile.load();
+      if (mounted) {
+        setState(() {
+          _profile = saved;
+          _nameController.text = saved.nome;
+        });
+      }
+    }
   }
 
   @override
@@ -79,13 +105,16 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       _starting = true;
       _error = null;
     });
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('mp_nome', name);
+    // Nome editado aqui também atualiza o perfil salvo.
+    _profile = _profile.copyWith(nome: name);
+    await _profile.save();
     final room = Room(
       code: generateRoomCode(),
       hostName: name,
       adapter: widget.adapter,
-      maxPlayers: widget.adapter?.maxPlayers ?? 12,
+      maxPlayers: widget.adapter.maxPlayers,
+      hostAvatarId: _profile.avatarId,
+      hostCorId: _profile.corId,
     );
     Uint8List? installerApk;
     try {
@@ -125,8 +154,8 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
     showHostMomentBanner(
       context,
       moment: HostMoment.espera,
-      slug: widget.adapter?.gameId,
-      gameTitle: widget.adapter?.title,
+      slug: widget.adapter.gameId,
+      gameTitle: widget.adapter.title,
       bottomOffset: 20,
       cooldownKey: 'sala-aberta-${room.code}',
     );
@@ -141,8 +170,8 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
     await showHostPhaseCall(
       context,
       moment: HostMoment.comecou,
-      slug: widget.adapter?.gameId,
-      gameTitle: widget.adapter?.title,
+      slug: widget.adapter.gameId,
+      gameTitle: widget.adapter.title,
     );
     _announcingStart = false;
     if (!mounted) return;
@@ -244,24 +273,24 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
         HostSpeechCard(
           line: HostLine(
             eyebrow: 'VOCÊ COMANDA A SALA',
-            title: widget.adapter == null
-                ? 'Pronto para apresentar a noite?'
-                : 'Hoje o programa é ${widget.adapter!.title}!',
+            title: 'Hoje o programa é ${widget.adapter.title}!',
             body:
                 'Crie a sala, mostre o QR code e eu conduzo as chamadas. '
                 'Quem decide é a turma.',
           ),
-          family: HostLines.familyForSlug(widget.adapter?.gameId),
+          family: HostLines.familyForSlug(widget.adapter.gameId),
           mood: HostMood.welcome,
           compact: true,
         ),
         const SizedBox(height: 18),
+        PlayerProfileCard(profile: _profile, onTap: _personalizar),
+        const SizedBox(height: 14),
         TurmoraPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Seu nome',
+                'Seu apelido',
                 style: TextStyle(
                   color: TurmoraColors.yellow,
                   fontWeight: FontWeight.w800,
@@ -380,7 +409,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
             onStart: () => _startWithHost(server),
           ),
         ] else
-          buildRoomGameView(
+          CompleteFraseView(
             view: room.adapter.viewFor(room.host.id),
             isHost: true,
             onAction: (action) {

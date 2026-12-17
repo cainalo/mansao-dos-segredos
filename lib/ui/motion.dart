@@ -1,7 +1,7 @@
 /// Motion compartilhado da Turmora.
 ///
-/// Uma única linguagem de movimento para o app inteiro — catálogo, sala,
-/// lobby e as viradas de fase dos jogos — para nada parecer colado de
+/// Uma única linguagem de movimento para o app inteiro — tela inicial,
+/// sala, lobby e as viradas de fase do jogo — para nada parecer colado de
 /// outro produto:
 ///
 /// * entradas sobem poucos pixels e desvanecem (`easeOutCubic`), nunca
@@ -13,10 +13,9 @@
 /// * tudo respeita "reduzir movimento" do sistema: sem deslocamento,
 ///   durações mínimas e nada de loop decorativo.
 ///
-/// Os jogos devem reutilizar [TurmoraPhaseTransition] (ou
+/// O jogo reutiliza [TurmoraPhaseTransition] (ou
 /// [showTurmoraPhaseTransition]) nas viradas de fase em vez de criar
-/// transições próprias. A API antiga de `transitions.dart`
-/// (`VideoTransition`/`AmbientVideoBackground`) continua válida.
+/// transições próprias.
 library;
 
 import 'dart:async';
@@ -48,7 +47,7 @@ abstract final class TurmoraMotion {
   static const staggerStep = Duration(milliseconds: 55);
 
   /// Teto do escalonamento: itens além disto entram juntos, para a
-  /// rolagem longa do catálogo não virar uma fila de animações.
+  /// uma lista longa não virar uma fila de animações.
   static const staggerMaxIndex = 8;
 
   static const curve = Curves.easeOutCubic;
@@ -407,8 +406,8 @@ class _TurmoraPulseDotState extends State<TurmoraPulseDot>
 ///
 /// Dois jeitos de usar:
 ///
-/// 1. Como tela: `showTurmoraPhaseTransition(context, title: 'Noite',
-///    videoAsset: 'assets/videos/noite.mp4')` — o Future completa
+/// 1. Como tela: `showTurmoraPhaseTransition(context, title: 'Votação',
+///    videoAsset: 'assets/videos/complete-frase/votacao.mp4')` — o Future completa
 ///    quando a cena termina ou é pulada.
 /// 2. Embutida: passe [child] com a próxima fase; ao terminar, a cena
 ///    desvanece e revela o filho, chamando [onDone] uma única vez.
@@ -433,10 +432,10 @@ class TurmoraPhaseTransition extends StatefulWidget {
     this.child,
   });
 
-  /// Nome da fase ("Noite", "Votação", "Resultados"...).
+  /// Nome da fase ("Escrita", "Votação", "Resultados"...).
   final String title;
 
-  /// Rótulo curto acima do título ("RODADA 3", "CIDADE DORME"...).
+  /// Rótulo curto acima do título ("RODADA 3", "COMPLETE A FRASE"...).
   final String? eyebrow;
   final String? subtitle;
 
@@ -446,7 +445,7 @@ class TurmoraPhaseTransition extends StatefulWidget {
   /// Gradiente de fundo quando não há vídeo/pôster (ou eles falham).
   final List<Color> colors;
 
-  /// Vídeo mudo em tela cheia, ex.: `assets/videos/noite.mp4`.
+  /// Vídeo mudo em tela cheia, ex.: `assets/videos/complete-frase/votacao.mp4`.
   final String? videoAsset;
 
   /// Imagem de fundo quando não há vídeo.
@@ -759,10 +758,10 @@ class _TurmoraPhaseTransitionState extends State<TurmoraPhaseTransition>
 /// ```dart
 /// await showTurmoraPhaseTransition(
 ///   context,
-///   eyebrow: 'Cidade Dorme',
-///   title: 'A noite caiu',
-///   subtitle: 'Fechem os olhos...',
-///   videoAsset: 'assets/videos/noite.mp4',
+///   eyebrow: 'Complete a frase',
+///   title: 'Hora de votar',
+///   subtitle: 'Escolha o final mais engraçado...',
+///   videoAsset: 'assets/videos/complete-frase/votacao.mp4',
 ///   accent: TurmoraColors.yellow,
 /// );
 /// ```

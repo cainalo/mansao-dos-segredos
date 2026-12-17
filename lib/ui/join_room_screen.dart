@@ -14,6 +14,7 @@ import 'brand.dart';
 import 'complete_frase_screen.dart';
 import 'lobby_screen.dart';
 import 'motion.dart';
+import 'player_avatar.dart';
 
 class JoinRoomScreen extends StatefulWidget {
   const JoinRoomScreen({super.key});
@@ -36,16 +37,44 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   String? _error;
   bool _started = false;
 
+  /// Perfil salvo do convidado (personagem, cor e apelido).
+  PlayerProfile _profile = const PlayerProfile();
+
   @override
   void initState() {
     super.initState();
-    _loadName();
+    _loadProfile();
   }
 
-  Future<void> _loadName() async {
-    final prefs = await SharedPreferences.getInstance();
+  Future<void> _loadProfile() async {
+    final profile = await PlayerProfile.load();
     if (!mounted) return;
-    setState(() => _nameController.text = prefs.getString('mp_nome') ?? '');
+    setState(() {
+      _profile = profile;
+      _nameController.text = profile.nome;
+    });
+  }
+
+  Future<void> _personalizar() async {
+    final profile = await showPlayerProfileSheet(
+      context,
+      initial: _profile.copyWith(nome: _nameController.text.trim()),
+    );
+    if (!mounted) return;
+    if (profile != null) {
+      setState(() {
+        _profile = profile;
+        _nameController.text = profile.nome;
+      });
+    } else {
+      final saved = await PlayerProfile.load();
+      if (mounted) {
+        setState(() {
+          _profile = saved;
+          _nameController.text = saved.nome;
+        });
+      }
+    }
   }
 
   @override
@@ -84,13 +113,17 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
       setState(() => _error = 'Digite seu nome antes de entrar.');
       return;
     }
+    // Nome editado aqui também atualiza o perfil salvo.
+    _profile = _profile.copyWith(nome: name);
+    await _profile.save();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('mp_nome', name);
     final tokenKey = 'mp_token_${target.host}_${target.code}';
     final client = GuestClient(
       target: target,
       name: name,
       token: prefs.getString(tokenKey),
+      avatarId: _profile.avatarId,
+      corId: _profile.corId,
     );
     await _messageSub?.cancel();
     await _connectionSub?.cancel();
@@ -195,7 +228,7 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                               children: [
                                 if (_connection == GuestConnection.disconnected)
                                   _reconnectCard(client),
-                                buildRoomGameView(
+                                CompleteFraseView(
                                   view: _view!,
                                   isHost: false,
                                   onAction: client.sendAction,
@@ -307,12 +340,14 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
           ),
         ),
         const SizedBox(height: 20),
+        PlayerProfileCard(profile: _profile, onTap: _personalizar),
+        const SizedBox(height: 14),
         TurmoraPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Seu nome',
+                'Seu apelido',
                 style: TextStyle(
                   color: TurmoraColors.yellow,
                   fontWeight: FontWeight.w800,

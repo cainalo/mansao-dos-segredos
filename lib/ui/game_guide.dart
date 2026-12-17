@@ -1,16 +1,26 @@
-/// Guias visuais "Como jogar" de todos os jogos do catálogo Turmora.
+/// Guia visual "Como jogar" do **Complete a frase**, o jogo do Turmora.
 ///
-/// Direção do Cainã: jogos complexos por dentro, mas de fácil entendimento.
-/// Cada jogo tem um guia curto e visual — objetivo em uma frase, passos
-/// numerados, como vence e uma dica — acessível pelo botão "Como jogar"
-/// no pôster do catálogo, sem precisar decorar manual.
+/// Direção do Cainã: profundidade por dentro, fácil entendimento por
+/// fora — e apresentação cinematográfica, como o resto do programa.
+/// O guia é visual e por etapas: objetivo em uma frase, passos
+/// numerados em cartazes (o Turi ensina cada etapa no momento certo),
+/// seções sobre modos, configurações do anfitrião, personalização,
+/// quadros, climas, robô e rodada final, como vence e uma dica — no
+/// mesmo estilo de cartazes tipográficos coloridos do jogo: papel
+/// creme, borda grossa de tinta, sombra dura e leve rotação.
+///
+/// A API pública é a mesma de antes ([GameGuide], [turmoraGameGuides],
+/// [gameGuideBySlug] e [showGameGuide]); a lista agora tem só o guia do
+/// Complete a frase, e a busca aceita os dois slugs do jogo
+/// (`ultima-palavra`, usado pelo catálogo, e `complete-a-frase`, o
+/// identificador da sala).
 library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'brand.dart';
+import 'motion.dart';
 
-/// Guia curto de um jogo do catálogo.
+/// Guia curto de um jogo.
 class GameGuide {
   const GameGuide({
     required this.slug,
@@ -19,6 +29,7 @@ class GameGuide {
     required this.steps,
     required this.win,
     required this.tip,
+    this.sections = const [],
   });
 
   /// Identificador estável, usado também nos testes de cobertura.
@@ -36,349 +47,151 @@ class GameGuide {
 
   /// Dica rápida para a primeira partida.
   final String tip;
+
+  /// Seções extras do guia (modos, configurações, personalização…),
+  /// exibidas depois dos passos, cada uma em seu cartaz.
+  final List<({String title, String body, IconData icon})> sections;
 }
 
-/// Guias de todos os jogos exibidos no catálogo, na ordem do catálogo.
-const List<GameGuide> turmoraGameGuides = [
-  GameGuide(
-    slug: 'cidade-dorme',
-    title: 'Cidade Dorme',
-    objective: 'Descobrir quem são os ladrões escondidos entre os moradores.',
-    steps: [
-      'De 4 a 12 pessoas: cada uma recebe um papel secreto no próprio celular.',
-      'À noite, em segredo: os ladrões escolhem uma vítima, o detetive investiga e o guardião protege alguém.',
-      'Com 6 ou mais jogadores entra a vidente, que uma vez na partida descobre o papel exato de alguém; com 8 ou mais, o caçador leva outra pessoa junto se for eliminado.',
-      'De manhã, a cidade conversa e vota: o mais votado sai e o papel dele é revelado. Empate não elimina ninguém.',
-    ],
-    win: 'A cidade vence eliminando todos os ladrões; os ladrões vencem quando igualam o número dos outros moradores.',
-    tip: 'Observe quem muda de história entre uma votação e outra.',
-  ),
-  GameGuide(
-    slug: 'ultima-palavra',
-    title: 'Última palavra da frase',
-    objective: 'Escrever o final de frase mais engraçado e conquistar os votos da turma.',
-    steps: [
-      'Todos recebem o mesmo começo de frase. O anfitrião escolhe o número de rodadas e os tempos (o padrão é 5 rodadas).',
-      'Cada pessoa escreve um final inesperado no próprio celular, contra o relógio. Quem não responde é substituído pelo Robô da Mansão.',
-      'As respostas aparecem embaralhadas e anônimas.',
-      'Todos votam na mais engraçada, sem votar na própria: cada voto vale 100 pontos e a resposta mais votada ganha um bônus de 50.',
-    ],
-    win: 'Vence quem somar mais pontos ao fim das rodadas. Na última rodada, os pontos valem o dobro.',
-    tip: 'Respostas curtas e absurdas costumam ganhar da explicação longa.',
-  ),
-  GameGuide(
-    slug: 'sintonia',
-    title: 'Sintonia',
-    objective:
-        'Escolher a mesma resposta que as outras pessoas, sem combinar antes.',
-    steps: [
-      'De 2 a 8 pessoas respondem às mesmas 6 perguntas, uma de cada vez.',
-      'Cada pessoa escolhe uma das opções em segredo, no próprio celular.',
-      'Quando todos respondem, as escolhas são reveladas juntas.',
-      'Quem escolhe igual a outra pessoa pontua: um par vale 1 ponto para cada um, um trio vale 2, e assim por diante.',
-    ],
-    win: 'É cooperativo: no fim, o placar mostra em quantas das 6 perguntas o grupo entrou em sintonia.',
-    tip: 'Pense no que a turma escolheria, não só no que você prefere.',
-  ),
-  GameGuide(
-    slug: 'duelo-de-pistas',
-    title: 'Duelo de Pistas',
-    objective: 'Fazer o grupo descobrir a palavra secreta com uma boa pista.',
-    steps: [
-      'Em cada rodada, uma pessoa vê a palavra secreta e escreve uma pista, sem entregar a palavra. Todos dão pista o mesmo número de vezes.',
-      'Os demais têm até 3 palpites cada um, no próprio celular, sem corrida: a rodada só fecha quando todos acertam ou esgotam os palpites.',
-      'Quem acerta ganha 3, 2 ou 1 ponto, conforme a tentativa em que descobriu.',
-      'Quem deu a pista ganha 2 pontos se pelo menos uma pessoa descobrir — e nada se ninguém descobrir.',
-    ],
-    win: 'Vence quem acumular mais pontos ao fim das rodadas.',
-    tip: 'Pista boa é a que só faz sentido para quem conhece a palavra.',
-  ),
-  GameGuide(
-    slug: 'quiz-em-equipe',
-    title: 'Quiz em Equipe',
-    objective: 'Responder certo para a sua equipe pontuar.',
-    steps: [
-      'O jogo divide a turma automaticamente em duas equipes: Sol e Lua.',
-      'São 8 perguntas, iguais para todos ao mesmo tempo. Cada pessoa responde uma vez, no próprio celular.',
-      'São 20 segundos por pergunta. O primeiro acerto de cada equipe garante os pontos da pergunta (100 a 150), com +25 para quem marcar antes da equipe rival.',
-      'Errar desvaloriza a pergunta para a sua equipe em 25 pontos — chute em turma sai caro.',
-    ],
-    win: 'Vence a equipe com mais pontos ao fim das 8 perguntas.',
-    tip: 'Combinem antes de chutar: erro da equipe desvaloriza a pergunta.',
-  ),
-  GameGuide(
-    slug: 'quiz-classico',
-    title: 'Quiz Clássico',
-    objective: 'Acertar mais perguntas que todo mundo.',
-    steps: [
-      'São 10 perguntas, iguais para todos ao mesmo tempo, com 20 segundos para responder cada uma.',
-      'Cada pessoa responde no próprio celular, uma única vez por pergunta.',
-      'A resposta certa aparece quando a sala inteira já respondeu; o anfitrião avança para a próxima.',
-      'Cada acerto vale de 100 a 150 pontos conforme a dificuldade, mais até 50 de bônus por rapidez e até 30 por sequência de acertos.',
-    ],
-    win: 'Vence quem somar mais pontos nas 10 perguntas. As últimas valem mais, então dá para virar no fim.',
-    tip: 'Se não sabe, elimine as alternativas impossíveis antes de chutar.',
-  ),
-  GameGuide(
-    slug: 'forca-cooperativa',
-    title: 'Forca Cooperativa',
-    objective:
-        'Descobrir a palavra secreta antes de acabar os erros da equipe.',
-    steps: [
-      'A palavra aparece escondida, com a categoria, uma dica e o número de letras.',
-      'Um de cada vez, na ordem dos turnos, escolhe uma letra no próprio celular.',
-      'Letra certa revela todas as ocorrências e dá 2 pontos por ocorrência a quem chutou. Letra errada gasta um dos 8 erros da equipe.',
-      'Na sua vez, você também pode arriscar a palavra inteira: acertar fecha a rodada, errar custa 2 erros.',
-    ],
-    win: 'Todos vencem juntos se completarem a palavra; perdem se os 8 erros acabarem antes. Dá para jogar outra rodada com uma palavra nova, mantendo o placar.',
-    tip: 'Comece pelas vogais e pelas consoantes mais comuns.',
-  ),
-  GameGuide(
-    slug: 'mimica-relampago',
-    title: 'Mímica Relâmpago',
-    objective: 'Fazer o grupo adivinhar a palavra sem falar nada.',
-    steps: [
-      'Só o ator da rodada vê a palavra secreta e aperta para começar. Com até 6 pessoas, todos atuam duas vezes.',
-      'Ele interpreta com gestos, sem falar nem escrever, enquanto o relógio de 60 segundos corre.',
-      'Os demais têm até 2 palpites cada um (3 em grupos de até 3 pessoas), digitados nos próprios celulares.',
-      'O primeiro a acertar ganha 3 pontos se for nos primeiros 20 segundos, ou 2 depois disso; o ator ganha 2. Se ninguém acertar, ninguém pontua.',
-    ],
-    win: 'Vence quem somar mais pontos entre atuar e adivinhar, ao fim das rodadas.',
-    tip: 'Quebre a palavra em partes e mime uma de cada vez.',
-  ),
-  GameGuide(
-    slug: 'stop-da-turma',
-    title: 'Stop da Turma',
-    objective: 'Preencher as categorias com a letra sorteada antes de alguém gritar stop.',
-    steps: [
-      'São 5 rodadas. Em cada uma, uma letra nova é sorteada e as cinco categorias mudam.',
-      'Cada pessoa preenche as categorias no próprio celular, com respostas começando com a letra.',
-      'Só pode apertar STOP quem completou tudo com respostas válidas; isso encerra a rodada para todos.',
-      'Resposta única vale 10 pontos, repetida vale 5, e vazia ou fora da letra vale 0.',
-    ],
-    win: 'Vence quem somar mais pontos nas 5 rodadas.',
-    tip: 'Resposta rara vale mais que resposta óbvia repetida.',
-  ),
-  GameGuide(
-    slug: 'desenho-relampago',
-    title: 'Desenho Relâmpago',
-    objective: 'Desenhar a palavra secreta para o grupo adivinhar.',
-    steps: [
-      'Só o desenhista da rodada vê a palavra secreta. Com até 6 pessoas, todos desenham duas vezes.',
-      'Ele desenha no celular, sem cronômetro, e envia; só então o desenho aparece para todos e o relógio de 60 segundos começa.',
-      'Os demais têm até 3 palpites cada um, digitados nos próprios celulares.',
-      'O primeiro a acertar ganha 3 pontos se for nos primeiros 20 segundos, ou 2 depois disso; o desenhista ganha 2. Se ninguém acertar, ninguém pontua.',
-    ],
-    win: 'Vence quem somar mais pontos entre desenhar e adivinhar, ao fim das rodadas.',
-    tip: 'Desenhe o contorno principal primeiro; detalhe depois.',
-  ),
-  GameGuide(
-    slug: 'telefone-desenhado',
-    title: 'Telefone Desenhado',
-    objective:
-        'Ver a frase virar desenho, virar frase, até ficar irreconhecível.',
-    steps: [
-      'Cada pessoa abre a própria cadeia escrevendo uma frase curta — todos jogam ao mesmo tempo.',
-      'As cadeias giram de celular: quem recebe uma frase desenha o que entendeu.',
-      'Quem recebe um desenho escreve o que acha que é. E assim vai, alternando frase e desenho, vendo só a etapa anterior.',
-      'No fim, cada cadeia vira um álbum revelado para todo mundo rir da transformação.',
-    ],
-    win: 'Não há vencedor: o prêmio é a transformação mais absurda.',
-    tip: 'Frases com ação e personagens rendem as melhores cadeias.',
-  ),
-  GameGuide(
-    slug: 'infiltrado',
-    title: 'Infiltrado',
-    objective: 'Descobrir quem recebeu uma palavra diferente da turma.',
-    steps: [
-      'Quase todos recebem a mesma palavra secreta; uma pessoa, o infiltrado, recebe uma palavra parecida — sem saber que é ela.',
-      'Cada um escreve uma pista curta sobre a sua palavra, sem escrever a palavra. As pistas só aparecem quando todos enviaram.',
-      'O grupo vota em quem parece infiltrado: o mais votado sai. Empate não elimina ninguém e começa outra rodada de pistas.',
-      'Se o grupo pegar o infiltrado, ele ainda tem uma chance final de adivinhar a palavra do grupo.',
-    ],
-    win: 'A turma vence se o infiltrado for pego e errar a palavra. Ele vence acertando a palavra ou sobrevivendo até restarem só 2 pessoas.',
-    tip: 'Pista vaga demais entrega; específica demais ensina o infiltrado.',
-  ),
-  GameGuide(
-    slug: 'contagem-silenciosa',
-    title: 'Contagem Silenciosa',
-    objective: 'Contar em sequência sem combinar quem fala o próximo número.',
-    steps: [
-      'A meta aparece na tela e cresce com o tamanho da turma, de 10 a 24 no primeiro nível.',
-      'Qualquer pessoa pode enviar o próximo número, sem combinar a ordem.',
-      'A mesma pessoa não pode enviar dois números seguidos.',
-      'Se alguém errar o número ou duas pessoas enviarem ao mesmo tempo, a contagem volta ao zero.',
-    ],
-    win: 'Todos vencem juntos ao completar a contagem e sobem de nível, com uma meta maior na próxima. Não há limite de tentativas.',
-    tip: 'Espere um ritmo natural surgir em vez de correr.',
-  ),
-  GameGuide(
-    slug: 'historia-em-cadeia',
-    title: 'História em Cadeia',
-    objective: 'Criar uma história coletiva, um trecho de cada vez.',
-    steps: [
-      'A história começa com uma abertura sorteada pelo jogo; o título só é revelado no fim.',
-      'Um de cada vez, cada pessoa acrescenta um trecho curto, vendo tudo o que já foi escrito.',
-      'No meio do caminho, quem está escrevendo recebe uma reviravolta secreta para incluir no trecho.',
-      'A ordem circula por duas voltas completas, e o último trecho tem a missão de fechar a história.',
-    ],
-    win: 'Não há vencedor: a história final é o resultado.',
-    tip: 'Deixe um gancho no fim do seu trecho para o próximo continuar.',
-  ),
-  GameGuide(
-    slug: 'rastro-sombrio',
-    title: 'Rastro Sombrio',
-    objective: 'Cercar o fugitivo escondido na cidade, ou escapar da caçada.',
-    steps: [
-      'Uma pessoa é o fugitivo: todos sabem quem é, mas só ele sabe onde está no mapa de 20 estações.',
-      'Nos turnos, cada um se move para uma estação vizinha ligada à sua — ou fica parado guardando a posição.',
-      'A cada 3 movimentos do fugitivo, a estação dele é revelada para os investigadores.',
-      'O fugitivo precisa sobreviver ao limite de rodadas mostrado na tela, que diminui quando há mais investigadores.',
-    ],
-    win: 'Investigadores vencem terminando o movimento na mesma estação do fugitivo; ele vence sobrevivendo até o fim das rodadas.',
-    tip: 'Investigadores: cubram saídas em vez de perseguir o mesmo ponto.',
-  ),
-  GameGuide(
-    slug: 'territorios',
-    title: 'Territórios',
-    objective: 'Conquistar territórios e redesenhar as fronteiras do mapa.',
-    steps: [
-      'O mapa tem 12 territórios. No seu turno, você primeiro recebe reforços e distribui entre os seus territórios.',
-      'Depois ataca territórios vizinhos: dado contra dado, e o empate favorece quem defende. Exércitos maiores ganham bônus no dado.',
-      'Para fechar o turno, você pode reposicionar tropas uma vez entre territórios seus vizinhos.',
-      'Dominar uma região inteira, com os 4 territórios dela, rende 2 reforços extras por turno.',
-    ],
-    win: 'Vence quem controlar 10 dos 12 territórios, ou quem tiver mais territórios ao fim de 20 rodadas.',
-    tip: 'Não espalhe tropas demais: fronteira fina cai fácil.',
-  ),
-  GameGuide(
-    slug: 'mansao-13',
-    title: 'Mansão 13',
-    objective: 'Resolver o caso: quem fez, onde e com o quê.',
-    steps: [
-      'São 5 suspeitos, 5 salas e 5 objetos. Uma combinação secreta fica escondida e o resto das cartas é dividido entre os jogadores.',
-      'No seu turno, mova-se para uma sala vizinha e sugira um suspeito e um objeto — a sala da sugestão é onde você está.',
-      'O próximo jogador que tiver uma dessas cartas mostra uma delas só para você, em segredo. Se ninguém tiver, todos ficam sabendo.',
-      'Quando tiver certeza, faça a acusação completa no seu turno, em vez de sugerir.',
-    ],
-    win: 'Vence quem fizer a acusação correta. Acusar errado tira você da disputa, mas você continua mostrando cartas nas sugestões dos outros.',
-    tip: 'Sugira cartas que você mesmo tem para confundir os outros.',
-  ),
-  GameGuide(
-    slug: 'perfil-secreto',
-    title: 'Perfil Secreto',
-    objective: 'Descobrir quem ou o que está por trás das pistas.',
-    steps: [
-      'Em cada rodada, uma pessoa é o mediador: ela sabe a resposta e não palpita. Todos serão mediadores uma vez.',
-      'Na sua vez, escolha um número de pista, de 1 a 20. Números maiores são pistas mais diretas.',
-      'Depois de ver a pista, você dá um palpite. Errando, a vez passa para o próximo.',
-      'Quem acerta ganha 20 pontos menos o número de pistas já reveladas; o mediador ganha 1 ponto por pista revelada.',
-    ],
-    win: 'Vence quem somar mais pontos depois que todos forem mediadores. Se as 20 pistas acabarem sem acerto, o mediador ganha 20 pontos.',
-    tip: 'Comece pelas pistas de número baixo: elas rendem mais pontos se você acertar cedo.',
-  ),
-  GameGuide(
-    slug: 'imperio-urbano',
-    title: 'Império Urbano',
-    objective: 'Construir o maior império de propriedades da cidade.',
-    steps: [
-      'Todos começam com 1.500 moedas. No seu turno, lance os dois dados e avance pelo tabuleiro.',
-      'Parou numa propriedade livre? Você pode comprar ou passar. Parou na de outro jogador? Pague o aluguel.',
-      'No fim do turno, construa melhorias nas suas propriedades, até 3 em cada uma, para cobrar aluguel maior. Completar um grupo de propriedades da mesma cor dobra o aluguel.',
-      'Casas de taxa, bônus e sorte mexem no seu dinheiro. Sem caixa para pagar uma dívida, o jogo vende seus bens ao banco antes de declarar falência.',
-    ],
-    win: 'A partida termina após 8 turnos de cada jogador, ou quando sobrar um só. Vence o maior patrimônio: dinheiro, propriedades e melhorias.',
-    tip: 'Guarde uma reserva para os aluguéis: falir entrega tudo a quem você deve.',
-  ),
-  GameGuide(
-    slug: 'grande-expedicao',
-    title: 'A Grande Expedição',
-    objective: 'Atravessar o desconhecido e voltar com a equipe inteira.',
-    steps: [
-      'A equipe compartilha vida, provisões e bússolas, e enfrenta 8 etapas. Um de cada vez decide pela equipe — conversem antes.',
-      'Explorar gasta 1 provisão e rola um dado contra a dificuldade da etapa: o atalho arriscado aumenta a dificuldade em 1, mas rende 2 relíquias em vez de 1.',
-      'Usar uma bússola dá +2 no próximo dado. Descansar gasta 2 provisões e recupera 2 de vida.',
-      'Falhar numa etapa custa 1 de vida e a equipe tenta a mesma etapa de novo.',
-    ],
-    win: 'Todos vencem juntos completando as 8 etapas; perdem se a vida ou as provisões acabarem.',
-    tip: 'Guarde as bússolas para as etapas de dificuldade alta.',
-  ),
-  GameGuide(
-    slug: 'cronicas-valedorn',
-    title: 'Crônicas de Valedorn',
-    objective: 'Levar a carta da Irmã Sálvia pela névoa de cinzas e decidir o destino da Brasa.',
-    steps: [
-      'Escolha sua classe e viva uma história em 5 capítulos, com personagens, lugares e aliados.',
-      'Em cada capítulo você decide caminhos e alianças; suas escolhas voltam depois, inclusive no final.',
-      'Nas batalhas, ataque, use o especial, defenda do golpe pesado anunciado ou tome uma poção.',
-      'XP vira nível e título, ouro compra poções e o progresso fica salvo com suas escolhas.',
-    ],
-    win: 'Chegue à Fortaleza do Eclipse e decida o destino da Brasa: são 3 finais, e sua classificação reflete o caminho.',
-    tip: 'Ajudar quem cruza seu caminho costuma voltar na hora mais difícil.',
-  ),
-  GameGuide(
-    slug: 'memoria',
-    title: 'Memória',
-    objective: 'Encontrar os 6 pares de cartas no menor número de movimentos.',
-    steps: [
-      'Vire duas cartas por vez: isso conta como um movimento.',
-      'Par igual fica aberto; diferente, vira de volta depois de um instante.',
-      'Memorize as posições que já viu para não repetir erros.',
-      'Jogo individual, direto no aparelho, e seu recorde fica salvo.',
-    ],
-    win: 'Complete os 6 pares e tente superar seu recorde de movimentos.',
-    tip: 'Varra o tabuleiro em ordem para não se perder.',
-  ),
-  GameGuide(
-    slug: 'dossie-vespera',
-    title: 'Dossiê Véspera',
-    objective: 'Cruzar depoimentos e evidências para resolver o caso.',
-    steps: [
-      'Investigue os 4 locais do caso e recolha as evidências escondidas neles.',
-      'Interrogue os suspeitos e compare o que dizem com as provas.',
-      'Conecte evidências que se relacionam para montar a linha do caso.',
-      'Com pelo menos 4 evidências, 2 interrogatórios e 2 conexões, você pode acusar: culpado, motivo e método.',
-    ],
-    win: 'Você tem uma única acusação. Acertar os três itens resolve o caso, e investigar mais antes de acusar aumenta sua pontuação.',
-    tip: 'Quem mente costuma acertar os detalhes errados.',
-  ),
-  GameGuide(
-    slug: 'linha-de-ruptura',
-    title: 'Linha de Ruptura',
-    objective: 'Sobreviver 10 dias e consertar o rádio para pedir resgate.',
-    steps: [
-      'Cada dia você tem 3 ações: coletar água, buscar comida, vasculhar destroços, descansar e mais.',
-      'Cuide de água, comida, saúde, energia e moral: todo dia a equipe consome água e comida.',
-      'Vasculhe os destroços para achar a bateria e peças, e use as peças para consertar o transmissor.',
-      'Eventos inesperados aparecem em alguns dias e pedem uma decisão.',
-    ],
-    win: 'Vence quem levar o sinal do rádio a 100% até o fim do dia 10. Se a saúde zerar, a expedição termina.',
-    tip: 'Não deixe água e comida zerarem: a crise vem em cadeia.',
-  ),
-  GameGuide(
-    slug: 'conselho-de-ferro',
-    title: 'Conselho de Ferro',
-    objective: 'Governar o reino por 8 anos de crises sem derrubar o governo.',
-    steps: [
-      'A cada ano surge uma crise com 3 decretos possíveis. Escolha um.',
-      'Cada decreto mexe em ouro, grãos, autoridade, exército e revolta do povo.',
-      'Se os grãos, a autoridade ou o exército zerarem, a revolta explodir ou a dívida passar do limite, o governo cai na hora.',
-      'Jogo individual, direto no aparelho.',
-    ],
-    win: 'Atravesse os 8 anos e termine com o reino estável: sem dívida, com comida, autoridade e exército de pé e a revolta sob controle.',
-    tip: 'Equilíbrio vence: nenhum indicador pode ficar no vermelho.',
-  ),
-];
+/// Guia do Complete a frase, coerente com as regras atuais do motor e
+/// da tela: programa de TV cinematográfico com quadros anunciados pelo
+/// Turi, 5 modos de partida (clássico, polêmica, família, relâmpago e
+/// maratona) com climas próprios, configurações completas do anfitrião
+/// por etapas, personalização com avatar e cor visível nas revelações
+/// e no pódio, 3 a 12 jogadores, pontos por voto e bônus configuráveis
+/// (padrão 100/+50), rodada final em dobro opcional e o Robô da Mansão
+/// opcional substituindo quem não responde a tempo.
+const GameGuide completeFraseGuide = GameGuide(
+  slug: 'ultima-palavra',
+  title: 'Complete a frase',
+  objective: 'Escrever o final de frase mais engraçado e conquistar os votos da turma.',
+  steps: [
+    'De 3 a 12 pessoas, cada uma no seu celular, na mesma rede Wi-Fi. '
+        'Antes de entrar, escolha seu personagem e sua cor: é o seu '
+        'avatar que aparece nas revelações, no placar e no pódio!',
+    'O anfitrião monta a partida por etapas, guiado pelo Turi: modo '
+        'da noite (clássico de clima misto, família sem polêmica, '
+        'polêmico, relâmpago ou maratona), ritmo (rodadas e relógios), '
+        'temas e regras da casa '
+        'e um resumo final — ou toca em Jogar rápido e começa já. '
+        'Depois mostra os QR codes para a turma entrar.',
+    'A partida é um programa de TV no palco do Turi: cada rodada é um '
+        'quadro diferente, anunciado em chamada de cinema com a regra '
+        'em uma frase. Os quadros vão ficando mais divertidos!',
+    'Etapa Escreva: todos recebem o mesmo desafio e escrevem a '
+        'resposta contra o relógio — dá para trocar até o tempo '
+        'acabar. Quem não responder pode ser substituído pelo Robô '
+        'da Mansão, se ele estiver ligado.',
+    'Etapa Vote: as respostas aparecem embaralhadas e anônimas. '
+        'Todos votam na mais engraçada, sem votar na própria. '
+        'No padrão, cada voto vale 100 pontos e a resposta mais '
+        'votada ganha um bônus de 50.',
+    'Etapa Revele: com a luz baixa, primeiro aparecem os votos, '
+        'depois os autores — avatar, cor e nome de quem brilhou — e '
+        'o placar sobe. Aí começa o próximo quadro.',
+    'Na rodada final, se o dobro estiver ligado, os pontos valem o '
+        'dobro e a virada é possível até o fim. Depois vem o pódio, '
+        'com holofote, confete e o campeão no degrau mais alto!',
+  ],
+  sections: [
+    (
+      title: 'Modos de partida',
+      icon: Icons.live_tv_rounded,
+      body:
+          'Clássico: o programa completo, clima misto, 5 rodadas. '
+          'Polêmica: opiniões leves em destaque, para debater e rir. '
+          'Família: sem polêmica, para todas as idades. '
+          'Relâmpago: 3 rodadas e relógio apertado. '
+          'Maratona: 12 rodadas, passando por todos os quadros. '
+          'Escolher o modo já acerta clima, rodadas e tempos.',
+    ),
+    (
+      title: 'Configurações do anfitrião',
+      icon: Icons.tune_rounded,
+      body:
+          'Depois do modo, o anfitrião ajusta o ritmo (rodadas, tempo '
+          'de escrita e de votação), os temas das frases (tudo ligado '
+          'é o padrão), o robô ligado ou desligado, a rodada final em '
+          'dobro e a pontuação (pontos por voto e bônus da mais '
+          'votada). No fim, um resumo mostra o programa da noite '
+          'antes de criar a sala.',
+    ),
+    (
+      title: 'Seu avatar no palco',
+      icon: Icons.emoji_emotions_rounded,
+      body:
+          'Personagem, cor e apelido ficam salvos no seu celular e '
+          'valem para todas as partidas. Durante a votação ninguém '
+          'sabe quem escreveu o quê — mas na revelação, no placar e '
+          'no pódio, seu avatar aparece com destaque. Capriche!',
+    ),
+    (
+      title: 'Quadros e climas',
+      icon: Icons.auto_awesome_rounded,
+      body:
+          'Cada rodada é um quadro: completar a frase, uma palavra só, '
+          'a pior desculpa, título de filme, legenda, slogan absurdo e '
+          'muito mais, sem repetir em sequência. O clima filtra o tom: '
+          'família barra as polêmicas leves, polêmica as coloca em '
+          'destaque e misto libera tudo.',
+    ),
+    (
+      title: 'Robô e rodada final',
+      icon: Icons.smart_toy_rounded,
+      body:
+          'Com o Robô da Mansão ligado, quem não responde a tempo '
+          'entra com a resposta dele — mas só a melhor resposta do '
+          'robô pontua, e pela metade, para ele não dominar. '
+          'Desligado, quem não responde fica sem resposta. E a '
+          'rodada final em dobro multiplica tudo, bônus incluído.',
+    ),
+  ],
+  win:
+      'Vence quem somar mais pontos ao fim das rodadas — e cuidado: '
+      'se o Robô da Mansão estiver ligado e pontuar mais que todo '
+      'mundo, ele vence a noite.',
+  tip:
+      'Respostas curtas e absurdas costumam ganhar da explicação longa. '
+      'E guarde uma ideia boa para a rodada final!',
+);
+
+/// Guias exibidos no app. Nesta fase o Complete a frase é o único jogo,
+/// então a lista tem um guia só.
+const List<GameGuide> turmoraGameGuides = [completeFraseGuide];
 
 /// Busca o guia pelo slug; retorna null se o jogo não tiver guia.
+/// Aceita `ultima-palavra` (catálogo) e `complete-a-frase` (sala).
 GameGuide? gameGuideBySlug(String slug) {
+  if (slug == 'complete-a-frase') return completeFraseGuide;
   for (final guide in turmoraGameGuides) {
     if (guide.slug == slug) return guide;
   }
   return null;
 }
 
-/// Abre a folha visual "Como jogar" do jogo, com passos em cascata.
+/// Paleta do cartaz do guia (a mesma do jogo, sem depender da tela dele).
+abstract final class _GuideColors {
+  static const fundo = Color(0xFF2B1055);
+  static const fundoClaro = Color(0xFF3D1A78);
+  static const papel = Color(0xFFFFF6E5);
+  static const tinta = Color(0xFF1D1440);
+  static const amarelo = Color(0xFFFFC400);
+  static const rosa = Color(0xFFFF2E88);
+  static const turquesa = Color(0xFF00C2C7);
+  static const laranja = Color(0xFFFF7A1A);
+  static const verde = Color(0xFF7ED957);
+  static const azul = Color(0xFF3E7BFA);
+
+  static const acentos = [rosa, turquesa, laranja, verde, azul, amarelo];
+
+  static Color acento(int index) => acentos[index % acentos.length];
+}
+
+/// Abre a folha visual "Como jogar" em estilo cartaz, com a capa do
+/// jogo, passos em cascata e, se houver, o botão de jogar agora.
+///
+/// [colors] pinta o fundo da folha (gradiente) e [accent] destaca o
+/// rótulo e o botão; os passos usam a paleta colorida do jogo.
 Future<void> showGameGuide(
   BuildContext context,
   GameGuide guide, {
@@ -420,27 +233,33 @@ class _GameGuideSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.viewPaddingOf(context).bottom;
+    final background = colors.length >= 2
+        ? colors
+        : const [_GuideColors.fundoClaro, _GuideColors.fundo];
     return Container(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
       ),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: background,
         ),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        border: const Border(
+          top: BorderSide(color: _GuideColors.tinta, width: 3),
+        ),
       ),
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(22, 14, 22, 22 + bottom),
+        padding: EdgeInsets.fromLTRB(20, 12, 20, 22 + bottom),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             Center(
               child: Container(
-                width: 44,
+                width: 46,
                 height: 5,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.45),
@@ -448,113 +267,230 @@ class _GameGuideSheet extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 18),
-            Text(
-              'COMO JOGAR',
-              style: TextStyle(
-                color: accent,
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 2.2,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              guide.title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 30,
-                fontWeight: FontWeight.w900,
-                height: 1.02,
-                letterSpacing: -0.8,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              guide.objective,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.92),
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 20),
-            for (var i = 0; i < guide.steps.length; i++)
-              _CascadeIn(
-                index: i,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 30,
-                        height: 30,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          shape: BoxShape.circle,
+            const SizedBox(height: 14),
+            // Lâmpadas de marquise do palco, como na tela do jogo.
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (var i = 0; i < 12; i++)
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: _GuideColors.acento(i),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: _GuideColors.acento(i).withValues(alpha: 0.7),
+                          blurRadius: 8,
                         ),
-                        child: Text(
-                          '${i + 1}',
-                          style: const TextStyle(
-                            color: TurmoraColors.ink,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w900,
-                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // Capa do jogo como cartaz colado, com o título por cima.
+            Transform.rotate(
+              angle: -0.012,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: const [
+                    BoxShadow(color: _GuideColors.rosa, offset: Offset(6, 6)),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: _GuideColors.tinta, width: 3),
+                    ),
+                    child: Stack(
+                      children: [
+                        Image.asset(
+                          'assets/images/complete-frase/capa.webp',
+                          height: 148,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Text(
-                            guide.steps[i],
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w600,
-                              height: 1.4,
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  _GuideColors.fundo.withValues(alpha: 0.88),
+                                ],
+                                stops: const [0.35, 1],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                        Positioned(
+                          left: 16,
+                          right: 16,
+                          bottom: 12,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: accent,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: _GuideColors.tinta,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: const Text(
+                                  'COMO JOGAR',
+                                  style: TextStyle(
+                                    color: _GuideColors.tinta,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.6,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 7),
+                              Text(
+                                guide.title.toUpperCase(),
+                                style: const TextStyle(
+                                  color: _GuideColors.amarelo,
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.02,
+                                  letterSpacing: 0.4,
+                                  shadows: [
+                                    Shadow(
+                                      color: _GuideColors.tinta,
+                                      offset: Offset(3, 3),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            const SizedBox(height: 6),
-            _GuideNote(
-              icon: Icons.emoji_events_rounded,
-              label: 'Como vence',
-              text: guide.win,
-              accent: accent,
             ),
-            const SizedBox(height: 10),
-            _GuideNote(
-              icon: Icons.lightbulb_rounded,
-              label: 'Dica',
-              text: guide.tip,
-              accent: accent,
+            const SizedBox(height: 16),
+            Text(
+              guide.objective,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 18),
+            for (var i = 0; i < guide.steps.length; i++) ...[
+              TurmoraEntrance(
+                index: i,
+                child: _StepPoster(
+                  number: i + 1,
+                  text: guide.steps[i],
+                  color: _GuideColors.acento(i),
+                  rotation: i.isEven ? -0.01 : 0.01,
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            for (var i = 0; i < guide.sections.length; i++) ...[
+              TurmoraEntrance(
+                index: guide.steps.length + i,
+                child: _GuideNote(
+                  icon: guide.sections[i].icon,
+                  label: guide.sections[i].title,
+                  text: guide.sections[i].body,
+                  color: _GuideColors.acento(i + 2),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            TurmoraEntrance(
+              index: guide.steps.length + guide.sections.length,
+              child: _GuideNote(
+                icon: Icons.emoji_events_rounded,
+                label: 'Como vence',
+                text: guide.win,
+                color: _GuideColors.amarelo,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TurmoraEntrance(
+              index: guide.steps.length + guide.sections.length + 1,
+              child: _GuideNote(
+                icon: Icons.lightbulb_rounded,
+                label: 'Dica do Turi',
+                text: guide.tip,
+                color: _GuideColors.turquesa,
+              ),
             ),
             if (onPlay != null) ...[
               const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: onPlay,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: TurmoraColors.paper,
-                    foregroundColor: TurmoraColors.ink,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
+              TurmoraPressable(
+                scale: 0.965,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: _GuideColors.tinta,
+                        offset: Offset(4, 4),
+                      ),
+                    ],
                   ),
-                  child: const Text(
-                    'Jogar agora',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                  child: Material(
+                    color: _GuideColors.rosa,
+                    borderRadius: BorderRadius.circular(999),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: onPlay,
+                      child: Container(
+                        height: 56,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: _GuideColors.tinta,
+                            width: 3,
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.play_arrow_rounded,
+                              size: 22,
+                              color: Colors.white,
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'Jogar agora',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -566,81 +502,137 @@ class _GameGuideSheet extends StatelessWidget {
   }
 }
 
-class _GuideNote extends StatelessWidget {
-  const _GuideNote({
-    required this.icon,
-    required this.label,
+/// Passo numerado como cartaz de papel creme.
+class _StepPoster extends StatelessWidget {
+  const _StepPoster({
+    required this.number,
     required this.text,
-    required this.accent,
+    required this.color,
+    required this.rotation,
   });
 
-  final IconData icon;
-  final String label;
+  final int number;
   final String text;
-  final Color accent;
+  final Color color;
+  final double rotation;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.22),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: accent, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: RichText(
-              text: TextSpan(
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13.5,
-                  height: 1.4,
-                ),
-                children: [
-                  TextSpan(
-                    text: '$label: ',
-                    style: const TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                  TextSpan(text: text),
-                ],
-              ),
-            ),
+    return Transform.rotate(
+      angle: rotation,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [BoxShadow(color: color, offset: const Offset(5, 5))],
+        ),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 13, 16, 13),
+          decoration: BoxDecoration(
+            color: _GuideColors.papel,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _GuideColors.tinta, width: 3),
           ),
-        ],
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: _GuideColors.tinta, width: 2.5),
+                ),
+                child: Text(
+                  '$number',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    text,
+                    style: const TextStyle(
+                      color: _GuideColors.tinta,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// Entrada em cascata: sobe e aparece com atraso proporcional ao índice.
-class _CascadeIn extends StatelessWidget {
-  const _CascadeIn({required this.index, required this.child});
+/// Nota final do guia (como vence / dica), também em cartaz.
+class _GuideNote extends StatelessWidget {
+  const _GuideNote({
+    required this.icon,
+    required this.label,
+    required this.text,
+    required this.color,
+  });
 
-  final int index;
-  final Widget child;
+  final IconData icon;
+  final String label;
+  final String text;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 420 + index * 90),
-      curve: Curves.easeOutCubic,
-      builder: (context, value, child) {
-        final visible = ((value * (index + 2)) - index).clamp(0.0, 1.0);
-        return Opacity(
-          opacity: visible,
-          child: Transform.translate(
-            offset: Offset(0, 16 * (1 - visible)),
-            child: child,
-          ),
-        );
-      },
-      child: child,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: color, offset: const Offset(5, 5))],
+      ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
+        decoration: BoxDecoration(
+          color: _GuideColors.fundoClaro.withValues(alpha: 0.92),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color, width: 2.5),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: color, size: 21),
+            const SizedBox(width: 11),
+            Expanded(
+              child: RichText(
+                text: TextSpan(
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    height: 1.42,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: '$label: ',
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    TextSpan(text: text),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

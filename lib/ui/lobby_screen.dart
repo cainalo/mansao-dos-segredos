@@ -1,4 +1,4 @@
-/// Lobby compartilhado da Turmora e visão de demonstração.
+/// Lobby compartilhado da Turmora (sala de espera do Complete a frase).
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'brand.dart';
 import 'host_presenter.dart';
 import 'motion.dart';
+import 'player_avatar.dart';
 
 class LobbyView extends StatelessWidget {
   const LobbyView({
@@ -339,6 +340,8 @@ class _LobbyPlayerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = player['name'] as String? ?? 'Jogador';
+    final avatarId = player['avatarId'] as String? ?? '';
+    final corId = player['corId'] as String? ?? '';
     final connected = player['connected'] == true;
     final ready = player['ready'] == true;
     final isHost = player['isHost'] == true;
@@ -349,7 +352,6 @@ class _LobbyPlayerTile extends StatelessWidget {
         : isHost
         ? TurmoraColors.yellow
         : TurmoraColors.blue;
-    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
 
     return TurmoraEntrance(
       index: index,
@@ -366,35 +368,28 @@ class _LobbyPlayerTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(17),
           border: Border.all(
             color: isMe
-                ? TurmoraColors.yellow.withValues(alpha: 0.45)
+                ? corDoJogador(corId).withValues(alpha: 0.65)
                 : Colors.white.withValues(alpha: 0.07),
           ),
         ),
         child: Row(
           children: [
-            AnimatedContainer(
+            // Personagem na cor do jogador; offline fica apagado e
+            // pronto ganha o anel verde de presença.
+            AnimatedOpacity(
               duration: TurmoraMotion.swap,
-              curve: TurmoraMotion.curve,
-              width: 39,
-              height: 39,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.16),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: color.withValues(
-                    alpha: ready && connected ? 0.75 : 0.0,
+              opacity: connected ? 1 : 0.4,
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: color.withValues(
+                      alpha: ready && connected ? 0.85 : 0.0,
+                    ),
+                    width: 2,
                   ),
-                  width: 1.6,
                 ),
-              ),
-              child: Text(
-                initial,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                ),
+                child: PlayerAvatar(avatarId: avatarId, corId: corId, size: 44),
               ),
             ),
             const SizedBox(width: 11),
@@ -412,7 +407,8 @@ class _LobbyPlayerTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    isHost ? 'ANFITRIÃO' : 'JOGADOR ${index + 1}',
+                    '${isHost ? 'ANFITRIÃO' : 'JOGADOR ${index + 1}'}'
+                    ' · ${avatarOption(avatarId).name.toUpperCase()}',
                     style: TextStyle(
                       color: color,
                       fontSize: 8,
@@ -538,77 +534,6 @@ class _LobbyReadyButton extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Visão de demonstração para verificar que os celulares estão sincronizados.
-class DemoGameView extends StatelessWidget {
-  const DemoGameView({super.key, required this.view, required this.onTap});
-
-  final Map<String, Object?> view;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final placar =
-        (view['placar'] as List? ?? const [])
-            .whereType<Map>()
-            .map(
-              (player) =>
-                  player.map((key, value) => MapEntry(key.toString(), value)),
-            )
-            .toList()
-          ..sort(
-            (a, b) =>
-                (b['toques'] as int? ?? 0).compareTo(a['toques'] as int? ?? 0),
-          );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Sala sincronizada!',
-          style: TextStyle(
-            color: TurmoraColors.paper,
-            fontSize: 26,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Este é um teste de conexão. Toque no botão e veja o placar mudar em todos os celulares.',
-          style: TextStyle(
-            color: TurmoraColors.muted,
-            height: 1.45,
-            fontSize: 14,
-          ),
-        ),
-        const SizedBox(height: 16),
-        // Exemplo completo da API pública: placar de auditório do Turi.
-        HostScoreboard(
-          entries: [
-            for (final entry in placar)
-              HostScoreEntry(
-                name: '${entry['nome']}',
-                score: entry['toques'] as int? ?? 0,
-              ),
-          ],
-          unit: 'toques',
-        ),
-        if (view['ultimoToqueDe'] != null) ...[
-          const SizedBox(height: 10),
-          Text(
-            'Último toque: ${view['ultimoToqueDe']}',
-            style: const TextStyle(color: TurmoraColors.muted, fontSize: 12),
-          ),
-        ],
-        const SizedBox(height: 16),
-        TurmoraActionButton(
-          label: 'Toque! (${view['seusToques'] ?? 0})',
-          icon: Icons.touch_app,
-          onPressed: onTap,
-        ),
-      ],
     );
   }
 }

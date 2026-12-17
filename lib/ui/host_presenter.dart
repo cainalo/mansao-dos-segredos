@@ -1,7 +1,8 @@
-/// Camada apresentadora da Turmora: o Turi conduz a noite como um
-/// programa de TV — recebe a turma, anuncia cada etapa, ensina a regra
-/// no momento certo, segura o suspense e celebra o resultado, no estilo
-/// de cada família de jogo. O apresentador conduz; o jogador decide.
+/// Camada apresentadora do Complete a frase: o Turi conduz a partida
+/// como um programa de TV com quadros — recebe a turma, anuncia o clima
+/// e cada quadro/rodada, ensina a regra em uma frase, chama a escrita
+/// e a votação, segura o suspense antes de revelar os autores e celebra
+/// o pódio e a grande final. O apresentador conduz; o jogador decide.
 ///
 /// Regras da camada (UX):
 /// * toda aparição é curta (2–4s) e pulável com um toque;
@@ -16,19 +17,28 @@
 ///   completam na hora) e [HostPresenter.onMoment] é o gancho para a
 ///   frente de som ligar vinhetas/aplausos sem esta camada depender dela.
 ///
-/// Uso típico numa fase de jogo:
+/// Uso típico na tela do jogo (API recomendada, por fase/quadro):
 ///
 /// ```dart
-/// await showHostPhaseCall(context, slug: 'cidade-dorme',
-///     moment: HostMoment.votacao);
-/// // ...abre a votação
-/// await showHostSuspense(context, slug: 'cidade-dorme');
-/// // ...revela o resultado
+/// await showClimaCall(context, clima: ClimaPartida.misto);
+/// await showQuadroCall(context, desafio: DesafioFrase.piorDesculpa,
+///     clima: clima, round: 2, totalRounds: 5);
+/// // ...escrita; ao enviar, balão sem bloquear:
+/// showCompleteFrasePhase(context, CompleteFrasePhase.respostaEnviada);
+/// await showCompleteFrasePhase(context, CompleteFrasePhase.votacao);
+/// await showCompleteFrasePhase(context,
+///     CompleteFrasePhase.suspenseRevelacao);
+/// // ...revela autores e votos; no fim:
+/// await showCompleteFrasePhase(context, CompleteFrasePhase.podio,
+///     entries: placar);
 /// ```
 ///
-/// Os textos moram em `lib/data/host_lines.dart` (reexportado aqui) e os
-/// pontos recomendados de ligação por jogo estão em
-/// [HostLines.recommendedCuesBySlug].
+/// Os textos moram em `lib/data/host_lines.dart` (reexportado aqui):
+/// fases em [CompleteFraseLines], quadros/climas em
+/// [QuadrosDoPrograma] e os pontos de ligação em
+/// [CompleteFraseLines.recommendedCues]. As funções genéricas
+/// [showHostOpening]/[showHostPhaseCall]/[showHostBanner] continuam
+/// valendo para catálogo, sala e lobby.
 library;
 
 import 'dart:async';
@@ -44,10 +54,25 @@ import 'motion.dart';
 
 export '../data/host_lines.dart';
 
-/// Gancho de som: chamado a cada aparição do apresentador. A frente de
-/// som pode atribuir uma função que toque vinheta, aplauso ou suspense
-/// conforme o momento/família; sem som, nada acontece.
+/// Gancho de som genérico: chamado a cada aparição do apresentador.
+/// Sem som ligado, nada acontece. Para o Complete a frase, prefira
+/// [HostPhaseSoundHook]/[HostQuadroSoundHook], mais precisos; quando
+/// eles estão ligados, este gancho não é chamado nas fases/quadros
+/// (para o efeito não tocar duas vezes).
 typedef HostSoundHook = void Function(HostMoment moment, HostFamily family);
+
+/// Gancho de som por fase do Complete a frase. Ligação sugerida na
+/// integração: `HostPresenter.onPhase = ServicoDeSom.instancia.tocarFase;`
+typedef HostPhaseSoundHook = void Function(CompleteFrasePhase phase);
+
+/// Gancho de som por quadro do programa (vinheta curta da rodada ou
+/// fanfarra da grande final). Ligação sugerida:
+/// `HostPresenter.onQuadro = (d, grandeFinal) =>
+///     ServicoDeSom.instancia.tocarQuadro(d, grandeFinal: grandeFinal);`
+typedef HostQuadroSoundHook = void Function(
+  DesafioFrase desafio,
+  bool grandeFinal,
+);
 
 /// Controle global da camada apresentadora.
 abstract final class HostPresenter {
@@ -55,13 +80,35 @@ abstract final class HostPresenter {
   /// hora). O placar embutido ([HostScoreboard]) continua disponível.
   static bool enabled = true;
 
-  /// Gancho opcional para a frente de som.
+  /// Gancho opcional de som genérico (momento/família).
   static HostSoundHook? onMoment;
+
+  /// Gancho opcional de som por fase do Complete a frase.
+  static HostPhaseSoundHook? onPhase;
+
+  /// Gancho opcional de som por quadro do programa.
+  static HostQuadroSoundHook? onQuadro;
 
   static int _seed = 0;
 
   /// Contador de sessão que gira as variantes de fala.
   static int nextSeed() => _seed++;
+
+  static final Map<String, int> _lastVariantByKey = <String, int>{};
+
+  /// Semente para a próxima fala de [key] entre [variantCount]
+  /// variantes, garantindo que não repita a variante anterior da
+  /// mesma chave — a turma não ouve a mesma frase duas vezes seguidas
+  /// na mesma fase, mesmo com outras falas no meio.
+  static int seedFor(String key, int variantCount) {
+    if (variantCount <= 1) return 0;
+    var variant = nextSeed() % variantCount;
+    if (_lastVariantByKey[key] == variant) {
+      variant = (variant + 1) % variantCount;
+    }
+    _lastVariantByKey[key] = variant;
+    return variant;
+  }
 
   static final Set<String> _openedThisSession = <String>{};
 
@@ -86,18 +133,70 @@ abstract final class HostPresenter {
   static void _announce(HostMoment moment, HostFamily family) {
     onMoment?.call(moment, family);
   }
+
+  static void _announcePhase(CompleteFrasePhase phase) {
+    final hook = onPhase;
+    if (hook != null) {
+      hook(phase);
+    } else {
+      _announce(CompleteFraseLines.cueFor(phase).moment, HostFamily.cartaz);
+    }
+  }
+
+  static void _announceQuadro(DesafioFrase desafio, bool grandeFinal) {
+    final hook = onQuadro;
+    if (hook != null) {
+      hook(desafio, grandeFinal);
+    } else {
+      _announce(
+        grandeFinal ? HostMoment.ultimaRodada : HostMoment.comecou,
+        HostFamily.cartaz,
+      );
+    }
+  }
 }
 
 /// Humor/expressão do Turi em cada aparição.
-enum HostMood { welcome, announce, suspense, celebrate, tip }
+enum HostMood {
+  welcome,
+  announce,
+  writing,
+  voting,
+  suspense,
+  celebrate,
+  podium,
+  tip,
+}
 
 HostMood hostMoodForMoment(HostMoment moment) => switch (moment) {
   HostMoment.boasVindas || HostMoment.espera => HostMood.welcome,
+  HostMoment.comecou => HostMood.writing,
+  HostMoment.votacao => HostMood.voting,
   HostMoment.suspense => HostMood.suspense,
-  HostMoment.celebracao ||
-  HostMoment.fimDeJogo ||
-  HostMoment.revelacao => HostMood.celebrate,
+  HostMoment.celebracao || HostMoment.revelacao => HostMood.celebrate,
+  HostMoment.fimDeJogo => HostMood.podium,
   HostMoment.regra => HostMood.tip,
+  _ => HostMood.announce,
+};
+
+/// Humor do Turi em cada fase do Complete a frase.
+HostMood hostMoodForPhase(CompleteFrasePhase phase) => switch (phase) {
+  CompleteFrasePhase.abertura => HostMood.welcome,
+  CompleteFrasePhase.regraEscrita ||
+  CompleteFrasePhase.regraVotacao => HostMood.tip,
+  CompleteFrasePhase.escrita ||
+  CompleteFrasePhase.escritaQuaseFim => HostMood.writing,
+  CompleteFrasePhase.votacao ||
+  CompleteFrasePhase.votoRegistrado => HostMood.voting,
+  CompleteFrasePhase.suspenseRevelacao ||
+  CompleteFrasePhase.todosVotaram => HostMood.suspense,
+  CompleteFrasePhase.revelacaoAutores ||
+  CompleteFrasePhase.celebracaoRodada ||
+  CompleteFrasePhase.respostaEnviada ||
+  CompleteFrasePhase.vitoria ||
+  CompleteFrasePhase.empate => HostMood.celebrate,
+  CompleteFrasePhase.podio => HostMood.podium,
+  CompleteFrasePhase.roboVenceu => HostMood.suspense,
   _ => HostMood.announce,
 };
 
@@ -321,6 +420,26 @@ class _TuriPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     final hand = Paint()..color = const Color(0xFFFFD9A0);
     switch (mood) {
+      case HostMood.writing:
+        // Braço escrevendo no ar, com o lápis do adereço.
+        final scribble = wave * 2.4;
+        canvas.drawLine(const Offset(68, 84), Offset(84 + scribble, 72), arm);
+        canvas.drawCircle(Offset(85 + scribble, 71), 5.5, hand);
+        canvas.drawLine(const Offset(32, 84), const Offset(22, 94), arm);
+        canvas.drawCircle(const Offset(21, 95), 5, hand);
+      case HostMood.voting:
+        // Apontando para a urna/cartaz de votação.
+        canvas.drawLine(const Offset(68, 84), const Offset(88, 66), arm);
+        canvas.drawCircle(const Offset(89, 64), 5.5, hand);
+        canvas.drawLine(const Offset(32, 84), const Offset(22, 94), arm);
+        canvas.drawCircle(const Offset(21, 95), 5, hand);
+      case HostMood.podium:
+        // Braços erguidos de campeão, como na celebração.
+        final lift = wave * 3;
+        canvas.drawLine(const Offset(32, 84), Offset(14, 54 - lift), arm);
+        canvas.drawLine(const Offset(68, 84), Offset(86, 54 + lift), arm);
+        canvas.drawCircle(Offset(13, 52 - lift), 5.5, hand);
+        canvas.drawCircle(Offset(87, 52 + lift), 5.5, hand);
       case HostMood.celebrate:
         final lift = wave * 3;
         canvas.drawLine(const Offset(32, 84), Offset(14, 58 - lift), arm);
@@ -418,6 +537,28 @@ class _TuriPainter extends CustomPainter {
           3.6,
           Paint()..color = const Color(0xFF8A4B2A),
         );
+      case HostMood.podium:
+        final openPodium = Path()
+          ..moveTo(40, 50)
+          ..quadraticBezierTo(50, 63, 60, 50)
+          ..quadraticBezierTo(50, 55, 40, 50)
+          ..close();
+        canvas.drawPath(openPodium, Paint()..color = const Color(0xFF8A4B2A));
+      case HostMood.writing:
+        // Biquinho de concentração.
+        canvas.drawCircle(
+          const Offset(52, 53),
+          2.6,
+          Paint()..color = const Color(0xFF8A4B2A),
+        );
+      case HostMood.voting:
+        canvas.drawArc(
+          const Rect.fromLTWH(41, 45, 18, 13),
+          0.3,
+          2.5,
+          false,
+          mouth,
+        );
       case HostMood.celebrate:
         final open = Path()
           ..moveTo(41, 51)
@@ -483,7 +624,85 @@ class _TuriPainter extends CustomPainter {
     }
 
     _paintProp(canvas);
+    _paintMoodProp(canvas);
     canvas.restore();
+  }
+
+  /// Adereço do humor: lápis escrevendo, cédula de voto ou coroa do
+  /// pódio — a fase se lê no Turi antes de ler o texto.
+  void _paintMoodProp(Canvas canvas) {
+    switch (mood) {
+      case HostMood.writing:
+        canvas.save();
+        canvas.translate(88 + wave * 2.4, 66);
+        canvas.rotate(0.7);
+        canvas.drawRect(
+          const Rect.fromLTWH(-2.8, -15, 5.6, 20),
+          Paint()..color = TurmoraColors.yellow,
+        );
+        final tip = Path()
+          ..moveTo(-2.8, 5)
+          ..lineTo(2.8, 5)
+          ..lineTo(0, 11)
+          ..close();
+        canvas.drawPath(tip, Paint()..color = const Color(0xFFFFD9A0));
+        canvas.drawRect(
+          const Rect.fromLTWH(-2.8, -18, 5.6, 3.6),
+          Paint()..color = TurmoraColors.coral,
+        );
+        canvas.restore();
+        // Pontinhos de ideia sobre a cabeça.
+        final idea = Paint()..color = accent;
+        for (final (x, y, r) in const [(74.0, 22.0, 2.0), (80.0, 15.0, 2.8)]) {
+          canvas.drawCircle(Offset(x, y), r, idea);
+        }
+      case HostMood.voting:
+        // Cédula com check, saindo da mão que aponta.
+        canvas.save();
+        canvas.translate(88, 46);
+        canvas.rotate(-0.14);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(-9, -12, 18, 24),
+            const Radius.circular(3),
+          ),
+          Paint()..color = TurmoraColors.paper,
+        );
+        final check = Paint()
+          ..color = TurmoraColors.mint
+          ..strokeWidth = 3.2
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke;
+        final checkPath = Path()
+          ..moveTo(-5, 0)
+          ..lineTo(-1, 4.5)
+          ..lineTo(6, -5);
+        canvas.drawPath(checkPath, check);
+        canvas.restore();
+      case HostMood.podium:
+        // Coroa do campeão sobre a cabeça de refletor.
+        final crown = Path()
+          ..moveTo(34, 16)
+          ..lineTo(36, 4)
+          ..lineTo(44, 11)
+          ..lineTo(50, 2)
+          ..lineTo(56, 11)
+          ..lineTo(64, 4)
+          ..lineTo(66, 16)
+          ..close();
+        canvas.drawPath(crown, Paint()..color = TurmoraColors.yellow);
+        canvas.drawRect(
+          const Rect.fromLTWH(34, 15, 32, 3.4),
+          Paint()..color = accent,
+        );
+        _sparkle(canvas, const Offset(50, 9), 3.4, TurmoraColors.paper);
+      case HostMood.welcome ||
+          HostMood.announce ||
+          HostMood.suspense ||
+          HostMood.celebrate ||
+          HostMood.tip:
+        break;
+    }
   }
 
   /// Adereço que muda com a família do jogo.
@@ -896,6 +1115,8 @@ Future<void> showHostBanner(
   VoidCallback? onAction,
   String? cooldownKey,
   Duration cooldown = const Duration(seconds: 45),
+  HostMood? mood,
+  bool announce = true,
 }) {
   if (!HostPresenter.enabled) return Future<void>.value();
   if (cooldownKey != null &&
@@ -905,7 +1126,7 @@ Future<void> showHostBanner(
   final overlay = Overlay.maybeOf(context);
   if (overlay == null) return Future<void>.value();
   _dismissActiveBanner?.call();
-  HostPresenter._announce(moment, family);
+  if (announce) HostPresenter._announce(moment, family);
 
   final completer = Completer<void>();
   late final OverlayEntry entry;
@@ -933,7 +1154,7 @@ Future<void> showHostBanner(
       child: _HostBanner(
         line: line,
         family: family,
-        mood: hostMoodForMoment(moment),
+        mood: mood ?? hostMoodForMoment(moment),
         accent: accent,
         duration: duration,
         actionLabel: actionLabel,
@@ -974,7 +1195,10 @@ Future<void> showHostMomentBanner(
     line: HostLines.forMoment(
       moment,
       family: resolvedFamily,
-      seed: HostPresenter.nextSeed(),
+      seed: HostPresenter.seedFor(
+        'momento-${moment.name}',
+        HostLines.variantCount(moment),
+      ),
       gameTitle: gameTitle,
       playerName: playerName,
       round: round,
@@ -1007,7 +1231,10 @@ Future<void> showHostTip(
     line: HostLines.ruleTip(
       tip: tip,
       family: resolvedFamily,
-      seed: HostPresenter.nextSeed(),
+      seed: HostPresenter.seedFor(
+        'regra',
+        HostLines.variantCount(HostMoment.regra),
+      ),
     ),
     family: resolvedFamily,
     moment: HostMoment.regra,
@@ -1128,7 +1355,10 @@ Future<void> showHostOpening(
   final line = HostLines.openingFor(
     slug: slug,
     gameTitle: gameTitle,
-    seed: HostPresenter.nextSeed(),
+    seed: HostPresenter.seedFor(
+      'abertura',
+      CompleteFraseLines.openingHooks.length,
+    ),
     returning: !firstTime,
   );
   return _showHostScene(
@@ -1176,7 +1406,10 @@ Future<void> showHostPhaseCall(
   final scripted = HostLines.forMoment(
     moment,
     family: resolvedFamily,
-    seed: HostPresenter.nextSeed(),
+    seed: HostPresenter.seedFor(
+      'momento-${moment.name}',
+      HostLines.variantCount(moment),
+    ),
     gameTitle: gameTitle,
     playerName: playerName,
     round: round,
@@ -1244,7 +1477,10 @@ Future<void> showHostCelebration(
   final scripted = HostLines.forMoment(
     HostMoment.celebracao,
     family: resolvedFamily,
-    seed: HostPresenter.nextSeed(),
+    seed: HostPresenter.seedFor(
+      'momento-celebracao',
+      HostLines.variantCount(HostMoment.celebracao),
+    ),
     playerName: winnerName,
   );
   return _showHostScene(
@@ -1268,6 +1504,256 @@ Future<void> showHostCelebration(
   );
 }
 
+/// Mostra a fase do Complete a frase do jeito certo para ela: vinheta
+/// e chamada em tela cheia (puláveis, durações curtas de programa de
+/// TV), balão flutuante que não bloqueia, ou — no placar embutido —
+/// nenhum overlay, porque a tela já mostra o [HostScoreboard].
+///
+/// É a chamada principal da tela do jogo: uma por virada de fase, nos
+/// instantes de [CompleteFraseLines.recommendedCues]. O som sai pelo
+/// gancho [HostPresenter.onPhase] (ou, sem ele, pelo [onMoment]).
+/// [entries] alimenta o placar de auditório no pódio/celebração;
+/// [playerName]/[points]/[answerText] preenchem a fala quando já
+/// revelados. Retorna quando a cena sai (tempo, toque ou balão fora).
+Future<void> showCompleteFrasePhase(
+  BuildContext context, {
+  required CompleteFrasePhase phase,
+  String? playerName,
+  int? round,
+  int? totalRounds,
+  int? points,
+  String? answerText,
+  List<HostScoreEntry>? entries,
+  String unit = 'pontos',
+  Color? accent,
+  List<Color>? colors,
+  Duration? duration,
+  CompleteFrasePresentation? presentation,
+  String? cooldownKey,
+  double bottomOffset = 88,
+}) {
+  if (!HostPresenter.enabled) return Future<void>.value();
+  final cue = CompleteFraseLines.cueFor(phase);
+  final line = CompleteFraseLines.forPhase(
+    phase,
+    seed: HostPresenter.seedFor(
+      'fase-${phase.name}',
+      CompleteFraseLines.variantCount(phase),
+    ),
+    playerName: playerName,
+    round: round,
+    totalRounds: totalRounds,
+    points: points,
+    answerText: answerText,
+  );
+  HostPresenter._announcePhase(phase);
+  final effective = presentation ?? cue.presentation;
+  return switch (effective) {
+    CompleteFrasePresentation.vinheta ||
+    CompleteFrasePresentation.chamada => _showHostScene(
+      context,
+      line: line,
+      family: HostFamily.cartaz,
+      moment: cue.moment,
+      accent: accent,
+      colors: colors,
+      entries: entries,
+      unit: unit,
+      duration: duration ?? cue.duration,
+      mood: hostMoodForPhase(phase),
+      announce: false,
+    ),
+    CompleteFrasePresentation.balao => showHostBanner(
+      context,
+      line: line,
+      family: HostFamily.cartaz,
+      moment: cue.moment,
+      mood: hostMoodForPhase(phase),
+      accent: accent,
+      duration: duration ?? cue.duration,
+      bottomOffset: bottomOffset,
+      cooldownKey: cooldownKey,
+      announce: false,
+    ),
+    // Placar embutido: a tela mostra o HostScoreboard; aqui só o som.
+    CompleteFrasePresentation.embutido => Future<void>.value(),
+  };
+}
+
+/// Balão de ensino da regra da fase, no momento certo e uma vez por
+/// partida (a trava de frequência usa a própria fase como chave).
+/// Dispare junto da primeira escrita e da primeira votação.
+Future<void> showCompleteFraseRule(
+  BuildContext context, {
+  required CompleteFrasePhase phase,
+  Color? accent,
+  VoidCallback? onSeeGuide,
+  Duration cooldown = const Duration(hours: 2),
+  double bottomOffset = 88,
+}) {
+  final line = CompleteFraseLines.ruleForPhase(
+    phase,
+    seed: HostPresenter.seedFor(
+      'regra-fase-${phase.name}',
+      CompleteFraseLines.ruleVariantCount(phase),
+    ),
+  );
+  return showHostBanner(
+    context,
+    line: line,
+    family: HostFamily.cartaz,
+    moment: HostMoment.regra,
+    mood: HostMood.tip,
+    accent: accent,
+    duration: const Duration(milliseconds: 5200),
+    bottomOffset: bottomOffset,
+    actionLabel: onSeeGuide == null ? null : 'Ver guia completo',
+    onAction: onSeeGuide,
+    cooldownKey: 'regra-frase-${phase.name}',
+    cooldown: cooldown,
+  );
+}
+
+/// Anuncia o quadro da rodada como num programa de TV ("Agora o
+/// quadro: A Pior Desculpa!"), já ensinando a regra em uma frase no
+/// corpo da chamada. Curta (~2,2 s) e pulável; o som sai pelo gancho
+/// [HostPresenter.onQuadro] (vinheta curta de quadro novo).
+Future<void> showQuadroCall(
+  BuildContext context, {
+  required DesafioFrase desafio,
+  ClimaPartida clima = ClimaPartida.misto,
+  int? round,
+  int? totalRounds,
+  Color? accent,
+  List<Color>? colors,
+  Duration duration = const Duration(milliseconds: 2200),
+}) {
+  if (!HostPresenter.enabled) return Future<void>.value();
+  final line = QuadrosDoPrograma.anuncioDoQuadro(
+    desafio,
+    seed: HostPresenter.seedFor(
+      'quadro-${desafio.name}',
+      QuadrosDoPrograma.anuncioVariantCount(desafio),
+    ),
+    clima: clima,
+    round: round,
+    totalRounds: totalRounds,
+  );
+  HostPresenter._announceQuadro(desafio, false);
+  return _showHostScene(
+    context,
+    line: line,
+    family: HostFamily.cartaz,
+    moment: HostMoment.comecou,
+    accent: accent,
+    colors: colors,
+    duration: duration,
+    mood: HostMood.announce,
+    announce: false,
+  );
+}
+
+/// Anuncia a grande final: o quadro da rodada final com pompa de
+/// final de programa, valendo pontos em dobro (~2,6 s, pulável).
+Future<void> showGrandeFinalCall(
+  BuildContext context, {
+  required DesafioFrase desafio,
+  ClimaPartida clima = ClimaPartida.misto,
+  Color? accent,
+  List<Color>? colors,
+  Duration duration = const Duration(milliseconds: 2600),
+}) {
+  if (!HostPresenter.enabled) return Future<void>.value();
+  final line = QuadrosDoPrograma.anuncioDaGrandeFinal(
+    desafio,
+    seed: HostPresenter.nextSeed(),
+    clima: clima,
+  );
+  HostPresenter._announceQuadro(desafio, true);
+  return _showHostScene(
+    context,
+    line: line,
+    family: HostFamily.cartaz,
+    moment: HostMoment.ultimaRodada,
+    accent: accent,
+    colors: colors,
+    duration: duration,
+    mood: HostMood.podium,
+    announce: false,
+  );
+}
+
+/// Anuncia o clima da partida no início do programa (família,
+/// polêmico ou misto), para a turma saber o tom da noite. Chamada
+/// curta em tela cheia; use [banner] para a versão que não bloqueia.
+Future<void> showClimaCall(
+  BuildContext context, {
+  required ClimaPartida clima,
+  bool banner = false,
+  Color? accent,
+  List<Color>? colors,
+  Duration? duration,
+}) {
+  if (!HostPresenter.enabled) return Future<void>.value();
+  final line = QuadrosDoPrograma.aberturaParaClima(
+    clima,
+    seed: HostPresenter.seedFor(
+      'clima-${clima.name}',
+      QuadrosDoPrograma.aberturaDoClima[clima]!.length,
+    ),
+  );
+  HostPresenter._announce(HostMoment.abertura, HostFamily.cartaz);
+  if (banner) {
+    return showHostBanner(
+      context,
+      line: line,
+      family: HostFamily.cartaz,
+      moment: HostMoment.abertura,
+      mood: HostMood.welcome,
+      accent: accent,
+      duration: duration ?? const Duration(milliseconds: 4200),
+      announce: false,
+    );
+  }
+  return _showHostScene(
+    context,
+    line: line,
+    family: HostFamily.cartaz,
+    moment: HostMoment.abertura,
+    accent: accent,
+    colors: colors,
+    duration: duration ?? const Duration(milliseconds: 2400),
+    mood: HostMood.welcome,
+    announce: false,
+  );
+}
+
+/// Balão com o lembrete do clima no meio da partida (ex.: antes do
+/// quadro de opinião no clima polêmico: debate bobo, sem ofensa).
+/// Não bloqueia e tem trava de frequência por clima.
+Future<void> showClimaReminder(
+  BuildContext context, {
+  required ClimaPartida clima,
+  Color? accent,
+  double bottomOffset = 88,
+}) {
+  return showHostBanner(
+    context,
+    line: QuadrosDoPrograma.lembreteDoClima(
+      clima,
+      seed: HostPresenter.seedFor('lembrete-clima-${clima.name}', 2),
+    ),
+    family: HostFamily.cartaz,
+    moment: HostMoment.regra,
+    mood: HostMood.tip,
+    accent: accent,
+    duration: const Duration(milliseconds: 4200),
+    bottomOffset: bottomOffset,
+    cooldownKey: 'lembrete-clima-${clima.name}',
+    cooldown: const Duration(minutes: 10),
+  );
+}
+
 Future<void> _showHostScene(
   BuildContext context, {
   required HostLine line,
@@ -1280,8 +1766,10 @@ Future<void> _showHostScene(
   List<HostScoreEntry>? entries,
   String unit = 'pontos',
   required Duration duration,
+  HostMood? mood,
+  bool announce = true,
 }) {
-  HostPresenter._announce(moment, family);
+  if (announce) HostPresenter._announce(moment, family);
   if (moment == HostMoment.suspense ||
       moment == HostMoment.celebracao ||
       moment == HostMoment.comecou) {
@@ -1309,6 +1797,7 @@ Future<void> _showHostScene(
               entries: entries,
               unit: unit,
               duration: duration,
+              mood: mood,
               onDone: () {
                 if (!completer.isCompleted) completer.complete();
                 if (Navigator.of(routeContext).canPop()) {
@@ -1339,6 +1828,7 @@ class _HostScene extends StatefulWidget {
     required this.entries,
     required this.unit,
     required this.duration,
+    required this.mood,
     required this.onDone,
   });
 
@@ -1352,6 +1842,7 @@ class _HostScene extends StatefulWidget {
   final List<HostScoreEntry>? entries;
   final String unit;
   final Duration duration;
+  final HostMood? mood;
   final VoidCallback onDone;
 
   @override
@@ -1451,7 +1942,9 @@ class _HostSceneState extends State<_HostScene> with TickerProviderStateMixin {
     final colors = widget.colors ?? style.background;
     final reduced = TurmoraMotion.reduced(context);
     final suspense = widget.moment == HostMoment.suspense;
-    final celebration = widget.moment == HostMoment.celebracao;
+    final celebration =
+        widget.moment == HostMoment.celebracao ||
+        widget.moment == HostMoment.fimDeJogo;
     final video = _video;
     return Semantics(
       liveRegion: true,
@@ -1548,7 +2041,9 @@ class _HostSceneState extends State<_HostScene> with TickerProviderStateMixin {
                                   offsetY: 18,
                                   child: TuriAvatar(
                                     size: celebration ? 132 : 118,
-                                    mood: hostMoodForMoment(widget.moment),
+                                    mood:
+                                        widget.mood ??
+                                        hostMoodForMoment(widget.moment),
                                     family: widget.family,
                                     accent: accent,
                                   ),
@@ -1939,11 +2434,12 @@ class HostScoreboard extends StatelessWidget {
     super.key,
     required this.entries,
     this.title,
-    this.family = HostFamily.auditorio,
+    this.family = HostFamily.cartaz,
     this.accent,
     this.unit = 'pontos',
     this.showPodium = true,
     this.maxRows,
+    this.seed = 0,
   });
 
   final List<HostScoreEntry> entries;
@@ -1957,6 +2453,9 @@ class HostScoreboard extends StatelessWidget {
 
   /// Limita as linhas da lista (o pódio continua mostrando o topo).
   final int? maxRows;
+
+  /// Gira a chamada do placar entre as variantes do roteiro.
+  final int seed;
 
   static const _palette = <Color>[
     TurmoraColors.yellow,
@@ -1975,7 +2474,11 @@ class HostScoreboard extends StatelessWidget {
     final style = hostFamilyStyle(family);
     final accentColor = accent ?? style.accent;
     final sorted = [...entries]..sort((a, b) => b.score.compareTo(a.score));
-    final line = HostLines.forMoment(HostMoment.placar, family: family);
+    final line = HostLines.forMoment(
+      HostMoment.placar,
+      family: family,
+      seed: seed,
+    );
     final maxScore = sorted.isEmpty ? 0 : sorted.first.score;
     final rows = maxRows == null ? sorted : sorted.take(maxRows!).toList();
 
