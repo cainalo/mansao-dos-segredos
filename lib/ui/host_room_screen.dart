@@ -15,7 +15,6 @@ import '../multiplayer/protocol.dart';
 import '../multiplayer/room.dart';
 import 'brand.dart';
 import 'complete_frase_screen.dart';
-import 'host_presenter.dart';
 import 'lobby_screen.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
@@ -38,7 +37,6 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   String? _detectedIp;
   String? _error;
   bool _starting = false;
-  bool _announcingStart = false;
 
   /// Perfil salvo do anfitrião (personagem, cor e apelido).
   PlayerProfile _profile = const PlayerProfile();
@@ -150,31 +148,10 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       _server = server;
       _starting = false;
     });
-    // O Turi anuncia a sala aberta sem bloquear o QR code.
-    showHostMomentBanner(
-      context,
-      moment: HostMoment.espera,
-      slug: widget.adapter.gameId,
-      gameTitle: widget.adapter.title,
-      bottomOffset: 20,
-      cooldownKey: 'sala-aberta-${room.code}',
-    );
   }
 
-  /// Chamada de abertura do programa antes de a partida começar para
-  /// todo mundo: o anfitrião vê a vinheta (pulável) e só então a sala
-  /// entra no jogo.
-  Future<void> _startWithHost(HostServer server) async {
-    if (_announcingStart) return;
-    _announcingStart = true;
-    await showHostPhaseCall(
-      context,
-      moment: HostMoment.comecou,
-      slug: widget.adapter.gameId,
-      gameTitle: widget.adapter.title,
-    );
-    _announcingStart = false;
-    if (!mounted) return;
+  /// Começa a partida direto, sem vinheta de apresentador.
+  void _startWithHost(HostServer server) {
     final result = server.startGame();
     if (!result.ok && mounted) {
       ScaffoldMessenger.of(context)
@@ -268,19 +245,6 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
             height: 1.45,
             fontSize: 14,
           ),
-        ),
-        const SizedBox(height: 18),
-        HostSpeechCard(
-          line: HostLine(
-            eyebrow: 'VOCÊ COMANDA A SALA',
-            title: 'Hoje o programa é ${widget.adapter.title}!',
-            body:
-                'Crie a sala, mostre o QR code e eu conduzo as chamadas. '
-                'Quem decide é a turma.',
-          ),
-          family: HostLines.familyForSlug(widget.adapter.gameId),
-          mood: HostMood.welcome,
-          compact: true,
         ),
         const SizedBox(height: 18),
         PlayerProfileCard(profile: _profile, onTap: _personalizar),

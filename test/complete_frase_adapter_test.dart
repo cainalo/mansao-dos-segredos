@@ -181,6 +181,12 @@ void main() {
             isTrue,
           );
         }
+        // Cena cinematográfica: apresentação e revelação avançam um
+        // passo por toque do anfitrião quando ninguém pode votar.
+        if (adapter.viewFor(room.host.id)['fase'] == 'votacao' &&
+            adapter.viewFor(room.host.id)['confrontoIndice'] == indice) {
+          expect(room.act(room.host.id, {'kind': 'avancar_cena'}).ok, isTrue);
+        }
       }
       expect(adapter.viewFor(room.host.id)['fase'], 'resultados');
       adapter.dispose();
@@ -206,13 +212,24 @@ void main() {
       expect(room.start(room.host.id).ok, isTrue);
       _responderTodos(room, adapter);
       expect(adapter.viewFor(room.host.id)['fase'], 'votacao');
+      // A votação abre pela apresentação cinematográfica: frase em
+      // foco por 3s, antes de qualquer voto.
+      final abertura = adapter.viewFor(room.host.id);
+      expect(abertura['etapaConfronto'], 'apresentacao');
+      expect(abertura['passoConfronto'], 0);
+      expect(abertura['tempoDaFase'], 3);
       expect(room.act(room.host.id, {'kind': 'cena_aberta'}).ok, isTrue);
       now = now.add(const Duration(minutes: 10));
       final view = adapter.viewFor(room.host.id);
       expect(view['fase'], 'votacao');
       expect(view['confrontoIndice'], 1);
+      expect(view['etapaConfronto'], 'apresentacao');
       expect(view['relogioPausado'], isTrue);
-      expect(view['segundosRestantes'], 30);
+      expect(
+        view['segundosRestantes'],
+        3,
+        reason: 'congelado no passo da apresentação, sem avançar a cena',
+      );
       expect(room.act(room.host.id, {'kind': 'cena_fechada'}).ok, isTrue);
       adapter.dispose();
     });

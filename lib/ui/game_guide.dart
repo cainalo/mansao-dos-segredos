@@ -3,7 +3,7 @@
 /// Direção do Cainã: profundidade por dentro, fácil entendimento por
 /// fora — e apresentação cinematográfica, como o resto do programa.
 /// O guia é visual e por etapas: objetivo em uma frase, passos
-/// numerados em cartazes (o Turi ensina cada etapa no momento certo),
+/// numerados em cartazes,
 /// seções sobre modos, configurações do anfitrião, personalização,
 /// quadros, climas, robô e rodada final, como vence e uma dica — no
 /// mesmo estilo de cartazes tipográficos coloridos do jogo: papel
@@ -54,8 +54,8 @@ class GameGuide {
 }
 
 /// Guia do Complete a frase, coerente com as regras atuais do motor e
-/// da tela: programa de TV cinematográfico com quadros anunciados pelo
-/// Turi, 5 modos de partida (clássico, polêmica, família, relâmpago e
+/// da tela: sem apresentador, uma tela de explicação por rodada,
+/// votação cinematográfica confronto por confronto, 5 modos de partida (clássico, polêmica, família, relâmpago e
 /// maratona) com climas próprios, configurações completas do anfitrião
 /// por etapas, personalização com avatar e cor visível nas revelações
 /// e no pódio, 3 a 12 jogadores, pontos por voto e bônus configuráveis
@@ -69,30 +69,33 @@ const GameGuide completeFraseGuide = GameGuide(
     'De 3 a 12 pessoas, cada uma no seu celular, na mesma rede Wi-Fi. '
         'Antes de entrar, escolha seu personagem e sua cor: é o seu '
         'avatar que aparece nas revelações, no placar e no pódio!',
-    'O anfitrião monta a partida por etapas, guiado pelo Turi: modo '
+    'O anfitrião monta a partida por etapas: modo '
         'da noite (clássico de clima misto, família sem polêmica, '
         'polêmico, relâmpago ou maratona), ritmo (rodadas e relógios), '
         'temas e regras da casa '
         'e um resumo final — ou toca em Jogar rápido e começa já. '
         'Depois mostra os QR codes para a turma entrar.',
-    'A partida é um programa de TV no palco do Turi: cada rodada é um '
-        'quadro diferente, anunciado em chamada de cinema com a regra '
-        'em uma frase. Os quadros vão ficando mais divertidos!',
-    'Etapa Escreva: cada jogador recebe DUAS frases secretas. '
-        'Outra pessoa recebeu a mesma frase que você, mas ninguém '
-        'sabe quem — os confrontos só aparecem na votação. Dá para '
-        'trocar as respostas até o tempo acabar. Quem não responder '
-        'pode ser substituído pelo Robô da Mansão, se ele estiver '
-        'ligado.',
-    'Etapa Vote: um contra um! Cada confronto mostra as duas '
-        'respostas da mesma frase, anônimas, e a turma vota na mais '
-        'engraçada — os dois autores não votam no próprio confronto. '
-        'No padrão, cada voto vale 100 pontos e quem vence o '
-        'confronto ganha um bônus de 50. Perdeu mas recebeu votos? '
-        'Pontua pelos votos também.',
-    'Etapa Revele: confronto a confronto, aparecem os votos e os '
-        'autores — avatar, cor e nome de quem venceu cada duelo. '
-        'Aí começa o próximo quadro, com pares novos e embaralhados.',
+    'Cada rodada é um quadro diferente, explicado numa tela só '
+        'antes de começar: a regra em uma frase, sem pressa para ler '
+        '— o relógio só corre depois do seu toque. Os quadros vão '
+        'ficando mais divertidos!',
+    'Etapa Escreva: cada jogador recebe DUAS frases secretas e '
+        'pode trocar entre elas quando quiser — travou numa, vai '
+        'para a outra e volta depois. Outra pessoa recebeu a mesma '
+        'frase que você, mas ninguém sabe quem. Travou de vez? Use '
+        'a resposta pronta, escrita para aquela frase, valendo '
+        'metade dos pontos. Quem não responder pode ser substituído '
+        'pelo Robô da Mansão, se ele estiver ligado.',
+    'Etapa Vote: um contra um, em cena de programa! Primeiro '
+        'aparece a frase, depois a resposta de cada jogador com o '
+        'nome dele — e aí a turma vota na mais engraçada. Os dois '
+        'autores não votam no próprio confronto. No padrão, cada '
+        'voto vale 100 pontos e quem vence o confronto ganha um '
+        'bônus de 50. Perdeu mas recebeu votos? Pontua também.',
+    'Etapa Revele: logo depois de votar, a cena mostra quem votou '
+        'em quem, um a um, e a distribuição de pontos do confronto. '
+        'Só então entra o próximo confronto — tudo é mostrado na '
+        'hora, sem ficar para depois.',
     'Na rodada tripla, cada frase pede TRÊS itens — tipo três '
         'coisas que você diria para um assaltante não te assaltar. '
         'A final também é tripla e, se o dobro estiver ligado, vale '
@@ -126,9 +129,9 @@ const GameGuide completeFraseGuide = GameGuide(
       icon: Icons.emoji_emotions_rounded,
       body:
           'Personagem, cor e apelido ficam salvos no seu celular e '
-          'valem para todas as partidas. Durante a votação ninguém '
-          'sabe quem escreveu o quê — mas na revelação, no placar e '
-          'no pódio, seu avatar aparece com destaque. Capriche!',
+          'valem para todas as partidas. Na apresentação de cada '
+          'confronto, na revelação, no placar e no pódio, seu avatar '
+          'aparece com destaque. Capriche!',
     ),
     (
       title: 'Quadros e climas',
@@ -442,7 +445,7 @@ class _GameGuideSheet extends StatelessWidget {
               index: guide.steps.length + guide.sections.length + 1,
               child: _GuideNote(
                 icon: Icons.lightbulb_rounded,
-                label: 'Dica do Turi',
+                label: 'Dica',
                 text: guide.tip,
                 color: _GuideColors.turquesa,
               ),

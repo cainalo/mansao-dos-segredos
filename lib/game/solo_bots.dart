@@ -18,6 +18,8 @@ library;
 
 import 'dart:math';
 
+import '../data/frase_respostas.dart';
+
 /// Personalidades dos bots simulados.
 enum BotPersonality {
   engracado('Engraçado', 'sempre atrás da piada'),
@@ -187,6 +189,72 @@ class SoloBotBrain {
   final Set<String> _usedAnswers = {};
 
   T _pick<T>(List<T> options) => options[random.nextInt(options.length)];
+
+  /// Tom de resposta que combina com cada personalidade.
+  static const Map<BotPersonality, String> _tomDaPersonalidade = {
+    BotPersonality.engracado: 'engracada',
+    BotPersonality.polemico: 'polemica',
+    BotPersonality.fofo: 'fofa',
+    BotPersonality.absurdo: 'absurda',
+    BotPersonality.competitivo: 'esperta',
+    BotPersonality.dramatico: 'dramatica',
+  };
+
+  /// Resposta **específica da frase**: escrita para aquele prompt no
+  /// banco de respostas, escolhida pelo tom da personalidade do bot
+  /// e sem repetir na partida. É o caminho normal do solo — a
+  /// geração procedural de [answer] só entra se a frase não tiver
+  /// banco (não acontece com o banco oficial). `null` sem banco.
+  String? answerSpecific(
+    SoloBot bot, {
+    required String textoOriginal,
+    int itens = 1,
+    String? nomeCitado,
+  }) {
+    final banco = respostasPorFrase[textoOriginal] ?? const [];
+    if (banco.isEmpty) return null;
+    String formatar(String texto) {
+      var formatado = texto;
+      if (nomeCitado != null) {
+        formatado = formatado.replaceAll('{nome}', nomeCitado);
+      }
+      if (itens > 1) {
+        final partes = [
+          for (final item in formatado.split('|'))
+            if (item.trim().isNotEmpty) item.trim(),
+        ];
+        if (partes.length >= itens) return partes.take(itens).join('\n');
+      }
+      return formatado.replaceAll(RegExp(r'\s+'), ' ').trim();
+    }
+
+    final tom = _tomDaPersonalidade[bot.personality];
+    final formatadas = [
+      for (final resposta in banco)
+        (texto: formatar(resposta.texto), tom: resposta.tom),
+    ];
+    // Preferência: tom da personalidade e inédita na partida;
+    // depois qualquer inédita; por fim, qualquer uma do banco.
+    final pools = [
+      [
+        for (final r in formatadas)
+          if (r.tom == tom && !_usedAnswers.contains(r.texto.toLowerCase()))
+            r.texto,
+      ],
+      [
+        for (final r in formatadas)
+          if (!_usedAnswers.contains(r.texto.toLowerCase())) r.texto,
+      ],
+      [for (final r in formatadas) r.texto],
+    ];
+    for (final pool in pools) {
+      if (pool.isEmpty) continue;
+      final escolhida = _pick(pool);
+      _usedAnswers.add(escolhida.toLowerCase());
+      return escolhida;
+    }
+    return null;
+  }
 
   /// Gera a resposta de [bot] para o quadro [formato] e a [categoria]
   /// do prompt, respeitando o [limite] de caracteres (por item) do

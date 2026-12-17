@@ -67,6 +67,7 @@ class CompleteFraseAdapter extends GameAdapter {
   FrasePhase? _lastPhase;
   int _lastRound = -1;
   int _lastConfronto = -1;
+  String _lastEtapa = '';
 
   @override
   String get gameId => 'complete-a-frase';
@@ -109,6 +110,7 @@ class CompleteFraseAdapter extends GameAdapter {
     _lastPhase = null;
     _lastRound = -1;
     _lastConfronto = -1;
+    _lastEtapa = '';
     _startClock();
   }
 
@@ -132,11 +134,13 @@ class CompleteFraseAdapter extends GameAdapter {
         seconds != _lastSeconds ||
         game.phase != _lastPhase ||
         game.round != _lastRound ||
-        game.confrontoIndice != _lastConfronto) {
+        game.confrontoIndice != _lastConfronto ||
+        '${game.confrontoEtapa.name}-${game.confrontoPasso}' != _lastEtapa) {
       _lastSeconds = seconds;
       _lastPhase = game.phase;
       _lastRound = game.round;
       _lastConfronto = game.confrontoIndice;
+      _lastEtapa = '${game.confrontoEtapa.name}-${game.confrontoPasso}';
       onStateChanged?.call();
     }
     if (game.isFinished) {
@@ -235,6 +239,12 @@ class CompleteFraseAdapter extends GameAdapter {
       'votar' ||
       'voto' => game.vote(playerId, answerId is String ? answerId : '', now),
       'desvotar' => game.removeVote(playerId, now),
+      'resposta_pronta' => game.useReadyAnswer(
+        playerId,
+        desafioId is String ? desafioId : '',
+        now,
+      ),
+      'avancar_cena' => game.forceAdvance(playerId, now),
       'cena_aberta' => game.setSceneOpen(playerId, true, now),
       'cena_fechada' => game.setSceneOpen(playerId, false, now),
       'avancar' => game.forceAdvance(playerId, now),

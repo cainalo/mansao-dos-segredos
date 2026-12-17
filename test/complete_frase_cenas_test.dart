@@ -14,7 +14,10 @@ import 'package:mansao_dos_segredos/ui/complete_frase_screen.dart';
 ///
 /// Reformulação um contra um: cada jogador recebe 2 frases secretas
 /// por rodada, responde uma por vez e vota confronto a confronto.
-/// Os testes de tela usam visão falsa (mapas no contrato novo), então
+/// Na 3.3.0 não há apresentador nem overlays de vídeo/abertura/
+/// votação/resultados/pódio: antes de cada rodada, uma única tela de
+/// explicação que só avança no toque, com o relógio pausado. Os
+/// testes de tela usam visão falsa (mapas no contrato novo), então
 /// passam independentemente do motor; os dois últimos guardam o
 /// contrato mantido do relógio pausado durante a leitura da cena.
 
@@ -61,6 +64,9 @@ Map<String, Object?> _desafio(
   'limiteCaracteres': 80,
   'minhaResposta': null,
   'respondido': false,
+  'textoOriginal': frase,
+  'minhaPronta': false,
+  'temRespostaPronta': true,
 };
 
 Map<String, Object?> _baseView({
@@ -153,6 +159,25 @@ class _FakeGameState extends State<_FakeGame> {
             _view['faltamResponder'] =
                 (_view['faltamResponder'] as int? ?? 1) - 1;
           }
+        case 'resposta_pronta':
+          final desafios = (_view['meusDesafios'] as List)
+              .cast<Map<String, Object?>>();
+          for (final desafio in desafios) {
+            if (desafio['id'] == action['desafioId']) {
+              desafio['respondido'] = true;
+              desafio['minhaPronta'] = true;
+              desafio['minhaResposta'] =
+                  'resposta pronta de ${action['desafioId']}';
+            }
+          }
+          _view['respostasEnviadas'] =
+              (_view['respostasEnviadas'] as int? ?? 0) + 1;
+          if (desafios.every((d) => d['respondido'] == true)) {
+            _view['quantosResponderam'] =
+                (_view['quantosResponderam'] as int? ?? 0) + 1;
+            _view['faltamResponder'] =
+                (_view['faltamResponder'] as int? ?? 1) - 1;
+          }
         case 'votar':
           final confronto = _view['confrontoAtual'] as Map<String, Object?>;
           if (confronto['meuVoto'] == null) {
@@ -182,9 +207,10 @@ class _FakeGameState extends State<_FakeGame> {
 Future<void> _pumpFake(
   WidgetTester tester,
   Map<String, Object?> view,
-  List<Map<String, Object?>> actions,
-) async {
-  tester.view.physicalSize = const Size(390, 844);
+  List<Map<String, Object?>> actions, {
+  double largura = 390,
+}) async {
+  tester.view.physicalSize = Size(largura, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(_FakeGame(initialView: view, actions: actions));
@@ -206,8 +232,9 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  testWidgets('abertura só avança no toque; escrita é frase 1 de 2, '
-      'depois frase 2 de 2, e termina na espera', (tester) async {
+  testWidgets('explicação única da rodada só avança no toque, sem '
+      'apresentador; escrita é frase 1 de 2, depois frase 2 de 2, e '
+      'termina na espera', (tester) async {
     final actions = <Map<String, Object?>>[];
     await _pumpFake(
       tester,
@@ -227,19 +254,10 @@ void main() {
       actions,
     );
 
-    // Cena de abertura do apresentador: tempo passando não avança.
-    expect(find.text('Continuar'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 12));
-    expect(
-      find.text('Continuar'),
-      findsOneWidget,
-      reason: 'a cena de abertura não pode sair sozinha',
-    );
-    await tester.tap(find.text('Continuar'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump();
-
-    // Cena que explica o quadro e a mecânica nova: idem, só no toque.
+    // Uma única tela de explicação antes da rodada: sem apresentador,
+    // sem balão, sem overlay de abertura para dispensar antes.
+    expect(find.text('Continuar'), findsNothing);
+    expect(find.textContaining('Turi'), findsNothing);
     expect(find.text('Entendi, vamos lá'), findsOneWidget);
     expect(find.textContaining('duas frases'), findsWidgets);
     expect(find.textContaining('um contra um'), findsWidgets);
@@ -296,8 +314,8 @@ void main() {
     expect(kinds.lastIndexOf('cena_fechada'), greaterThan(0));
   });
 
-  testWidgets('votação mostra o confronto atual com duas respostas, '
-      'vota e pode trocar o voto', (tester) async {
+  testWidgets('votação mostra o confronto com autores visíveis, vota '
+      'e pode trocar o voto', (tester) async {
     final actions = <Map<String, Object?>>[];
     await _pumpFake(
       tester,
@@ -312,15 +330,38 @@ void main() {
             'categoria': 'Cotidiano',
             'formato': 'completa',
             'itens': 1,
+            'etapa': 'votacao',
+            'passo': 0,
+            'pontosRevelados': false,
+            'votosRevelados': const [],
+            'totalVotos': 0,
             'possoVotar': true,
             'souAutor': false,
             'meuVoto': null,
             'respostas': [
-              {'id': 'r1', 'texto': 'um par de meias furadas', 'minha': false},
+              {
+                'id': 'r1',
+                'texto': 'um par de meias furadas',
+                'minha': false,
+                'autor': 'Ana',
+                'autorId': 'ana',
+                'robo': false,
+                'pronta': false,
+                'votosRevelados': 0,
+                'pontos': 0,
+                'vencedora': false,
+              },
               {
                 'id': 'r2',
                 'texto': 'um abraço com vale-presente vencido',
                 'minha': false,
+                'autor': 'Elisa',
+                'autorId': 'elisa',
+                'robo': false,
+                'pronta': true,
+                'votosRevelados': 0,
+                'pontos': 0,
+                'vencedora': false,
               },
             ],
           },
@@ -328,60 +369,24 @@ void main() {
           'confrontosTotal': 6,
           'quantosVotaram': 1,
           'faltamVotar': 3,
-          'ultimoConfronto': {
-            'frase': 'Na praia, eu nunca…',
-            'categoria': 'Viagem e natureza',
-            'empate': false,
-            'respostas': [
-              {
-                'id': 'a1',
-                'texto': 'passo protetor',
-                'autor': 'Ana',
-                'autorId': 'ana',
-                'robo': false,
-                'minha': false,
-                'votos': 3,
-                'pontos': 350,
-                'ganhouBonus': true,
-                'vencedora': true,
-                'voteiNela': true,
-              },
-              {
-                'id': 'a2',
-                'texto': 'entro no mar',
-                'autor': 'Beto',
-                'autorId': 'beto',
-                'robo': false,
-                'minha': false,
-                'votos': 1,
-                'pontos': 100,
-                'ganhouBonus': false,
-                'vencedora': false,
-                'voteiNela': false,
-              },
-            ],
-          },
         },
       ),
       actions,
+      largura: 412,
     );
 
-    // Chamada de votação um contra um, só sai no toque.
-    expect(find.text('Continuar'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 12));
-    expect(find.text('Continuar'), findsOneWidget);
-    await tester.tap(find.text('Continuar'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump();
-
+    // Sem overlay de chamada de votação nem apresentador: o confronto
+    // já está na tela, com os autores visíveis nos cards.
+    expect(find.text('Continuar'), findsNothing);
+    expect(find.textContaining('Turi'), findsNothing);
     expect(find.text('CONFRONTO 2 DE 6'), findsOneWidget);
+    expect(find.text('VOTAÇÃO'), findsOneWidget);
+    expect(find.text('Resposta de Ana'), findsOneWidget);
+    expect(find.text('Resposta de Elisa'), findsOneWidget);
     expect(find.text('um par de meias furadas'), findsOneWidget);
     expect(find.text('um abraço com vale-presente vencido'), findsOneWidget);
-    // Revelação anterior discreta, sem bloquear o voto.
-    expect(
-      find.textContaining('Confronto anterior: Ana venceu · 3 a 1'),
-      findsOneWidget,
-    );
+    // Resposta pronta vem marcada no card.
+    expect(find.text('PRONTA'), findsOneWidget);
 
     await _tapVisible(tester, find.text('um par de meias furadas'));
     expect(find.text('SEU VOTO'), findsOneWidget);
@@ -389,14 +394,14 @@ void main() {
     expect(votos, hasLength(1));
     expect(votos.single['answerId'], 'r1');
 
-    // Pode trocar enquanto o confronto está aberto.
+    // Pode trocar enquanto a votação está aberta.
     await _tapVisible(tester, find.text('um abraço com vale-presente vencido'));
     votos = actions.where((a) => a['kind'] == 'votar').toList();
     expect(votos, hasLength(2));
     expect(votos.last['answerId'], 'r2');
   });
 
-  testWidgets('autor do confronto não vota e vê a revelação anterior', (
+  testWidgets('autor do confronto não vota e aguarda na própria cena', (
     tester,
   ) async {
     final actions = <Map<String, Object?>>[];
@@ -413,68 +418,61 @@ void main() {
             'categoria': 'Cotidiano',
             'formato': 'completa',
             'itens': 1,
+            'etapa': 'votacao',
+            'passo': 0,
+            'pontosRevelados': false,
+            'votosRevelados': const [],
+            'totalVotos': 0,
             'possoVotar': false,
             'souAutor': true,
             'meuVoto': null,
             'respostas': [
-              {'id': 'r1', 'texto': 'voar só de costas', 'minha': true},
-              {'id': 'r2', 'texto': 'ler mentes de peixe', 'minha': false},
+              {
+                'id': 'r1',
+                'texto': 'voar só de costas',
+                'minha': true,
+                'autor': 'Cainã',
+                'autorId': 'eu',
+                'robo': false,
+                'pronta': false,
+                'votosRevelados': 0,
+                'pontos': 0,
+                'vencedora': false,
+              },
+              {
+                'id': 'r2',
+                'texto': 'ler mentes de peixe',
+                'minha': false,
+                'autor': 'Beto',
+                'autorId': 'beto',
+                'robo': false,
+                'pronta': false,
+                'votosRevelados': 0,
+                'pontos': 0,
+                'vencedora': false,
+              },
             ],
           },
           'confrontoIndice': 3,
           'confrontosTotal': 6,
           'quantosVotaram': 0,
           'faltamVotar': 4,
-          'ultimoConfronto': {
-            'frase': 'Na praia, eu nunca…',
-            'categoria': 'Viagem e natureza',
-            'empate': true,
-            'respostas': [
-              {
-                'id': 'a1',
-                'texto': 'passo protetor',
-                'autor': 'Ana',
-                'autorId': 'ana',
-                'robo': false,
-                'minha': false,
-                'votos': 2,
-                'pontos': 200,
-                'ganhouBonus': false,
-                'vencedora': false,
-                'voteiNela': false,
-              },
-              {
-                'id': 'a2',
-                'texto': 'entro no mar',
-                'autor': 'Beto',
-                'autorId': 'beto',
-                'robo': false,
-                'minha': false,
-                'votos': 2,
-                'pontos': 200,
-                'ganhouBonus': false,
-                'vencedora': false,
-                'voteiNela': true,
-              },
-            ],
-          },
         },
       ),
       actions,
+      largura: 412,
     );
 
-    await tester.tap(find.text('Continuar'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump();
-
-    // Esperando os votos: revelação anterior inteira, com empate.
-    expect(find.text('CONFRONTO ANTERIOR'), findsOneWidget);
-    expect(find.text('EMPATE'), findsOneWidget);
+    expect(find.text('Continuar'), findsNothing);
     expect(
       find.text('Você está neste confronto — aguardando os votos'),
       findsOneWidget,
     );
-    expect(find.text('SUA RESPOSTA'), findsOneWidget);
+    expect(find.text('Sua resposta'), findsOneWidget);
+    expect(find.text('Resposta de Beto'), findsOneWidget);
+    // Nada de revelação do confronto anterior ocupando a tela: ela já
+    // foi mostrada na cena dele.
+    expect(find.text('CONFRONTO ANTERIOR'), findsNothing);
 
     // Tocar na resposta rival não vota.
     await _tapVisible(tester, find.text('ler mentes de peixe'));
@@ -515,7 +513,7 @@ void main() {
       actions,
     );
 
-    // O Turi explica a tripla na cena do quadro, só no toque.
+    // A explicação única da rodada tripla, só no toque.
     expect(find.text('Entendi, vamos lá'), findsOneWidget);
     expect(find.textContaining('Rodada tripla'), findsWidgets);
     await tester.pump(const Duration(seconds: 12));
@@ -546,77 +544,35 @@ void main() {
     expect(find.byType(TextField), findsNWidgets(3));
   });
 
-  testWidgets('resultados listam os confrontos com autores, votos, '
-      'pontos e selo de vencedora/empate', (tester) async {
+  testWidgets('resultados da rodada são só o placar (confrontos já '
+      'foram mostrados na cena)', (tester) async {
     final actions = <Map<String, Object?>>[];
-    Map<String, Object?> resposta(
+    Map<String, Object?> jogador(
       String id,
-      String texto,
-      String autor,
-      String autorId,
-      int votos,
-      int pontos, {
-      bool vencedora = false,
-      bool bonus = false,
-      bool minha = false,
-      bool votei = false,
+      String nome,
+      int pontos,
+      int pontosRodada, {
+      bool souEu = false,
     }) => {
-      'id': id,
-      'texto': texto,
-      'autor': autor,
-      'autorId': autorId,
-      'robo': false,
-      'minha': minha,
-      'votos': votos,
-      'pontos': pontos,
-      'ganhouBonus': bonus,
-      'vencedora': vencedora,
-      'voteiNela': votei,
+      ..._jogador(id, nome, souEu: souEu, pontos: pontos),
+      'pontosRodada': pontosRodada,
     };
+    final placar = [
+      jogador('eu', 'Cainã', 700, 450, souEu: true),
+      jogador('ana', 'Ana', 550, 350),
+      jogador('beto', 'Beto', 300, 100),
+      jogador('cida', 'Cida', 200, 200),
+      jogador('davi', 'Davi', 100, 0),
+      jogador('elisa', 'Elisa', 0, 0),
+    ];
     await _pumpFake(
       tester,
       _baseView(
         fase: 'resultados',
         rodada: 2,
         extra: {
-          'confrontos': [
-            {
-              'frase': 'Quando a Ana chega na festa, ela sempre…',
-              'categoria': 'Cotidiano',
-              'empate': false,
-              'respostas': [
-                resposta(
-                  'r1',
-                  'traz bolo',
-                  'Cainã',
-                  'eu',
-                  3,
-                  350,
-                  vencedora: true,
-                  bonus: true,
-                  minha: true,
-                ),
-                resposta(
-                  'r2',
-                  'some cedo',
-                  'Beto',
-                  'beto',
-                  1,
-                  100,
-                  votei: true,
-                ),
-              ],
-            },
-            {
-              'frase': 'Meu cachorro aprendeu a…',
-              'categoria': 'Animais',
-              'empate': true,
-              'respostas': [
-                resposta('r3', 'abrir a geladeira', 'Cida', 'cida', 2, 200),
-                resposta('r4', 'tocar campainha', 'Davi', 'davi', 2, 200),
-              ],
-            },
-          ],
+          'jogadores': placar,
+          'placar': placar,
           'confrontoIndice': 6,
           'confrontosTotal': 6,
         },
@@ -624,21 +580,20 @@ void main() {
       actions,
     );
 
-    await tester.tap(find.text('Continuar'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump();
-
-    expect(find.text('CONFRONTOS DA RODADA'), findsOneWidget);
-    expect(find.text('CONFRONTO 1'), findsOneWidget);
-    expect(find.textContaining('Cainã (você)'), findsWidgets);
-    expect(find.text('venceu o confronto'), findsOneWidget);
-    expect(find.text('bônus de vitória'), findsOneWidget);
-    expect(find.text('3 votos'), findsOneWidget);
-    expect(find.text('+350 pts'), findsOneWidget);
-    await tester.ensureVisible(find.text('CONFRONTO 2'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('EMPATE'), findsOneWidget);
+    // Sem overlay de resultados para dispensar e sem lista de
+    // confrontos de novo: direto no placar da rodada.
+    expect(find.text('Continuar'), findsNothing);
+    expect(find.textContaining('Turi'), findsNothing);
+    expect(find.text('CONFRONTOS DA RODADA'), findsNothing);
+    expect(find.text('PLACAR DA RODADA 2'), findsOneWidget);
     expect(find.text('PLACAR'), findsOneWidget);
+    expect(find.textContaining('Cainã (você)'), findsWidgets);
+    expect(find.text('+450'), findsOneWidget);
+    expect(find.text('700 pts'), findsOneWidget);
+    expect(
+      find.text('A próxima rodada começa sozinha em instantes…'),
+      findsOneWidget,
+    );
   });
 
   test('solo: relógio e bots esperam a cena explicativa fechar', () {

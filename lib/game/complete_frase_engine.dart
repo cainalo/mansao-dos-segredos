@@ -63,8 +63,18 @@ library;
 import 'dart:math';
 
 import '../data/complete_frase_phrases.dart';
+import '../data/frase_respostas.dart';
 
 enum FrasePhase { escrita, votacao, resultados, fim }
+
+/// Etapa cinematográfica de um confronto na votação (decisão do
+/// Cainã, 2026-12-17): primeiro a **apresentação** com suspense
+/// (a frase, depois a resposta de cada jogador com o nome dele),
+/// depois a **votação** propriamente dita e por fim a **revelação**
+/// (quem votou em quem, um a um, e a distribuição de pontos). Só
+/// então o próximo confronto entra. Nada fica escondido para ver
+/// depois: cada rodada mostra tudo, na hora.
+enum ConfrontoEtapa { apresentacao, votacao, revelacao }
 
 /// Um modo de partida: preset coerente de clima, rodadas e tempos,
 /// com nome e descrição curta para a tela de configurações e o guia.
@@ -546,6 +556,7 @@ class FraseAnswer {
     required this.ownerId,
     required this.desafioId,
     required this.text,
+    this.pronta = false,
   });
 
   final String id;
@@ -562,6 +573,10 @@ class FraseAnswer {
   /// Desafio (confronto) a que esta resposta pertence.
   final String desafioId;
   final String text;
+
+  /// Veio do botão de resposta pronta (escrita para esta frase):
+  /// vale metade dos pontos, para destravar sem virar atalho.
+  final bool pronta;
 
   /// Ids de quem votou nesta resposta.
   final Set<String> votes = {};
@@ -629,6 +644,10 @@ class _Desafio {
   /// Respostas enviadas na escrita, por dono do slot.
   final Map<String, String> submitted = {};
 
+  /// Donos de slot que usaram o botão de resposta pronta neste
+  /// desafio (a resposta deles vale metade dos pontos).
+  final Set<String> submittedPronta = {};
+
   /// Respostas do confronto (0, 1 ou 2), montadas ao abrir a votação.
   List<FraseAnswer> answers = [];
 
@@ -660,6 +679,7 @@ class CompleteFraseGame {
   }) : config = config.sanitized(),
        _random = random ?? Random(),
        _prompts = prompts ?? frasePrompts,
+       _customPrompts = prompts != null,
        _robotAnswers = robotAnswers ?? roboRespostas,
        _customRobotAnswers = robotAnswers != null,
        players = [
@@ -708,6 +728,10 @@ class CompleteFraseGame {
   final List<FrasePlayer> players;
   final Random _random;
   final List<FrasePrompt> _prompts;
+
+  /// Banco customizado injetado (testes): sem o filtro de respostas
+  /// específicas, que só vale para o banco oficial.
+  final bool _customPrompts;
   final List<String> _robotAnswers;
   final bool _customRobotAnswers;
 
@@ -735,6 +759,22 @@ class CompleteFraseGame {
 
   /// Posição atual na sequência de confrontos da votação.
   int _confrontoCursor = 0;
+
+  /// Etapa cinematográfica do confronto atual e o passo dentro dela
+  /// (apresentação: 0 = a frase, 1 = primeira resposta, 2 = segunda
+  /// resposta; revelação: votos já mostrados).
+  ConfrontoEtapa _etapa = ConfrontoEtapa.apresentacao;
+  int _etapaPasso = 0;
+
+  /// Ordem (embaralhada) em que os votos são revelados, um a um, e
+  /// quantos já apareceram; depois dos votos vêm os pontos.
+  List<String> _revelacaoOrdem = [];
+  int _votosRevelados = 0;
+  bool _pontosRevelados = false;
+
+  /// Respostas específicas já usadas na partida (pronta, robô),
+  /// por texto do prompt, para não repetir a mesma graça.
+  final Map<String, Set<String>> _usedSpecificAnswers = {};
 
   /// Último confronto fechado e revelado na rodada, se houver.
   int? _ultimoConfrontoIndex;
@@ -863,6 +903,27 @@ class CompleteFraseGame {
     FrasePhase.resultados || FrasePhase.fim => confrontosTotal,
   };
 
+  /// Etapa cinematográfica do confronto atual (apresentação,
+  /// votação ou revelação); fora da votação, apresentação.
+  ConfrontoEtapa get confrontoEtapa => _etapa;
+
+  /// Passo dentro da etapa: na apresentação, 0 = frase, 1 = primeira
+  /// resposta, 2 = segunda resposta; na revelação, votos mostrados.
+  int get confrontoPasso => _etapaPasso;
+
+  /// Duração de cada passo da apresentação do confronto. Com o tempo
+  /// de votação zerado (testes/ritmo instantâneo), a cena também é
+  /// instantânea e o tick atravessa os passos de uma vez.
+  Duration get _apresentacaoPassoDuration =>
+      config.voteSeconds <= 0 ? Duration.zero : const Duration(seconds: 3);
+
+  /// Duração de cada voto revelado e da tela de pontos do confronto.
+  Duration get _revelacaoVotoDuration => config.voteSeconds <= 0
+      ? Duration.zero
+      : const Duration(milliseconds: 1200);
+  Duration get _revelacaoPontosDuration =>
+      config.voteSeconds <= 0 ? Duration.zero : const Duration(seconds: 4);
+
   _Desafio? get _currentConfronto {
     if (phase != FrasePhase.votacao) return null;
     if (_confrontoCursor < 0 || _confrontoCursor >= _confrontoOrder.length) {
@@ -937,16 +998,19 @@ class CompleteFraseGame {
   /// No clima polêmico, quadro que tem prompt polêmico sorteia só dele.
   List<int> _promptPool(String formato) {
     final ativas = categoriasAtivas.toSet();
-    List<int> filter({
-      required bool useCategories,
-      required bool useFormat,
-    }) => [
-      for (var i = 0; i < _prompts.length; i++)
-        if ((!useFormat || _prompts[i].formato == formato) &&
-            (!useCategories || ativas.contains(_prompts[i].categoria)) &&
-            (config.clima != FraseConfig.climaFamilia || !_prompts[i].polemica))
-          i,
-    ];
+    List<int> filter({required bool useCategories, required bool useFormat}) =>
+        [
+          for (var i = 0; i < _prompts.length; i++)
+            if ((!useFormat || _prompts[i].formato == formato) &&
+                (!useCategories || ativas.contains(_prompts[i].categoria)) &&
+                (config.clima != FraseConfig.climaFamilia ||
+                    !_prompts[i].polemica) &&
+                // Banco oficial: só entra frase com respostas específicas
+                // escritas para ela (bots e resposta pronta coerentes).
+                (_customPrompts ||
+                    (respostasPorFrase[_prompts[i].texto]?.length ?? 0) >= 3))
+              i,
+        ];
     var pool = filter(useCategories: true, useFormat: true);
     if (pool.isEmpty) pool = filter(useCategories: false, useFormat: true);
     if (pool.isEmpty && formato == 'completar') {
@@ -1018,7 +1082,17 @@ class CompleteFraseGame {
   /// pequeno), completa repetindo o que há.
   List<int> _drawPromptIndexes(String formato, int count) {
     var pool = _promptPool(formato);
-    if (pool.isEmpty) pool = [for (var i = 0; i < _prompts.length; i++) i];
+    if (pool.isEmpty) {
+      // Último recurso (banco customizado sem o quadro): qualquer
+      // prompt, mas no banco oficial só os com respostas específicas.
+      pool = [
+        for (var i = 0; i < _prompts.length; i++)
+          if (_customPrompts ||
+              (respostasPorFrase[_prompts[i].texto]?.length ?? 0) >= 3)
+            i,
+      ];
+      if (pool.isEmpty) pool = [for (var i = 0; i < _prompts.length; i++) i];
+    }
     final unused = pool.where((i) => !_usedPromptIndexes.contains(i)).toList()
       ..shuffle(_random);
     final used = pool.where(_usedPromptIndexes.contains).toList()
@@ -1211,6 +1285,63 @@ class CompleteFraseGame {
     return lines.take(itens).join('\n');
   }
 
+  /// Respostas específicas escritas para o prompt deste desafio,
+  /// já com `{nome}` substituído e, na tripla, os 3 itens separados
+  /// por quebra de linha. Vazio quando o banco não cobre a frase
+  /// (banco customizado de teste).
+  List<String> _specificAnswers(_Desafio desafio) {
+    final banco = respostasPorFrase[desafio.textoOriginal] ?? const [];
+    return [
+      for (final resposta in banco)
+        _formatSpecificAnswer(resposta.texto, desafio),
+    ];
+  }
+
+  String _formatSpecificAnswer(String texto, _Desafio desafio) {
+    var formatado = texto;
+    final nome = desafio.nomeCitado;
+    if (nome != null) formatado = formatado.replaceAll('{nome}', nome);
+    if (answerItems > 1) {
+      final itens = [
+        for (final item in formatado.split('|'))
+          if (item.trim().isNotEmpty) item.trim(),
+      ];
+      if (itens.length >= answerItems) {
+        return itens.take(answerItems).join('\n');
+      }
+    }
+    return formatado.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  /// Sorteia uma resposta específica da frase, evitando as já usadas
+  /// na partida e as que colidem com [evitar] (resposta do oponente).
+  /// Marca a escolhida como usada. `null` se a frase não tem banco.
+  String? _pickSpecificAnswer(_Desafio desafio, Set<String> evitar) {
+    final opcoes = _specificAnswers(desafio);
+    if (opcoes.isEmpty) return null;
+    final usadas = _usedSpecificAnswers.putIfAbsent(
+      desafio.textoOriginal,
+      () => {},
+    );
+    final livres = [
+      for (final opcao in opcoes)
+        if (!usadas.contains(_normalizeForCompare(opcao)) &&
+            !evitar.contains(_normalizeForCompare(opcao)))
+          opcao,
+    ];
+    final pool = livres.isNotEmpty
+        ? livres
+        : [
+            for (final opcao in opcoes)
+              if (!evitar.contains(_normalizeForCompare(opcao))) opcao,
+          ];
+    final escolhida = (pool.isEmpty
+        ? opcoes
+        : pool)[_random.nextInt((pool.isEmpty ? opcoes : pool).length)];
+    usadas.add(_normalizeForCompare(escolhida));
+    return escolhida;
+  }
+
   void _beginVoting(DateTime now) {
     // Quem não respondeu um prompt é substituído pelo Robô da Mansão
     // naquele slot — se o robô estiver ligado. Desligado, o confronto
@@ -1233,10 +1364,15 @@ class CompleteFraseGame {
               ownerId: ownerId,
               desafioId: desafio.id,
               text: text,
+              pronta: desafio.submittedPronta.contains(ownerId),
             ),
           );
         } else if (config.roboAtivo) {
-          final robotText = _robotText(playerTexts, robotUsed);
+          // O robô também responde com resposta escrita para esta
+          // frase; só cai no repertório genérico sem banco específico.
+          final robotText =
+              _pickSpecificAnswer(desafio, {...playerTexts, ...robotUsed}) ??
+              _robotText(playerTexts, robotUsed);
           robotUsed.add(_normalizeForCompare(robotText));
           answers.add(
             FraseAnswer(
@@ -1268,7 +1404,62 @@ class CompleteFraseGame {
       return;
     }
     phase = FrasePhase.votacao;
-    _deadline = now.add(Duration(seconds: voteDurationSeconds));
+    _beginConfronto(now);
+  }
+
+  /// Abre o confronto atual pela apresentação cinematográfica:
+  /// a frase em foco, depois cada resposta com o nome do autor,
+  /// e só então a votação.
+  void _beginConfronto(DateTime now) {
+    _etapa = ConfrontoEtapa.apresentacao;
+    _etapaPasso = 0;
+    _revelacaoOrdem = [];
+    _votosRevelados = 0;
+    _pontosRevelados = false;
+    _deadline = now.add(_apresentacaoPassoDuration);
+  }
+
+  /// Avança um passo da cena do confronto (apresentação → votação →
+  /// revelação de votos e pontos → próximo confronto/resultados).
+  /// Usado pelo relógio e pelo toque do anfitrião para avançar a cena.
+  void _advanceConfrontoStep(DateTime now) {
+    final desafio = _currentConfronto;
+    if (desafio == null) {
+      _beginResults(now);
+      return;
+    }
+    switch (_etapa) {
+      case ConfrontoEtapa.apresentacao:
+        // Passos: frase (0), primeira resposta (1), segunda (2).
+        // Confronto com uma resposta só pula o passo que falta.
+        if (_etapaPasso < desafio.displayAnswers.length) {
+          _etapaPasso++;
+          _deadline = now.add(_apresentacaoPassoDuration);
+        } else {
+          _etapa = ConfrontoEtapa.votacao;
+          _etapaPasso = 0;
+          _deadline = now.add(Duration(seconds: voteDurationSeconds));
+        }
+      case ConfrontoEtapa.votacao:
+        _closeVoting(now);
+      case ConfrontoEtapa.revelacao:
+        if (_votosRevelados < _revelacaoOrdem.length) {
+          _votosRevelados++;
+          _etapaPasso = _votosRevelados;
+          _deadline = now.add(_revelacaoVotoDuration);
+        } else if (!_pontosRevelados) {
+          _pontosRevelados = true;
+          _deadline = now.add(_revelacaoPontosDuration);
+        } else {
+          _ultimoConfrontoIndex = _confrontoOrder[_confrontoCursor];
+          _confrontoCursor++;
+          if (_confrontoCursor >= _confrontoOrder.length) {
+            _beginResults(now);
+          } else {
+            _beginConfronto(now);
+          }
+        }
+    }
   }
 
   /// Fecha o confronto atual: calcula os pontos brutos de cada
@@ -1282,7 +1473,10 @@ class CompleteFraseGame {
   /// desligado e oponente ausente) leva o bônus inteiro se receber
   /// pelo menos um voto; sem voto, fica só com os pontos de voto (0).
   /// O dobro da rodada final multiplica tudo.
-  void _closeCurrentConfronto(DateTime now) {
+  /// Fecha a votação do confronto atual: calcula os pontos e abre a
+  /// revelação cinematográfica (quem votou em quem, um a um, depois
+  /// os pontos). O cursor só anda quando a revelação termina.
+  void _closeVoting(DateTime now) {
     final desafio = _currentConfronto;
     if (desafio == null) return;
     final multiplier = pointsMultiplier;
@@ -1302,16 +1496,23 @@ class CompleteFraseGame {
       answer.wonBonus = bonus > 0;
       answer.grossPoints =
           (answer.votes.length * config.pontosPorVoto + bonus) * multiplier;
+      // Resposta pronta destrava, mas vale metade dos pontos.
+      if (answer.pronta) answer.grossPoints ~/= 2;
       answer.pointsEarned = answer.grossPoints;
     }
     desafio.fechado = true;
-    _ultimoConfrontoIndex = _confrontoOrder[_confrontoCursor];
-    _confrontoCursor++;
-    if (_confrontoCursor >= _confrontoOrder.length) {
-      _beginResults(now);
-    } else {
-      _deadline = now.add(Duration(seconds: voteDurationSeconds));
-    }
+    _etapa = ConfrontoEtapa.revelacao;
+    _etapaPasso = 0;
+    _votosRevelados = 0;
+    _pontosRevelados = false;
+    _revelacaoOrdem = [for (final answer in answers) ...answer.votes]
+      ..shuffle(_random);
+    _deadline = now.add(
+      _revelacaoOrdem.isEmpty
+          ? _revelacaoPontosDuration
+          : _revelacaoVotoDuration,
+    );
+    if (_revelacaoOrdem.isEmpty) _pontosRevelados = true;
   }
 
   void _beginResults(DateTime now) {
@@ -1480,18 +1681,23 @@ class CompleteFraseGame {
           _beginResults(now);
           return true;
         }
-        if (expired) {
-          // Tempo zerado fecha o confronto; com tempo de votação
-          // zerado, fecha todos em sequência de uma vez.
-          while (phase == FrasePhase.votacao && _isExpiredAt(now)) {
-            _closeCurrentConfronto(now);
+        // Cena cinematográfica: apresentação e revelação avançam
+        // passo a passo pelo relógio; a votação fecha quando todos
+        // votaram ou o tempo zera. Com tempos zerados, atravessa
+        // todos os passos de uma vez.
+        var mudou = false;
+        var guard = 0;
+        while (phase == FrasePhase.votacao && guard++ < 500) {
+          if (_etapa == ConfrontoEtapa.votacao && _allVotedCurrent) {
+            _closeVoting(now);
+            mudou = true;
+            continue;
           }
-          return true;
+          if (!_isExpiredAt(now)) break;
+          _advanceConfrontoStep(now);
+          mudou = true;
         }
-        if (_allVotedCurrent) {
-          _closeCurrentConfronto(now);
-          return true;
-        }
+        return mudou;
       case FrasePhase.resultados:
         if (expired) {
           _advanceFromResults(now);
@@ -1530,8 +1736,9 @@ class CompleteFraseGame {
     String playerId,
     String desafioId,
     String text,
-    DateTime now,
-  ) {
+    DateTime now, {
+    bool pronta = false,
+  }) {
     if (!_started) return 'A partida ainda não começou.';
     if (phase != FrasePhase.escrita || _isExpiredAt(now)) {
       tick(now);
@@ -1578,8 +1785,42 @@ class CompleteFraseGame {
       }
     }
     desafio.submitted[playerId] = items.join('\n');
+    if (pronta) {
+      desafio.submittedPronta.add(playerId);
+    } else {
+      desafio.submittedPronta.remove(playerId);
+    }
     tick(now);
     return null;
+  }
+
+  /// Botão de resposta pronta: usa uma resposta escrita para esta
+  /// frase específica (nunca genérica), valendo metade dos pontos.
+  /// Pode trocar depois escrevendo a própria resposta. Retorna erro
+  /// legível ou `null` se ok.
+  String? useReadyAnswer(String playerId, String desafioId, DateTime now) {
+    if (!_started) return 'A partida ainda não começou.';
+    if (phase != FrasePhase.escrita || _isExpiredAt(now)) {
+      tick(now);
+      return 'A fase de escrita já acabou.';
+    }
+    if (playerById(playerId) == null) return 'Você não está nesta partida.';
+    _Desafio? desafio;
+    for (final d in _desafios) {
+      if (d.id == desafioId) desafio = d;
+    }
+    if (desafio == null || !desafio.autorIds.contains(playerId)) {
+      return 'Esse desafio não é seu.';
+    }
+    final evitar = {
+      for (final entry in desafio.submitted.entries)
+        if (entry.key != playerId) _normalizeForCompare(entry.value),
+    };
+    final texto = _pickSpecificAnswer(desafio, evitar);
+    if (texto == null) {
+      return 'Esta frase não tem resposta pronta no banco.';
+    }
+    return submitAnswer(playerId, desafioId, texto, now, pronta: true);
   }
 
   /// Vota numa resposta do confronto atual (pode trocar o voto
@@ -1587,7 +1828,9 @@ class CompleteFraseGame {
   /// neste confronto. Retorna erro legível ou `null` se ok.
   String? vote(String playerId, String answerId, DateTime now) {
     if (!_started) return 'A partida ainda não começou.';
-    if (phase != FrasePhase.votacao || _isExpiredAt(now)) {
+    if (phase != FrasePhase.votacao ||
+        _etapa != ConfrontoEtapa.votacao ||
+        _isExpiredAt(now)) {
       tick(now);
       return 'A votação não está aberta.';
     }
@@ -1614,7 +1857,9 @@ class CompleteFraseGame {
   /// Retira o voto do confronto atual (arrependeu-se antes de fechar).
   String? removeVote(String playerId, DateTime now) {
     if (!_started) return 'A partida ainda não começou.';
-    if (phase != FrasePhase.votacao || _isExpiredAt(now)) {
+    if (phase != FrasePhase.votacao ||
+        _etapa != ConfrontoEtapa.votacao ||
+        _isExpiredAt(now)) {
       tick(now);
       return 'A votação não está aberta.';
     }
@@ -1645,7 +1890,9 @@ class CompleteFraseGame {
         if (_currentConfronto == null) {
           _beginResults(now);
         } else {
-          _closeCurrentConfronto(now);
+          // Avança a cena: apresentação passo a passo, fecha a
+          // votação, revela votos/pontos, próximo confronto.
+          _advanceConfrontoStep(now);
         }
       case FrasePhase.resultados:
         _advanceFromResults(now);
@@ -1861,6 +2108,11 @@ class CompleteFraseGame {
     'nomeCitado': desafio.nomeCitado,
     'minhaResposta': desafio.submitted[playerId],
     'respondido': desafio.submitted.containsKey(playerId),
+    // Texto do banco (com {nome}) para bots/resposta pronta acharem
+    // as respostas escritas para esta frase.
+    'textoOriginal': desafio.textoOriginal,
+    'minhaPronta': desafio.submittedPronta.contains(playerId),
+    'temRespostaPronta': _specificAnswers(desafio).isNotEmpty,
   };
 
   /// Resposta revelada de um confronto fechado (autores, votos e
@@ -1884,6 +2136,11 @@ class CompleteFraseGame {
       'roboPontuou': answer.scoredForRobot,
       'minha': answer.ownerId == playerId,
       'votos': answer.votes.length,
+      'votantes': [
+        for (final voterId in answer.votes)
+          {'id': voterId, 'nome': authorName(voterId)},
+      ],
+      'pronta': answer.pronta,
       'pontos': answer.pointsEarned,
       'pontosBrutos': answer.grossPoints,
       'ganhouBonus': answer.wonBonus,
@@ -1946,6 +2203,22 @@ class CompleteFraseGame {
       faltamVotar = elegiveis
           .where((p) => p.connected && !_votouNoConfronto(confronto, p.id))
           .length;
+      // Votos já revelados na cena (quem votou em quem, um a um).
+      final votosRevelados = <Map<String, Object?>>[];
+      if (_etapa == ConfrontoEtapa.revelacao) {
+        for (final voterId in _revelacaoOrdem.take(_votosRevelados)) {
+          for (final answer in confronto.answers) {
+            if (answer.votes.contains(voterId)) {
+              votosRevelados.add({
+                'votanteId': voterId,
+                'votante': authorName(voterId),
+                'respostaId': answer.id,
+                'autor': authorName(answer.authorId),
+              });
+            }
+          }
+        }
+      }
       confrontoAtual = {
         'id': confronto.id,
         'indice': confrontoIndice,
@@ -1956,16 +2229,53 @@ class CompleteFraseGame {
         'itens': answerItems,
         'comNome': confronto.comNome,
         'nomeCitado': confronto.nomeCitado,
-        'possoVotar': !confronto.autorIds.contains(playerId),
+        // Cena cinematográfica: apresentação (frase → respostas com
+        // autores) → votação → revelação (votos um a um → pontos).
+        'etapa': _etapa.name,
+        'passo': _etapaPasso,
+        'pontosRevelados':
+            _etapa == ConfrontoEtapa.revelacao && _pontosRevelados,
+        'votosRevelados': votosRevelados,
+        'totalVotos': _revelacaoOrdem.length,
+        'empate': confronto.empate,
+        'possoVotar':
+            _etapa == ConfrontoEtapa.votacao &&
+            !confronto.autorIds.contains(playerId),
         'souAutor': confronto.autorIds.contains(playerId),
         'meuVoto': meuVoto,
         'respostas': [
-          for (final answer in confronto.displayAnswers)
-            {
-              'id': answer.id,
-              'texto': answer.text,
-              'minha': answer.ownerId == playerId,
-            },
+          for (var i = 0; i < confronto.displayAnswers.length; i++)
+            () {
+              final answer = confronto.displayAnswers[i];
+              // A visão não vaza o que a cena ainda não mostrou:
+              // autor só depois do passo dele na apresentação, votos
+              // e pontos só na revelação.
+              final autorRevelado =
+                  _etapa != ConfrontoEtapa.apresentacao || _etapaPasso > i;
+              final votosReveladosTotal =
+                  _etapa == ConfrontoEtapa.revelacao && _pontosRevelados;
+              return {
+                'id': answer.id,
+                'texto': answer.text,
+                'minha': answer.ownerId == playerId,
+                'autor': autorRevelado ? authorName(answer.authorId) : null,
+                'autorId': autorRevelado ? answer.authorId : null,
+                'robo': autorRevelado && answer.isRobot,
+                'pronta': answer.pronta,
+                'votos': votosReveladosTotal ? answer.votes.length : 0,
+                'votosRevelados': votosRevelados
+                    .where((v) => v['respostaId'] == answer.id)
+                    .length,
+                'pontos': votosReveladosTotal ? answer.pointsEarned : 0,
+                'ganhouBonus': votosReveladosTotal && answer.wonBonus,
+                'vencedora':
+                    votosReveladosTotal &&
+                    confronto.fechado &&
+                    answer.wonBonus &&
+                    !confronto.empate &&
+                    answer.votes.isNotEmpty,
+              };
+            }(),
         ],
       };
     }
@@ -2018,10 +2328,19 @@ class CompleteFraseGame {
       'lendoCena': _sceneReaders.length,
       'tempoDaFase': switch (phase) {
         FrasePhase.escrita => writeDurationSeconds,
-        FrasePhase.votacao => voteDurationSeconds,
+        FrasePhase.votacao => switch (_etapa) {
+          ConfrontoEtapa.apresentacao => _apresentacaoPassoDuration.inSeconds,
+          ConfrontoEtapa.votacao => voteDurationSeconds,
+          ConfrontoEtapa.revelacao =>
+            _pontosRevelados
+                ? _revelacaoPontosDuration.inSeconds
+                : _revelacaoVotoDuration.inSeconds,
+        },
         FrasePhase.resultados => resultsDurationSeconds,
         FrasePhase.fim => 0,
       },
+      'etapaConfronto': phase == FrasePhase.votacao ? _etapa.name : null,
+      'passoConfronto': phase == FrasePhase.votacao ? _etapaPasso : 0,
       'souAnfitriao': playerId == hostId,
       'jogadores': [
         for (final player in players)
@@ -2134,6 +2453,7 @@ class CompleteFraseGame {
           'nomeCitado': d.nomeCitado,
           'autorIds': d.autorIds,
           'submitted': d.submitted,
+          'submittedPronta': d.submittedPronta.toList(),
           'displayOrder': d.displayOrder,
           'fechado': d.fechado,
           'answers': [
@@ -2144,6 +2464,7 @@ class CompleteFraseGame {
                 'ownerId': a.ownerId,
                 'desafioId': a.desafioId,
                 'text': a.text,
+                'pronta': a.pronta,
                 'votes': a.votes.toList(),
                 'grossPoints': a.grossPoints,
                 'pointsEarned': a.pointsEarned,
@@ -2155,6 +2476,14 @@ class CompleteFraseGame {
     ],
     'confrontoOrder': _confrontoOrder,
     'confrontoCursor': _confrontoCursor,
+    'etapa': _etapa.name,
+    'etapaPasso': _etapaPasso,
+    'revelacaoOrdem': _revelacaoOrdem,
+    'votosRevelados': _votosRevelados,
+    'pontosRevelados': _pontosRevelados,
+    'usedSpecificAnswers': {
+      for (final e in _usedSpecificAnswers.entries) e.key: e.value.toList(),
+    },
     'ultimoConfrontoIndex': _ultimoConfrontoIndex,
     'scoresApplied': _scoresApplied,
     'roundPoints': _roundPoints,
@@ -2273,6 +2602,7 @@ class CompleteFraseGame {
             ownerId: a['ownerId'] as String? ?? ownerId,
             desafioId: a['desafioId'] as String? ?? desafioId,
             text: a['text'] as String? ?? '',
+            pronta: a['pronta'] as bool? ?? false,
           )
           ..votes.addAll((a['votes'] as List? ?? const []).whereType<String>())
           ..grossPoints =
@@ -2309,6 +2639,9 @@ class CompleteFraseGame {
               ((d['submitted'] as Map?) ?? const {}).entries
                   .where((e) => e.key is String && e.value is String)
                   .map((e) => MapEntry(e.key as String, e.value as String)),
+            );
+            desafio.submittedPronta.addAll(
+              (d['submittedPronta'] as List? ?? const []).whereType<String>(),
             );
             desafio.answers = [
               for (final a
@@ -2348,6 +2681,16 @@ class CompleteFraseGame {
         0,
         game._confrontoOrder.length,
       );
+      game._etapa =
+          ConfrontoEtapa.values.asNameMap()[json['etapa']] ??
+          ConfrontoEtapa.apresentacao;
+      game._etapaPasso = _asInt(json['etapaPasso']) ?? 0;
+      game._revelacaoOrdem = [
+        for (final id in (json['revelacaoOrdem'] as List? ?? const []))
+          if (id is String) id,
+      ];
+      game._votosRevelados = _asInt(json['votosRevelados']) ?? 0;
+      game._pontosRevelados = json['pontosRevelados'] as bool? ?? false;
       final ultimo = _asInt(json['ultimoConfrontoIndex']);
       game._ultimoConfrontoIndex =
           ultimo != null && ultimo >= 0 && ultimo < game._desafios.length
@@ -2452,6 +2795,15 @@ class CompleteFraseGame {
         if (id is String && game.playerById(id) != null) id,
     ]);
     if (game._sceneReaders.isNotEmpty) game._pausedAt = now;
+    for (final entry
+        in ((json['usedSpecificAnswers'] as Map?) ?? const {}).entries) {
+      if (entry.key is String) {
+        game._usedSpecificAnswers[entry.key as String] = {
+          for (final v in (entry.value as List? ?? const []))
+            if (v is String) v,
+        };
+      }
+    }
     return game;
   }
 }

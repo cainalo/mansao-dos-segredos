@@ -1,52 +1,36 @@
 /// **Complete a frase** — telas do jogo, com direção artística própria.
 ///
-/// Arte do jogo: **cartazes tipográficos coloridos levados ao máximo**.
-/// Letras grandes e expressivas, paleta vibrante (amarelo, rosa choque,
-/// turquesa, laranja, verde, azul) sobre roxo profundo, cards como
-/// cartazes de papel creme com borda grossa de tinta, sombra dura
-/// deslocada e leve rotação de cartaz colado na parede. Confetes e
-/// formas geométricas desenhados em código completam o fundo.
+/// Arte do jogo: **cartazes tipográficos coloridos**. Letras grandes e
+/// expressivas, paleta vibrante (amarelo, rosa choque, turquesa,
+/// laranja, verde, azul) sobre roxo profundo, cards como cartazes de
+/// papel creme com borda grossa de tinta, sombra dura deslocada e leve
+/// rotação de cartaz colado na parede. Visual simples e legível, sem
+/// excesso de estímulo (feedback do Cainã).
 ///
-/// Direção **cinematográfica**: um palco/estúdio recorrente em camadas
-/// (cenário com parallax sutil, cortinas, holofotes que varrem o palco,
-/// fileira de lâmpadas de marquise, chão com reflexo de luz e vinheta),
-/// vinheta de abertura com o apresentador, chamadas de quadro com luz e
-/// movimento, suspense com a luz baixa e celebração com o palco aceso.
-/// Tudo respeita movimento reduzido (palco parado, sem vídeo segurando a
-/// tela) e celular fraco (um único relógio de animação, pintura barata
-/// isolada em [RepaintBoundary], conteúdo fora do ciclo de animação).
+/// **Sem apresentador** (decisão do Cainã, 2026-12-17): antes de cada
+/// rodada, UMA tela de explicação (quadro, regra e pontos) que só
+/// avança no toque, com o relógio pausado; a tela da partida fica
+/// limpa, só o jogo, sem balão explicando de novo.
 ///
-/// A partida é um **programa de TV com quadros** e mecânica **um
-/// contra um**: a cada rodada cada jogador recebe **duas frases**
-/// secretas; outra pessoa (sem ninguém saber quem) recebeu a mesma
-/// frase, e na votação as duas respostas se enfrentam confronto a
-/// confronto — pontos por voto e bônus para quem vence o confronto.
-/// Na rodada tripla cada frase pede três itens. Cada rodada é um
-/// desafio diferente, anunciado pelo Turi em cartaz grande, em ordem
-/// crescente de diversão, com quadro final especial valendo mais. A
-/// tela renderiza tudo genericamente a partir da visão do anfitrião
-/// (`meusDesafios`, `confrontoAtual`, `confrontos`), mudando cor e
-/// ícone por quadro sem perder a arte de cartazes.
-///
-/// O Turi apresenta cada fase como num programa de TV (chamada curta,
-/// sem bloquear), os vídeos existentes (abertura, escrita, votação,
-/// resultados e pódio) entram como transições puláveis com capa
-/// estática de reserva, e o som usa o clima "cartaz" com efeitos nos
-/// momentos certos. Uma coisa por vez na tela: textos curtos, cards
-/// grandes e hierarquia clara em todas as fases.
+/// Mecânica **um contra um**: cada jogador recebe **duas frases**
+/// secretas e pode trocar entre elas; outra pessoa (sem ninguém saber
+/// quem) recebeu a mesma frase. Botão de resposta pronta (escrita para
+/// aquela frase, metade dos pontos) para quem travou. A votação é
+/// **cinematográfica, confronto por confronto**: a frase entra com
+/// suspense, depois a resposta de cada jogador com o nome dele, a
+/// turma vota, e a revelação mostra quem votou em quem, um a um, e os
+/// pontos — só então vem o próximo confronto.
 library;
 
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
-import 'package:video_player/video_player.dart';
 
 import '../game/complete_frase_engine.dart';
 import '../multiplayer/complete_frase_adapter.dart';
 import '../services/sound_service.dart';
 import 'game_guide.dart';
-import 'host_presenter.dart';
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'motion.dart';
@@ -71,7 +55,6 @@ abstract final class FraseColors {
   static Color acento(int index) => acentos[index % acentos.length];
 }
 
-const _videos = 'assets/videos/complete-frase';
 const _imagens = 'assets/images/complete-frase';
 
 /// Despacha a visão da sala para a tela do jogo. O Complete a frase é o
@@ -864,335 +847,6 @@ class _ConfettiPainter extends CustomPainter {
   bool shouldRepaint(_ConfettiPainter old) => old.t != t;
 }
 
-/// Chamada curta do Turi embutida na fase: avatar, fala do momento e a
-/// regra ensinada na hora certa. Não bloqueia nada e pode ser dispensada.
-class _TuriStrip extends StatefulWidget {
-  const _TuriStrip({
-    super.key,
-    required this.moment,
-    required this.seed,
-    this.round,
-    this.totalRounds,
-    this.tip,
-  });
-
-  final HostMoment moment;
-  final int seed;
-  final int? round;
-  final int? totalRounds;
-
-  /// Dica de regra curta da fase, mostrada sob a fala quando presente.
-  final String? tip;
-
-  @override
-  State<_TuriStrip> createState() => _TuriStripState();
-}
-
-class _TuriStripState extends State<_TuriStrip> {
-  bool _dismissed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    if (_dismissed || !HostPresenter.enabled) return const SizedBox.shrink();
-    final line = HostLines.forMoment(
-      widget.moment,
-      family: HostFamily.cartaz,
-      seed: widget.seed,
-      gameTitle: 'Complete a frase',
-      round: widget.round,
-      totalRounds: widget.totalRounds,
-    );
-    return TurmoraEntrance(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _TuriPortrait(mood: hostMoodForMoment(widget.moment)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(14, 10, 34, 11),
-              decoration: BoxDecoration(
-                color: FraseColors.fundoClaro.withValues(alpha: 0.92),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: FraseColors.turquesa.withValues(alpha: 0.65),
-                  width: 2,
-                ),
-                boxShadow: const [
-                  BoxShadow(color: FraseColors.tinta, offset: Offset(4, 4)),
-                ],
-              ),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${HostCharacter.name.toUpperCase()} · ${line.eyebrow}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.3,
-                          color: FraseColors.amarelo,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        line.title,
-                        style: const TextStyle(
-                          fontSize: 15.5,
-                          height: 1.2,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                      ),
-                      if (widget.tip != null) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          widget.tip!,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            height: 1.35,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white.withValues(alpha: 0.82),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  Positioned(
-                    top: -6,
-                    right: -28,
-                    child: IconButton(
-                      tooltip: 'Dispensar o apresentador',
-                      visualDensity: VisualDensity.compact,
-                      iconSize: 16,
-                      color: Colors.white.withValues(alpha: 0.7),
-                      onPressed: () => setState(() => _dismissed = true),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Retrato do Turi: arte do apresentador em moldura de cartaz, com o
-/// avatar desenhado em código como reserva se a imagem faltar.
-class _TuriPortrait extends StatelessWidget {
-  const _TuriPortrait({required this.mood, this.size = 54});
-
-  final HostMood mood;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: FraseColors.tinta, width: 2.5),
-        boxShadow: const [
-          BoxShadow(color: FraseColors.rosa, offset: Offset(3, 3)),
-        ],
-      ),
-      child: ClipOval(
-        child: Image.asset(
-          '$_imagens/apresentador.webp',
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stack) => TuriAvatar(
-            size: size,
-            mood: mood,
-            family: HostFamily.cartaz,
-            accent: FraseColors.rosa,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Vídeos no estilo do jogo
-// ---------------------------------------------------------------------------
-
-/// Cena guiada do Complete a frase: tela cheia, título de cartaz e o
-/// Turi apresentando. NÃO avança sozinha (feedback do Cainã: não dava
-/// tempo de ler) — só sai quando o jogador toca em "Continuar", e o
-/// relógio da fase fica pausado enquanto ela estiver aberta, para a
-/// leitura não comer o tempo de jogar. O vídeo roda em loop atrás
-/// do texto; sem vídeo, capa estática.
-class _FraseVideoTransition extends StatefulWidget {
-  const _FraseVideoTransition({
-    required this.asset,
-    this.fallbackAsset,
-    required this.fallbackImage,
-    required this.title,
-    required this.subtitle,
-    required this.onDone,
-  });
-
-  final String asset;
-
-  /// Segundo vídeo tentado se o primeiro faltar (ex.: vinheta do
-  /// apresentador cai para a abertura clássica, e dela para a cena).
-  final String? fallbackAsset;
-
-  /// Cena estática da fase, mostrada enquanto o vídeo carrega ou se falhar.
-  final String fallbackImage;
-  final String title;
-  final String subtitle;
-  final VoidCallback onDone;
-
-  @override
-  State<_FraseVideoTransition> createState() => _FraseVideoTransitionState();
-}
-
-class _FraseVideoTransitionState extends State<_FraseVideoTransition> {
-  late VideoPlayerController _controller;
-  bool _ready = false;
-  bool _failed = false;
-  bool _finished = false;
-  bool _triedFallback = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load(widget.asset);
-  }
-
-  void _load(String asset) {
-    _controller = VideoPlayerController.asset(asset);
-    _controller
-        .initialize()
-        .then((_) {
-          if (!mounted) return;
-          _controller.setVolume(0);
-          _controller.setLooping(true);
-          _controller.play();
-          setState(() => _ready = true);
-        })
-        .catchError((_) {
-          if (!mounted) return;
-          final fallback = widget.fallbackAsset;
-          if (fallback != null && !_triedFallback) {
-            // Vinheta principal faltou: tenta o vídeo reserva antes de
-            // cair para a cena estática. Nunca trava o fluxo.
-            _triedFallback = true;
-            _controller.dispose();
-            _load(fallback);
-            return;
-          }
-          // Sem vídeo: fica a capa estática, esperando o toque.
-          setState(() => _failed = true);
-        });
-  }
-
-  void _finish() {
-    if (_finished) return;
-    _finished = true;
-    widget.onDone();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: '${widget.title}. ${widget.subtitle}',
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const ColoredBox(color: FraseColors.fundo),
-          if (_ready && !_failed)
-            FittedBox(
-              fit: BoxFit.cover,
-              clipBehavior: Clip.hardEdge,
-              child: SizedBox(
-                width: _controller.value.size.width,
-                height: _controller.value.size.height,
-                child: VideoPlayer(_controller),
-              ),
-            )
-          else
-            Image.asset(widget.fallbackImage, fit: BoxFit.cover),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  FraseColors.fundo.withValues(alpha: 0.3),
-                  Colors.transparent,
-                  FraseColors.fundo.withValues(alpha: 0.92),
-                ],
-                stops: const [0, 0.42, 1],
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 52, 24, 52),
-              child: Column(
-                children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: _Sticker(
-                      'TURI APRESENTA',
-                      color: FraseColors.turquesa,
-                      icon: Icons.mic_rounded,
-                    ),
-                  ),
-                  const Spacer(),
-                  Transform.rotate(
-                    angle: -0.02,
-                    child: Text(
-                      widget.title,
-                      textAlign: TextAlign.center,
-                      style: _posterTitle(40),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    widget.subtitle,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      shadows: [Shadow(color: Colors.black, blurRadius: 10)],
-                    ),
-                  ),
-                  const SizedBox(height: 26),
-                  _FraseButton(
-                    label: 'Continuar',
-                    icon: Icons.arrow_forward_rounded,
-                    onPressed: _finish,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Tela de espera em cartaz (sala ainda não começou / visão inesperada).
 class _WaitingPoster extends StatelessWidget {
   const _WaitingPoster({required this.title, required this.body});
@@ -1235,16 +889,6 @@ class _WaitingPoster extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                const _TuriStrip(
-                  moment: HostMoment.espera,
-                  seed: 0,
-                  tip:
-                      'Confira seu avatar e sua cor: é assim que a turma '
-                      'vai te reconhecer nas revelações e no pódio. '
-                      'Quando a partida começar, você recebe duas '
-                      'frases secretas aqui no seu celular.',
-                ),
-                const SizedBox(height: 18),
                 Text(
                   title,
                   textAlign: TextAlign.center,
@@ -1420,7 +1064,7 @@ const List<String> _todasCategorias = [
 ];
 
 /// Entrada do Complete a frase: capa em cartaz no palco, o jogo em três
-/// passos e a configuração da partida **por etapas** guiada pelo Turi
+/// passos e a configuração da partida **por etapas**
 /// (1 modo → 2 ritmo → 3 regras → 4 resumo), com jogar rápido para
 /// quem não quer configurar nada e o caminho de entrar pelo QR code.
 class CompleteFraseSetupScreen extends StatefulWidget {
@@ -2233,38 +1877,24 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
     );
   }
 
-  /// Fala do Turi para a etapa atual: o que está acontecendo e o que
-  /// vem depois, para ninguém se perder na configuração.
-  ({HostMoment moment, String tip}) get _turiDaEtapa => switch (_etapa) {
-    0 => (
-      moment: HostMoment.boasVindas,
-      tip:
-          'Primeiro, o modo da noite: ele acerta o clima e o ritmo. '
-          'Com pressa? Toque em Jogar rápido e eu cuido do resto!',
-    ),
-    1 => (
-      moment: HostMoment.regra,
-      tip:
-          'Agora o ritmo: rodadas e relógios. Depois vêm os temas e '
+  /// Dica curta da etapa atual da configuração.
+  String get _dicaDaEtapa => switch (_etapa) {
+    0 =>
+      'Primeiro, o modo da noite: ele acerta o clima e o ritmo. '
+          'Com pressa? Toque em Jogar rápido!',
+    1 =>
+      'Agora o ritmo: rodadas e relógios. Depois vêm os temas e '
           'as regras da casa.',
-    ),
-    2 => (
-      moment: HostMoment.regra,
-      tip:
-          'Temas, robô, final em dobro e pontos — tudo com padrão '
+    2 =>
+      'Temas, robô, final em dobro e pontos — tudo com padrão '
           'bom. Depois é só conferir o resumo e criar a sala.',
-    ),
-    _ => (
-      moment: HostMoment.quaseLa,
-      tip:
-          'Última conferida e luz na turma: crie a sala, mostre os '
-          'QR codes e o programa começa!',
-    ),
+    _ =>
+      'Última conferida: crie a sala, mostre os QR codes e a '
+          'partida começa!',
   };
 
   @override
   Widget build(BuildContext context) {
-    final turi = _turiDaEtapa;
     return Scaffold(
       body: _FraseBackground(
         cena: '$_imagens/cena-escrita.webp',
@@ -2277,10 +1907,12 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                 padding: const EdgeInsets.fromLTRB(18, 10, 12, 6),
                 child: Row(
                   children: [
-                    const _Sticker(
-                      'CADA UM NO SEU CELULAR',
-                      color: FraseColors.turquesa,
-                      icon: Icons.people_rounded,
+                    const Flexible(
+                      child: _Sticker(
+                        'CADA UM NO SEU CELULAR',
+                        color: FraseColors.turquesa,
+                        icon: Icons.people_rounded,
+                      ),
                     ),
                     const Spacer(),
                     IconButton(
@@ -2429,11 +2061,15 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                       ),
                       const SizedBox(height: 20),
                     ],
-                    _TuriStrip(
-                      key: ValueKey('turi-setup-$_etapa'),
-                      moment: turi.moment,
-                      seed: 10 + _etapa,
-                      tip: turi.tip,
+                    Text(
+                      _dicaDaEtapa,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.4,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white.withValues(alpha: 0.9),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     TurmoraEntrance(
@@ -2790,22 +2426,24 @@ class _Quadro {
   }
 }
 
-/// Cartaz do quadro em tela cheia: o Turi anuncia o desafio da rodada
-/// (nome grande, regra em uma frase, categoria/clima e o que vale).
-/// Toque pula, avança sozinho e nunca segura a escrita por muito tempo.
-/// Cena que explica o quadro da rodada. NÃO sai sozinha: fica até o
-/// jogador tocar em "Entendi, vamos lá" (feedback do Cainã).
+/// A única tela de explicação da rodada: nome do quadro, regra em uma
+/// frase e pontuação. NÃO sai sozinha: fica até o jogador tocar em
+/// "Entendi, vamos lá", com o relógio pausado (feedback do Cainã).
 class _QuadroAnnouncement extends StatelessWidget {
   const _QuadroAnnouncement({
     required this.quadro,
     required this.rodada,
     required this.totalRodadas,
+    required this.pontosPorVoto,
+    required this.bonusMaisVotada,
     required this.onDone,
   });
 
   final _Quadro quadro;
   final int rodada;
   final int totalRodadas;
+  final int pontosPorVoto;
+  final int bonusMaisVotada;
   final VoidCallback onDone;
 
   @override
@@ -2900,13 +2538,18 @@ class _QuadroAnnouncement extends StatelessWidget {
                               'ninguém sabe quem. Depois, os trios se '
                               'enfrentam um contra um.'
                         : rodada == 1
-                        ? 'Você recebe duas frases. Outra pessoa '
-                              'recebeu a mesma frase que você, mas '
-                              'ninguém sabe quem. Na votação, as duas '
-                              'respostas se enfrentam um contra um.'
+                        ? 'Você recebe duas frases e pode trocar entre '
+                              'elas quando quiser. Outra pessoa recebeu '
+                              'a mesma frase que você, mas ninguém sabe '
+                              'quem. Na votação, as duas respostas se '
+                              'enfrentam um contra um: $pontosPorVoto '
+                              'pontos por voto'
+                              '${bonusMaisVotada > 0 ? ' e bônus de $bonusMaisVotada para quem vencer' : ''}. '
+                              'Travou? Use a resposta pronta (vale metade).'
                         : 'Duas frases secretas para você, como '
                               'sempre. Depois: confrontos um contra um, '
-                              'um de cada vez.',
+                              'um de cada vez, com $pontosPorVoto pontos '
+                              'por voto.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13.5,
@@ -2923,28 +2566,6 @@ class _QuadroAnnouncement extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 22),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const _TuriPortrait(mood: HostMood.announce, size: 46),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: Text(
-                          quadro.isFinal
-                              ? 'Turi: “É agora ou nunca. Valendo!”'
-                              : quadro.tripla
-                              ? 'Turi: “Três itens por frase. Capricha no trio!”'
-                              : 'Turi: “Luz na turma… valendo!”',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 26),
                   _FraseButton(
                     label: 'Entendi, vamos lá',
                     icon: Icons.play_arrow_rounded,
@@ -2992,17 +2613,9 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   /// Frases que eu já enviei nesta rodada (otimista, até a visão
   /// confirmar com `respondido`), para o indicador não piscar.
   final Set<String> _sentLocally = {};
-  final Set<String> _shownOverlays = {};
+
+  /// Rodadas cuja tela de explicação já foi mostrada (uma por rodada).
   final Set<int> _shownQuadros = {};
-  ({
-    String key,
-    String asset,
-    String? fallbackAsset,
-    String image,
-    String title,
-    String subtitle,
-  })?
-  _overlay;
   bool _quadroOverlay = false;
   int _lastRound = -1;
   int _lastPartida = -1;
@@ -3010,10 +2623,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   /// Frase em foco na escrita (0 ou 1); `null` = automático (primeira
   /// pendente, ou tela de espera quando as duas foram respondidas).
   int? _writingFocus;
-
-  /// Revelação do confronto anterior expandida pelo jogador.
-  bool _showUltimo = false;
-  String _ultimoKey = '';
 
   /// Cena explicativa já avisada ao jogo (`cena_aberta`), para o
   /// relógio da fase ficar pausado enquanto ela estiver na tela.
@@ -3062,8 +2671,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       _mapList(view['meusDesafios']);
 
   Map<String, Object?> get _confronto => _mapOf(view['confrontoAtual']);
-  Map<String, Object?> get _ultimoConfronto => _mapOf(view['ultimoConfronto']);
-  List<Map<String, Object?>> get _confrontos => _mapList(view['confrontos']);
   List<Map<String, Object?>> get _jogadores => _mapList(view['jogadores']);
   int get _totalJogadores => _intOf(view['totalJogadores'], _jogadores.length);
 
@@ -3122,8 +2729,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     _touched.clear();
     _sentLocally.clear();
     _writingFocus = null;
-    _showUltimo = false;
-    _ultimoKey = '';
   }
 
   @override
@@ -3133,7 +2738,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     _lastPartida = _partida;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ServicoDeSom.instancia.tocarAmbiente(ClimaSonoro.cartaz);
-      _maybeOverlay();
       _maybeQuadro();
     });
   }
@@ -3145,7 +2749,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     // Jogar de novo: a nova partida merece abertura e transições outra vez.
     if ((oldFase == 'fim' && _fase == 'escrita') || _partida != _lastPartida) {
       _lastPartida = _partida;
-      _shownOverlays.clear();
       _shownQuadros.clear();
       _resetWriting();
     }
@@ -3153,24 +2756,14 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       _lastRound = _rodada;
       if (_fase == 'escrita') _resetWriting();
     }
-    // Confronto anterior novo: a revelação volta a ficar discreta.
-    final ultimo = _ultimoConfronto;
-    final ultimoKey = ultimo.isEmpty
-        ? ''
-        : '${ultimo['frase']}|${_mapList(ultimo['respostas']).map((r) => r['id']).join(',')}';
-    if (ultimoKey != _ultimoKey) {
-      _ultimoKey = ultimoKey;
-      _showUltimo = false;
-    }
     _reactToChanges(old);
-    _maybeOverlay();
     _maybeQuadro();
   }
 
   /// Anuncia o quadro da rodada em cartaz grande, uma vez por rodada,
   /// logo que a escrita abre (depois do vídeo, se houver).
   void _maybeQuadro() {
-    if (!mounted || _overlay != null || _quadroOverlay) return;
+    if (!mounted || _quadroOverlay) return;
     if (_fase != 'escrita' || _shownQuadros.contains(_rodada)) return;
     _shownQuadros.add(_rodada);
     ServicoDeSom.instancia.tocarCueFrase(
@@ -3239,71 +2832,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     super.dispose();
   }
 
-  void _maybeOverlay() {
-    if (!mounted || _overlay != null) return;
-    final rodada = _rodada;
-    final candidate = switch (_fase) {
-      'escrita' when rodada == 1 => (
-        key: 'abertura',
-        // Vinheta cinematográfica do apresentador; se faltar, cai
-        // para a abertura clássica e depois para a cena estática.
-        asset: '$_videos/apresentador.mp4',
-        fallbackAsset: '$_videos/abertura.mp4',
-        image: '$_imagens/apresentador.webp',
-        title: 'COMPLETE A FRASE!',
-        subtitle: 'Você recebe duas frases secretas. Outra pessoa recebeu a mesma frase que você, mas ninguém sabe quem. Na votação, é um contra um!',
-        efeito: EfeitoSonoro.vinheta,
-      ),
-      'votacao' => (
-        key: 'votacao-$rodada',
-        asset: '$_videos/votacao.mp4',
-        fallbackAsset: null,
-        image: '$_imagens/cena-votacao.webp',
-        title: 'UM CONTRA UM!',
-        subtitle:
-            'Confronto a confronto: toque na resposta mais engraçada. '
-            'Quem vencer leva o bônus!',
-        efeito: null,
-      ),
-      'resultados' => (
-        key: 'resultados-$rodada',
-        asset: '$_videos/resultados.mp4',
-        fallbackAsset: null,
-        image: '$_imagens/cena-resultados.webp',
-        title: 'E O POVO ESCOLHEU…',
-        subtitle: 'Todos os confrontos da rodada, com autores e pontos',
-        efeito: null,
-      ),
-      'fim' => (
-        key: 'podio',
-        asset: '$_videos/podio.mp4',
-        fallbackAsset: null,
-        image: '$_imagens/cena-podio.webp',
-        title: 'TEMOS UM VENCEDOR!',
-        subtitle: 'Confira o pódio final',
-        efeito: null,
-      ),
-      _ => null,
-    };
-    if (candidate == null || _shownOverlays.contains(candidate.key)) return;
-    _shownOverlays.add(candidate.key);
-    // Movimento reduzido: sem vídeo segurando a tela, direto para a fase.
-    if (TurmoraMotion.reduced(context)) return;
-    if (candidate.efeito != null) {
-      ServicoDeSom.instancia.efeito(candidate.efeito!);
-    }
-    setState(() {
-      _overlay = (
-        key: candidate.key,
-        asset: candidate.asset,
-        fallbackAsset: candidate.fallbackAsset,
-        image: candidate.image,
-        title: candidate.title,
-        subtitle: candidate.subtitle,
-      );
-    });
-  }
-
   /// Avisa o jogo quando uma cena explicativa abre ou fecha, para o
   /// relógio da fase pausar durante a leitura e só retomar depois
   /// do toque para avançar. O aviso vai no pós-frame: chamar a ação
@@ -3311,15 +2839,13 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   /// build. Cena nova (chave diferente) avisa `cena_aberta` de novo,
   /// o que o motor trata como inofensivo se já estava pausado.
   void _syncScenePause() {
-    final sceneKey =
-        _overlay?.key ?? (_quadroOverlay ? 'quadro-$_rodada' : null);
+    final sceneKey = _quadroOverlay ? 'quadro-$_rodada' : null;
     if (sceneKey == _reportedSceneKey || _sceneSyncScheduled) return;
     _sceneSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _sceneSyncScheduled = false;
       if (!mounted) return;
-      final currentKey =
-          _overlay?.key ?? (_quadroOverlay ? 'quadro-$_rodada' : null);
+      final currentKey = _quadroOverlay ? 'quadro-$_rodada' : null;
       if (currentKey == _reportedSceneKey) return;
       _reportedSceneKey = currentKey;
       widget.onAction({
@@ -3336,7 +2862,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         body: 'Você recebe duas frases secretas aqui no seu celular.',
       );
     }
-    final overlay = _overlay;
     // Cena explicativa na tela = relógio da fase pausado no jogo.
     _syncScenePause();
     // Dentro da rolagem da sala a altura é livre: a cena guiada fica
@@ -3345,31 +2870,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     return Stack(
       children: [
         _panel(),
-        if (overlay != null)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: sceneHeight,
-            child: _FraseVideoTransition(
-              asset: overlay.asset,
-              fallbackAsset: overlay.fallbackAsset,
-              fallbackImage: overlay.image,
-              title: overlay.title,
-              subtitle: overlay.subtitle,
-              onDone: () {
-                if (!mounted) return;
-                setState(() => _overlay = null);
-                // Se a fase virou enquanto o vídeo passava, mostra a
-                // transição da fase atual em seguida.
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _maybeOverlay();
-                  _maybeQuadro();
-                });
-              },
-            ),
-          ),
-        if (_quadroOverlay && overlay == null)
+        if (_quadroOverlay)
           Positioned(
             top: 0,
             left: 0,
@@ -3379,6 +2880,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               quadro: _quadro,
               rodada: _rodada,
               totalRodadas: _totalRodadas,
+              pontosPorVoto: _pontosPorVoto,
+              bonusMaisVotada: _bonusMaisVotada,
               onDone: () {
                 if (mounted) setState(() => _quadroOverlay = false);
               },
@@ -3853,70 +3356,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     );
   }
 
-  /// Cartaz persistente do quadro: nome, regra em uma frase e limites.
-  /// O jogador sempre sabe qual é o desafio e o que fazer.
-  Widget _quadroCard({int? limiteCaracteres}) {
-    final quadro = _quadro;
-    return _PosterCard(
-      accent: quadro.color,
-      rotation: -0.008,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: quadro.color,
-              shape: BoxShape.circle,
-              border: Border.all(color: FraseColors.tinta, width: 2.5),
-            ),
-            child: Icon(
-              quadro.icon,
-              size: 24,
-              color: quadro.isFinal ? FraseColors.tinta : Colors.white,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  quadro.nome.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.4,
-                    color: FraseColors.tinta,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  quadro.regra,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    height: 1.35,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF5A4E7A),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          _Sticker(
-            quadro.tripla
-                ? 'ATÉ ${limiteCaracteres ?? quadro.limiteCaracteres}/ITEM'
-                : 'ATÉ ${limiteCaracteres ?? quadro.limiteCaracteres} LETRAS',
-            color: FraseColors.tinta,
-          ),
-        ],
-      ),
-    );
-  }
-
   // --- Fase de escrita: duas frases secretas, uma por vez ---
 
   Widget _writing() {
@@ -3944,48 +3383,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       }
     }
     final esperando = current == null;
-    final tripla = _quadro.tripla;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _TuriStrip(
-          key: ValueKey('turi-escrita-$_rodada'),
-          moment: _rodada == 1 ? HostMoment.regra : HostMoment.comecou,
-          seed: _rodada * 7,
-          round: _rodada,
-          totalRounds: _totalRodadas,
-          tip: esperando && desafios.isNotEmpty
-              ? 'Suas duas frases estão no palco! Outra pessoa recebeu '
-                    'cada uma delas — na votação, suas respostas '
-                    'enfrentam as dela, um confronto de cada vez.'
-              : tripla
-              ? 'Rodada tripla: cada frase pede 3 itens. Escreva um '
-                    'trio engraçado — depois os trios se enfrentam '
-                    'um contra um.'
-              : _rodada == 1
-              ? 'Você recebe duas frases, uma por vez. Outra pessoa '
-                    'recebeu a mesma frase que você, mas ninguém sabe '
-                    'quem. Na votação é um contra um: '
-                    '$_pontosPorVoto pontos por voto'
-                    '${_bonusMaisVotada > 0 ? ' e bônus de $_bonusMaisVotada para quem vencer o confronto' : ''}!'
-              : 'Duas frases secretas, uma por vez. Um final curto e '
-                    'absurdo costuma vencer o confronto. Valendo!',
-        ),
-        const SizedBox(height: 14),
-        TurmoraEntrance(
-          child: _quadroCard(
-            limiteCaracteres: current == null
-                ? null
-                : _intOf(
-                    desafios[current]['limiteCaracteres'],
-                    _quadro.limiteCaracteres,
-                  ),
-          ),
-        ),
-        if (desafios.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          _frasesIndicator(desafios, current),
-        ],
+        if (desafios.isNotEmpty) _frasesIndicator(desafios, current),
         const SizedBox(height: 16),
         TurmoraAnimatedSwap(
           child: esperando
@@ -4295,6 +3696,51 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                       onPressed: () => setState(() => _writingFocus = outra),
                     ),
                   ],
+                  if (desafio['temRespostaPronta'] == true) ...[
+                    const SizedBox(height: 10),
+                    _FraseButton(
+                      label: desafio['minhaPronta'] == true
+                          ? 'Trocar por outra resposta pronta'
+                          : 'Travou? Usar resposta pronta',
+                      icon: Icons.auto_awesome_rounded,
+                      color: FraseColors.laranja,
+                      onPressed: () {
+                        _sentLocally.add(_desafioKey(desafio));
+                        // A resposta pronta chega pela visão e
+                        // preenche o campo (dá para editar depois).
+                        _touched.remove(_desafioKey(desafio));
+                        widget.onAction({
+                          'kind': 'resposta_pronta',
+                          'desafioId': desafio['id'],
+                        });
+                        int? proxima;
+                        for (var i = 0; i < desafios.length; i++) {
+                          if (i != index && !_respondido(desafios[i])) {
+                            proxima = i;
+                            break;
+                          }
+                        }
+                        if (mounted) {
+                          setState(() => _writingFocus = proxima);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      desafio['minhaPronta'] == true
+                          ? 'Você usou a resposta pronta: ela vale '
+                                'metade dos pontos. Escreva a sua para '
+                                'valer o dobro!'
+                          : 'Resposta pronta é escrita para esta frase '
+                                'e vale metade dos pontos.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF5A4E7A),
+                      ),
+                    ),
+                  ],
                 ],
               );
             },
@@ -4423,6 +3869,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     return indice;
   }
 
+  /// Votação cinematográfica, confronto por confronto: a frase entra
+  /// com suspense, depois a resposta de cada jogador com o nome dele,
+  /// aí a turma vota, e a revelação mostra quem votou em quem (um a
+  /// um) e os pontos — só então vem o próximo confronto.
   Widget _voting() {
     final confronto = _confronto;
     final respostas = _mapList(confronto['respostas']);
@@ -4431,9 +3881,12 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     final souAutor = confronto['souAutor'] == true;
     final possoVotar = confronto['possoVotar'] == true;
     final meuVoto = confronto['meuVoto'];
-    // Posso tocar para votar (ou trocar o voto) se não sou autor e o
-    // confronto está aberto para mim — ou se já votei e quero trocar.
-    final podeTocar = !souAutor && (possoVotar || meuVoto != null);
+    final etapa = _strOf(confronto['etapa'], 'votacao');
+    final passo = _intOf(confronto['passo']);
+    final pontosRevelados = confronto['pontosRevelados'] == true;
+    final votosRevelados = _mapList(confronto['votosRevelados']);
+    final podeTocar =
+        etapa == 'votacao' && !souAutor && (possoVotar || meuVoto != null);
     final itens = _intOf(confronto['itens'], _quadro.itens);
     final votaram = _intOf(view['quantosVotaram']);
     final faltamVotar = view['faltamVotar'] is num
@@ -4442,248 +3895,377 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     final totalVotos = faltamVotar == null
         ? _totalJogadores
         : votaram + faltamVotar;
-    final ultimo = _ultimoConfronto;
-    // Revelação do confronto anterior: inteira quando estou só
-    // esperando (sou autor ou não voto neste), discreta e expansível
-    // quando preciso votar agora — nunca bloqueia o voto.
-    final ultimoInteiro =
-        ultimo.isNotEmpty && (confronto.isEmpty || souAutor || !podeTocar);
     final categoria = _strOf(confronto['categoria']);
+    final etapaLabel = switch (etapa) {
+      'apresentacao' => 'APRESENTAÇÃO',
+      'revelacao' => pontosRevelados ? 'PONTOS' : 'REVELAÇÃO DOS VOTOS',
+      _ => 'VOTAÇÃO',
+    };
+
+    Widget cenaButton(String label) => _FraseButton(
+      label: label,
+      icon: Icons.skip_next_rounded,
+      color: FraseColors.azul,
+      onPressed: () => widget.onAction({'kind': 'avancar_cena'}),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _TuriStrip(
-          key: ValueKey('turi-votacao-$_rodada'),
-          moment: HostMoment.votacao,
-          seed: _rodada * 7 + 1,
-          round: _rodada,
-          totalRounds: _totalRodadas,
-          tip: souAutor
-              ? 'Você está neste confronto! Não vale votar na própria '
-                    'resposta — torça em silêncio enquanto a turma vota.'
-              : meuVoto != null
-              ? 'Voto registrado — pode trocar enquanto o confronto '
-                    'estiver aberto. Depois eu revelo os autores!'
-              : categoria.toLowerCase().contains('polêm')
-              ? 'Um contra um, com opinião leve: debate e risada, sem '
-                    'ofensa. Toque na resposta mais engraçada!'
-              : 'Um contra um: duas respostas, um voto. Toque na mais '
-                    'engraçada — quem vencer leva o bônus!',
-        ),
-        const SizedBox(height: 14),
-        if (ultimoInteiro) ...[
-          _confrontoReveladoCard(ultimo, titulo: 'CONFRONTO ANTERIOR'),
-          const SizedBox(height: 16),
-        ],
         if (confronto.isEmpty || respostas.isEmpty)
-          _PosterCard(
+          const _PosterCard(
             accent: FraseColors.turquesa,
-            child: Column(
-              children: [
-                const TurmoraPulseDot(color: FraseColors.amarelo, size: 10),
-                const SizedBox(height: 10),
-                Text(
-                  total > 0 && numero > total
-                      ? 'Confrontos encerrados! Revelando os autores…'
-                      : 'Aguardando o próximo confronto…',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    color: FraseColors.tinta,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Fique de olho: o próximo um contra um já entra no palco.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF5A4E7A),
-                  ),
-                ),
-              ],
+            child: Text(
+              'Aguardando o próximo confronto…',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+                color: FraseColors.tinta,
+              ),
             ),
           )
         else ...[
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               _Sticker(
                 total > 0 ? 'CONFRONTO $numero DE $total' : 'CONFRONTO $numero',
                 color: FraseColors.turquesa,
                 icon: Icons.sports_mma_rounded,
               ),
-              if (itens >= 3) ...[
-                const SizedBox(width: 8),
-                const _Sticker('TRIPLA · 3 ITENS', color: FraseColors.rosa),
-              ],
+              _Sticker(etapaLabel, color: FraseColors.amarelo),
+              if (itens >= 3) const _Sticker('TRIPLA', color: FraseColors.rosa),
             ],
           ),
           const SizedBox(height: 12),
-          _phrasePoster(
-            frase: _strOf(confronto['frase']),
-            categoria: categoria,
-            compact: true,
-            nomeCitado: _strOf(confronto['nomeCitado']),
+          TurmoraEntrance(
+            key: ValueKey('frase-$numero'),
+            child: _phrasePoster(
+              frase: _strOf(confronto['frase']),
+              categoria: categoria,
+              compact: etapa != 'apresentacao' || passo > 0,
+              nomeCitado: _strOf(confronto['nomeCitado']),
+            ),
           ),
-          const SizedBox(height: 14),
-          Text(
-            _quadro.perguntaVoto,
-            style: _posterTitle(20, color: Colors.white),
-          ),
-          if (souAutor) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              decoration: BoxDecoration(
-                color: FraseColors.amarelo,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: FraseColors.tinta, width: 3),
-                boxShadow: const [
-                  BoxShadow(color: FraseColors.rosa, offset: Offset(4, 4)),
+          const SizedBox(height: 16),
+          if (etapa == 'apresentacao') ...[
+            if (passo == 0)
+              Text(
+                'Dois jogadores responderam a esta frase…',
+                textAlign: TextAlign.center,
+                style: _posterTitle(19, color: Colors.white),
+              )
+            else
+              for (var i = 0; i < respostas.length && i < passo; i++) ...[
+                if (i > 0) ...[
+                  const SizedBox(height: 8),
+                  Center(child: _vsBadge()),
+                  const SizedBox(height: 8),
                 ],
+                TurmoraEntrance(
+                  key: ValueKey('apresenta-$numero-$i'),
+                  index: i,
+                  child: _apresentacaoCard(respostas[i], i, itens),
+                ),
+              ],
+            const SizedBox(height: 16),
+            if (widget.isHost)
+              cenaButton(
+                passo == 0
+                    ? 'Mostrar a primeira resposta'
+                    : passo < respostas.length
+                    ? 'Mostrar a outra resposta'
+                    : 'Abrir a votação',
+              )
+            else
+              const Text(
+                'A cena avança sozinha em instantes…',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
               ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.hourglass_top_rounded,
-                    size: 19,
-                    color: FraseColors.tinta,
-                  ),
-                  SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      'Você está neste confronto — aguardando os votos',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: FraseColors.tinta,
+          ] else if (etapa == 'votacao') ...[
+            Text(
+              souAutor
+                  ? 'Você está neste confronto — aguardando os votos'
+                  : _quadro.perguntaVoto,
+              style: _posterTitle(20, color: Colors.white),
+            ),
+            const SizedBox(height: 14),
+            for (var i = 0; i < respostas.length; i++) ...[
+              if (i > 0) ...[
+                const SizedBox(height: 8),
+                Center(child: _vsBadge()),
+                const SizedBox(height: 8),
+              ],
+              TurmoraEntrance(
+                index: i,
+                child: _voteCard(respostas[i], i, meuVoto, podeTocar, itens),
+              ),
+            ],
+            if (meuVoto != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Voto registrado — pode trocar enquanto a votação '
+                'estiver aberta.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white.withValues(alpha: 0.9),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            _CrowdProgress(
+              done: votaram,
+              total: totalVotos,
+              label: 'Votos neste confronto…',
+            ),
+            const SizedBox(height: 10),
+            _statusChips(voting: true),
+            if (widget.isHost) ...[
+              const SizedBox(height: 16),
+              _FraseButton(
+                label: 'Encerrar votação ($votaram/$totalVotos)',
+                icon: Icons.emoji_events_rounded,
+                color: FraseColors.azul,
+                onPressed: () => widget.onAction({'kind': 'avancar_cena'}),
+              ),
+            ],
+          ] else ...[
+            // Revelação: quem votou em quem, um a um, depois os pontos.
+            for (var i = 0; i < respostas.length; i++) ...[
+              if (i > 0) ...[
+                const SizedBox(height: 8),
+                Center(child: _vsBadge()),
+                const SizedBox(height: 8),
+              ],
+              _revelacaoCard(
+                respostas[i],
+                i,
+                itens,
+                pontosRevelados: pontosRevelados,
+                empate: confronto['empate'] == true,
+              ),
+            ],
+            const SizedBox(height: 16),
+            if (votosRevelados.isEmpty && !pontosRevelados)
+              Text(
+                'E os votos foram…',
+                textAlign: TextAlign.center,
+                style: _posterTitle(19, color: Colors.white),
+              )
+            else if (votosRevelados.isEmpty)
+              const Text(
+                'Ninguém votou neste confronto.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              )
+            else
+              for (var i = 0; i < votosRevelados.length; i++)
+                TurmoraEntrance(
+                  key: ValueKey('voto-$numero-$i'),
+                  index: i,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _PosterCard(
+                      accent: FraseColors.turquesa,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.how_to_vote_rounded,
+                            size: 19,
+                            color: FraseColors.tinta,
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              '${votosRevelados[i]['votante']} votou em '
+                              '${votosRevelados[i]['autor']}',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: FraseColors.tinta,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-          ] else if (!podeTocar) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Aguardando os votos deste confronto…',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: Colors.white.withValues(alpha: 0.9),
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cards = [
-                for (var i = 0; i < respostas.length; i++)
-                  _voteCard(respostas[i], i, meuVoto, podeTocar, itens),
-              ];
-              if (constraints.maxWidth >= 560 && cards.length == 2) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: cards[0]),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 34, 10, 0),
-                      child: _vsBadge(),
-                    ),
-                    Expanded(child: cards[1]),
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < cards.length; i++) ...[
-                    if (i > 0) ...[
-                      const SizedBox(height: 8),
-                      Center(child: _vsBadge()),
-                      const SizedBox(height: 8),
-                    ],
-                    TurmoraEntrance(index: i, child: cards[i]),
-                  ],
-                ],
-              );
-            },
-          ),
-          if (meuVoto != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Voto registrado — pode trocar enquanto o confronto '
-              'estiver aberto.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Colors.white.withValues(alpha: 0.9),
-              ),
-            ),
-          ],
-        ],
-        if (ultimo.isNotEmpty && !ultimoInteiro) ...[
-          const SizedBox(height: 16),
-          _PosterCard(
-            accent: FraseColors.amarelo,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            onTap: () => setState(() => _showUltimo = !_showUltimo),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.emoji_events_rounded,
-                  size: 19,
-                  color: FraseColors.tinta,
                 ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    _ultimoResumo(ultimo),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: FraseColors.tinta,
-                    ),
-                  ),
+            if (pontosRevelados) ...[
+              const SizedBox(height: 6),
+              Text(
+                confronto['empate'] == true
+                    ? 'Empate! O bônus foi dividido.'
+                    : 'Quem venceu o confronto leva o bônus!',
+                textAlign: TextAlign.center,
+                style: _posterTitle(18, color: FraseColors.amarelo),
+              ),
+            ],
+            const SizedBox(height: 16),
+            if (widget.isHost)
+              cenaButton(
+                pontosRevelados
+                    ? (numero >= total && total > 0
+                          ? 'Ver o placar da rodada'
+                          : 'Próximo confronto')
+                    : 'Revelar o próximo voto',
+              )
+            else
+              const Text(
+                'A cena avança sozinha em instantes…',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
                 ),
-                Icon(
-                  _showUltimo
-                      ? Icons.expand_less_rounded
-                      : Icons.expand_more_rounded,
-                  color: FraseColors.tinta,
-                ),
-              ],
-            ),
-          ),
-          if (_showUltimo) ...[
-            const SizedBox(height: 12),
-            _confrontoReveladoCard(ultimo, titulo: 'CONFRONTO ANTERIOR'),
+              ),
           ],
-        ],
-        const SizedBox(height: 18),
-        _CrowdProgress(
-          done: votaram,
-          total: totalVotos,
-          label: 'Votos neste confronto…',
-        ),
-        const SizedBox(height: 10),
-        _statusChips(voting: true),
-        if (widget.isHost) ...[
-          const SizedBox(height: 16),
-          _FraseButton(
-            label: 'Encerrar votação ($votaram/$totalVotos)',
-            icon: Icons.emoji_events_rounded,
-            color: FraseColors.azul,
-            onPressed: () => widget.onAction({'kind': 'avancar'}),
-          ),
         ],
       ],
+    );
+  }
+
+  /// Resposta sendo apresentada na cena: nome do autor em destaque e
+  /// o texto dele, entrando um de cada vez.
+  Widget _apresentacaoCard(Map<String, Object?> resposta, int i, int itens) {
+    final autor = _strOf(resposta['autor'], '?');
+    return _PosterCard(
+      accent: FraseColors.acento(i),
+      rotation: i.isEven ? -0.008 : 0.008,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _autorBadge(resposta),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  resposta['minha'] == true
+                      ? 'Você respondeu:'
+                      : '$autor respondeu:',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: FraseColors.tinta,
+                  ),
+                ),
+              ),
+              if (resposta['pronta'] == true)
+                const _Sticker('RESPOSTA PRONTA', color: FraseColors.laranja),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _respostaTexto(_strOf(resposta['texto']), itens: itens),
+        ],
+      ),
+    );
+  }
+
+  /// Resposta na revelação: autor, votos já revelados e, no fim da
+  /// cena, os pontos ganhos no confronto.
+  Widget _revelacaoCard(
+    Map<String, Object?> resposta,
+    int i,
+    int itens, {
+    required bool pontosRevelados,
+    required bool empate,
+  }) {
+    final vencedora = pontosRevelados && resposta['vencedora'] == true;
+    final votos = _intOf(resposta['votosRevelados']);
+    return _PosterCard(
+      accent: vencedora ? FraseColors.amarelo : FraseColors.acento(i),
+      selected: vencedora,
+      rotation: i.isEven ? -0.008 : 0.008,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _autorBadge(resposta, ring: vencedora),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  '${_strOf(resposta['autor'], '?')}'
+                  '${resposta['minha'] == true ? ' (você)' : ''}',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: FraseColors.tinta,
+                  ),
+                ),
+              ),
+              if (vencedora)
+                const Icon(
+                  Icons.emoji_events_rounded,
+                  size: 24,
+                  color: FraseColors.laranja,
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _respostaTexto(_strOf(resposta['texto']), itens: itens),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _miniChip(
+                Icons.how_to_vote_rounded,
+                votos == 1 ? '1 voto' : '$votos votos',
+                FraseColors.turquesa,
+                Colors.white,
+              ),
+              if (pontosRevelados)
+                _miniChip(
+                  Icons.add_circle_rounded,
+                  '+${_intOf(resposta['pontos'])} pts',
+                  FraseColors.rosa,
+                  Colors.white,
+                ),
+              if (vencedora)
+                _miniChip(
+                  Icons.emoji_events_rounded,
+                  'venceu o confronto',
+                  FraseColors.amarelo,
+                  FraseColors.tinta,
+                ),
+              if (pontosRevelados && empate)
+                _miniChip(
+                  Icons.handshake_rounded,
+                  'empate',
+                  FraseColors.turquesa,
+                  Colors.white,
+                ),
+              if (resposta['pronta'] == true)
+                _miniChip(
+                  Icons.auto_awesome_rounded,
+                  'resposta pronta · metade',
+                  FraseColors.laranja,
+                  Colors.white,
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -4747,27 +4329,24 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           children: [
             Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: FraseColors.acento(i),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: FraseColors.tinta, width: 2.5),
-                  ),
+                _autorBadge(resposta),
+                const SizedBox(width: 9),
+                Expanded(
                   child: Text(
-                    String.fromCharCode(65 + i),
+                    mine
+                        ? 'Sua resposta'
+                        : 'Resposta de ${_strOf(resposta['autor'], '?')}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 17,
+                      fontSize: 15,
                       fontWeight: FontWeight.w900,
-                      color: Colors.white,
+                      color: FraseColors.tinta,
                     ),
                   ),
                 ),
-                const Spacer(),
-                if (mine)
-                  const _Sticker('SUA RESPOSTA', color: FraseColors.verde)
+                if (resposta['pronta'] == true)
+                  const _Sticker('PRONTA', color: FraseColors.laranja)
                 else if (selected)
                   const _Sticker('SEU VOTO', icon: Icons.check_rounded),
               ],
@@ -4778,24 +4357,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         ),
       ),
     );
-  }
-
-  /// Resumo de uma linha do confronto anterior, para a revelação
-  /// discreta não roubar o foco do voto atual.
-  String _ultimoResumo(Map<String, Object?> ultimo) {
-    final respostas = _mapList(ultimo['respostas']);
-    final votos = [for (final r in respostas) _intOf(r['votos'])];
-    final placar = votos.length >= 2 ? '${votos[0]} a ${votos[1]}' : '';
-    if (ultimo['empate'] == true) {
-      return 'Confronto anterior: empate${placar.isEmpty ? '' : ' · $placar'}';
-    }
-    for (final resposta in respostas) {
-      if (resposta['vencedora'] == true) {
-        return 'Confronto anterior: ${_strOf(resposta['autor'], 'alguém')} '
-            'venceu${placar.isEmpty ? '' : ' · $placar'}';
-      }
-    }
-    return 'Confronto anterior: ver a revelação';
   }
 
   /// Avatar do autor revelado, buscando avatar/cor na lista de
@@ -4812,232 +4373,25 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     return _PlayerBadge.fromMap(merged, size: 30, ring: ring);
   }
 
-  /// Confronto já revelado: frase, as duas respostas com autores,
-  /// votos, pontos e selo de vencedora ou empate. Serve para a
-  /// revelação entre confrontos e para a lista dos resultados.
-  Widget _confrontoReveladoCard(
-    Map<String, Object?> confronto, {
-    String? titulo,
-    int? numero,
-  }) {
-    final respostas = _mapList(confronto['respostas']);
-    final empate = confronto['empate'] == true;
-    final itens = confronto['itens'] is num
-        ? _intOf(confronto['itens'])
-        : respostas.any((r) => _strOf(r['texto']).contains('\n'))
-        ? 3
-        : _quadro.itens;
-    final categoria = _strOf(confronto['categoria']);
-    return _PosterCard(
-      accent: empate ? FraseColors.turquesa : FraseColors.amarelo,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _Sticker(
-                titulo ?? 'CONFRONTO ${numero ?? ''}'.trim(),
-                color: FraseColors.tinta,
-                icon: Icons.sports_mma_rounded,
-              ),
-              if (categoria.isNotEmpty)
-                _Sticker(categoria.toUpperCase(), color: FraseColors.turquesa),
-              _Sticker(
-                empate ? 'EMPATE' : 'VENCEDORA',
-                color: empate ? FraseColors.turquesa : FraseColors.amarelo,
-                icon: empate
-                    ? Icons.handshake_rounded
-                    : Icons.emoji_events_rounded,
-              ),
-            ],
-          ),
-          const SizedBox(height: 11),
-          RichText(
-            text: _fraseSpan(
-              _strOf(confronto['frase']),
-              const TextStyle(
-                fontSize: 17.5,
-                height: 1.25,
-                fontWeight: FontWeight.w900,
-                color: FraseColors.tinta,
-              ),
-              nomeCitado: _strOf(confronto['nomeCitado']),
-            ),
-          ),
-          for (var i = 0; i < respostas.length; i++) ...[
-            if (i > 0) ...[
-              const SizedBox(height: 10),
-              Center(child: _vsBadge()),
-              const SizedBox(height: 10),
-            ] else
-              const SizedBox(height: 13),
-            _respostaRevelada(respostas[i], itens, empate),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _respostaRevelada(
-    Map<String, Object?> resposta,
-    int itens,
-    bool empate,
-  ) {
-    final vencedora = resposta['vencedora'] == true && !empate;
-    final votos = _intOf(resposta['votos']);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(13, 11, 13, 12),
-      decoration: BoxDecoration(
-        color: vencedora
-            ? FraseColors.amarelo.withValues(alpha: 0.4)
-            : FraseColors.tinta.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: vencedora ? FraseColors.laranja : FraseColors.tinta,
-          width: vencedora ? 3 : 2,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _autorBadge(resposta, ring: vencedora),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${_strOf(resposta['autor'], '?')}'
-                  '${resposta['minha'] == true ? ' (você)' : ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                    color: FraseColors.tinta,
-                  ),
-                ),
-              ),
-              if (vencedora)
-                const Icon(
-                  Icons.star_rounded,
-                  size: 26,
-                  color: FraseColors.laranja,
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _respostaTexto(_strOf(resposta['texto']), itens: itens, fontSize: 17),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              _miniChip(
-                Icons.how_to_vote_rounded,
-                votos == 1 ? '1 voto' : '$votos votos',
-                FraseColors.turquesa,
-                Colors.white,
-              ),
-              _miniChip(
-                Icons.add_circle_rounded,
-                '+${_intOf(resposta['pontos'])} pts',
-                FraseColors.rosa,
-                Colors.white,
-              ),
-              if (vencedora)
-                _miniChip(
-                  Icons.emoji_events_rounded,
-                  'venceu o confronto',
-                  FraseColors.amarelo,
-                  FraseColors.tinta,
-                ),
-              if (empate)
-                _miniChip(
-                  Icons.handshake_rounded,
-                  'empate',
-                  FraseColors.turquesa,
-                  Colors.white,
-                ),
-              if (resposta['ganhouBonus'] == true)
-                _miniChip(
-                  Icons.star_rounded,
-                  'bônus de vitória',
-                  FraseColors.laranja,
-                  Colors.white,
-                ),
-              if (resposta['voteiNela'] == true)
-                _miniChip(
-                  Icons.favorite_rounded,
-                  'seu voto',
-                  FraseColors.amarelo,
-                  FraseColors.tinta,
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   // --- Resultados da rodada: todos os confrontos revelados ---
 
+  /// Fim da rodada: os confrontos já foram mostrados um a um na
+  /// cena de votação, então aqui fica só o placar atualizado.
   Widget _results() {
-    final confrontos = _confrontos;
     final ultima = view['ultimaRodada'] == true || _rodada >= _totalRodadas;
-    // Pontos ganhos na rodada por jogador, para o placar mostrar o salto.
-    final deltas = <String, int>{};
-    for (final confronto in confrontos) {
-      for (final resposta in _mapList(confronto['respostas'])) {
-        final autorId = resposta['autorId'];
-        if (autorId is String) {
-          deltas[autorId] = (deltas[autorId] ?? 0) + _intOf(resposta['pontos']);
-        }
-      }
-    }
+    final deltas = <String, int>{
+      for (final jogador in _jogadores)
+        if (jogador['id'] is String)
+          jogador['id'] as String: _intOf(jogador['pontosRodada']),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _TuriStrip(
-          key: ValueKey('turi-resultados-$_rodada'),
-          moment: HostMoment.revelacao,
-          seed: _rodada * 7 + 2,
-          round: _rodada,
-          totalRounds: _totalRodadas,
-          tip:
-              '$_pontosPorVoto pontos por voto'
-              '${_bonusMaisVotada > 0 ? ' e bônus de $_bonusMaisVotada para quem venceu cada confronto' : ''}. '
-              '${ultima ? 'Depois: o pódio final!' : 'Depois: o próximo quadro, com duas frases novas para cada um.'}',
-        ),
-        const SizedBox(height: 16),
         Text(
-          'CONFRONTOS DA RODADA',
+          ultima ? 'PLACAR FINAL DA RODADA' : 'PLACAR DA RODADA $_rodada',
           style: _posterTitle(20, color: Colors.white),
         ),
         const SizedBox(height: 12),
-        if (confrontos.isEmpty)
-          const _PosterCard(
-            accent: FraseColors.turquesa,
-            child: Text(
-              'Nenhum confronto para revelar nesta rodada.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w800,
-                color: FraseColors.tinta,
-              ),
-            ),
-          )
-        else
-          for (var i = 0; i < confrontos.length; i++) ...[
-            TurmoraEntrance(
-              index: i,
-              child: _confrontoReveladoCard(confrontos[i], numero: i + 1),
-            ),
-            const SizedBox(height: 14),
-          ],
         _scoreboard(deltas: deltas),
         const SizedBox(height: 16),
         if (widget.isHost)
@@ -5227,17 +4581,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _TuriStrip(
-          key: const ValueKey('turi-podio'),
-          moment: HostMoment.celebracao,
-          seed: 99,
-          tip: robotWon
-              ? 'A máquina foi a mais engraçada da noite. '
-                    'Depois do pódio, que tal uma revanche?'
-              : 'E a turma vai à loucura! Confira o pódio e o placar '
-                    'final — depois, revanche na mesma sala se quiserem.',
-        ),
-        const SizedBox(height: 18),
         TurmoraEntrance(
           child: Column(
             children: [
@@ -5303,18 +4646,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         ),
         const SizedBox(height: 22),
         _scoreboard(),
-        if (_confrontos.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          Text(
-            'CONFRONTOS DA RODADA FINAL',
-            style: _posterTitle(19, color: Colors.white),
-          ),
-          const SizedBox(height: 12),
-          for (var i = 0; i < _confrontos.length; i++) ...[
-            _confrontoReveladoCard(_confrontos[i], numero: i + 1),
-            const SizedBox(height: 14),
-          ],
-        ],
         const SizedBox(height: 18),
         if (widget.isHost)
           _FraseButton(

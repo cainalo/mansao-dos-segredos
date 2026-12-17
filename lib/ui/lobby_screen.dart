@@ -4,7 +4,6 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import 'brand.dart';
-import 'host_presenter.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
 
@@ -53,26 +52,23 @@ class LobbyView extends StatelessWidget {
         ? 0.0
         : (connected / maxPlayers).clamp(0.0, 1.0).toDouble();
 
-    // O Turi conduz a espera: a fala muda com o estado da sala e a
-    // troca anima sem interromper quem está confirmando presença.
-    final hostMoment = canStart
-        ? HostMoment.todosProntos
+    final statusTexto = canStart
+        ? 'Todo mundo pronto! O anfitrião já pode começar.'
         : connected < minPlayers
-        ? HostMoment.espera
-        : HostMoment.quaseLa;
+        ? 'Aguardando mais jogadores entrarem na sala…'
+        : 'Quase lá: confirme que está pronto para começar.';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AnimatedSwitcher(
-          duration: TurmoraMotion.swap,
-          switchInCurve: TurmoraMotion.curve,
-          switchOutCurve: TurmoraMotion.curveIn,
-          child: HostSpeechCard(
-            key: ValueKey<HostMoment>(hostMoment),
-            line: HostLines.forMoment(hostMoment, seed: connected),
-            mood: hostMoodForMoment(hostMoment),
-            compact: true,
+        Text(
+          statusTexto,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: TurmoraColors.paper,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            height: 1.4,
           ),
         ),
         const SizedBox(height: 14),

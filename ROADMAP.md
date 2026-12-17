@@ -13,7 +13,16 @@ demais entram por QR/código na mesma rede Wi-Fi. O aparelho anfitrião
 mantém o estado autoritativo e cada celular recebe apenas a informação
 autorizada para aquele participante.
 
-## Agora: Complete a frase (3.2.0+25)
+## Agora: Complete a frase (3.3.0+26)
+
+- [x] **Feedback do teste real (3.3.0)**: sem apresentador (uma
+      única tela de explicação por rodada, sem balão na partida),
+      escrita livre entre as duas frases com botão de resposta
+      pronta (metade dos pontos), respostas de bots/prontas
+      específicas para cada frase, votação cinematográfica
+      confronto por confronto (frase → respostas com autores →
+      voto → quem votou em quem → pontos) e home como catálogo da
+      Turmora, com as ações dentro de cada jogo.
 
 - [x] **Um contra um (3.2.0)**: cada jogador responde 2 frases
       secretas por rodada, cada frase tem exatamente 2 autores,
@@ -24,8 +33,9 @@ autorizada para aquele participante.
 
 - [x] **Jogar sozinho (simulado)**: partida completa contra bots com
       personalidade, sem Wi-Fi, com histórico anti-reprise (3.1.0).
-- [x] Único jogo do app, com tela inicial própria (capa, como jogar,
-      criar sala, entrar na sala, som, apresentador Turi).
+- [x] Único jogo do app; home é o catálogo da Turmora e as ações
+      (criar partida, jogar sozinho, entrar, como jogar) ficam
+      dentro da tela do jogo.
 - [x] Sala por QR code, página própria de instalação servida pelo
       anfitrião, lobby com prontidão e reconexão com token.
 - [x] Plataforma enxugada: despachante genérico removido, `Room` exige
@@ -42,9 +52,9 @@ autorizada para aquele participante.
       programa de TV, quadros com regra própria em uma frase, em ordem
       crescente de diversão, quadro final em dobro e pódio com
       celebração.
-- [ ] **Apresentador guiando por etapas**: o Turi conduz abertura,
-      anúncio de quadro, escrita, votação, suspense, revelação, placar
-      e pódio, sempre pulável e sem deixar o fluxo lento.
+- [x] ~~Apresentador guiando por etapas~~ — removido a pedido do
+      Cainã (2026-12-17): uma tela de explicação por rodada e a
+      partida limpa, sem balão.
 - [ ] **Cinematográfico**: cenas por fase, luz de palco/auditório,
       parallax/profundidade, vídeos de transição e motion graphics nas
       fases (escrita, votação, resultados, pódio), sempre puláveis.

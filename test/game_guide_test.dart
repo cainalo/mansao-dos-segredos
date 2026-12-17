@@ -28,14 +28,22 @@ void main() {
       expect(passos, contains('família'));
       expect(passos, contains('polêmico'));
       expect(passos, contains('misto'));
-      // Programa de TV: cada rodada é um quadro anunciado pelo Turi.
-      expect(passos, contains('programa de TV'));
+      // Sem apresentador (3.3.0): cada rodada é um quadro explicado
+      // numa única tela, que só sai no toque do jogador.
       expect(passos, contains('quadro'));
-      expect(passos, contains('Turi'));
-      // Escrita contra o relógio e o Robô da Mansão de substituto.
+      expect(passos, contains('explicado numa tela só'));
+      expect(passos, contains('o relógio só corre depois do seu toque'));
+      expect(passos, isNot(contains('Turi')));
+      // Escrita contra o relógio, resposta pronta valendo metade e o
+      // Robô da Mansão de substituto.
+      expect(passos, contains('resposta pronta'));
+      expect(passos, contains('metade dos pontos'));
       expect(passos, contains('Robô da Mansão'));
-      // Votação anônima e pontuação real do motor.
-      expect(passos, contains('anônimas'));
+      // Votação cinematográfica com autores visíveis, revelação de
+      // quem votou em quem e pontuação real do motor.
+      expect(passos, isNot(contains('anônimas')));
+      expect(passos, contains('com o nome dele'));
+      expect(passos, contains('quem votou em quem'));
       expect(passos, contains('100 pontos'));
       expect(passos, contains('bônus de 50'));
       // Mecânica um contra um (2026-12-17): duas frases secretas por
@@ -105,10 +113,9 @@ void main() {
         find.textContaining(guide.win, findRichText: true),
         findsOneWidget,
       );
-      expect(
-        find.textContaining('Dica do Turi', findRichText: true),
-        findsOneWidget,
-      );
+      // Sem apresentador: a dica é só "Dica", sem dono.
+      expect(find.textContaining('Turi', findRichText: true), findsNothing);
+      expect(find.textContaining('Dica', findRichText: true), findsWidgets);
       expect(
         find.textContaining(guide.tip, findRichText: true),
         findsOneWidget,

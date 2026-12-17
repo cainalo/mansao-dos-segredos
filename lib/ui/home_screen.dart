@@ -1,11 +1,11 @@
-/// Tela inicial da Turmora: um jogo de cada vez.
+/// Tela inicial da Turmora: catálogo de jogos da turma.
 ///
 /// Decisão do Cainã (2026-12-17): o catálogo de 25 jogos saiu e o app
 /// foca em um jogo por vez. O **Complete a frase** é o jogo atual e
 /// define o padrão de qualidade; os próximos só entram depois da
-/// aprovação dele. Esta tela apresenta só esse jogo — capa, como
-/// jogar, criar sala, entrar na sala — com a identidade Turmora, o
-/// apresentador Turi, som e a verificação de atualização do app.
+/// aprovação dele. Esta tela é o **catálogo** da Turmora: perfil do
+/// jogador e um card por jogo; criar partida, jogar sozinho, entrar
+/// na sala e como jogar ficam dentro de cada jogo.
 library;
 
 import 'dart:io';
@@ -17,12 +17,8 @@ import '../services/app_update_service.dart';
 import '../services/sound_service.dart';
 import 'brand.dart';
 import 'complete_frase_screen.dart';
-import 'game_guide.dart';
-import 'host_presenter.dart';
-import 'join_room_screen.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
-import 'solo_frase_screen.dart';
 import 'sound_control.dart';
 
 class TurmoraApp extends StatelessWidget {
@@ -95,33 +91,6 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
       // O perfil pode ter mudado ao criar/entrar na sala.
       await _loadProfile();
     }
-  }
-
-  /// Guia do Complete a frase, tolerante à troca de slug do jogo.
-  GameGuide? get _guide {
-    final bySlug =
-        gameGuideBySlug('complete-a-frase') ??
-        gameGuideBySlug('ultima-palavra');
-    if (bySlug != null) return bySlug;
-    for (final guide in turmoraGameGuides) {
-      if (guide.slug.contains('frase') ||
-          guide.title.toLowerCase().contains('frase')) {
-        return guide;
-      }
-    }
-    return null;
-  }
-
-  void _showGuide() {
-    final guide = _guide;
-    if (guide == null) return;
-    showGameGuide(
-      context,
-      guide,
-      colors: const [Color(0xFFB83262), Color(0xFFE65364), Color(0xFFEF8050)],
-      accent: const Color(0xFFFFD65A),
-      onPlay: () => _open(const CompleteFraseSetupScreen()),
-    );
   }
 
   static const String _downloadPageUrl =
@@ -531,12 +500,14 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
                   offsetY: 14,
                   child: Row(
                     children: [
-                      const TurmoraLogo(
-                        markSize: 43,
-                        showTagline: false,
-                        compact: true,
+                      const Flexible(
+                        child: TurmoraLogo(
+                          markSize: 43,
+                          showTagline: false,
+                          compact: true,
+                        ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       const BotaoDeSom(),
                       const SizedBox(width: 8),
                       TurmoraPressable(
@@ -588,127 +559,43 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
                 const SizedBox(height: 22),
                 const TurmoraEntrance(
                   index: 1,
-                  child: _SectionLabel(text: 'O JOGO DA TURMA'),
+                  child: _SectionLabel(text: 'JOGOS DA TURMA'),
                 ),
                 const SizedBox(height: 10),
                 const TurmoraEntrance(
                   index: 2,
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: 'Complete\n'),
-                        TextSpan(
-                          text: 'a frase!',
-                          style: TextStyle(color: TurmoraColors.yellow),
-                        ),
-                      ],
-                    ),
+                  child: Text(
+                    'Escolha um jogo para a noite.\nCada um no seu celular.',
                     style: TextStyle(
                       color: TurmoraColors.paper,
-                      fontSize: 40,
+                      fontSize: 27,
                       fontWeight: FontWeight.w900,
-                      height: 1.0,
-                      letterSpacing: -1.2,
+                      height: 1.15,
+                      letterSpacing: -0.6,
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                const TurmoraEntrance(
+                const SizedBox(height: 18),
+                TurmoraEntrance(
                   index: 3,
-                  child: Text(
-                    'Todo mundo recebe o mesmo começo de frase, escreve o final mais engraçado no próprio celular e vota no favorito da turma.',
-                    style: TextStyle(
-                      color: TurmoraColors.muted,
-                      fontSize: 14.5,
-                      height: 1.45,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                TurmoraEntrance(
-                  index: 4,
-                  child: HostSpeechCard(
-                    line: HostLines.forMoment(HostMoment.boasVindas),
-                    mood: HostMood.welcome,
-                    compact: true,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                TurmoraEntrance(
-                  index: 5,
-                  child: _GameCover(
-                    onTap: () => _open(const CompleteFraseSetupScreen()),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const TurmoraEntrance(
-                  index: 6,
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _InfoChip(
-                        icon: Icons.groups_rounded,
-                        label: '3–12 jogadores',
-                      ),
-                      _InfoChip(
-                        icon: Icons.phone_iphone_rounded,
-                        label: 'Cada um no seu celular',
-                      ),
-                      _InfoChip(
-                        icon: Icons.wifi_rounded,
-                        label: 'Mesma rede Wi-Fi',
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TurmoraEntrance(
-                  index: 7,
                   child: PlayerProfileCard(
                     profile: _profile,
                     onTap: _personalizar,
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 20),
+                // Catálogo: um card por jogo. Criar partida, jogar
+                // sozinho, entrar na sala e como jogar ficam dentro
+                // de cada jogo, não aqui fora.
                 TurmoraEntrance(
-                  index: 8,
-                  child: TurmoraActionButton(
-                    label: 'Criar sala e mostrar QR codes',
-                    icon: Icons.qr_code_2_rounded,
-                    onPressed: () => _open(const CompleteFraseSetupScreen()),
+                  index: 4,
+                  child: _GameCard(
+                    onTap: () => _open(const CompleteFraseSetupScreen()),
                   ),
                 ),
-                const SizedBox(height: 11),
-                TurmoraEntrance(
-                  index: 9,
-                  child: TurmoraOutlineButton(
-                    label: 'Jogar sozinho (simulado)',
-                    icon: Icons.smart_toy_rounded,
-                    onPressed: () => _open(const SoloFraseSetupScreen()),
-                  ),
-                ),
-                const SizedBox(height: 11),
-                TurmoraEntrance(
-                  index: 10,
-                  child: TurmoraOutlineButton(
-                    label: 'Entrar na sala',
-                    icon: Icons.qr_code_scanner_rounded,
-                    onPressed: () => _open(const JoinRoomScreen()),
-                  ),
-                ),
-                const SizedBox(height: 11),
-                TurmoraEntrance(
-                  index: 11,
-                  child: TurmoraOutlineButton(
-                    label: 'Como jogar',
-                    icon: Icons.menu_book_rounded,
-                    onPressed: _guide == null ? null : _showGuide,
-                  ),
-                ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
                 const TurmoraEntrance(
-                  index: 12,
+                  index: 5,
                   child: Text(
                     'Novos jogos chegam um de cada vez, com o mesmo capricho.',
                     textAlign: TextAlign.center,
@@ -760,10 +647,11 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// Capa do Complete a frase: cartaz do jogo, tocável para configurar
-/// a partida.
-class _GameCover extends StatelessWidget {
-  const _GameCover({required this.onTap});
+/// Card do Complete a frase no catálogo: capa, nome, descrição e
+/// informações do jogo. Tocar abre a tela do jogo, onde ficam criar
+/// partida, jogar sozinho, entrar na sala e como jogar.
+class _GameCard extends StatelessWidget {
+  const _GameCard({required this.onTap});
 
   final VoidCallback onTap;
 
@@ -791,74 +679,128 @@ class _GameCover extends StatelessWidget {
                 ),
               ],
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(26),
-              child: Stack(
-                children: [
-                  Image.asset(
-                    'assets/images/complete-frase/capa.webp',
-                    height: 240,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(26),
                   ),
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.55),
-                          ],
-                          stops: const [0.45, 1],
-                        ),
+                  child: Stack(
+                    children: [
+                      Image.asset(
+                        'assets/images/complete-frase/capa.webp',
+                        height: 210,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
                       ),
-                    ),
-                  ),
-                  const Positioned(
-                    left: 18,
-                    right: 18,
-                    bottom: 16,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'CRIATIVIDADE  /  VOTAÇÃO',
-                                style: TextStyle(
-                                  color: Color(0xFFFFD65A),
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.6,
-                                ),
-                              ),
-                              SizedBox(height: 5),
-                              Text(
-                                'Complete. Surpreenda. Conquiste votos.',
-                                style: TextStyle(
-                                  color: TurmoraColors.paper,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w900,
-                                  height: 1.15,
-                                ),
-                              ),
-                            ],
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.55),
+                              ],
+                              stops: const [0.45, 1],
+                            ),
                           ),
                         ),
-                        SizedBox(width: 10),
-                        Icon(
-                          Icons.play_circle_fill_rounded,
-                          color: TurmoraColors.paper,
-                          size: 38,
+                      ),
+                      const Positioned(
+                        left: 18,
+                        right: 18,
+                        bottom: 16,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'CRIATIVIDADE  /  VOTAÇÃO',
+                                    style: TextStyle(
+                                      color: Color(0xFFFFD65A),
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.6,
+                                    ),
+                                  ),
+                                  SizedBox(height: 5),
+                                  Text(
+                                    'Complete. Surpreenda. Conquiste votos.',
+                                    style: TextStyle(
+                                      color: TurmoraColors.paper,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(width: 10),
+                            Icon(
+                              Icons.play_circle_fill_rounded,
+                              color: TurmoraColors.paper,
+                              size: 38,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Complete a frase!',
+                        style: TextStyle(
+                          color: TurmoraColors.paper,
+                          fontSize: 23,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Você recebe duas frases secretas, outra pessoa '
+                        'recebeu a mesma — e na votação é um contra um, '
+                        'com revelação de votos e pontos.',
+                        style: TextStyle(
+                          color: TurmoraColors.muted,
+                          fontSize: 13.5,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 13),
+                      const Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _InfoChip(
+                            icon: Icons.groups_rounded,
+                            label: '3–12 jogadores',
+                          ),
+                          _InfoChip(
+                            icon: Icons.phone_iphone_rounded,
+                            label: 'Cada um no seu celular',
+                          ),
+                          _InfoChip(
+                            icon: Icons.smart_toy_rounded,
+                            label: 'Tem modo sozinho',
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),

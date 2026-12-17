@@ -130,6 +130,7 @@ class SoloSession {
   int _scheduledRound = -1;
   FrasePhase? _scheduledPhase;
   int _scheduledConfronto = -1;
+  ConfrontoEtapa? _scheduledEtapa;
 
   /// Instante em que a cena explicativa pausou a partida, para
   /// deslocar os horários dos bots na retomada.
@@ -156,6 +157,7 @@ class SoloSession {
     _scheduledRound = -1;
     _scheduledPhase = null;
     _scheduledConfronto = -1;
+    _scheduledEtapa = null;
     _scheduleBots(now);
   }
 
@@ -165,6 +167,7 @@ class SoloSession {
     _scheduledRound = _game.round;
     _scheduledPhase = _game.phase;
     _scheduledConfronto = _game.confrontoIndice;
+    _scheduledEtapa = _game.confrontoEtapa;
     if (_game.phase == FrasePhase.escrita) {
       // Histórico anti-reprise: todos os prompts da rodada contam.
       seenPromptTexts.addAll(_game.roundPromptTexts);
@@ -217,7 +220,8 @@ class SoloSession {
   bool get _needsReschedule =>
       _game.phase != _scheduledPhase ||
       _game.round != _scheduledRound ||
-      _game.confrontoIndice != _scheduledConfronto;
+      _game.confrontoIndice != _scheduledConfronto ||
+      _game.confrontoEtapa != _scheduledEtapa;
 
   /// Avança a partida até [now]: relógio do motor, ações vencidas
   /// dos bots e reagendamento quando a fase, a rodada ou o confronto
@@ -256,15 +260,23 @@ class SoloSession {
           if (entry is Map && entry['id'] == desafioId) desafio = entry;
         }
         if (desafio == null || desafio['respondido'] == true) return false;
-        final text = _brain.answer(
-          bot,
-          formato: desafio['formato'] as String? ?? _game.currentFormat.id,
-          categoria: desafio['categoria'] as String? ?? '',
-          limite: desafio['limiteCaracteres'] as int? ?? _game.answerLimit,
-          umaPalavra: desafio['umaPalavra'] as bool? ?? false,
-          itens: desafio['itens'] as int? ?? _game.answerItems,
-          nomeCitado: desafio['nomeCitado'] as String?,
-        );
+        // Resposta escrita para esta frase; procedural só sem banco.
+        final text =
+            _brain.answerSpecific(
+              bot,
+              textoOriginal: desafio['textoOriginal'] as String? ?? '',
+              itens: desafio['itens'] as int? ?? _game.answerItems,
+              nomeCitado: desafio['nomeCitado'] as String?,
+            ) ??
+            _brain.answer(
+              bot,
+              formato: desafio['formato'] as String? ?? _game.currentFormat.id,
+              categoria: desafio['categoria'] as String? ?? '',
+              limite: desafio['limiteCaracteres'] as int? ?? _game.answerLimit,
+              umaPalavra: desafio['umaPalavra'] as bool? ?? false,
+              itens: desafio['itens'] as int? ?? _game.answerItems,
+              nomeCitado: desafio['nomeCitado'] as String?,
+            );
         return _game.submitAnswer(botId, desafioId, text, now) == null;
       case FrasePhase.votacao:
         final view = _game.viewFor(botId, now);
@@ -310,6 +322,12 @@ class SoloSession {
       'votar' ||
       'voto' => _game.vote(humanId, answerId is String ? answerId : '', now),
       'desvotar' => _game.removeVote(humanId, now),
+      'resposta_pronta' => _game.useReadyAnswer(
+        humanId,
+        desafioId is String ? desafioId : '',
+        now,
+      ),
+      'avancar_cena' => _game.forceAdvance(humanId, now),
       'cena_aberta' => _sceneAction(true, now),
       'cena_fechada' => _sceneAction(false, now),
       'avancar' => _game.forceAdvance(humanId, now),
