@@ -1,18 +1,30 @@
-/// Trilha sonora e efeitos do Turmora.
+/// Trilha sonora e efeitos do Complete a frase.
 ///
-/// Todos os áudios são sintetizados pelo próprio projeto (veja
-/// `assets/audio/README.md` e `tool/gerar_sons.py`): loops ambientes por
-/// clima e efeitos curtos que tocam por cima da música, sem cortá-la.
+/// Direção de 2026-12-17: o Complete a frase é o único jogo. O clima
+/// dele é o cartaz/auditório ([ClimaSonoro.cartaz], dedilhado e assobio
+/// sobre groove de programa de TV) e cada fase tem um efeito próprio
+/// via [CueSonoroFrase] — escrita, envio, votação, suspense, revelação,
+/// celebração, pódio. Todos os áudios são sintetizados pelo próprio
+/// projeto (veja `assets/audio/README.md` e `tool/gerar_sons.py`); os
+/// efeitos `efeito_escrita/envio/voto/revelacao.ogg` seguem a mesma
+/// receita (ruído filtrado + senoides com harmônicos, sem amostras).
 ///
-/// Uso rápido nas telas de jogo:
+/// Uso rápido na tela do jogo:
 /// ```dart
 /// final som = ServicoDeSom.instancia;
-/// som.tocarAmbiente(ClimaSonoro.misterio); // ao entrar no jogo
-/// som.efeito(EfeitoSonoro.acerto);         // em cada acerto
-/// som.efeito(EfeitoSonoro.vitoria);        // no fim da partida
+/// som.tocarAmbienteCompleteFrase();          // ao entrar no jogo
+/// som.tocarCueFrase(CueSonoroFrase.escrita); // ao abrir a escrita
+/// som.tocarCueFrase(CueSonoroFrase.envio);   // ao enviar a resposta
+/// som.tocarCueFrase(CueSonoroFrase.suspense);// antes de revelar
 /// ```
-/// Ao voltar ao catálogo, o próprio catálogo retoma o [ClimaSonoro.tema].
-/// Qualquer erro de áudio é capturado e ignorado: som nunca derruba o jogo.
+/// Ou, ligando direto nas fases do apresentador:
+/// `som.tocarFase(CompleteFrasePhase.votacao)`.
+///
+/// Volume, mudo, música e efeitos persistem em `shared_preferences`.
+/// O contexto de áudio respeita o silêncio do sistema quando a
+/// plataforma permite (`respectSilence`: interruptor silencioso no iOS,
+/// uso de notificação no Android). Qualquer erro de áudio é capturado
+/// e ignorado: som nunca derruba o jogo.
 library;
 
 import 'dart:async';
@@ -21,34 +33,38 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Climas da música ambiente, um por família de jogos.
+import '../data/host_lines.dart';
+
+/// Climas da música ambiente.
+///
+/// Só [tema] (catálogo/início) e [cartaz] (Complete a frase) têm
+/// arquivo em `assets/audio/`; os demais valores são legado dos jogos
+/// removidos, mantidos para não quebrar chamadas antigas — tocá-los
+/// resulta em silêncio (o erro é capturado) e [climaParaJogo] nunca os
+/// retorna. A integração pode removê-los quando nenhuma tela os citar.
 enum ClimaSonoro {
-  /// Tema geral festivo e leve (catálogo e telas neutras).
+  /// Tema geral festivo e leve (início e telas neutras).
   tema('Tema da turma', 'audio/ambiente_tema.ogg'),
 
-  /// Mistério/noite: Cidade Dorme, Infiltrado, Mansão 13, Rastro Sombrio,
-  /// Dossiê Véspera, Duelo de Pistas, Perfil Secreto.
+  /// Cartaz/auditório do Complete a frase: o clima do programa.
+  cartaz('Cartaz do Complete a frase', 'audio/ambiente_cartaz.ogg'),
+
+  /// Legado (jogos removidos); sem arquivo, toca em silêncio.
   misterio('Noite de mistério', 'audio/ambiente_misterio.ogg'),
 
-  /// Auditório de programa de TV: Quiz Clássico e Quiz em Equipe.
+  /// Legado (jogos removidos); sem arquivo, toca em silêncio.
   auditorio('Auditório do quiz', 'audio/ambiente_auditorio.ogg'),
 
-  /// Palco de teatro: Mímica Relâmpago.
+  /// Legado (jogos removidos); sem arquivo, toca em silêncio.
   palco('Palco da mímica', 'audio/ambiente_palco.ogg'),
 
-  /// Papel e desenho: Stop da Turma, Desenho Relâmpago, Telefone
-  /// Desenhado, Forca Cooperativa.
+  /// Legado (jogos removidos); sem arquivo, toca em silêncio.
   papel('Papel e lápis', 'audio/ambiente_papel.ogg'),
 
-  /// Cartaz divertido: Última palavra da frase.
-  cartaz('Cartaz divertido', 'audio/ambiente_cartaz.ogg'),
-
-  /// Aventura/épico leve: Crônicas de Valedorn, A Grande Expedição,
-  /// Territórios, Império Urbano, Conselho de Ferro, Linha de Ruptura.
+  /// Legado (jogos removidos); sem arquivo, toca em silêncio.
   aventura('Aventura épica', 'audio/ambiente_aventura.ogg'),
 
-  /// Cooperativo calmo: Sintonia, Contagem Silenciosa, História em
-  /// Cadeia, Memória.
+  /// Legado (jogos removidos); sem arquivo, toca em silêncio.
   cooperativo('Calma em equipe', 'audio/ambiente_cooperativo.ogg');
 
   const ClimaSonoro(this.rotulo, this.arquivo);
@@ -60,30 +76,45 @@ enum ClimaSonoro {
   final String arquivo;
 }
 
+/// O clima oficial do Complete a frase.
+const ClimaSonoro climaDoCompleteFrase = ClimaSonoro.cartaz;
+
 /// Efeitos curtos que tocam por cima da música ambiente.
 enum EfeitoSonoro {
-  /// Vinheta de transição ao abrir um jogo ou trocar de fase.
+  /// Vinheta de transição ao abrir o jogo ou trocar de fase.
   vinheta('audio/efeito_vinheta.ogg'),
 
   /// Toque leve de botão/confirmação.
   toque('audio/efeito_toque.ogg'),
 
-  /// Acerto (resposta certa, ponto marcado).
+  /// Rabisco de lápis: abrir a escrita / começar a digitar.
+  escrita('audio/efeito_escrita.ogg'),
+
+  /// Whoosh + pop: resposta enviada (ou trocada).
+  envio('audio/efeito_envio.ogg'),
+
+  /// Clique de urna + confirmação: voto registrado (ou trocado).
+  voto('audio/efeito_voto.ogg'),
+
+  /// Acerto (ponto marcado, destaque da rodada).
   acerto('audio/efeito_acerto.ogg'),
 
-  /// Erro suave, sem buzina (resposta errada, vez perdida).
+  /// Erro suave, sem buzina (ação recusada, vez perdida).
   erro('audio/efeito_erro.ogg'),
 
   /// Tensão de votação/revelação (~2 s de pulso crescente).
   tensao('audio/efeito_tensao.ogg'),
 
+  /// Rufada + ta-da curto: revelar autores e votos.
+  revelacao('audio/efeito_revelacao.ogg'),
+
   /// Contagem final: três tiques e um tom — tocar faltando ~1,8 s.
   contagem('audio/efeito_contagem.ogg'),
 
-  /// Vitória/fim de partida comemorado.
+  /// Vitória/fim de partida comemorado (fanfarra e palmas).
   vitoria('audio/efeito_vitoria.ogg'),
 
-  /// Derrota suave, sem drama.
+  /// Derrota suave, sem drama (ex.: o robô venceu).
   derrota('audio/efeito_derrota.ogg');
 
   const EfeitoSonoro(this.arquivo);
@@ -92,10 +123,100 @@ enum EfeitoSonoro {
   final String arquivo;
 }
 
+/// Cue sonoro de cada momento do Complete a frase: a tela diz o que
+/// aconteceu e o serviço escolhe efeito, volume relativo e se a música
+/// abaixa (ducking) para o efeito respirar, como num programa de TV.
+enum CueSonoroFrase {
+  abertura(EfeitoSonoro.vinheta, volumeRelativo: 0.9, abaixarMusica: true),
+
+  /// Vinheta curta de quadro novo, a cada rodada (reaproveita a
+  /// vinheta, mais baixa, para não cansar a cada rodada).
+  quadroNovo(EfeitoSonoro.vinheta, volumeRelativo: 0.65, abaixarMusica: true),
+
+  /// Grande final: fanfarra de abertura da rodada decisiva.
+  grandeFinal(EfeitoSonoro.vitoria, volumeRelativo: 0.85, abaixarMusica: true),
+  escrita(EfeitoSonoro.escrita, volumeRelativo: 0.7),
+  escritaQuaseFim(EfeitoSonoro.contagem, volumeRelativo: 0.85),
+  envio(EfeitoSonoro.envio, volumeRelativo: 0.9),
+  todosResponderam(EfeitoSonoro.acerto, volumeRelativo: 0.7),
+  votacao(EfeitoSonoro.vinheta, volumeRelativo: 0.75, abaixarMusica: true),
+  voto(EfeitoSonoro.voto, volumeRelativo: 0.9),
+  todosVotaram(EfeitoSonoro.tensao, volumeRelativo: 0.6, abaixarMusica: true),
+  suspense(EfeitoSonoro.tensao, volumeRelativo: 0.95, abaixarMusica: true),
+  revelacao(EfeitoSonoro.revelacao, volumeRelativo: 1, abaixarMusica: true),
+  celebracaoRodada(EfeitoSonoro.acerto, volumeRelativo: 0.9),
+  placar(EfeitoSonoro.toque, volumeRelativo: 0.6),
+  ultimaRodada(EfeitoSonoro.contagem, volumeRelativo: 0.9, abaixarMusica: true),
+  podio(EfeitoSonoro.vitoria, volumeRelativo: 1, abaixarMusica: true),
+  vitoria(EfeitoSonoro.vitoria, volumeRelativo: 1, abaixarMusica: true),
+  derrota(EfeitoSonoro.derrota, volumeRelativo: 0.9, abaixarMusica: true),
+  empate(EfeitoSonoro.acerto, volumeRelativo: 0.9, abaixarMusica: true),
+  toque(EfeitoSonoro.toque, volumeRelativo: 0.7),
+  erro(EfeitoSonoro.erro, volumeRelativo: 0.8);
+
+  const CueSonoroFrase(
+    this.efeito, {
+    this.volumeRelativo = 1,
+    this.abaixarMusica = false,
+  });
+
+  final EfeitoSonoro efeito;
+  final double volumeRelativo;
+
+  /// Se a música ambiente abaixa por ~2 s enquanto o efeito toca.
+  final bool abaixarMusica;
+}
+
+/// Cue de cada fase do apresentador, para a tela ligar som e Turi com
+/// uma chamada só: `ServicoDeSom.instancia.tocarFase(fase)`.
+CueSonoroFrase cueParaFase(CompleteFrasePhase fase) => switch (fase) {
+  CompleteFrasePhase.abertura => CueSonoroFrase.abertura,
+  CompleteFrasePhase.regraEscrita => CueSonoroFrase.toque,
+  CompleteFrasePhase.escrita => CueSonoroFrase.escrita,
+  CompleteFrasePhase.escritaQuaseFim => CueSonoroFrase.escritaQuaseFim,
+  CompleteFrasePhase.respostaEnviada => CueSonoroFrase.envio,
+  CompleteFrasePhase.todosResponderam => CueSonoroFrase.todosResponderam,
+  CompleteFrasePhase.regraVotacao => CueSonoroFrase.toque,
+  CompleteFrasePhase.votacao => CueSonoroFrase.votacao,
+  CompleteFrasePhase.votoRegistrado => CueSonoroFrase.voto,
+  CompleteFrasePhase.todosVotaram => CueSonoroFrase.todosVotaram,
+  CompleteFrasePhase.suspenseRevelacao => CueSonoroFrase.suspense,
+  CompleteFrasePhase.revelacaoAutores => CueSonoroFrase.revelacao,
+  CompleteFrasePhase.celebracaoRodada => CueSonoroFrase.celebracaoRodada,
+  CompleteFrasePhase.placar => CueSonoroFrase.placar,
+  CompleteFrasePhase.ultimaRodada => CueSonoroFrase.ultimaRodada,
+  CompleteFrasePhase.podio => CueSonoroFrase.podio,
+  CompleteFrasePhase.vitoria => CueSonoroFrase.vitoria,
+  CompleteFrasePhase.roboVenceu => CueSonoroFrase.derrota,
+  CompleteFrasePhase.empate => CueSonoroFrase.empate,
+  CompleteFrasePhase.despedida => CueSonoroFrase.toque,
+};
+
+/// Efeito de cada momento genérico do apresentador (`null` = silêncio,
+/// para balões de espera não virarem ruído). É o mapa que o gancho
+/// `HostPresenter.onMoment` pode usar direto, sem switch na tela.
+EfeitoSonoro? efeitoParaMomento(HostMoment momento) => switch (momento) {
+  HostMoment.abertura || HostMoment.comecou => EfeitoSonoro.vinheta,
+  HostMoment.votacao => EfeitoSonoro.voto,
+  HostMoment.suspense => EfeitoSonoro.tensao,
+  HostMoment.revelacao => EfeitoSonoro.revelacao,
+  HostMoment.celebracao => EfeitoSonoro.vitoria,
+  HostMoment.placar => EfeitoSonoro.acerto,
+  HostMoment.ultimaRodada => EfeitoSonoro.contagem,
+  HostMoment.fimDeJogo => EfeitoSonoro.vitoria,
+  HostMoment.regra || HostMoment.suaVez => EfeitoSonoro.toque,
+  HostMoment.boasVindas ||
+  HostMoment.espera ||
+  HostMoment.quaseLa ||
+  HostMoment.todosProntos ||
+  HostMoment.despedida => null,
+};
+
 /// Clima recomendado para um jogo pelo título (ou slug) dele.
 ///
-/// Aceita o título como aparece no catálogo, com ou sem acento/quebra de
-/// linha. Jogos desconhecidos caem no [ClimaSonoro.tema].
+/// Só o Complete a frase existe: qualquer variação do nome dele (com
+/// ou sem acento/quebra de linha) cai em [ClimaSonoro.cartaz]; o resto
+/// cai no [ClimaSonoro.tema] das telas neutras.
 ClimaSonoro climaParaJogo(String titulo) {
   final nome = titulo
       .toLowerCase()
@@ -106,43 +227,37 @@ ClimaSonoro climaParaJogo(String titulo) {
       .replaceAll(RegExp(r'[óôõ]'), 'o')
       .replaceAll(RegExp(r'[ú]'), 'u')
       .replaceAll('ç', 'c');
-  bool tem(List<String> trechos) => trechos.any(nome.contains);
-  if (tem([
-    'cidade dorme',
-    'infiltrado',
-    'mansao 13',
-    'rastro sombrio',
-    'dossie vespera',
-    'duelo de pistas',
-    'perfil secreto',
-  ])) {
-    return ClimaSonoro.misterio;
-  }
-  if (tem(['quiz'])) return ClimaSonoro.auditorio;
-  if (tem(['mimica'])) return ClimaSonoro.palco;
-  if (tem(['stop', 'desenho', 'telefone', 'forca'])) return ClimaSonoro.papel;
-  if (tem(['ultima palavra', 'complete a frase'])) return ClimaSonoro.cartaz;
-  if (tem([
-    'valedorn',
-    'expedicao',
-    'territorios',
-    'imperio',
-    'conselho',
-    'linha de ruptura',
-  ])) {
-    return ClimaSonoro.aventura;
-  }
-  if (tem(['sintonia', 'contagem', 'historia', 'memoria'])) {
-    return ClimaSonoro.cooperativo;
+  if (nome.contains('complete a frase') ||
+      nome.contains('ultima palavra') ||
+      nome.contains('complete-a-frase') ||
+      nome.contains('ultima-palavra')) {
+    return ClimaSonoro.cartaz;
   }
   return ClimaSonoro.tema;
 }
 
+/// Cue de anúncio de cada quadro do programa. A maioria usa a vinheta
+/// curta de quadro novo; quadros de escrita rápida ganham o rabisco e
+/// os de debate, a tensão leve — variedade sem áudio novo. Na grande
+/// final, use [CueSonoroFrase.grandeFinal] no lugar.
+CueSonoroFrase cueParaDesafio(DesafioFrase desafio) => switch (desafio) {
+  DesafioFrase.umaPalavraSo ||
+  DesafioFrase.bilheteDeGeladeira ||
+  DesafioFrase.mensagemQueNuncaMandaria => CueSonoroFrase.escrita,
+  DesafioFrase.opiniaoPolemica => CueSonoroFrase.suspense,
+  DesafioFrase.ultimaPalavra => CueSonoroFrase.ultimaRodada,
+  _ => CueSonoroFrase.quadroNovo,
+};
+
+/// Cue da chamada de clima no início da partida (vinheta do programa).
+CueSonoroFrase cueParaClima(ClimaPartida clima) => CueSonoroFrase.abertura;
+
 /// Serviço único de som do app (singleton).
 ///
-/// A música ambiente toca em loop, baixo por padrão para não atrapalhar a
-/// conversa da turma, com fade ao trocar de clima. Volume, mudo e o
-/// liga/desliga da música ficam persistidos em `shared_preferences`.
+/// A música ambiente toca em loop, baixo por padrão para não atrapalhar
+/// a conversa da turma, com fade ao trocar de clima e ducking curto
+/// nos efeitos de chamada (vinheta, suspense, revelação, pódio).
+/// Volume, mudo, música e efeitos ficam persistidos.
 class ServicoDeSom {
   ServicoDeSom._();
 
@@ -152,9 +267,13 @@ class ServicoDeSom {
   static const _chaveVolume = 'turmora_som_volume';
   static const _chaveMudo = 'turmora_som_mudo';
   static const _chaveMusica = 'turmora_som_musica_ativa';
+  static const _chaveEfeitos = 'turmora_som_efeitos_ativos';
 
   /// Fração do volume geral aplicada à música (ambiente discreto).
   static const _ganhoAmbiente = 0.38;
+
+  /// Quanto a música abaixa durante um efeito de chamada.
+  static const _fatorDucking = 0.3;
 
   /// Volume geral (0 a 1). Padrão 0,7; persiste entre aberturas.
   final ValueNotifier<double> volume = ValueNotifier(0.7);
@@ -165,21 +284,42 @@ class ServicoDeSom {
   /// Liga/desliga só a música ambiente (efeitos continuam).
   final ValueNotifier<bool> musicaAtiva = ValueNotifier(true);
 
+  /// Liga/desliga só os efeitos (a música continua).
+  final ValueNotifier<bool> efeitosAtivos = ValueNotifier(true);
+
   /// Clima que está tocando (ou o último pedido, se a música estiver
   /// desligada/muda). `null` quando a música foi parada de propósito.
   final ValueNotifier<ClimaSonoro?> climaAtual = ValueNotifier(null);
 
   AudioPlayer? _musica;
   double _volumeAtualMusica = 0;
+  double _fatorAtual = 1;
   final List<AudioPlayer> _efeitosTocando = [];
   Timer? _fade;
+  Timer? _ducking;
   Completer<void>? _fadeCompleter;
   int _geracao = 0;
   bool _inicializado = false;
   Future<void>? _inicializando;
 
-  double get _volumeMusica =>
-      (mudo.value || !musicaAtiva.value) ? 0 : volume.value * _ganhoAmbiente;
+  double get _volumeMusica => (mudo.value || !musicaAtiva.value)
+      ? 0
+      : volume.value * _ganhoAmbiente * _fatorAtual;
+
+  /// Contexto que respeita o silêncio do sistema quando possível:
+  /// interruptor silencioso no iOS e uso de notificação no Android.
+  /// Se a plataforma recusar, o erro é ignorado e o som toca normal.
+  static final AudioContext _contextoRespeitaSilencio = AudioContextConfig(
+    respectSilence: true,
+  ).build();
+
+  Future<void> _aplicarContexto(AudioPlayer player) async {
+    try {
+      await player.setAudioContext(_contextoRespeitaSilencio);
+    } catch (_) {
+      // Sem contexto especial: vale o padrão da plataforma.
+    }
+  }
 
   /// Carrega as preferências salvas. Idempotente e seguro de chamar sem
   /// `await` na abertura do app: nada aqui trava a primeira tela.
@@ -194,11 +334,18 @@ class ServicoDeSom {
       volume.value = (prefs.getDouble(_chaveVolume) ?? 0.7).clamp(0.0, 1.0);
       mudo.value = prefs.getBool(_chaveMudo) ?? false;
       musicaAtiva.value = prefs.getBool(_chaveMusica) ?? true;
+      efeitosAtivos.value = prefs.getBool(_chaveEfeitos) ?? true;
     } catch (_) {
       // Sem preferências, valem os padrões.
     }
     _inicializado = true;
   }
+
+  /// Toca o clima do Complete a frase (cartaz/auditório). É a chamada
+  /// que a tela do jogo faz ao entrar; ao voltar ao início, quem chama
+  /// retoma [ClimaSonoro.tema] com [tocarAmbiente].
+  Future<void> tocarAmbienteCompleteFrase({bool reiniciar = false}) =>
+      tocarAmbiente(climaDoCompleteFrase, reiniciar: reiniciar);
 
   /// Toca o loop do [clima] com fade, trocando o clima anterior.
   ///
@@ -226,6 +373,7 @@ class ServicoDeSom {
       }
       final player = AudioPlayer();
       _musica = player;
+      await _aplicarContexto(player);
       await player.setReleaseMode(ReleaseMode.loop);
       await player.play(AssetSource(clima.arquivo), volume: 0);
       _volumeAtualMusica = 0;
@@ -239,6 +387,8 @@ class ServicoDeSom {
   /// Para a música ambiente com fade e esquece o clima atual.
   Future<void> pararAmbiente() async {
     climaAtual.value = null;
+    _ducking?.cancel();
+    _fatorAtual = 1;
     final geracao = ++_geracao;
     final player = _musica;
     _musica = null;
@@ -251,21 +401,42 @@ class ServicoDeSom {
     } catch (_) {}
   }
 
+  /// Toca o cue de um momento do Complete a frase, com o volume e o
+  /// ducking certos para ele. Seguro de chamar de qualquer fase:
+  /// mudo/efeitos desligados/falha de áudio viram silêncio.
+  void tocarCueFrase(CueSonoroFrase cue) {
+    if (cue.abaixarMusica) _abaixarMusicaTemporariamente();
+    efeito(cue.efeito, volumeRelativo: cue.volumeRelativo);
+  }
+
+  /// Toca o cue da fase do apresentador (ver [cueParaFase]).
+  void tocarFase(CompleteFrasePhase fase) => tocarCueFrase(cueParaFase(fase));
+
+  /// Toca o cue de anúncio do quadro da rodada; com [grandeFinal],
+  /// toca a fanfarra da rodada decisiva no lugar.
+  void tocarQuadro(DesafioFrase desafio, {bool grandeFinal = false}) =>
+      tocarCueFrase(
+        grandeFinal ? CueSonoroFrase.grandeFinal : cueParaDesafio(desafio),
+      );
+
   /// Toca um efeito por cima da música, sem interrompê-la.
   ///
   /// Vários efeitos podem se sobrepor (até 6 ao mesmo tempo).
   /// [volumeRelativo] escala o efeito em relação ao volume geral.
   void efeito(EfeitoSonoro efeito, {double volumeRelativo = 1}) {
-    if (mudo.value || volume.value <= 0) return;
+    if (mudo.value || !efeitosAtivos.value || volume.value <= 0) return;
     unawaited(_tocarEfeito(efeito, volumeRelativo));
   }
 
   Future<void> _tocarEfeito(EfeitoSonoro efeito, double volumeRelativo) async {
     await inicializar();
-    if (mudo.value || _efeitosTocando.length >= 6) return;
+    if (mudo.value || !efeitosAtivos.value || _efeitosTocando.length >= 6) {
+      return;
+    }
     final player = AudioPlayer();
     _efeitosTocando.add(player);
     try {
+      await _aplicarContexto(player);
       await player.setReleaseMode(ReleaseMode.stop);
       unawaited(
         player.onPlayerComplete.first.then((_) async {
@@ -285,6 +456,20 @@ class ServicoDeSom {
         await player.dispose();
       } catch (_) {}
     }
+  }
+
+  /// Abaixa a música por ~2 s para a chamada do apresentador respirar,
+  /// como a mesa de som de um programa de TV. Chamadas seguidas só
+  /// estendem o prazo; o volume escolhido pelo jogador é preservado.
+  void _abaixarMusicaTemporariamente() {
+    if (_musica == null || mudo.value || !musicaAtiva.value) return;
+    _fatorAtual = _fatorDucking;
+    unawaited(_aplicarVolumeMusica(comFade: true));
+    _ducking?.cancel();
+    _ducking = Timer(const Duration(milliseconds: 2100), () {
+      _fatorAtual = 1;
+      unawaited(_aplicarVolumeMusica(comFade: true));
+    });
   }
 
   /// Define o volume geral (0 a 1) e persiste a escolha.
@@ -317,6 +502,12 @@ class ServicoDeSom {
     } else {
       await _aplicarVolumeMusica(comFade: true);
     }
+  }
+
+  /// Liga/desliga só os efeitos e persiste a escolha.
+  Future<void> definirEfeitosAtivos(bool ativos) async {
+    efeitosAtivos.value = ativos;
+    await _persistir();
   }
 
   Future<void> _aplicarVolumeMusica({bool comFade = false}) async {
@@ -378,6 +569,7 @@ class ServicoDeSom {
       await prefs.setDouble(_chaveVolume, volume.value);
       await prefs.setBool(_chaveMudo, mudo.value);
       await prefs.setBool(_chaveMusica, musicaAtiva.value);
+      await prefs.setBool(_chaveEfeitos, efeitosAtivos.value);
     } catch (_) {}
   }
 }

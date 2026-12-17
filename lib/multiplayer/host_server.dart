@@ -266,6 +266,8 @@ class HostServer {
               name: message.stringField('name') ?? '',
               code: message.stringField('code') ?? '',
               token: message.stringField('token'),
+              avatarId: message.stringField('avatarId'),
+              corId: message.stringField('corId'),
             );
             if (!result.ok) {
               _send(socket, _error(result.errorCode!, result.errorMessage!));

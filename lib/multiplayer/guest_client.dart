@@ -12,10 +12,22 @@ import 'protocol.dart';
 enum GuestConnection { connecting, connected, disconnected, failed }
 
 class GuestClient {
-  GuestClient({required this.target, required this.name, this.token});
+  GuestClient({
+    required this.target,
+    required this.name,
+    this.token,
+    String? avatarId,
+    String? corId,
+  }) : avatarId = normalizeProfileId(avatarId, fallback: defaultAvatarId),
+       corId = normalizeProfileId(corId, fallback: defaultCorId);
 
   final JoinTarget target;
   final String name;
+
+  /// Personagem e cor do perfil, enviados no `join` (e de novo na
+  /// reconexão, para a sala manter o perfil atual).
+  final String avatarId;
+  final String corId;
 
   /// Token de reconexão recebido no `welcome` (guardado pelo app).
   String? token;
@@ -67,11 +79,13 @@ class GuestClient {
       cancelOnError: true,
     );
     _send(
-      ProtocolMessage(MsgType.join, {
-        'name': name,
-        'code': target.code,
-        if (token != null) 'token': token,
-      }),
+      joinMessage(
+        name: name,
+        code: target.code,
+        token: token,
+        avatarId: avatarId,
+        corId: corId,
+      ),
     );
     _pingTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       _send(const ProtocolMessage(MsgType.ping));

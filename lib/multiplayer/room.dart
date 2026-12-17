@@ -16,7 +16,10 @@ class RoomPlayer {
     this.isHost = false,
     this.ready = false,
     this.connected = true,
-  });
+    String? avatarId,
+    String? corId,
+  }) : avatarId = normalizeProfileId(avatarId, fallback: defaultAvatarId),
+       corId = normalizeProfileId(corId, fallback: defaultCorId);
 
   final String id;
   String name;
@@ -25,10 +28,19 @@ class RoomPlayer {
   bool ready;
   bool connected;
 
+  /// Personagem escolhido pelo jogador (catálogo em
+  /// `lib/ui/player_avatar.dart`); padrão para cliente sem perfil.
+  String avatarId;
+
+  /// Cor escolhida pelo jogador; padrão para cliente sem perfil.
+  String corId;
+
   /// Visão pública do jogador no lobby (sem o token, que é secreto).
   Map<String, Object?> toLobbyJson() => {
     'id': id,
     'name': name,
+    'avatarId': avatarId,
+    'corId': corId,
     'isHost': isHost,
     'ready': ready,
     'connected': connected,
@@ -71,7 +83,19 @@ abstract class GameAdapter {
 
   void start(List<RoomPlayer> players);
 
+  /// Presença vinda da rede: a sala avisa quando um jogador cai ou
+  /// reconecta, para o jogo não travar esperando quem saiu. Contrato
+  /// opcional — a implementação padrão ignora; jogos com fases
+  /// cronometradas sobrescrevem (o Complete a frase já faz isso).
+  void setConnected(String playerId, bool connected) {}
+
   /// Visão do jogo para um jogador específico (JSON serializável).
+  ///
+  /// A sala enriquece a visão com o perfil de cada jogador antes de
+  /// ela viajar (ver [Room.adapter]): entradas de `jogadores`,
+  /// `placar` e `serie` com `id` ganham `avatarId`/`corId`, entradas
+  /// de `resultados` com `autorId` ganham `autorAvatarId`/`autorCorId`
+  /// e a visão ganha o mapa `perfis` (id → nome/avatarId/corId).
   Map<String, Object?> viewFor(String playerId);
 
   /// Aplica uma ação de um jogador. Retorna erro legível ou `null` se ok.
@@ -81,76 +105,32 @@ abstract class GameAdapter {
   void dispose() {}
 }
 
-/// Adaptador de demonstração, só para provar a sincronização da sala:
-/// cada jogador toca para somar pontos e todos veem o placar ao vivo.
-/// Não é um jogo do catálogo.
-class DemoAdapter extends GameAdapter {
-  final Map<String, int> _taps = {};
-  final Map<String, String> _names = {};
-  String? _lastTapBy;
-
-  @override
-  String get gameId => 'demonstracao';
-
-  @override
-  String get title => 'Demonstração da sala';
-
-  @override
-  int get minPlayers => 2;
-
-  @override
-  int get maxPlayers => 12;
-
-  @override
-  bool get isFinished => false;
-
-  @override
-  void start(List<RoomPlayer> players) {
-    _taps.clear();
-    _names.clear();
-    _lastTapBy = null;
-    for (final player in players) {
-      _taps[player.id] = 0;
-      _names[player.id] = player.name;
-    }
-  }
-
-  @override
-  Map<String, Object?> viewFor(String playerId) => {
-    'gameId': gameId,
-    'demonstracao': true,
-    'seusToques': _taps[playerId] ?? 0,
-    'ultimoToqueDe': _lastTapBy == null ? null : _names[_lastTapBy],
-    'placar': [
-      for (final entry in _taps.entries)
-        {'nome': _names[entry.key], 'toques': entry.value},
-    ],
-  };
-
-  @override
-  String? handleAction(String playerId, Map<String, Object?> action) {
-    if (!_taps.containsKey(playerId)) return 'Você não está nesta partida.';
-    if (action['kind'] != 'toque') return 'Ação desconhecida.';
-    _taps[playerId] = (_taps[playerId] ?? 0) + 1;
-    _lastTapBy = playerId;
-    return null;
-  }
-}
-
 /// A sala do anfitrião: jogadores, fase e o jogo em andamento.
+///
+/// O adaptador é obrigatório: hoje o único jogo é o Complete a frase;
+/// quando o próximo jogo for aprovado, ele entra pelo mesmo contrato
+/// [GameAdapter], sem mudar a sala.
 class Room {
   Room({
     required this.code,
     required String hostName,
-    GameAdapter? adapter,
+    required GameAdapter adapter,
     this.maxPlayers = 12,
-  }) : adapter = adapter ?? DemoAdapter() {
+    String? hostAvatarId,
+    String? hostCorId,
+  }) {
+    // Quem acessa [adapter] (servidor, tela do anfitrião) recebe o
+    // adaptador com a visão já enriquecida com os perfis; todo o
+    // resto é repassado ao adaptador do jogo sem mudança.
+    _adapter = _ProfileEnrichingAdapter(adapter, () => _players);
     final host = RoomPlayer(
       id: 'p1',
       name: hostName.trim(),
       token: generateToken(),
       isHost: true,
       ready: true,
+      avatarId: hostAvatarId,
+      corId: hostCorId,
     );
     _players.add(host);
     _hostId = host.id;
@@ -158,7 +138,12 @@ class Room {
 
   final String code;
   final int maxPlayers;
-  GameAdapter adapter;
+  late final GameAdapter _adapter;
+
+  /// Adaptador do jogo com a visão enriquecida com `avatarId`/`corId`
+  /// por jogador (ver [GameAdapter.viewFor]).
+  GameAdapter get adapter => _adapter;
+
   RoomPhase phase = RoomPhase.lobby;
 
   final List<RoomPlayer> _players = [];
@@ -184,8 +169,16 @@ class Room {
 
   /// Entrada de um convidado. Com [token] válido, é reconexão do mesmo
   /// jogador (mesmo durante a partida); sem token, é jogador novo e só
-  /// entra no lobby.
-  RoomResult join({required String name, required String code, String? token}) {
+  /// entra no lobby. [avatarId]/[corId] são o perfil personalizado;
+  /// ausentes (cliente antigo), entram os padrões. Na reconexão, o
+  /// perfil guardado é preservado e só muda se vier um novo válido.
+  RoomResult join({
+    required String name,
+    required String code,
+    String? token,
+    String? avatarId,
+    String? corId,
+  }) {
     if (code.trim().toUpperCase() != this.code.toUpperCase()) {
       return const RoomResult.error(
         'codigo_invalido',
@@ -196,6 +189,17 @@ class Room {
       for (final player in _players) {
         if (player.token == token) {
           player.connected = true;
+          if (avatarId != null && avatarId.trim().isNotEmpty) {
+            player.avatarId = normalizeProfileId(
+              avatarId,
+              fallback: player.avatarId,
+            );
+          }
+          if (corId != null && corId.trim().isNotEmpty) {
+            player.corId = normalizeProfileId(corId, fallback: player.corId);
+          }
+          adapter.setConnected(player.id, true);
+          syncPhase();
           return RoomResult.ok(player);
         }
       }
@@ -234,6 +238,8 @@ class Room {
       id: 'p${_nextId++}',
       name: trimmed,
       token: generateToken(),
+      avatarId: avatarId,
+      corId: corId,
     );
     _players.add(player);
     return RoomResult.ok(player);
@@ -324,16 +330,21 @@ class Room {
 
   /// Queda de conexão: o jogador fica na sala para poder reconectar com o
   /// token. No lobby, quem saiu de vez pode ser removido pelo anfitrião.
+  /// O jogo é avisado ([GameAdapter.setConnected]) para a fase não
+  /// travar esperando quem caiu.
   void disconnect(String playerId) {
     final player = playerById(playerId);
     if (player != null && !player.isHost) {
       player.connected = false;
       if (phase == RoomPhase.lobby) player.ready = false;
+      adapter.setConnected(player.id, false);
+      syncPhase();
     }
   }
 
   /// Saída voluntária no lobby remove o jogador; durante a partida, só
-  /// marca desconectado para não quebrar o jogo dos outros.
+  /// marca desconectado (avisando o jogo) para não quebrar a partida
+  /// dos outros.
   void leave(String playerId) {
     final player = playerById(playerId);
     if (player == null || player.isHost) return;
@@ -341,6 +352,8 @@ class Room {
       _players.remove(player);
     } else {
       player.connected = false;
+      adapter.setConnected(player.id, false);
+      syncPhase();
     }
   }
 
@@ -355,4 +368,121 @@ class Room {
     'canStart': canStart,
     'players': [for (final p in _players) p.toLobbyJson()],
   };
+}
+
+/// Adaptador que repassa tudo ao jogo e só enriquece a visão com o
+/// perfil (avatar/cor) de cada jogador da sala. É o que permite lobby,
+/// respostas reveladas e pódio mostrarem o personagem de cada um sem
+/// o motor do jogo precisar conhecer personalização.
+class _ProfileEnrichingAdapter extends GameAdapter {
+  _ProfileEnrichingAdapter(this._inner, this._players);
+
+  final GameAdapter _inner;
+  final List<RoomPlayer> Function() _players;
+
+  @override
+  String get gameId => _inner.gameId;
+
+  @override
+  String get title => _inner.title;
+
+  @override
+  int get minPlayers => _inner.minPlayers;
+
+  @override
+  int get maxPlayers => _inner.maxPlayers;
+
+  @override
+  bool get isFinished => _inner.isFinished;
+
+  @override
+  void Function()? get onStateChanged => _inner.onStateChanged;
+
+  @override
+  set onStateChanged(void Function()? callback) =>
+      _inner.onStateChanged = callback;
+
+  @override
+  void start(List<RoomPlayer> players) => _inner.start(players);
+
+  @override
+  void setConnected(String playerId, bool connected) =>
+      _inner.setConnected(playerId, connected);
+
+  @override
+  String? handleAction(String playerId, Map<String, Object?> action) =>
+      _inner.handleAction(playerId, action);
+
+  @override
+  void dispose() => _inner.dispose();
+
+  @override
+  Map<String, Object?> viewFor(String playerId) {
+    final view = Map<String, Object?>.of(_inner.viewFor(playerId));
+    final byId = {for (final player in _players()) player.id: player};
+
+    // Mapa completo de perfis, para a tela resolver qualquer id.
+    view['perfis'] = {
+      for (final player in _players())
+        player.id: {
+          'nome': player.name,
+          'avatarId': player.avatarId,
+          'corId': player.corId,
+        },
+    };
+
+    // Listas de jogadores/placar: perfil ao lado de nome e pontos.
+    for (final key in const ['jogadores', 'placar', 'serie']) {
+      final list = view[key];
+      if (list is! List) continue;
+      view[key] = [
+        for (final entry in list)
+          if (entry is Map)
+            _withProfile(entry, byId[entry['id']], robot: entry['robo'] == true)
+          else
+            entry,
+      ];
+    }
+
+    // Respostas reveladas: perfil do autor ao lado do nome.
+    final resultados = view['resultados'];
+    if (resultados is List) {
+      view['resultados'] = [
+        for (final entry in resultados)
+          if (entry is Map)
+            _withAuthorProfile(
+              entry,
+              byId[entry['autorId']],
+              robot: entry['robo'] == true,
+            )
+          else
+            entry,
+      ];
+    }
+    return view;
+  }
+
+  Map<String, Object?> _withProfile(
+    Map<dynamic, dynamic> entry,
+    RoomPlayer? player, {
+    required bool robot,
+  }) {
+    return {
+      for (final field in entry.entries) field.key.toString(): field.value,
+      'avatarId': player?.avatarId ?? (robot ? 'robo' : defaultAvatarId),
+      'corId': player?.corId ?? (robot ? 'turquesa' : defaultCorId),
+    };
+  }
+
+  Map<String, Object?> _withAuthorProfile(
+    Map<dynamic, dynamic> entry,
+    RoomPlayer? player, {
+    required bool robot,
+  }) {
+    return {
+      for (final field in entry.entries) field.key.toString(): field.value,
+      'autorAvatarId': player?.avatarId ?? (robot ? 'robo' : defaultAvatarId),
+      'autorCorId': player?.corId ?? (robot ? 'turquesa' : defaultCorId),
+    };
+  }
 }

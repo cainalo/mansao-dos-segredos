@@ -4,10 +4,50 @@
 /// (`join`, `ready`, `action`, `ping`) e recebem `welcome`, `lobby`,
 /// `state` (a visão secreta de cada jogador) e `error`. Todas as
 /// mensagens são objetos JSON com o campo `type`.
+///
+/// Personalização: o `join` carrega `avatarId` e `corId` do perfil do
+/// jogador (ver `lib/ui/player_avatar.dart`); o lobby e a visão do jogo
+/// devolvem os dois campos por jogador. Clientes antigos, sem perfil,
+/// entram com [defaultAvatarId]/[defaultCorId] — QRs antigos continuam
+/// valendo, pois o perfil não viaja no QR.
 library;
 
 import 'dart:convert';
 import 'dart:math';
+
+/// Personagem padrão de quem entra sem perfil (cliente antigo).
+const String defaultAvatarId = 'raposa';
+
+/// Cor padrão de quem entra sem perfil (cliente antigo).
+const String defaultCorId = 'amarelo';
+
+/// Normaliza um id de perfil vindo da rede: só letras minúsculas,
+/// números, `-` e `_`, até 32 caracteres. Vazio ou fora do formato
+/// vira [fallback]. Ids bem-formados mas desconhecidos são preservados
+/// (um cliente mais novo pode conhecer um personagem que este ainda
+/// não desenha; a tela cai no padrão ao exibir).
+String normalizeProfileId(Object? value, {required String fallback}) {
+  if (value is! String) return fallback;
+  final id = value.trim().toLowerCase();
+  if (id.isEmpty || id.length > 32) return fallback;
+  if (!RegExp(r'^[a-z0-9_-]+$').hasMatch(id)) return fallback;
+  return id;
+}
+
+/// Mensagem de entrada do convidado, com o perfil personalizado.
+ProtocolMessage joinMessage({
+  required String name,
+  required String code,
+  String? token,
+  String? avatarId,
+  String? corId,
+}) => ProtocolMessage(MsgType.join, {
+  'name': name,
+  'code': code,
+  'token': ?token,
+  'avatarId': normalizeProfileId(avatarId, fallback: defaultAvatarId),
+  'corId': normalizeProfileId(corId, fallback: defaultCorId),
+});
 
 /// Porta fixa do servidor local do anfitrião.
 const int multiplayerPort = 8765;
