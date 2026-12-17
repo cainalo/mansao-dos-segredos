@@ -99,13 +99,21 @@ class CompleteFraseAdapter extends GameAdapter {
     final game = _game;
     if (game == null) return 'A partida ainda não começou.';
     final now = DateTime.now();
+    // Ações vêm da rede: tipo inesperado vira texto vazio (erro legível
+    // do motor), nunca uma exceção que derruba o anfitrião.
+    final texto = action['texto'];
+    final respostaId = action['respostaId'];
     final error = switch (action['kind']) {
       'resposta' => game.submitAnswer(
         playerId,
-        action['texto'] as String? ?? '',
+        texto is String ? texto : '',
         now,
       ),
-      'voto' => game.vote(playerId, action['respostaId'] as String? ?? '', now),
+      'voto' => game.vote(
+        playerId,
+        respostaId is String ? respostaId : '',
+        now,
+      ),
       'avancar' => game.forceAdvance(playerId, now),
       'jogar_de_novo' => _playAgain(playerId, now),
       _ => 'Ação desconhecida.',

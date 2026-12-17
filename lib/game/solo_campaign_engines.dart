@@ -45,9 +45,20 @@ class CaseVerdict {
   final int score;
   final String summary;
   final List<String> missedEvidence;
+
+  /// Leitura qualitativa do índice, para o desfecho ficar claro sem
+  /// depender só do número.
+  String get grade {
+    if (!correct) return 'Conclusão inconclusiva';
+    if (score >= 90) return 'Investigação exemplar';
+    if (score >= 78) return 'Investigação sólida';
+    return 'Caso resolvido';
+  }
 }
 
 class DossierCaseEngine {
+  DossierCaseEngine();
+
   static const String correctSuspect = 'helena';
   static const String correctMotive = 'fraude';
   static const String correctMethod = 'painel';
@@ -59,13 +70,24 @@ class DossierCaseEngine {
     'oficina': ['relay', 'toolmark'],
   };
 
+  /// Mínimos para apresentar a acusação (a interface mostra os mesmos
+  /// números, lidos daqui, para nunca divergirem das regras).
+  static const int minEvidenceToAccuse = 4;
+  static const int minInterviewsToAccuse = 2;
+  static const int minConnectionsToAccuse = 2;
+
   static const Set<String> _validConnections = {
     'access|fiber',
     'access|cup',
+    'access|lock',
+    'fiber|lock',
     'footage|maintenance',
     'ledger|note',
     'lock|relay',
   };
+
+  static int get totalEvidence => _evidence.length;
+  static int get totalConnections => _validConnections.length;
 
   static const Map<String, CaseEvidence> _evidence = {
     'access': CaseEvidence(
@@ -129,7 +151,8 @@ class DossierCaseEngine {
       title: 'Relé de serviço',
       location: 'Oficina',
       description: 'O relé que controla o fecho pode ser acionado pelo painel do arquivo. A chave de serviço fica guardada no gabinete da diretoria.',
-      relevance: 'Identifica o método e quem tinha acesso privilegiado à chave.',
+      relevance:
+          'Identifica o método e quem tinha acesso privilegiado à chave.',
     ),
     'toolmark': CaseEvidence(
       id: 'toolmark',
@@ -140,7 +163,12 @@ class DossierCaseEngine {
     ),
   };
 
-  static const List<String> sceneOrder = ['portaria', 'arquivo', 'seguranca', 'oficina'];
+  static const List<String> sceneOrder = [
+    'portaria',
+    'arquivo',
+    'seguranca',
+    'oficina',
+  ];
 
   static const Map<String, String> sceneTitles = {
     'portaria': 'Portaria e controle de acesso',
@@ -190,10 +218,13 @@ class DossierCaseEngine {
   Set<String> get connections => Set.unmodifiable(_connections);
   int get connectionCount => _connections.length;
   List<CaseEvidence> get evidence => [
-        for (final id in _foundEvidence) _evidence[id]!,
-      ];
+    for (final id in _foundEvidence) _evidence[id]!,
+  ];
   List<CaseInterview> get interviews => List.unmodifiable(_interviews);
-  bool get canAccuse => _foundEvidence.length >= 4 && _interviewed.length >= 2 && _connections.length >= 2;
+  bool get canAccuse =>
+      _foundEvidence.length >= minEvidenceToAccuse &&
+      _interviewed.length >= minInterviewsToAccuse &&
+      _connections.length >= minConnectionsToAccuse;
   bool get completed => verdict != null;
 
   List<CaseEvidence> inspectScene(String sceneId) {
@@ -208,12 +239,18 @@ class DossierCaseEngine {
     return newlyFound;
   }
 
+  /// A relação entre as duas provas já foi registrada?
+  bool isConnected(String firstId, String secondId) {
+    final pair = [firstId, secondId]..sort();
+    return _connections.contains(pair.join('|'));
+  }
 
   bool connectEvidence(String firstId, String secondId) {
     if (firstId == secondId) {
       throw ArgumentError('Escolha duas evidências diferentes.');
     }
-    if (!_foundEvidence.contains(firstId) || !_foundEvidence.contains(secondId)) {
+    if (!_foundEvidence.contains(firstId) ||
+        !_foundEvidence.contains(secondId)) {
       throw StateError('As duas evidências precisam estar no dossiê.');
     }
     final pair = [firstId, secondId]..sort();
@@ -224,12 +261,14 @@ class DossierCaseEngine {
 
   CaseInterview interrogate(String suspectId, {String topic = 'versao'}) {
     if (!suspectNames.containsKey(suspectId)) {
-      throw ArgumentError.value(suspectId, 'suspectId', 'Suspeito desconhecido');
+      throw ArgumentError.value(
+        suspectId,
+        'suspectId',
+        'Suspeito desconhecido',
+      );
     }
     final id = '$suspectId:$topic';
-    if (_interviewed.contains(id)) {
-      return _interviews.firstWhere((entry) => entry.suspectId == id);
-    }
+    final alreadyInterviewed = _interviewed.contains(id);
 
     late String title;
     late String statement;
@@ -272,8 +311,15 @@ class DossierCaseEngine {
       statement: statement,
       contradiction: contradiction,
     );
-    _interviewed.add(id);
-    _interviews.add(interview);
+    if (alreadyInterviewed) {
+      // Rever um depoimento depois de recolher novas provas atualiza o
+      // confronto, em vez de repetir a leitura antiga.
+      final index = _interviews.indexWhere((entry) => entry.suspectId == id);
+      if (index >= 0) _interviews[index] = interview;
+    } else {
+      _interviewed.add(id);
+      _interviews.add(interview);
+    }
     return interview;
   }
 
@@ -283,23 +329,30 @@ class DossierCaseEngine {
     required String methodId,
   }) {
     if (!canAccuse) {
-      throw StateError('Recolha ao menos quatro evidências e interrogue duas pessoas.');
+      throw StateError(
+        'Recolha ao menos $minEvidenceToAccuse evidências, interrogue $minInterviewsToAccuse pessoas e confirme $minConnectionsToAccuse relações entre provas.',
+      );
     }
     if (verdict != null) return verdict!;
 
     final correctSuspectChoice = suspectId == correctSuspect;
     final correctMotiveChoice = motiveId == correctMotive;
     final correctMethodChoice = methodId == correctMethod;
-    final correct = correctSuspectChoice && correctMotiveChoice && correctMethodChoice;
+    final correct =
+        correctSuspectChoice && correctMotiveChoice && correctMethodChoice;
 
-    final score = (_foundEvidence.length * 4 +
-            _interviewed.length * 3 +
-            _connections.length * 5 +
-            (correctSuspectChoice ? 15 : 0) +
-            (correctMotiveChoice ? 10 : 0) +
-            (correctMethodChoice ? 10 : 0))
-        .clamp(0, 100)
-        .toInt();
+    var score =
+        (_foundEvidence.length * 4 +
+                _interviewed.length * 3 +
+                _connections.length * 5 +
+                (correctSuspectChoice ? 15 : 0) +
+                (correctMotiveChoice ? 10 : 0) +
+                (correctMethodChoice ? 10 : 0))
+            .clamp(0, 100)
+            .toInt();
+    // Coletar tudo e acusar errado não pode pontuar acima de resolver o
+    // caso com a coleta mínima.
+    if (!correct && score > 59) score = 59;
 
     final missed = <String>[];
     if (!correctSuspectChoice) missed.add('Identificação do responsável');
@@ -323,6 +376,68 @@ class DossierCaseEngine {
 
   String motiveName(String id) => _motiveNames[id] ?? id;
   String methodName(String id) => _methodNames[id] ?? id;
+
+  void reset() {
+    _inspectedScenes.clear();
+    _foundEvidence.clear();
+    _interviewed.clear();
+    _connections.clear();
+    _interviews.clear();
+    verdict = null;
+  }
+
+  /// Progresso salvável no aparelho (retomar o caso depois).
+  Map<String, Object?> toJson() => {
+    'inspectedScenes': _inspectedScenes.toList(),
+    'foundEvidence': _foundEvidence.toList(),
+    'interviewed': _interviewed.toList(),
+    'connections': _connections.toList(),
+    'verdict': verdict == null
+        ? null
+        : {
+            'correct': verdict!.correct,
+            'score': verdict!.score,
+            'summary': verdict!.summary,
+            'missedEvidence': verdict!.missedEvidence,
+          },
+  };
+
+  factory DossierCaseEngine.fromJson(Map<String, dynamic> json) {
+    final engine = DossierCaseEngine();
+    List<String> strings(String key) => [
+      for (final value in (json[key] as List? ?? const []))
+        if (value is String) value,
+    ];
+    engine._inspectedScenes.addAll(
+      strings('inspectedScenes').where(_sceneEvidence.containsKey),
+    );
+    engine._foundEvidence.addAll(
+      strings('foundEvidence').where(_evidence.containsKey),
+    );
+    engine._connections.addAll(
+      strings('connections').where(_validConnections.contains),
+    );
+    for (final id in strings('interviewed')) {
+      final parts = id.split(':');
+      if (parts.length == 2 && suspectNames.containsKey(parts[0])) {
+        engine.interrogate(parts[0], topic: parts[1]);
+      }
+    }
+    final savedVerdict = json['verdict'];
+    if (savedVerdict is Map) {
+      engine.verdict = CaseVerdict(
+        correct: savedVerdict['correct'] == true,
+        score: (savedVerdict['score'] as num?)?.toInt() ?? 0,
+        summary: savedVerdict['summary'] as String? ?? '',
+        missedEvidence: [
+          for (final value
+              in (savedVerdict['missedEvidence'] as List? ?? const []))
+            if (value is String) value,
+        ],
+      );
+    }
+    return engine;
+  }
 }
 
 class ExpeditionEventChoice {
@@ -352,6 +467,19 @@ class ExpeditionEvent {
 }
 
 class ExpeditionGameEngine {
+  ExpeditionGameEngine();
+
+  /// Constantes de balanceamento lidas também pela interface, para os
+  /// textos de custo/efeito nunca divergirem das regras.
+  static const int maxDay = 10;
+  static const int actionsPerDay = 3;
+  static const int dailyWaterUse = 2;
+  static const int dailyFoodUse = 1;
+  static const int salvageScrapGain = 2;
+  static const int repairScrapCost = 4;
+  static const int repairSignalGain = 15;
+  static const int dailyMoraleLoss = 3;
+
   int day = 1;
   int actionsLeft = 3;
   int water = 7;
@@ -373,44 +501,70 @@ class ExpeditionGameEngine {
   bool get isActive => status == CampaignStatus.active;
   bool get canAct => isActive && pendingEvent == null && actionsLeft > 0;
   String get statusLabel => switch (status) {
-        CampaignStatus.active => 'Em andamento',
-        CampaignStatus.won => 'Resgate confirmado',
-        CampaignStatus.lost => 'Expedição encerrada',
-      };
+    CampaignStatus.active => 'Em andamento',
+    CampaignStatus.won => 'Resgate confirmado',
+    CampaignStatus.lost => 'Expedição encerrada',
+  };
 
   void perform(String action) {
     if (!canAct) throw StateError('Aguarde o início do próximo turno.');
     switch (action) {
       case 'water':
-        if (energy < 5) throw StateError('Energia insuficiente. Descanse antes de coletar água.');
+        if (energy < 5) {
+          throw StateError(
+            'Energia insuficiente. Descanse antes de coletar água.',
+          );
+        }
         water = _clamp(water + 5, 0, 20);
         energy = _clamp(energy - 5, 0, 100);
-        _append('Coleta de água: +5 unidades. O reservatório foi reabastecido.');
+        _append(
+          'Coleta de água: +5 unidades. O reservatório foi reabastecido.',
+        );
         break;
       case 'food':
-        if (energy < 8) throw StateError('Energia insuficiente. Descanse antes de procurar alimento.');
+        if (energy < 8) {
+          throw StateError(
+            'Energia insuficiente. Descanse antes de procurar alimento.',
+          );
+        }
         food = _clamp(food + 3, 0, 18);
         energy = _clamp(energy - 8, 0, 100);
         _append('Busca por alimento: +3 rações. O esforço reduziu a energia.');
         break;
       case 'salvage':
-        if (energy < 10) throw StateError('Energia insuficiente. Descanse antes de vasculhar os destroços.');
-        scrap = _clamp(scrap + 3, 0, 30);
+        if (energy < 10) {
+          throw StateError(
+            'Energia insuficiente. Descanse antes de vasculhar os destroços.',
+          );
+        }
+        scrap = _clamp(scrap + salvageScrapGain, 0, 30);
         salvageCount++;
         energy = _clamp(energy - 10, 0, 100);
         if (!batteryFound && salvageCount >= 2) {
           batteryFound = true;
-          _append('Entre os destroços, você encontrou a bateria de rádio ainda selada.');
+          _append(
+            'Entre os destroços, você encontrou a bateria de rádio ainda selada.',
+          );
         } else {
           _append('Duas peças aproveitáveis foram separadas dos destroços.');
         }
         break;
       case 'repair':
-        if (energy < 8) throw StateError('Energia insuficiente para trabalhar no transmissor.');
-        if (!batteryFound) throw StateError('Encontre primeiro a bateria de emergência.');
-        if (scrap < 3) throw StateError('São necessárias três peças para reparar o transmissor.');
-        scrap -= 3;
-        signal = _clamp(signal + 20, 0, 100);
+        if (energy < 8) {
+          throw StateError(
+            'Energia insuficiente para trabalhar no transmissor.',
+          );
+        }
+        if (!batteryFound) {
+          throw StateError('Encontre primeiro a bateria de emergência.');
+        }
+        if (scrap < repairScrapCost) {
+          throw StateError(
+            'São necessárias $repairScrapCost peças para reparar o transmissor.',
+          );
+        }
+        scrap -= repairScrapCost;
+        signal = _clamp(signal + repairSignalGain, 0, 100);
         energy = _clamp(energy - 8, 0, 100);
         _append('Módulo do transmissor reparado: sinal em $signal%.');
         break;
@@ -421,10 +575,14 @@ class ExpeditionGameEngine {
         _append('Descanso no abrigo: energia e condição física recuperadas.');
         break;
       case 'scout':
-        if (energy < 7) throw StateError('Energia insuficiente para reconhecer a encosta.');
+        if (energy < 7) {
+          throw StateError('Energia insuficiente para reconhecer a encosta.');
+        }
         morale = _clamp(morale + 7, 0, 100);
         energy = _clamp(energy - 7, 0, 100);
-        _append('Reconhecimento da encosta: uma rota elevada pode melhorar o alcance do rádio.');
+        _append(
+          'Reconhecimento da encosta: uma rota elevada pode melhorar o alcance do rádio.',
+        );
         break;
       default:
         throw ArgumentError.value(action, 'action', 'Ação desconhecida');
@@ -437,7 +595,9 @@ class ExpeditionGameEngine {
 
   void chooseEvent(String choiceId) {
     final event = pendingEvent;
-    if (!isActive || event == null) throw StateError('Não há evento aguardando decisão.');
+    if (!isActive || event == null) {
+      throw StateError('Não há evento aguardando decisão.');
+    }
     switch (event.day) {
       case 2:
         if (choiceId == 'rain') {
@@ -457,7 +617,9 @@ class ExpeditionGameEngine {
           scrap = _clamp(scrap + 3, 0, 30);
           energy = _clamp(energy - 12, 0, 100);
           health = _clamp(health - 4, 0, 100);
-          _append('A trilha levou a um painel auxiliar: +3 peças, mas houve uma queda.');
+          _append(
+            'A trilha levou a um painel auxiliar: +3 peças, mas houve uma queda.',
+          );
         } else if (choiceId == 'shelter') {
           morale = _clamp(morale - 3, 0, 100);
           health = _clamp(health + 4, 0, 100);
@@ -468,26 +630,42 @@ class ExpeditionGameEngine {
         break;
       case 6:
         if (choiceId == 'focus') {
+          if (!batteryFound) {
+            throw StateError(
+              'Sem a bateria localizada, não há como amplificar o sinal.',
+            );
+          }
           signal = _clamp(signal + 15, 0, 100);
           energy = _clamp(energy - 12, 0, 100);
-          _append('Você conseguiu amplificar o sinal com uma sequência de testes: +15%.');
+          _append(
+            'Você conseguiu amplificar o sinal com uma sequência de testes: +15%.',
+          );
         } else if (choiceId == 'reserve') {
           scrap = _clamp(scrap + 3, 0, 30);
           morale = _clamp(morale + 3, 0, 100);
-          _append('Você desmontou equipamentos secundários para guardar peças: +3 peças.');
+          _append(
+            'Você desmontou equipamentos secundários para guardar peças: +3 peças.',
+          );
         } else {
           throw ArgumentError.value(choiceId, 'choiceId');
         }
         break;
       case 8:
+        if (choiceId == 'transmit' && !batteryFound) {
+          throw StateError('Sem a bateria localizada, o transmissor não liga.');
+        }
         if (choiceId == 'secure') {
           health = _clamp(health + 8, 0, 100);
           morale = _clamp(morale + 5, 0, 100);
-          _append('O abrigo foi reforçado. A equipe improvisada recuperou confiança.');
+          _append(
+            'O abrigo foi reforçado. A equipe improvisada recuperou confiança.',
+          );
         } else if (choiceId == 'transmit') {
           signal = _clamp(signal + 12, 0, 100);
           energy = _clamp(energy - 14, 0, 100);
-          _append('Você manteve o transmissor ativo durante a tempestade: +12%.');
+          _append(
+            'Você manteve o transmissor ativo durante a tempestade: +12%.',
+          );
         } else {
           throw ArgumentError.value(choiceId, 'choiceId');
         }
@@ -500,81 +678,135 @@ class ExpeditionGameEngine {
   }
 
   void _finishDay() {
-    if (water >= 2) {
-      water -= 2;
+    if (water >= dailyWaterUse) {
+      water -= dailyWaterUse;
     } else {
       water = 0;
       health = _clamp(health - 14, 0, 100);
       morale = _clamp(morale - 7, 0, 100);
-      _append('Racionamento de água insuficiente: a desidratação prejudicou a equipe.');
+      _append(
+        'Racionamento de água insuficiente: a desidratação prejudicou a equipe.',
+      );
     }
 
-    if (food >= 1) {
-      food -= 1;
+    if (food >= dailyFoodUse) {
+      food -= dailyFoodUse;
     } else {
       health = _clamp(health - 10, 0, 100);
       morale = _clamp(morale - 6, 0, 100);
       _append('Sem alimento suficiente, a condição física piorou.');
     }
 
+    morale = _clamp(morale - dailyMoraleLoss, 0, 100);
+    if (morale > 0 && morale < 35) {
+      _append(
+        'A moral está baixa. Reconhecer a encosta ou descansar ajuda a equipe a seguir.',
+      );
+    }
     energy = _clamp(energy + 9, 0, 100);
     day++;
-    actionsLeft = 3;
+    actionsLeft = actionsPerDay;
     _checkStatus();
     if (!isActive) return;
 
-    pendingEvent = switch (day) {
-      2 => const ExpeditionEvent(
-          day: 2,
-          title: 'Chuva sobre o acampamento',
-          description: 'A chuva pode abastecer o reservatório, mas também ameaça os alimentos expostos.',
-          choices: [
-            ExpeditionEventChoice(id: 'rain', label: 'Captar água', description: '+5 água; pequena perda de moral.'),
-            ExpeditionEventChoice(id: 'supplies', label: 'Proteger as rações', description: '+2 alimentos; pequeno custo de energia.'),
-          ],
-        ),
-      4 => const ExpeditionEvent(
-          day: 4,
-          title: 'Sinal vindo da encosta',
-          description: 'Um ruído metálico se repete no alto da encosta. Pode ser equipamento aproveitável — ou um risco.',
-          choices: [
-            ExpeditionEventChoice(id: 'follow', label: 'Investigar a trilha', description: '+3 peças; perde energia e um pouco de saúde.'),
-            ExpeditionEventChoice(id: 'shelter', label: 'Permanecer no abrigo', description: 'Recupera saúde, mas a moral cai ligeiramente.'),
-          ],
-        ),
-      6 => const ExpeditionEvent(
-          day: 6,
-          title: 'Pulso no rádio',
-          description: 'O receptor capta um pulso curto. Um esforço agora pode aumentar o alcance, mas as peças ainda são valiosas.',
-          choices: [
-            ExpeditionEventChoice(id: 'focus', label: 'Concentrar energia no sinal', description: '+15% de sinal; consome energia.'),
-            ExpeditionEventChoice(id: 'reserve', label: 'Guardar componentes', description: '+3 peças e pequena recuperação de moral.'),
-          ],
-        ),
-      8 => const ExpeditionEvent(
-          day: 8,
-          title: 'Frente de tempestade',
-          description: 'O vento voltou a crescer. Você pode reforçar o abrigo ou arriscar manter o transmissor ligado.',
-          choices: [
-            ExpeditionEventChoice(id: 'secure', label: 'Reforçar o abrigo', description: '+8 saúde e +5 moral.'),
-            ExpeditionEventChoice(id: 'transmit', label: 'Manter a transmissão', description: '+12% de sinal; consome bastante energia.'),
-          ],
-        ),
-      _ => null,
-    };
+    pendingEvent = eventForDay(day);
     if (pendingEvent != null) _append(pendingEvent!.title);
   }
+
+  /// Evento narrativo de cada dia (também usado ao retomar um save).
+  static ExpeditionEvent? eventForDay(int day) => switch (day) {
+    2 => const ExpeditionEvent(
+      day: 2,
+      title: 'Chuva sobre o acampamento',
+      description: 'A chuva pode abastecer o reservatório, mas também ameaça os alimentos expostos.',
+      choices: [
+        ExpeditionEventChoice(
+          id: 'rain',
+          label: 'Captar água',
+          description: '+5 água; pequena perda de moral.',
+        ),
+        ExpeditionEventChoice(
+          id: 'supplies',
+          label: 'Proteger as rações',
+          description: '+2 alimentos; pequeno custo de energia.',
+        ),
+      ],
+    ),
+    4 => const ExpeditionEvent(
+      day: 4,
+      title: 'Sinal vindo da encosta',
+      description: 'Um ruído metálico se repete no alto da encosta. Pode ser equipamento aproveitável — ou um risco.',
+      choices: [
+        ExpeditionEventChoice(
+          id: 'follow',
+          label: 'Investigar a trilha',
+          description: '+3 peças; perde energia e um pouco de saúde.',
+        ),
+        ExpeditionEventChoice(
+          id: 'shelter',
+          label: 'Permanecer no abrigo',
+          description: 'Recupera saúde, mas a moral cai ligeiramente.',
+        ),
+      ],
+    ),
+    6 => const ExpeditionEvent(
+      day: 6,
+      title: 'Pulso no rádio',
+      description: 'O receptor capta um pulso curto. Um esforço agora pode aumentar o alcance, mas as peças ainda são valiosas.',
+      choices: [
+        ExpeditionEventChoice(
+          id: 'focus',
+          label: 'Concentrar energia no sinal',
+          description: '+15% de sinal; consome energia.',
+        ),
+        ExpeditionEventChoice(
+          id: 'reserve',
+          label: 'Guardar componentes',
+          description: '+3 peças e pequena recuperação de moral.',
+        ),
+      ],
+    ),
+    8 => const ExpeditionEvent(
+      day: 8,
+      title: 'Frente de tempestade',
+      description: 'O vento voltou a crescer. Você pode reforçar o abrigo ou arriscar manter o transmissor ligado.',
+      choices: [
+        ExpeditionEventChoice(
+          id: 'secure',
+          label: 'Reforçar o abrigo',
+          description: '+8 saúde e +5 moral.',
+        ),
+        ExpeditionEventChoice(
+          id: 'transmit',
+          label: 'Manter a transmissão',
+          description: '+12% de sinal; consome bastante energia.',
+        ),
+      ],
+    ),
+    _ => null,
+  };
 
   void _checkStatus() {
     if (health <= 0) {
       status = CampaignStatus.lost;
-      _append('A expedição não conseguiu manter condições mínimas de sobrevivência.');
+      _append(
+        'A expedição não conseguiu manter condições mínimas de sobrevivência.',
+      );
+    } else if (morale <= 0) {
+      status = CampaignStatus.lost;
+      _append(
+        'A moral desabou e a equipe abandonou o abrigo antes do resgate.',
+      );
     } else if (signal >= 100 && batteryFound) {
       status = CampaignStatus.won;
-      _append('O transmissor alcançou a rede de resgate. Uma equipe confirmou a localização.');
-    } else if (day > 10) {
+      _append(
+        'O transmissor alcançou a rede de resgate. Uma equipe confirmou a localização.',
+      );
+    } else if (day > maxDay) {
       status = CampaignStatus.lost;
-      _append('A janela de resgate terminou antes que o transmissor estivesse pronto.');
+      _append(
+        'A janela de resgate terminou antes que o transmissor estivesse pronto.',
+      );
     }
   }
 
@@ -584,6 +816,80 @@ class ExpeditionGameEngine {
   }
 
   int _clamp(int value, int min, int max) => value.clamp(min, max).toInt();
+
+  void reset() {
+    day = 1;
+    actionsLeft = actionsPerDay;
+    water = 7;
+    food = 5;
+    health = 100;
+    energy = 82;
+    morale = 64;
+    scrap = 0;
+    signal = 0;
+    salvageCount = 0;
+    batteryFound = false;
+    pendingEvent = null;
+    status = CampaignStatus.active;
+    log
+      ..clear()
+      ..addAll(const [
+        'A tempestade destruiu o transporte. O rádio de emergência está incompleto.',
+        'O abrigo improvisado protege contra o vento, mas os suprimentos não durarão.',
+      ]);
+  }
+
+  /// Progresso salvável no aparelho (retomar a expedição depois).
+  Map<String, Object?> toJson() => {
+    'day': day,
+    'actionsLeft': actionsLeft,
+    'water': water,
+    'food': food,
+    'health': health,
+    'energy': energy,
+    'morale': morale,
+    'scrap': scrap,
+    'signal': signal,
+    'salvageCount': salvageCount,
+    'batteryFound': batteryFound,
+    'pendingEventDay': pendingEvent?.day,
+    'status': status.name,
+    'log': log,
+  };
+
+  factory ExpeditionGameEngine.fromJson(Map<String, dynamic> json) {
+    final engine = ExpeditionGameEngine();
+    int readInt(String key, int fallback, int min, int max) =>
+        ((json[key] as num?)?.toInt() ?? fallback).clamp(min, max).toInt();
+    engine
+      ..day = readInt('day', 1, 1, maxDay + 1)
+      ..actionsLeft = readInt('actionsLeft', actionsPerDay, 0, actionsPerDay)
+      ..water = readInt('water', 7, 0, 20)
+      ..food = readInt('food', 5, 0, 18)
+      ..health = readInt('health', 100, 0, 100)
+      ..energy = readInt('energy', 82, 0, 100)
+      ..morale = readInt('morale', 64, 0, 100)
+      ..scrap = readInt('scrap', 0, 0, 30)
+      ..signal = readInt('signal', 0, 0, 100)
+      ..salvageCount = readInt('salvageCount', 0, 0, 99)
+      ..batteryFound = json['batteryFound'] == true
+      ..status = CampaignStatus.values.firstWhere(
+        (value) => value.name == json['status'],
+        orElse: () => CampaignStatus.active,
+      );
+    final pendingDay = (json['pendingEventDay'] as num?)?.toInt();
+    engine.pendingEvent = pendingDay == null ? null : eventForDay(pendingDay);
+    final savedLog = json['log'];
+    if (savedLog is List) {
+      engine.log
+        ..clear()
+        ..addAll([
+          for (final value in savedLog)
+            if (value is String) value,
+        ]);
+    }
+    return engine;
+  }
 }
 
 class CouncilChoice {
@@ -615,15 +921,35 @@ class CouncilCrisis {
 }
 
 class CouncilGameEngine {
+  CouncilGameEngine();
+
   static const List<CouncilCrisis> crises = [
     CouncilCrisis(
       year: 1,
       title: 'A fronteira em chamas',
       briefing: 'Escaramuças interromperam a rota do norte. Os comandantes exigem recursos, enquanto os mercadores pedem uma negociação.',
       choices: [
-        CouncilChoice(id: 'negotiate', title: 'Enviar emissários', description: 'Reduz a tensão diplomática, mas o exército perde prontidão.', effects: {'gold': -8, 'authority': 10, 'army': -4, 'unrest': 4}),
-        CouncilChoice(id: 'troops', title: 'Reforçar a fronteira', description: 'Aumenta a força militar com alto custo de abastecimento.', effects: {'gold': -16, 'grain': -8, 'army': 18, 'unrest': -3}),
-        CouncilChoice(id: 'tribute', title: 'Pagar tributo temporário', description: 'Compra uma trégua, mas enfraquece a autoridade da Coroa.', effects: {'gold': -20, 'authority': -6, 'army': 4, 'unrest': 7}),
+        CouncilChoice(
+          id: 'negotiate',
+          title: 'Enviar emissários',
+          description:
+              'Reduz a tensão diplomática, mas o exército perde prontidão.',
+          effects: {'gold': -8, 'authority': 10, 'army': -4, 'unrest': 4},
+        ),
+        CouncilChoice(
+          id: 'troops',
+          title: 'Reforçar a fronteira',
+          description:
+              'Aumenta a força militar com alto custo de abastecimento.',
+          effects: {'gold': -16, 'grain': -8, 'army': 18, 'unrest': -3},
+        ),
+        CouncilChoice(
+          id: 'tribute',
+          title: 'Pagar tributo temporário',
+          description:
+              'Compra uma trégua, mas enfraquece a autoridade da Coroa.',
+          effects: {'gold': -20, 'authority': -6, 'army': 4, 'unrest': 7},
+        ),
       ],
     ),
     CouncilCrisis(
@@ -631,9 +957,27 @@ class CouncilGameEngine {
       title: 'Os armazéns vazios',
       briefing: 'A colheita foi menor que o esperado. A capital tem reservas para poucas semanas e os distritos exigem uma resposta.',
       choices: [
-        CouncilChoice(id: 'import', title: 'Importar grãos', description: 'Compra segurança alimentar com forte pressão sobre o tesouro.', effects: {'gold': -18, 'grain': 25, 'authority': -4, 'unrest': -2}),
-        CouncilChoice(id: 'ration', title: 'Instituir racionamento', description: 'Preserva reservas e reduz a insatisfação, mas limita o consumo.', effects: {'grain': -12, 'unrest': -14, 'authority': 3}),
-        CouncilChoice(id: 'seize', title: 'Confiscar reservas nobres', description: 'Abastece a capital imediatamente e compra uma crise política.', effects: {'grain': 16, 'unrest': 14, 'authority': -10}),
+        CouncilChoice(
+          id: 'import',
+          title: 'Importar grãos',
+          description:
+              'Compra segurança alimentar com forte pressão sobre o tesouro.',
+          effects: {'gold': -18, 'grain': 25, 'authority': -4, 'unrest': -2},
+        ),
+        CouncilChoice(
+          id: 'ration',
+          title: 'Instituir racionamento',
+          description:
+              'Preserva reservas e reduz a insatisfação, mas limita o consumo.',
+          effects: {'grain': -12, 'unrest': -14, 'authority': 3},
+        ),
+        CouncilChoice(
+          id: 'seize',
+          title: 'Confiscar reservas nobres',
+          description:
+              'Abastece a capital imediatamente e compra uma crise política.',
+          effects: {'grain': 16, 'unrest': 14, 'authority': -10},
+        ),
       ],
     ),
     CouncilCrisis(
@@ -641,9 +985,24 @@ class CouncilGameEngine {
       title: 'A conspiração dos estandartes',
       briefing: 'Mensagens interceptadas sugerem que dois senhores planejam retirar apoio ao conselho. Não há prova suficiente para uma condenação pública.',
       choices: [
-        CouncilChoice(id: 'investigate', title: 'Abrir investigação formal', description: 'Fortalece a legitimidade, mas expõe o governo a uma disputa pública.', effects: {'gold': -10, 'authority': 12, 'unrest': 3}),
-        CouncilChoice(id: 'pardon', title: 'Oferecer anistia', description: 'Reduz a tensão imediata em troca de concessões.', effects: {'authority': -5, 'unrest': -10, 'army': -5}),
-        CouncilChoice(id: 'arrest', title: 'Prender os comandantes', description: 'Aumenta o controle militar, mas pode transformar suspeitas em revolta.', effects: {'army': 14, 'authority': -10, 'unrest': 14}),
+        CouncilChoice(
+          id: 'investigate',
+          title: 'Abrir investigação formal',
+          description: 'Fortalece a legitimidade, mas expõe o governo a uma disputa pública.',
+          effects: {'gold': -10, 'authority': 12, 'unrest': 3},
+        ),
+        CouncilChoice(
+          id: 'pardon',
+          title: 'Oferecer anistia',
+          description: 'Reduz a tensão imediata em troca de concessões.',
+          effects: {'authority': -5, 'unrest': -10, 'army': -5},
+        ),
+        CouncilChoice(
+          id: 'arrest',
+          title: 'Prender os comandantes',
+          description: 'Aumenta o controle militar, mas pode transformar suspeitas em revolta.',
+          effects: {'army': 14, 'authority': -10, 'unrest': 14},
+        ),
       ],
     ),
     CouncilCrisis(
@@ -651,9 +1010,25 @@ class CouncilGameEngine {
       title: 'O embargo do porto',
       briefing: 'Uma liga de cidades mercantis suspendeu o comércio. Sem passagem segura, o preço dos alimentos ameaça subir.',
       choices: [
-        CouncilChoice(id: 'convoy', title: 'Escoltar os comboios', description: 'Recupera abastecimento, mas desloca tropas e consome o tesouro.', effects: {'gold': -12, 'grain': 14, 'army': -8}),
-        CouncilChoice(id: 'tariffs', title: 'Elevar tarifas internas', description: 'Gera receita rapidamente, mas transfere o custo para a população.', effects: {'gold': 20, 'unrest': 9, 'authority': -4}),
-        CouncilChoice(id: 'treaty', title: 'Negociar novo tratado', description: 'Recupera influência e parte do comércio, com concessões financeiras.', effects: {'gold': -5, 'authority': 15, 'grain': 4}),
+        CouncilChoice(
+          id: 'convoy',
+          title: 'Escoltar os comboios',
+          description:
+              'Recupera abastecimento, mas desloca tropas e consome o tesouro.',
+          effects: {'gold': -12, 'grain': 18, 'army': -8},
+        ),
+        CouncilChoice(
+          id: 'tariffs',
+          title: 'Elevar tarifas internas',
+          description: 'Gera receita rapidamente, mas transfere o custo para a população.',
+          effects: {'gold': 20, 'unrest': 9, 'authority': -4},
+        ),
+        CouncilChoice(
+          id: 'treaty',
+          title: 'Negociar novo tratado',
+          description: 'Recupera influência e parte do comércio, com concessões financeiras.',
+          effects: {'gold': -5, 'authority': 15, 'grain': 4},
+        ),
       ],
     ),
     CouncilCrisis(
@@ -661,9 +1036,25 @@ class CouncilGameEngine {
       title: 'A dívida da Coroa',
       briefing: 'Os credores exigem garantias. O conselho precisa escolher entre renegociar, desvalorizar a moeda ou suspender obras.',
       choices: [
-        CouncilChoice(id: 'repay', title: 'Renegociar os vencimentos', description: 'Preserva a confiança institucional, mas exige um pagamento inicial.', effects: {'gold': -15, 'authority': 7}),
-        CouncilChoice(id: 'debase', title: 'Desvalorizar a moeda', description: 'Alivia o caixa no curto prazo, mas reduz o poder de compra.', effects: {'gold': 24, 'grain': -15, 'unrest': 14}),
-        CouncilChoice(id: 'freeze', title: 'Suspender obras públicas', description: 'Economiza recursos e reduz a pressão social, mas atrasa melhorias.', effects: {'gold': 10, 'army': -5, 'unrest': -8}),
+        CouncilChoice(
+          id: 'repay',
+          title: 'Renegociar os vencimentos',
+          description: 'Preserva a confiança institucional, mas exige um pagamento inicial.',
+          effects: {'gold': -15, 'authority': 12},
+        ),
+        CouncilChoice(
+          id: 'debase',
+          title: 'Desvalorizar a moeda',
+          description:
+              'Alivia o caixa no curto prazo, mas reduz o poder de compra.',
+          effects: {'gold': 24, 'grain': -15, 'unrest': 14},
+        ),
+        CouncilChoice(
+          id: 'freeze',
+          title: 'Suspender obras públicas',
+          description: 'Economiza recursos e reduz a pressão social, mas atrasa melhorias.',
+          effects: {'gold': 10, 'army': -5, 'unrest': -8},
+        ),
       ],
     ),
     CouncilCrisis(
@@ -671,9 +1062,25 @@ class CouncilGameEngine {
       title: 'A cidade exige reparos',
       briefing: 'Pontes e aquedutos estão deteriorados. A população cobra obras, enquanto os tesoureiros alertam para o custo.',
       choices: [
-        CouncilChoice(id: 'works', title: 'Financiar as obras', description: 'Recupera a confiança pública e exige investimento elevado.', effects: {'gold': -18, 'grain': -8, 'unrest': -17, 'authority': 8}),
-        CouncilChoice(id: 'levies', title: 'Cobrar contribuição extraordinária', description: 'Reforça o tesouro à custa de maior insatisfação.', effects: {'gold': 14, 'unrest': 12, 'authority': -5}),
-        CouncilChoice(id: 'guilds', title: 'Convocar as guildas', description: 'Mobiliza mão de obra e preserva parte dos cofres.', effects: {'grain': -8, 'authority': 10, 'army': -3}),
+        CouncilChoice(
+          id: 'works',
+          title: 'Financiar as obras',
+          description:
+              'Recupera a confiança pública e exige investimento elevado.',
+          effects: {'gold': -18, 'grain': -8, 'unrest': -17, 'authority': 8},
+        ),
+        CouncilChoice(
+          id: 'levies',
+          title: 'Cobrar contribuição extraordinária',
+          description: 'Reforça o tesouro à custa de maior insatisfação.',
+          effects: {'gold': 14, 'unrest': 12, 'authority': -5},
+        ),
+        CouncilChoice(
+          id: 'guilds',
+          title: 'Convocar as guildas',
+          description: 'Mobiliza mão de obra e preserva parte dos cofres.',
+          effects: {'grain': -8, 'authority': 10, 'army': -3},
+        ),
       ],
     ),
     CouncilCrisis(
@@ -681,9 +1088,27 @@ class CouncilGameEngine {
       title: 'As províncias se rebelam',
       briefing: 'Três províncias suspenderam tributos. O conselho debate conciliação, repressão ou concessões locais.',
       choices: [
-        CouncilChoice(id: 'mediate', title: 'Enviar mediadores', description: 'Reduz a tensão e fortalece a autoridade, mas custa caro.', effects: {'gold': -9, 'authority': 15, 'army': -5, 'unrest': -12}),
-        CouncilChoice(id: 'crackdown', title: 'Impor lei marcial', description: 'Fortalece as forças do governo, com grande risco de revolta.', effects: {'gold': -12, 'army': 15, 'authority': -10, 'unrest': 18}),
-        CouncilChoice(id: 'concede', title: 'Conceder autonomia fiscal', description: 'Reduz a tensão, mas diminui receitas e abastecimento central.', effects: {'gold': -20, 'authority': 9, 'unrest': -15, 'grain': -6}),
+        CouncilChoice(
+          id: 'mediate',
+          title: 'Enviar mediadores',
+          description:
+              'Reduz a tensão e fortalece a autoridade, mas custa caro.',
+          effects: {'gold': -9, 'authority': 15, 'army': -5, 'unrest': -12},
+        ),
+        CouncilChoice(
+          id: 'crackdown',
+          title: 'Impor lei marcial',
+          description:
+              'Fortalece as forças do governo, com grande risco de revolta.',
+          effects: {'gold': -12, 'army': 15, 'authority': -10, 'unrest': 18},
+        ),
+        CouncilChoice(
+          id: 'concede',
+          title: 'Conceder autonomia fiscal',
+          description:
+              'Reduz a tensão, mas diminui receitas e abastecimento central.',
+          effects: {'gold': -20, 'authority': 9, 'unrest': -15, 'grain': -6},
+        ),
       ],
     ),
     CouncilCrisis(
@@ -691,9 +1116,24 @@ class CouncilGameEngine {
       title: 'O pretendente ao trono',
       briefing: 'Um rival reuniu apoiadores e reivindica a sucessão. A última decisão definirá se o reino permanece unido.',
       choices: [
-        CouncilChoice(id: 'trial', title: 'Convocar julgamento público', description: 'Submete a disputa à lei e reforça a legitimidade, com risco de manifestações.', effects: {'authority': 15, 'unrest': 8}),
-        CouncilChoice(id: 'nobles', title: 'Firmar pacto com os nobres', description: 'Garante apoio militar, mas exige concessões políticas.', effects: {'gold': -15, 'authority': -8, 'army': 10, 'unrest': -10}),
-        CouncilChoice(id: 'battle', title: 'Marchar contra o pretendente', description: 'Pode encerrar a disputa pela força, com grande custo humano e material.', effects: {'gold': -20, 'grain': -12, 'army': 20, 'unrest': 10}),
+        CouncilChoice(
+          id: 'trial',
+          title: 'Convocar julgamento público',
+          description: 'Submete a disputa à lei e reforça a legitimidade, com risco de manifestações.',
+          effects: {'authority': 15, 'unrest': 8},
+        ),
+        CouncilChoice(
+          id: 'nobles',
+          title: 'Firmar pacto com os nobres',
+          description: 'Garante apoio militar, mas exige concessões políticas.',
+          effects: {'gold': -15, 'authority': -8, 'army': 10, 'unrest': -10},
+        ),
+        CouncilChoice(
+          id: 'battle',
+          title: 'Marchar contra o pretendente',
+          description: 'Pode encerrar a disputa pela força, com grande custo humano e material.',
+          effects: {'gold': -20, 'grain': -12, 'army': 20, 'unrest': 10},
+        ),
       ],
     ),
   ];
@@ -713,26 +1153,36 @@ class CouncilGameEngine {
 
   bool get isActive => status == CampaignStatus.active;
   CouncilCrisis get crisis => crises[year - 1];
-  int get stability => ((authority + army + (100 - unrest) + _grainIndex + _goldIndex) / 5).round().clamp(0, 100).toInt();
+  int get stability =>
+      ((authority + army + (100 - unrest) + _grainIndex + _goldIndex) / 5)
+          .round()
+          .clamp(0, 100)
+          .toInt();
   int get _grainIndex => grain.clamp(0, 100).toInt();
   int get _goldIndex => ((gold + 20) * 1.25).round().clamp(0, 100).toInt();
   String get statusLabel => switch (status) {
-        CampaignStatus.active => 'Conselho em sessão',
-        CampaignStatus.won => 'Reino estabilizado',
-        CampaignStatus.lost => 'Governo em colapso',
-      };
+    CampaignStatus.active => 'Conselho em sessão',
+    CampaignStatus.won => 'Reino estabilizado',
+    CampaignStatus.lost => 'Governo em colapso',
+  };
 
   void choose(String choiceId) {
     if (!isActive) throw StateError('A campanha já foi encerrada.');
     final crisisNow = crisis;
     final choice = crisisNow.choices.firstWhere(
       (entry) => entry.id == choiceId,
-      orElse: () => throw ArgumentError.value(choiceId, 'choiceId', 'Decreto desconhecido'),
+      orElse: () => throw ArgumentError.value(
+        choiceId,
+        'choiceId',
+        'Decreto desconhecido',
+      ),
     );
     lastChoice = choice;
     gold += choice.effects['gold'] ?? 0;
     grain += choice.effects['grain'] ?? 0;
-    authority = (authority + (choice.effects['authority'] ?? 0)).clamp(0, 100).toInt();
+    authority = (authority + (choice.effects['authority'] ?? 0))
+        .clamp(0, 100)
+        .toInt();
     army = (army + (choice.effects['army'] ?? 0)).clamp(0, 100).toInt();
     unrest = (unrest + (choice.effects['unrest'] ?? 0)).clamp(0, 100).toInt();
     _log('${crisisNow.title}: ${choice.title}. ${choice.description}');
@@ -741,26 +1191,110 @@ class CouncilGameEngine {
 
     if (year == crises.length) {
       status = _isStableEnding() ? CampaignStatus.won : CampaignStatus.lost;
-      _log(status == CampaignStatus.won
-          ? 'A sucessão foi reconhecida e as instituições permaneceram de pé.'
-          : 'O conselho encerrou seus trabalhos sem recuperar a estabilidade do reino.');
+      _log(
+        status == CampaignStatus.won
+            ? 'A sucessão foi reconhecida e as instituições permaneceram de pé.'
+            : 'O conselho encerrou seus trabalhos sem recuperar a estabilidade do reino.',
+      );
       return;
     }
     year++;
   }
 
+  /// Limiares do desfecho estável (a interface mostra os mesmos números).
+  static const int stableGold = 0;
+  static const int stableGrain = 10;
+  static const int stableAuthority = 35;
+  static const int stableArmy = 25;
+  static const int stableUnrestBelow = 75;
+
   bool _isStableEnding() =>
-      gold >= 0 && grain >= 10 && authority >= 35 && army >= 25 && unrest < 75;
+      gold >= stableGold &&
+      grain >= stableGrain &&
+      authority >= stableAuthority &&
+      army >= stableArmy &&
+      unrest < stableUnrestBelow;
 
   void _checkStatus() {
-    if (gold < -25 || grain <= 0 || authority <= 0 || army <= 0 || unrest >= 100) {
+    if (gold < -25 ||
+        grain <= 0 ||
+        authority <= 0 ||
+        army <= 0 ||
+        unrest >= 100) {
       status = CampaignStatus.lost;
-      _log('A combinação de crise fiscal, desabastecimento e perda de autoridade derrubou o governo.');
+      _log(
+        'A combinação de crise fiscal, desabastecimento e perda de autoridade derrubou o governo.',
+      );
     }
   }
 
   void _log(String line) {
     chronicle.insert(0, line);
     if (chronicle.length > 12) chronicle.removeLast();
+  }
+
+  void reset() {
+    year = 1;
+    gold = 55;
+    grain = 65;
+    authority = 55;
+    army = 45;
+    unrest = 25;
+    status = CampaignStatus.active;
+    lastChoice = null;
+    chronicle
+      ..clear()
+      ..addAll(const [
+        'O conselho assume o reino após uma sucessão contestada.',
+        'As reservas estão estáveis, mas a autoridade ainda precisa ser consolidada.',
+      ]);
+  }
+
+  /// Progresso salvável no aparelho (retomar o reinado depois).
+  Map<String, Object?> toJson() => {
+    'year': year,
+    'gold': gold,
+    'grain': grain,
+    'authority': authority,
+    'army': army,
+    'unrest': unrest,
+    'status': status.name,
+    'chronicle': chronicle,
+    'lastChoiceId': lastChoice?.id,
+  };
+
+  factory CouncilGameEngine.fromJson(Map<String, dynamic> json) {
+    final engine = CouncilGameEngine();
+    int readInt(String key, int fallback, int min, int max) =>
+        ((json[key] as num?)?.toInt() ?? fallback).clamp(min, max).toInt();
+    engine
+      ..year = readInt('year', 1, 1, crises.length)
+      ..gold = readInt('gold', 55, -999, 999)
+      ..grain = readInt('grain', 65, -999, 999)
+      ..authority = readInt('authority', 55, 0, 100)
+      ..army = readInt('army', 45, 0, 100)
+      ..unrest = readInt('unrest', 25, 0, 100)
+      ..status = CampaignStatus.values.firstWhere(
+        (value) => value.name == json['status'],
+        orElse: () => CampaignStatus.active,
+      );
+    final savedChronicle = json['chronicle'];
+    if (savedChronicle is List) {
+      engine.chronicle
+        ..clear()
+        ..addAll([
+          for (final value in savedChronicle)
+            if (value is String) value,
+        ]);
+    }
+    final lastChoiceId = json['lastChoiceId'];
+    if (lastChoiceId is String) {
+      for (final crisis in crises) {
+        for (final choice in crisis.choices) {
+          if (choice.id == lastChoiceId) engine.lastChoice = choice;
+        }
+      }
+    }
+    return engine;
   }
 }

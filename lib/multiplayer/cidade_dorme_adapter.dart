@@ -2,6 +2,8 @@
 /// e suas ações privadas no próprio celular. O anfitrião só coordena fases.
 library;
 
+import 'dart:async';
+
 import '../game/simple_engine.dart';
 import 'room.dart';
 
@@ -11,6 +13,15 @@ class CidadeDormeAdapter extends GameAdapter {
   final Set<String> _nightSubmitted = {};
   final Set<String> _votesSubmitted = {};
   SimpleGame? _game;
+
+  /// Prazos por fase: quem desconecta não trava a partida para sempre.
+  /// Ao vencer o prazo, quem não agiu passa a noite / se abstém.
+  static const nightSeconds = 120;
+  static const votingSeconds = 90;
+  static const hunterSeconds = 60;
+  Timer? _timer;
+  SimplePhase? _timedPhase;
+  DateTime? _deadline;
 
   SimpleGame get game => _game!;
 
@@ -36,12 +47,87 @@ class CidadeDormeAdapter extends GameAdapter {
     _nightSubmitted.clear();
     _votesSubmitted.clear();
     final names = [for (final player in players) player.name];
+    _timer?.cancel();
+    _timedPhase = null;
+    _deadline = null;
     _game = SimpleGame(names: names);
     for (var index = 0; index < players.length; index++) {
       final simpleId = 's$index';
       _simpleByRoom[players[index].id] = simpleId;
       _roomBySimple[simpleId] = players[index].id;
     }
+    _syncTimer();
+  }
+
+  int? get _phaseSeconds => switch (_game?.phase) {
+    SimplePhase.night => nightSeconds,
+    SimplePhase.voting => votingSeconds,
+    SimplePhase.hunterReaction => hunterSeconds,
+    _ => null,
+  };
+
+  /// Liga o relógio da fase atual (só com o servidor conectado, como nos
+  /// outros adaptadores) e avisa a sala a cada segundo para o cronômetro.
+  void _syncTimer() {
+    final seconds = _phaseSeconds;
+    if (seconds == null || _game == null || _game!.over) {
+      _timer?.cancel();
+      _timer = null;
+      _timedPhase = null;
+      _deadline = null;
+      return;
+    }
+    if (_timedPhase != _game!.phase || _deadline == null) {
+      _timedPhase = _game!.phase;
+      _deadline = DateTime.now().add(Duration(seconds: seconds));
+      _timer?.cancel();
+      _timer = null;
+    }
+    if (onStateChanged == null || _timer != null) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_deadline != null && DateTime.now().isAfter(_deadline!)) {
+        _expirePhase();
+      }
+      onStateChanged?.call();
+    });
+  }
+
+  /// Prazo vencido: completa as decisões que faltam com "passar/abster-se".
+  void _expirePhase() {
+    final current = _game;
+    if (current == null || current.over) return;
+    switch (current.phase) {
+      case SimplePhase.night:
+        for (final actor in current.nightActors) {
+          current.submitNightAction(
+            actor.id,
+            const SimpleNightAction(SimpleActionType.pass, ''),
+          );
+        }
+        if (current.resolveNight() != null) _nightSubmitted.clear();
+      case SimplePhase.voting:
+        for (final player in current.players.where((p) => p.alive)) {
+          current.submitVote(player.id, null);
+        }
+        if (current.resolveVote() != null) _votesSubmitted.clear();
+      case SimplePhase.hunterReaction:
+        final hunter = current.players.where(
+          (p) => !p.alive && p.role == SimpleRole.cacador,
+        );
+        if (hunter.isNotEmpty) current.submitHunterShot(hunter.first.id, null);
+      case SimplePhase.day || SimplePhase.ended:
+        break;
+    }
+    _timedPhase = null;
+    _deadline = null;
+    _syncTimer();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+    onStateChanged = null;
   }
 
   @override
@@ -77,7 +163,8 @@ class CidadeDormeAdapter extends GameAdapter {
         (SimpleActionType.revealRole, 'Revelar um papel'),
     ];
     final nightOptions = <Map<String, Object?>>[];
-    if (phase == SimplePhase.night && nightActor &&
+    if (phase == SimplePhase.night &&
+        nightActor &&
         !_nightSubmitted.contains(playerId)) {
       for (final (type, label) in actionTypes) {
         for (final target in current.targetsFor(simpleId, type)) {
@@ -94,23 +181,21 @@ class CidadeDormeAdapter extends GameAdapter {
     }
 
     final ownPlayer = current.playerById(simpleId);
-    final hunterCanAct = phase == SimplePhase.hunterReaction &&
-        ownPlayer.role == SimpleRole.cacador && !ownPlayer.alive;
-    final alivePlayers = current.players.where((player) => player.alive).toList();
+    final hunterCanAct =
+        phase == SimplePhase.hunterReaction &&
+        ownPlayer.role == SimpleRole.cacador &&
+        !ownPlayer.alive;
+    final alivePlayers = current.players
+        .where((player) => player.alive)
+        .toList();
     final voteTargets = [
       for (final target in alivePlayers)
         if (target.id != simpleId)
-          {
-            'id': _roomBySimple[target.id],
-            'name': target.name,
-          },
+          {'id': _roomBySimple[target.id], 'name': target.name},
     ];
     final hunterTargets = [
       for (final target in alivePlayers)
-        {
-          'id': _roomBySimple[target.id],
-          'name': target.name,
-        },
+        {'id': _roomBySimple[target.id], 'name': target.name},
     ];
 
     return {
@@ -130,8 +215,10 @@ class CidadeDormeAdapter extends GameAdapter {
       'nightActorCount': current.nightActors.length,
       'nightOptions': nightOptions,
       'canStartVoting': phase == SimplePhase.day && ownPlayer.alive,
-      'canVote': phase == SimplePhase.voting &&
-          ownPlayer.alive && !_votesSubmitted.contains(playerId),
+      'canVote':
+          phase == SimplePhase.voting &&
+          ownPlayer.alive &&
+          !_votesSubmitted.contains(playerId),
       'hasVoted': _votesSubmitted.contains(playerId),
       'voteSubmittedCount': _votesSubmitted.length,
       'voteEligibleCount': alivePlayers.length,
@@ -143,6 +230,39 @@ class CidadeDormeAdapter extends GameAdapter {
       'lastVoteExpelled': current.lastVoteResult?.expelledPlayerId == null
           ? null
           : _roomBySimple[current.lastVoteResult!.expelledPlayerId!],
+      'lastVoteCounts': [
+        for (final entry
+            in (current.lastVoteResult?.counts.entries ??
+                    const <MapEntry<String, int>>[])
+                .toList()
+              ..sort((a, b) => b.value.compareTo(a.value)))
+          {'name': current.playerById(entry.key).name, 'votes': entry.value},
+      ],
+      'lastVoteAbstentions': current.lastVoteResult?.abstentions,
+      'requiredVotesToExpel': current.requiredVotesToExpel,
+      'firstNightPeaceful': current.firstNightPeaceful,
+      'canPassNight':
+          phase == SimplePhase.night &&
+          nightActor &&
+          !_nightSubmitted.contains(playerId),
+      'passNightLabel': role == SimpleRole.vidente
+          ? 'Guardar a visão para outra noite'
+          : role == SimpleRole.ladrao
+          ? 'Não atacar nesta noite'
+          : 'Não agir nesta noite',
+      // Ladrão que não é o representante: o aliado registra a vítima.
+      'thiefWaitingAlly':
+          phase == SimplePhase.night &&
+          role == SimpleRole.ladrao &&
+          ownPlayer.alive &&
+          !nightActor &&
+          !current.firstNightPeaceful,
+      'alive': ownPlayer.alive,
+      'lastEvent': current.publicLog.isEmpty ? null : current.publicLog.last,
+      'secondsLeft': _deadline
+          ?.difference(DateTime.now())
+          .inSeconds
+          .clamp(0, 9999),
     };
   }
 
@@ -155,6 +275,17 @@ class CidadeDormeAdapter extends GameAdapter {
     }
 
     switch (action['kind']) {
+      case 'passar_noite':
+        final error = current.submitNightAction(
+          simpleId,
+          const SimpleNightAction(SimpleActionType.pass, ''),
+        );
+        if (error != null) return error;
+        _nightSubmitted.add(playerId);
+        if (current.resolveNight() != null) _nightSubmitted.clear();
+        _syncTimer();
+        return null;
+
       case 'acao_noite':
         final type = switch (action['action']) {
           'attack' => SimpleActionType.attack,
@@ -164,7 +295,9 @@ class CidadeDormeAdapter extends GameAdapter {
           _ => null,
         };
         final targetRoomId = action['targetId'] as String?;
-        final targetId = targetRoomId == null ? null : _simpleByRoom[targetRoomId];
+        final targetId = targetRoomId == null
+            ? null
+            : _simpleByRoom[targetRoomId];
         if (type == null || targetId == null) {
           return 'Escolha uma ação e um participante válidos.';
         }
@@ -175,14 +308,18 @@ class CidadeDormeAdapter extends GameAdapter {
         if (error != null) return error;
         _nightSubmitted.add(playerId);
         if (current.resolveNight() != null) _nightSubmitted.clear();
+        _syncTimer();
         return null;
 
       case 'iniciar_votacao':
         if (!current.playerById(simpleId).alive) {
           return 'Participantes eliminados não podem abrir a votação.';
         }
-        if (!current.startVoting()) return 'A discussão ainda não pode terminar.';
+        if (!current.startVoting()) {
+          return 'A discussão ainda não pode terminar.';
+        }
         _votesSubmitted.clear();
+        _syncTimer();
         return null;
 
       case 'voto':
@@ -197,6 +334,7 @@ class CidadeDormeAdapter extends GameAdapter {
         if (error != null) return error;
         _votesSubmitted.add(playerId);
         if (current.resolveVote() != null) _votesSubmitted.clear();
+        _syncTimer();
         return null;
 
       case 'tiro_cacador':
@@ -207,7 +345,9 @@ class CidadeDormeAdapter extends GameAdapter {
         if (targetRoomId != null && targetId == null) {
           return 'Participante escolhido não existe.';
         }
-        return current.submitHunterShot(simpleId, targetId);
+        final hunterError = current.submitHunterShot(simpleId, targetId);
+        if (hunterError == null) _syncTimer();
+        return hunterError;
 
       default:
         return 'Ação desconhecida.';

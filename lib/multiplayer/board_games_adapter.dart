@@ -3,6 +3,7 @@ library;
 
 // ignore_for_file: prefer_interpolation_to_compose_strings
 
+import 'dart:async';
 import 'dart:math';
 
 import 'room.dart';
@@ -16,10 +17,26 @@ class RastroSombrioAdapter extends GameAdapter {
 
   final Random _random;
   static const List<String> stations = [
-    'Terminal', 'Mercado', 'Museu', 'Ponte', 'Estação',
-    'Praça', 'Arquivo', 'Hotel', 'Teatro', 'Jardim',
-    'Hospital', 'Banco', 'Cais', 'Galeria', 'Oficina',
-    'Farol', 'Universidade', 'Docas', 'Catedral', 'Armazém',
+    'Terminal',
+    'Mercado',
+    'Museu',
+    'Ponte',
+    'Estação',
+    'Praça',
+    'Arquivo',
+    'Hotel',
+    'Teatro',
+    'Jardim',
+    'Hospital',
+    'Banco',
+    'Cais',
+    'Galeria',
+    'Oficina',
+    'Farol',
+    'Universidade',
+    'Docas',
+    'Catedral',
+    'Armazém',
   ];
 
   late List<RoomPlayer> _players;
@@ -29,6 +46,11 @@ class RastroSombrioAdapter extends GameAdapter {
   int _turnIndex = 0;
   int _fugitiveMoves = 0;
   int? _lastKnownPosition;
+  int? _lastKnownAtMove;
+  static const int sightingEvery = 3;
+  // Mais investigadores = cerco mais rápido, então o fugitivo precisa
+  // resistir menos rodadas: 1 investigador -> 14, 5 -> 10.
+  int get roundLimit => 15 - (_players.length - 1);
   String? _winner;
   String _result = '';
 
@@ -63,19 +85,21 @@ class RastroSombrioAdapter extends GameAdapter {
   }
 
   List<List<int>> get _edges => [
-        for (var node = 0; node < stations.length; node++)
-          for (final next in neighborsOf(node))
-            if (node < next) [node, next],
-      ];
+    for (var node = 0; node < stations.length; node++)
+      for (final next in neighborsOf(node))
+        if (node < next) [node, next],
+  ];
 
   @override
   void start(List<RoomPlayer> players) {
     _players = List<RoomPlayer>.from(players);
     _positions.clear();
     _winner = null;
-    _result = 'O fugitivo está escondido. Investigadores: coordenem os movimentos.';
+    _result =
+        'O fugitivo está escondido. Investigadores: coordenem os movimentos.';
     _fugitiveMoves = 0;
     _lastKnownPosition = null;
+    _lastKnownAtMove = null;
     _turnIndex = 0;
     _fugitiveId = _players[_random.nextInt(_players.length)].id;
     final available = List<int>.generate(stations.length, (index) => index)
@@ -85,7 +109,9 @@ class RastroSombrioAdapter extends GameAdapter {
     }
     _turnOrder = [
       _fugitiveId,
-      ..._players.where((player) => player.id != _fugitiveId).map((player) => player.id),
+      ..._players
+          .where((player) => player.id != _fugitiveId)
+          .map((player) => player.id),
     ];
   }
 
@@ -105,9 +131,9 @@ class RastroSombrioAdapter extends GameAdapter {
             'id': player.id,
             'name': player.name,
             'isMe': player.id == playerId,
-            'role': player.id == playerId
-                ? (isFugitive ? 'fugitivo' : 'detetive')
-                : (player.id == _fugitiveId ? 'oculto' : 'detetive'),
+            // A identidade do fugitivo é pública (a ordem dos turnos a
+            // revelaria de qualquer forma); o segredo é a posição.
+            'role': player.id == _fugitiveId ? 'fugitivo' : 'detetive',
             'position': player.id == _fugitiveId && !isFugitive
                 ? null
                 : _positions[player.id],
@@ -119,10 +145,31 @@ class RastroSombrioAdapter extends GameAdapter {
       'lastKnownPosition': isFugitive ? null : _lastKnownPosition,
       'isMyTurn': isMyTurn,
       'currentPlayerId': _currentPlayerId,
-      'currentPlayerName': _players.firstWhere((p) => p.id == _currentPlayerId).name,
-      'availableMoves': isMyTurn && myPosition != null ? neighborsOf(myPosition) : const <int>[],
-      'round': _fugitiveMoves + 1,
-      'roundLimit': 12,
+      'currentPlayerName': _players
+          .firstWhere((p) => p.id == _currentPlayerId)
+          .name,
+      // Ficar parado é permitido: investigadores guardam saídas e o
+      // fugitivo pode blefar sem mudar de estação.
+      'availableMoves': isMyTurn && myPosition != null
+          ? [myPosition, ...neighborsOf(myPosition)]
+          : const <int>[],
+      'round': (_fugitiveMoves + 1).clamp(1, roundLimit),
+      'roundLimit': roundLimit,
+      'movesRemaining': (roundLimit - _fugitiveMoves).clamp(0, roundLimit),
+      'nextSightingIn': sightingEvery - (_fugitiveMoves % sightingEvery),
+      'lastKnownAge': _lastKnownAtMove == null
+          ? null
+          : _fugitiveMoves - _lastKnownAtMove!,
+      'fugitiveName': _players.firstWhere((p) => p.id == _fugitiveId).name,
+      'objective': isFugitive
+          ? 'Sobreviva ' +
+                roundLimit.toString() +
+                ' rodadas sem cair na mesma estação de um investigador. A cada ' +
+                sightingEvery.toString() +
+                ' movimentos sua posição é revelada.'
+          : 'Capture o fugitivo terminando seu movimento na estação dele, antes que ele complete ' +
+                roundLimit.toString() +
+                ' rodadas.',
       'result': _result,
       'winner': _winner,
       'winnerName': _winner == null
@@ -137,41 +184,61 @@ class RastroSombrioAdapter extends GameAdapter {
     if (_currentPlayerId != playerId) return 'Ainda não é sua vez.';
     if (action['kind'] != 'move') return 'Movimento inválido.';
     final destination = action['to'];
-    if (destination is! int || destination < 0 || destination >= stations.length) {
+    if (destination is! int ||
+        destination < 0 ||
+        destination >= stations.length) {
       return 'Escolha uma estação válida.';
     }
     final current = _positions[playerId];
-    if (current == null || !neighborsOf(current).contains(destination)) {
+    if (current == null ||
+        (destination != current &&
+            !neighborsOf(current).contains(destination))) {
       return 'Essa estação não está ligada à sua posição.';
     }
 
     _positions[playerId] = destination;
     if (playerId == _fugitiveId) {
       _fugitiveMoves++;
-      if (_players.any((player) =>
-          player.id != _fugitiveId && _positions[player.id] == destination)) {
+      if (_players.any(
+        (player) =>
+            player.id != _fugitiveId && _positions[player.id] == destination,
+      )) {
         _winner = 'detetives';
-        _result = 'O fugitivo foi alcançado na estação ' + stations[destination] + '.';
+        _result =
+            'O fugitivo foi alcançado na estação ' +
+            stations[destination] +
+            '.';
         return null;
       }
-      if (_fugitiveMoves % 3 == 0) {
+      if (_fugitiveMoves % sightingEvery == 0) {
         _lastKnownPosition = destination;
-        _result = 'Avistamento confirmado na estação ' + stations[destination] + '.';
+        _lastKnownAtMove = _fugitiveMoves;
+        _result =
+            'Avistamento confirmado na estação ' + stations[destination] + '.';
       } else {
         _result = 'O fugitivo mudou de estação sem deixar uma localização confirmada.';
       }
-      if (_fugitiveMoves >= 12) {
+      if (_fugitiveMoves >= roundLimit) {
         _winner = 'fugitivo';
-        _result = 'O fugitivo resistiu às 12 rodadas e escapou da cidade.';
+        _result =
+            'O fugitivo resistiu às ' +
+            roundLimit.toString() +
+            ' rodadas e escapou da cidade.';
         return null;
       }
     } else if (destination == _positions[_fugitiveId]) {
       _winner = 'detetives';
-      _result = 'O fugitivo foi encontrado na estação ' + stations[destination] + '.';
+      _result =
+          'O fugitivo foi encontrado na estação ' + stations[destination] + '.';
       return null;
     } else {
-      _result = _players.firstWhere((p) => p.id == playerId).name +
-          ' avançou para ' + stations[destination] + '.';
+      _result =
+          _players.firstWhere((p) => p.id == playerId).name +
+          (destination == current
+              ? ' manteve posição em ' +
+                    stations[destination] +
+                    ', guardando a saída.'
+              : ' avançou para ' + stations[destination] + '.');
     }
 
     _turnIndex = (_turnIndex + 1) % _turnOrder.length;
@@ -186,22 +253,53 @@ class TerritoriosAdapter extends GameAdapter {
 
   final Random _random;
   static const List<String> territoryNames = [
-    'Costa Norte', 'Serra Alta', 'Vale Verde', 'Porto Real',
-    'Campos do Leste', 'Planície', 'Cidade Velha', 'Rio Fundo',
-    'Península', 'Bosque Sul', 'Forte Rubro', 'Ilhas Centrais',
+    'Costa Norte',
+    'Serra Alta',
+    'Vale Verde',
+    'Porto Real',
+    'Campos do Leste',
+    'Planície',
+    'Cidade Velha',
+    'Rio Fundo',
+    'Península',
+    'Bosque Sul',
+    'Forte Rubro',
+    'Ilhas Centrais',
   ];
   static const List<String> regions = [
-    'Norte', 'Norte', 'Norte', 'Norte',
-    'Leste', 'Leste', 'Leste', 'Leste',
-    'Sul', 'Sul', 'Sul', 'Sul',
+    'Norte',
+    'Norte',
+    'Norte',
+    'Norte',
+    'Leste',
+    'Leste',
+    'Leste',
+    'Leste',
+    'Sul',
+    'Sul',
+    'Sul',
+    'Sul',
   ];
   static const List<List<int>> neighbors = [
-    [1, 4], [0, 2, 5], [1, 3, 6], [2, 7],
-    [0, 5, 8], [1, 4, 6, 9], [2, 5, 7, 10], [3, 6, 11],
-    [4, 9], [5, 8, 10], [6, 9, 11], [7, 10],
+    [1, 4],
+    [0, 2, 5],
+    [1, 3, 6],
+    [2, 7],
+    [0, 5, 8],
+    [1, 4, 6, 9],
+    [2, 5, 7, 10],
+    [3, 6, 11],
+    [4, 9],
+    [5, 8, 10],
+    [6, 9, 11],
+    [7, 10],
   ];
   static const List<int> playerColors = [
-    0xFFE36B53, 0xFF5B8ED1, 0xFF65A77A, 0xFFB17BC4, 0xFFD2A84E,
+    0xFFE36B53,
+    0xFF5B8ED1,
+    0xFF65A77A,
+    0xFFB17BC4,
+    0xFFD2A84E,
   ];
 
   late List<RoomPlayer> _players;
@@ -214,6 +312,14 @@ class TerritoriosAdapter extends GameAdapter {
   String _lastAction = 'Distribua suas tropas para começar.';
   String? _winnerId;
   bool _fortified = false;
+  bool _isTie = false;
+  static const int roundLimit = 20;
+  static const int victoryTerritories = 10;
+
+  /// Exército concentrado ataca melhor: 3+ tropas somam +1 ao dado,
+  /// 5+ somam +2. Sem isso, um exército enorme tinha a mesma chance
+  /// (15/36, empate da defesa) que um de 2 tropas.
+  static int attackBonus(int troops) => troops >= 5 ? 2 : (troops >= 3 ? 1 : 0);
 
   @override
   String get gameId => 'territorios';
@@ -231,18 +337,31 @@ class TerritoriosAdapter extends GameAdapter {
   @override
   void start(List<RoomPlayer> players) {
     _players = List<RoomPlayer>.from(players);
-    _owners = List<int?>.generate(
-      territoryNames.length, (index) => index % players.length);
+    // Sorteia quem fica com cada território (antes era fixo pela ordem,
+    // favorecendo sempre os mesmos jogadores e geografias). Quem fica
+    // com menos territórios começa com guarnições maiores, igualando o
+    // total de tropas de todos.
+    final assignment = List<int>.generate(
+      territoryNames.length,
+      (index) => index % players.length,
+    )..shuffle(_random);
+    _owners = assignment.cast<int?>();
+    final counts = [for (var i = 0; i < players.length; i++) _ownedBy(i)];
+    final minCount = counts.reduce(min);
+    final maxCount = counts.reduce(max);
     _troops = List<int>.generate(
       territoryNames.length,
-      (index) => _owners[index] == null ? 1 : 2,
+      (index) =>
+          (maxCount > minCount && counts[_owners[index]!] == minCount) ? 3 : 2,
     );
     _turnIndex = 0;
     _round = 1;
     _phase = 'deploy';
     _winnerId = null;
     _fortified = false;
-    _lastAction = 'Cada território começa com uma guarnição. Reforce suas fronteiras.';
+    _isTie = false;
+    _lastAction =
+        'Cada território começa com uma guarnição. Reforce suas fronteiras.';
     _beginTurn();
   }
 
@@ -251,8 +370,10 @@ class TerritoriosAdapter extends GameAdapter {
   int _regionBonus(int playerIndex) {
     var bonus = 0;
     for (var start = 0; start < 12; start += 4) {
-      if (List<int>.generate(4, (offset) => start + offset)
-          .every((territory) => _owners[territory] == playerIndex)) {
+      if (List<int>.generate(
+        4,
+        (offset) => start + offset,
+      ).every((territory) => _owners[territory] == playerIndex)) {
         bonus += 2;
       }
     }
@@ -270,7 +391,8 @@ class TerritoriosAdapter extends GameAdapter {
       _finishByScore();
       return;
     }
-    _reinforcements = max(2, _ownedBy(_turnIndex) ~/ 3) + _regionBonus(_turnIndex);
+    _reinforcements =
+        max(2, _ownedBy(_turnIndex) ~/ 3) + _regionBonus(_turnIndex);
     _phase = 'deploy';
     _fortified = false;
   }
@@ -280,31 +402,56 @@ class TerritoriosAdapter extends GameAdapter {
       ..sort((a, b) {
         final territoryCompare = _ownedBy(b).compareTo(_ownedBy(a));
         if (territoryCompare != 0) return territoryCompare;
-        final troopA = _troops.asMap().entries.where((e) => _owners[e.key] == a).fold<int>(0, (sum, e) => sum + e.value);
-        final troopB = _troops.asMap().entries.where((e) => _owners[e.key] == b).fold<int>(0, (sum, e) => sum + e.value);
+        final troopA = _troops
+            .asMap()
+            .entries
+            .where((e) => _owners[e.key] == a)
+            .fold<int>(0, (sum, e) => sum + e.value);
+        final troopB = _troops
+            .asMap()
+            .entries
+            .where((e) => _owners[e.key] == b)
+            .fold<int>(0, (sum, e) => sum + e.value);
         return troopB.compareTo(troopA);
       });
     _winnerId = _players[sorted.first].id;
     _phase = 'finished';
-    _lastAction = 'A campanha chegou ao limite de rodadas. A vitória foi decidida pelo controle territorial.';
+    int troopsOf(int i) => _troops
+        .asMap()
+        .entries
+        .where((e) => _owners[e.key] == i)
+        .fold<int>(0, (sum, e) => sum + e.value);
+    _isTie =
+        sorted.length > 1 &&
+        _ownedBy(sorted[0]) == _ownedBy(sorted[1]) &&
+        troopsOf(sorted[0]) == troopsOf(sorted[1]);
+    _lastAction = _isTie
+        ? 'Empate técnico em territórios e tropas após ' +
+              roundLimit.toString() +
+              ' rodadas; o desempate foi pela ordem de comando.'
+        : 'A campanha chegou ao limite de ' + roundLimit.toString() + ' rodadas. A vitória foi decidida por territórios e, no empate, por tropas.';
   }
 
   void _checkVictory() {
     for (var index = 0; index < _players.length; index++) {
-      if (_ownedBy(index) >= 10) {
+      if (_ownedBy(index) >= victoryTerritories) {
         _winnerId = _players[index].id;
         _phase = 'finished';
-        _lastAction = _players[index].name + ' controlou dez territórios e venceu a campanha.';
+        _lastAction =
+            _players[index].name +
+            ' controlou dez territórios e venceu a campanha.';
         return;
       }
     }
-    final active = List<int>.generate(_players.length, (index) => index)
-        .where((index) => _ownedBy(index) > 0)
-        .toList();
+    final active = List<int>.generate(
+      _players.length,
+      (index) => index,
+    ).where((index) => _ownedBy(index) > 0).toList();
     if (active.length == 1) {
       _winnerId = _players[active.first].id;
       _phase = 'finished';
-      _lastAction = _players[active.first].name + ' conquistou todas as fronteiras.';
+      _lastAction =
+          _players[active.first].name + ' conquistou todas as fronteiras.';
     }
   }
 
@@ -316,6 +463,16 @@ class TerritoriosAdapter extends GameAdapter {
       'gameId': gameId,
       'phase': _phase,
       'round': _round,
+      'roundLimit': roundLimit,
+      'victoryTerritories': victoryTerritories,
+      'isTie': _isTie,
+      'myRegionBonus': me < 0 ? 0 : _regionBonus(me),
+      'objective':
+          'Vença controlando ' +
+          victoryTerritories.toString() +
+          ' dos 12 territórios ou terminando as ' +
+          roundLimit.toString() +
+          ' rodadas com mais territórios. Região completa (4 territórios) rende +2 tropas por turno.',
       'currentPlayerId': _currentId,
       'currentPlayerName': _players[_turnIndex].name,
       'isMyTurn': current,
@@ -335,7 +492,10 @@ class TerritoriosAdapter extends GameAdapter {
             'name': _players[index].name,
             'color': playerColors[index],
             'territories': _ownedBy(index),
-            'troops': _troops.asMap().entries
+            'regionBonus': _regionBonus(index),
+            'troops': _troops
+                .asMap()
+                .entries
                 .where((entry) => _owners[entry.key] == index)
                 .fold<int>(0, (sum, entry) => sum + entry.value),
           },
@@ -347,9 +507,14 @@ class TerritoriosAdapter extends GameAdapter {
             'name': territoryNames[index],
             'region': regions[index],
             'ownerIndex': _owners[index],
-            'ownerName': _owners[index] == null ? 'Neutro' : _players[_owners[index]!].name,
-            'ownerColor': _owners[index] == null ? 0xFF5D5A57 : playerColors[_owners[index]!],
+            'ownerName': _owners[index] == null
+                ? 'Neutro'
+                : _players[_owners[index]!].name,
+            'ownerColor': _owners[index] == null
+                ? 0xFF5D5A57
+                : playerColors[_owners[index]!],
             'troops': _troops[index],
+            'attackBonus': attackBonus(_troops[index]),
             'neighbors': neighbors[index],
           },
       ],
@@ -368,7 +533,10 @@ class TerritoriosAdapter extends GameAdapter {
 
     if (kind == 'deploy') {
       if (_phase != 'deploy') return 'A fase de mobilização já terminou.';
-      if (territory is! int || territory < 0 || territory >= 12 || _owners[territory] != me) {
+      if (territory is! int ||
+          territory < 0 ||
+          territory >= 12 ||
+          _owners[territory] != me) {
         return 'Escolha um território que você controla.';
       }
       final amount = action['count'];
@@ -377,35 +545,65 @@ class TerritoriosAdapter extends GameAdapter {
       }
       _troops[territory] += amount;
       _reinforcements -= amount;
-      _lastAction = _players[me].name + ' mobilizou ' + amount.toString() + ' tropa(s) em ' + territoryNames[territory] + '.';
+      _lastAction =
+          _players[me].name +
+          ' mobilizou ' +
+          amount.toString() +
+          ' tropa(s) em ' +
+          territoryNames[territory] +
+          '.';
       if (_reinforcements == 0) _phase = 'attack';
       return null;
     }
 
     if (kind == 'attack') {
       if (_phase != 'attack') return 'Conclua a mobilização antes de atacar.';
-      if (from is! int || to is! int || from < 0 || from >= 12 || to < 0 || to >= 12) {
+      if (from is! int ||
+          to is! int ||
+          from < 0 ||
+          from >= 12 ||
+          to < 0 ||
+          to >= 12) {
         return 'Selecione duas fronteiras válidas.';
       }
-      if (_owners[from] != me || _owners[to] == me || !neighbors[from].contains(to) || _troops[from] < 2) {
+      if (_owners[from] != me ||
+          _owners[to] == me ||
+          !neighbors[from].contains(to) ||
+          _troops[from] < 2) {
         return 'Esse ataque não é possível. Verifique a fronteira e o tamanho do exército.';
       }
-      final attackRoll = 1 + _random.nextInt(6);
+      final bonus = attackBonus(_troops[from]);
+      final attackRoll = 1 + _random.nextInt(6) + bonus;
       final defendRoll = 1 + _random.nextInt(6);
       if (attackRoll > defendRoll) {
         _troops[to]--;
-        _lastAction = 'Ataque bem-sucedido: ' + territoryNames[to] + ' perdeu uma tropa (' +
-            attackRoll.toString() + ' contra ' + defendRoll.toString() + ').';
+        _lastAction =
+            'Ataque bem-sucedido: ' +
+            territoryNames[to] +
+            ' perdeu uma tropa (' +
+            attackRoll.toString() +
+            (bonus > 0 ? ' com bônus de exército +' + bonus.toString() : '') +
+            ' contra ' +
+            defendRoll.toString() +
+            ').';
         if (_troops[to] <= 0) {
           _owners[to] = me;
           _troops[from]--;
           _troops[to] = 1;
-          _lastAction = _players[me].name + ' conquistou ' + territoryNames[to] + '.';
+          _lastAction =
+              _players[me].name + ' conquistou ' + territoryNames[to] + '.';
         }
       } else {
         _troops[from]--;
-        _lastAction = 'Defesa resistiu: seu exército perdeu uma tropa (' +
-            attackRoll.toString() + ' contra ' + defendRoll.toString() + ').';
+        _lastAction =
+            'Defesa resistiu (empate favorece a defesa): o exército de ' +
+            _players[me].name +
+            ' perdeu uma tropa (' +
+            attackRoll.toString() +
+            (bonus > 0 ? ' com bônus +' + bonus.toString() : '') +
+            ' contra ' +
+            defendRoll.toString() +
+            ').';
       }
       _checkVictory();
       return null;
@@ -419,29 +617,51 @@ class TerritoriosAdapter extends GameAdapter {
     }
 
     if (kind == 'fortify') {
-      if (_phase != 'fortify' || _fortified) return 'O reposicionamento já foi usado neste turno.';
-      if (from is! int || to is! int || from < 0 || from >= 12 || to < 0 || to >= 12) {
+      if (_phase != 'fortify' || _fortified) {
+        return 'O reposicionamento já foi usado neste turno.';
+      }
+      if (from is! int ||
+          to is! int ||
+          from < 0 ||
+          from >= 12 ||
+          to < 0 ||
+          to >= 12) {
         return 'Selecione duas fronteiras válidas.';
       }
       final amount = action['count'];
-      if (_owners[from] != me || _owners[to] != me || !neighbors[from].contains(to) ||
-          _troops[from] < 2 || amount is! int || amount < 1 || amount >= _troops[from]) {
+      if (_owners[from] != me ||
+          _owners[to] != me ||
+          !neighbors[from].contains(to) ||
+          _troops[from] < 2 ||
+          amount is! int ||
+          amount < 1 ||
+          amount >= _troops[from]) {
         return 'Só é possível mover tropas entre territórios próprios conectados.';
       }
       _troops[from] -= amount;
       _troops[to] += amount;
       _fortified = true;
-      _lastAction = amount.toString() + ' tropa(s) reposicionada(s) para ' + territoryNames[to] + '.';
+      _lastAction =
+          amount.toString() +
+          ' tropa(s) reposicionada(s) para ' +
+          territoryNames[to] +
+          '.';
       return null;
     }
 
     if (kind == 'end_turn') {
-      if (_phase != 'fortify') return 'Finalize a fase de ataque antes de encerrar o turno.';
+      if (_phase != 'fortify') {
+        return 'Finalize a fase de ataque antes de encerrar o turno.';
+      }
       final previous = _turnIndex;
-      _turnIndex = (_turnIndex + 1) % _players.length;
+      var next = (_turnIndex + 1) % _players.length;
+      while (_ownedBy(next) == 0 && next != previous) {
+        next = (next + 1) % _players.length;
+      }
+      _turnIndex = next;
       if (_turnIndex <= previous) {
         _round++;
-        if (_round > 35) {
+        if (_round > roundLimit) {
           _finishByScore();
           return null;
         }
@@ -459,17 +679,39 @@ class Mansao13Adapter extends GameAdapter {
   Mansao13Adapter({Random? random}) : _random = random ?? Random.secure();
 
   final Random _random;
-  static const List<String> suspects = ['A Curadora', 'O Inventor', 'A Herdeira', 'O Diplomata', 'A Botânica'];
-  static const List<String> rooms = ['Biblioteca', 'Galeria', 'Jardim de Inverno', 'Observatório', 'Adega'];
-  static const List<String> objects = ['Chave de prata', 'Castiçal', 'Carta selada', 'Relógio antigo', 'Bastão de ébano'];
+  static const List<String> suspects = [
+    'A Curadora',
+    'O Inventor',
+    'A Herdeira',
+    'O Diplomata',
+    'A Botânica',
+  ];
+  static const List<String> rooms = [
+    'Biblioteca',
+    'Galeria',
+    'Jardim de Inverno',
+    'Observatório',
+    'Adega',
+  ];
+  static const List<String> objects = [
+    'Chave de prata',
+    'Castiçal',
+    'Carta selada',
+    'Relógio antigo',
+    'Bastão de ébano',
+  ];
   static const List<List<int>> roomNeighbors = [
-    [1, 3], [0, 2, 3, 4], [1, 4], [0, 1, 4], [1, 2, 3],
+    [1, 3],
+    [0, 2, 3, 4],
+    [1, 4],
+    [0, 1, 4],
+    [1, 2, 3],
   ];
 
   late List<RoomPlayer> _players;
   final Map<String, List<String>> _hands = {};
   final Map<String, int> _positions = {};
-  final Map<String, List<String>> _privateNotebook = {};
+  final Map<String, List<Map<String, String>>> _privateNotebook = {};
   final Set<String> _eliminated = {};
   late String _secretSuspect;
   late String _secretRoom;
@@ -551,19 +793,57 @@ class Mansao13Adapter extends GameAdapter {
       _privateNotebook[id] = [];
       _positions[id] = index % rooms.length;
     }
+    // 12 cartas nem sempre dividem igual; quem recebe a carta extra é
+    // sorteado, não sempre os primeiros da mesa.
+    final dealOffset = _random.nextInt(_players.length);
     for (var index = 0; index < deck.length; index++) {
-      _hands[_players[index % _players.length].id]!.add(deck[index]);
+      _hands[_players[(index + dealOffset) % _players.length].id]!.add(
+        deck[index],
+      );
     }
   }
 
-  void _finishSuggestion(String? shownCard) {
+  String _nameOf(String id) =>
+      _players.firstWhere((entry) => entry.id == id).name;
+
+  Map<String, String> _suggestionLabels() => {
+    'suspect': _suggestion['suspect']!,
+    'room': _suggestion['room']!,
+    'object': _suggestion['object']!,
+    'suspectLabel': _cardLabel(_suggestion['suspect']!),
+    'roomLabel': _cardLabel(_suggestion['room']!),
+    'objectLabel': _cardLabel(_suggestion['object']!),
+    'suggestorName': _suggestorId == null ? '' : _nameOf(_suggestorId!),
+  };
+
+  void _finishSuggestion(String? shownCard, {String? shownById}) {
     final suggestor = _suggestorId!;
-    if (shownCard != null) _privateNotebook[suggestor]!.add(shownCard);
+    // Caderno sem duplicatas e com a origem de cada carta revelada.
+    if (shownCard != null &&
+        !_privateNotebook[suggestor]!.any(
+          (entry) => entry['id'] == shownCard,
+        )) {
+      _privateNotebook[suggestor]!.add({
+        'id': shownCard,
+        'fromName': shownById == null ? '' : _nameOf(shownById),
+      });
+    }
+    // Quem passou (não tinha nenhuma das três cartas) é informação
+    // pública, como no jogo de dedução clássico: sem isso, deduzir
+    // era quase impossível. A carta mostrada continua secreta.
+    final passed = _responders
+        .take(
+          shownById == null
+              ? _responders.length
+              : _responders.indexOf(shownById),
+        )
+        .map(_nameOf)
+        .join(', ');
     _lastSuggestion = {
-      'suspect': _suggestion['suspect']!,
-      'room': _suggestion['room']!,
-      'object': _suggestion['object']!,
+      ..._suggestionLabels(),
       'result': shownCard == null ? 'nenhuma_carta' : 'carta_revelada',
+      'passedNames': passed,
+      'responderName': shownById == null ? '' : _nameOf(shownById),
     };
     _suggestion = {};
     _suggestorId = null;
@@ -579,7 +859,9 @@ class Mansao13Adapter extends GameAdapter {
       _turnIndex = (_turnIndex + 1) % _players.length;
       if (!_eliminated.contains(_players[_turnIndex].id)) return;
     }
-    final remaining = _players.where((player) => !_eliminated.contains(player.id)).toList();
+    final remaining = _players
+        .where((player) => !_eliminated.contains(player.id))
+        .toList();
     if (remaining.length == 1) {
       _winnerId = remaining.first.id;
       _phase = 'finished';
@@ -605,7 +887,14 @@ class Mansao13Adapter extends GameAdapter {
     final matching = _phase == 'response' && _responsePlayerId == playerId
         ? _matchingCards(playerId)
         : const <String>[];
-    final privateReveal = _privateNotebook[playerId] ?? const <String>[];
+    final privateReveal =
+        _privateNotebook[playerId] ?? const <Map<String, String>>[];
+    final knownIds = <String>{
+      ...?_hands[playerId],
+      for (final entry in privateReveal) entry['id']!,
+    };
+    int unknownIn(String prefix, int total) =>
+        total - knownIds.where((id) => id.startsWith(prefix)).length;
     return {
       'gameId': gameId,
       'phase': _phase,
@@ -629,12 +918,32 @@ class Mansao13Adapter extends GameAdapter {
             'eliminated': _eliminated.contains(entry.id),
           },
       ],
-      'hand': _hands[playerId]!.map((id) => {'id': id, 'label': _cardLabel(id)}).toList(),
-      'notebook': privateReveal.map((id) => {'id': id, 'label': _cardLabel(id)}).toList(),
+      'hand': _hands[playerId]!
+          .map((id) => {'id': id, 'label': _cardLabel(id)})
+          .toList(),
+      'notebook': privateReveal
+          .map(
+            (entry) => {
+              'id': entry['id'],
+              'label': _cardLabel(entry['id']!),
+              'fromName': entry['fromName'] ?? '',
+            },
+          )
+          .toList(),
+      // Quantas possibilidades restam em cada categoria, só com o que
+      // este jogador já conhece (mão + caderno). 1/1/1 = hora de acusar.
+      'unknownSuspects': unknownIn('s', suspects.length),
+      'unknownRooms': unknownIn('r', rooms.length),
+      'unknownObjects': unknownIn('o', objects.length),
+      'activeSuggestion': _phase == 'response' ? _suggestionLabels() : null,
+      'canStay': current && _phase == 'move',
+      'objective': 'Descubra suspeito, sala e objeto secretos. Sugira numa sala para receber uma carta em segredo; acusar errado elimina você (mas você continua mostrando cartas).',
       'canSuggest': current && _phase == 'suggest',
       'canAccuse': current && (_phase == 'move' || _phase == 'suggest'),
       'canRespond': _phase == 'response' && _responsePlayerId == playerId,
-      'matchingCards': matching.map((id) => {'id': id, 'label': _cardLabel(id)}).toList(),
+      'matchingCards': matching
+          .map((id) => {'id': id, 'label': _cardLabel(id)})
+          .toList(),
       'suggestion': _lastSuggestion,
       'responsePlayerName': _responsePlayerId == null
           ? null
@@ -656,10 +965,14 @@ class Mansao13Adapter extends GameAdapter {
     final kind = action['kind'];
 
     if (kind == 'move') {
-      if (_currentId != playerId || _phase != 'move') return 'Aguarde sua vez de mover.';
+      if (_currentId != playerId || _phase != 'move') {
+        return 'Aguarde sua vez de mover.';
+      }
       final destination = action['room'];
       final currentRoom = _positions[playerId]!;
-      if (destination is! int || destination < 0 || destination >= rooms.length ||
+      if (destination is! int ||
+          destination < 0 ||
+          destination >= rooms.length ||
           !roomNeighbors[currentRoom].contains(destination)) {
         return 'Você só pode entrar numa sala conectada à sua posição.';
       }
@@ -668,12 +981,27 @@ class Mansao13Adapter extends GameAdapter {
       return null;
     }
 
+    if (kind == 'stay') {
+      if (_currentId != playerId || _phase != 'move') {
+        return 'Aguarde sua vez de mover.';
+      }
+      // Ficar na sala e sugerir de novo, sem precisar sair e voltar.
+      _phase = 'suggest';
+      return null;
+    }
+
     if (kind == 'suggest') {
-      if (_currentId != playerId || _phase != 'suggest') return 'Entre numa sala antes de fazer uma sugestão.';
+      if (_currentId != playerId || _phase != 'suggest') {
+        return 'Entre numa sala antes de fazer uma sugestão.';
+      }
       final suspect = action['suspect'];
       final object = action['object'];
-      if (suspect is! int || suspect < 0 || suspect >= suspects.length ||
-          object is! int || object < 0 || object >= objects.length) {
+      if (suspect is! int ||
+          suspect < 0 ||
+          suspect >= suspects.length ||
+          object is! int ||
+          object < 0 ||
+          object >= objects.length) {
         return 'Escolha um suspeito e um objeto válidos.';
       }
       _suggestorId = playerId;
@@ -701,7 +1029,7 @@ class Mansao13Adapter extends GameAdapter {
       if (cardId is! String || !_matchingCards(playerId).contains(cardId)) {
         return 'Escolha uma das cartas disponíveis na sua mão.';
       }
-      _finishSuggestion(cardId);
+      _finishSuggestion(cardId, shownById: playerId);
       return null;
     }
 
@@ -712,10 +1040,15 @@ class Mansao13Adapter extends GameAdapter {
       final suspect = action['suspect'];
       final room = action['room'];
       final object = action['object'];
-      if (suspect is! int || room is! int || object is! int ||
-          suspect < 0 || suspect >= suspects.length ||
-          room < 0 || room >= rooms.length ||
-          object < 0 || object >= objects.length) {
+      if (suspect is! int ||
+          room is! int ||
+          object is! int ||
+          suspect < 0 ||
+          suspect >= suspects.length ||
+          room < 0 ||
+          room >= rooms.length ||
+          object < 0 ||
+          object >= objects.length) {
         return 'A combinação da acusação está incompleta.';
       }
       if ('s' + suspect.toString() == _secretSuspect &&
@@ -725,8 +1058,11 @@ class Mansao13Adapter extends GameAdapter {
         _phase = 'finished';
       } else {
         _eliminated.add(playerId);
-        if (_players.where((entry) => !_eliminated.contains(entry.id)).length == 1) {
-          _winnerId = _players.firstWhere((entry) => !_eliminated.contains(entry.id)).id;
+        if (_players.where((entry) => !_eliminated.contains(entry.id)).length ==
+            1) {
+          _winnerId = _players
+              .firstWhere((entry) => !_eliminated.contains(entry.id))
+              .id;
           _phase = 'finished';
         } else {
           _advanceTurn();
@@ -737,7 +1073,6 @@ class Mansao13Adapter extends GameAdapter {
     return 'Ação desconhecida.';
   }
 }
-
 
 /// Carta de Perfil: uma categoria clássica, um tema editorial e vinte pistas
 /// que vão do enigmático ao específico.
@@ -770,7 +1105,9 @@ class PerfilSecretoAdapter extends GameAdapter {
   /// As imagens só são reveladas depois da resolução para não entregar a resposta.
   static const List<PerfilSecretoCard> cards = [
     PerfilSecretoCard(
-      answer: 'Bússola', category: 'COISA', theme: 'NAVEGAÇÃO',
+      answer: 'Bússola',
+      category: 'COISA',
+      theme: 'NAVEGAÇÃO',
       imageUrl: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=85',
       aliases: ['busola'],
       clues: [
@@ -797,7 +1134,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Saturno', category: 'LUGAR', theme: 'ASTRONOMIA',
+      answer: 'Saturno',
+      category: 'LUGAR',
+      theme: 'ASTRONOMIA',
       imageUrl: 'https://images.unsplash.com/photo-1614732484003-ef9881555dc3?auto=format&fit=crop&w=1200&q=85',
       aliases: ['planeta saturno'],
       clues: [
@@ -824,7 +1163,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Abelha', category: 'COISA', theme: 'NATUREZA',
+      answer: 'Abelha',
+      category: 'COISA',
+      theme: 'NATUREZA',
       imageUrl: 'https://images.unsplash.com/photo-1587049352851-8d4e89133924?auto=format&fit=crop&w=1200&q=85',
       clues: [
         'Minha existência tem impacto muito maior do que meu tamanho sugere.',
@@ -850,7 +1191,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Taj Mahal', category: 'LUGAR', theme: 'ARQUITETURA',
+      answer: 'Taj Mahal',
+      category: 'LUGAR',
+      theme: 'ARQUITETURA',
       imageUrl: 'https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1200&q=85',
       aliases: ['tajmahal'],
       clues: [
@@ -877,7 +1220,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Leonardo da Vinci', category: 'PESSOA', theme: 'ARTE E CIÊNCIA',
+      answer: 'Leonardo da Vinci',
+      category: 'PESSOA',
+      theme: 'ARTE E CIÊNCIA',
       imageUrl: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=1200&q=85',
       aliases: ['leonardo', 'da vinci'],
       clues: [
@@ -904,7 +1249,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Polvo', category: 'COISA', theme: 'VIDA MARINHA',
+      answer: 'Polvo',
+      category: 'COISA',
+      theme: 'VIDA MARINHA',
       imageUrl: 'https://images.unsplash.com/photo-1545670723-196ed0954986?auto=format&fit=crop&w=1200&q=85',
       clues: [
         'Tenho um corpo flexível e consigo explorar espaços muito estreitos.',
@@ -930,7 +1277,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Café', category: 'COISA', theme: 'GASTRONOMIA',
+      answer: 'Café',
+      category: 'COISA',
+      theme: 'GASTRONOMIA',
       imageUrl: 'https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=1200&q=85',
       clues: [
         'Minha história atravessa rotas comerciais e encontros sociais.',
@@ -956,7 +1305,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Cleópatra', category: 'PESSOA', theme: 'HISTÓRIA ANTIGA',
+      answer: 'Cleópatra',
+      category: 'PESSOA',
+      theme: 'HISTÓRIA ANTIGA',
       imageUrl: 'https://images.unsplash.com/photo-1539650116574-75c0c6d73f6e?auto=format&fit=crop&w=1200&q=85',
       clues: [
         'Minha trajetória foi marcada por alianças e disputas de poder.',
@@ -982,7 +1333,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Vulcão', category: 'COISA', theme: 'GEOCIÊNCIAS',
+      answer: 'Vulcão',
+      category: 'COISA',
+      theme: 'GEOCIÊNCIAS',
       imageUrl: 'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=85',
       clues: [
         'Sou uma estrutura natural capaz de transformar paisagens.',
@@ -1008,7 +1361,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Piano', category: 'COISA', theme: 'MÚSICA',
+      answer: 'Piano',
+      category: 'COISA',
+      theme: 'MÚSICA',
       imageUrl: 'https://images.unsplash.com/photo-1520523839897-bd0b52f945a0?auto=format&fit=crop&w=1200&q=85',
       clues: [
         'Sou usado tanto para apresentações quanto para estudo individual.',
@@ -1034,7 +1389,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Lobo-guará', category: 'COISA', theme: 'FAUNA BRASILEIRA',
+      answer: 'Lobo-guará',
+      category: 'COISA',
+      theme: 'FAUNA BRASILEIRA',
       imageUrl: 'https://images.unsplash.com/photo-1549366021-9f761d450615?auto=format&fit=crop&w=1200&q=85',
       aliases: ['lobo guara'],
       clues: [
@@ -1061,7 +1418,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Amazônia', category: 'LUGAR', theme: 'BIOGEOGRAFIA',
+      answer: 'Amazônia',
+      category: 'LUGAR',
+      theme: 'BIOGEOGRAFIA',
       imageUrl: 'https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?auto=format&fit=crop&w=1200&q=85',
       aliases: ['amazonia', 'floresta amazonica', 'floresta amazônica'],
       clues: [
@@ -1088,7 +1447,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Farol', category: 'COISA', theme: 'MAR E NAVEGAÇÃO',
+      answer: 'Farol',
+      category: 'COISA',
+      theme: 'MAR E NAVEGAÇÃO',
       imageUrl: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=85',
       clues: [
         'Minha função é orientar pessoas que se deslocam em ambientes de risco.',
@@ -1114,7 +1475,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Brasil', category: 'LUGAR', theme: 'GEOGRAFIA E CULTURA',
+      answer: 'Brasil',
+      category: 'LUGAR',
+      theme: 'GEOGRAFIA E CULTURA',
       imageUrl: 'https://images.unsplash.com/photo-1483729558449-99ef09a8c325?auto=format&fit=crop&w=1200&q=85',
       clues: [
         'Meu território reúne grandes contrastes ambientais e culturais.',
@@ -1140,7 +1503,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Machado de Assis', category: 'PESSOA', theme: 'LITERATURA BRASILEIRA',
+      answer: 'Machado de Assis',
+      category: 'PESSOA',
+      theme: 'LITERATURA BRASILEIRA',
       imageUrl: 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?auto=format&fit=crop&w=1200&q=85',
       aliases: ['machado'],
       clues: [
@@ -1167,7 +1532,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Ponte Golden Gate', category: 'LUGAR', theme: 'ENGENHARIA',
+      answer: 'Ponte Golden Gate',
+      category: 'LUGAR',
+      theme: 'ENGENHARIA',
       imageUrl: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?auto=format&fit=crop&w=1200&q=85',
       aliases: ['golden gate', 'golden gate bridge'],
       clues: [
@@ -1194,7 +1561,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Santos Dumont', category: 'PESSOA', theme: 'AVIAÇÃO',
+      answer: 'Santos Dumont',
+      category: 'PESSOA',
+      theme: 'AVIAÇÃO',
       imageUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1200&q=85',
       aliases: ['alberto santos dumont', 'santos-dumont'],
       clues: [
@@ -1221,7 +1590,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Cristo Redentor', category: 'LUGAR', theme: 'MONUMENTOS',
+      answer: 'Cristo Redentor',
+      category: 'LUGAR',
+      theme: 'MONUMENTOS',
       imageUrl: 'https://images.unsplash.com/photo-1516307365426-bea591f05011?auto=format&fit=crop&w=1200&q=85',
       aliases: ['cristo'],
       clues: [
@@ -1248,7 +1619,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: '1969', category: 'ANO', theme: 'CONQUISTA ESPACIAL',
+      answer: '1969',
+      category: 'ANO',
+      theme: 'CONQUISTA ESPACIAL',
       imageUrl: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=1200&q=85',
       aliases: ['mil novecentos e sessenta e nove'],
       clues: [
@@ -1275,7 +1648,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Código QR', category: 'COISA', theme: 'TECNOLOGIA',
+      answer: 'Código QR',
+      category: 'COISA',
+      theme: 'TECNOLOGIA',
       imageUrl: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1200&q=85',
       aliases: ['qr code', 'codigo qr', 'quick response code'],
       clues: [
@@ -1302,7 +1677,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Marie Curie', category: 'PESSOA', theme: 'CIÊNCIA',
+      answer: 'Marie Curie',
+      category: 'PESSOA',
+      theme: 'CIÊNCIA',
       imageUrl: 'https://images.unsplash.com/photo-1580136608260-65c6b5d9c1bb?auto=format&fit=crop&w=1200&q=85',
       aliases: ['marie sklodowska curie', 'madame curie'],
       clues: [
@@ -1329,7 +1706,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Machu Picchu', category: 'LUGAR', theme: 'ARQUEOLOGIA',
+      answer: 'Machu Picchu',
+      category: 'LUGAR',
+      theme: 'ARQUEOLOGIA',
       imageUrl: 'https://images.unsplash.com/photo-1526392060635-9d6019884377?auto=format&fit=crop&w=1200&q=85',
       aliases: ['machupicchu'],
       clues: [
@@ -1356,7 +1735,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Telefone', category: 'COISA', theme: 'INVENÇÕES',
+      answer: 'Telefone',
+      category: 'COISA',
+      theme: 'INVENÇÕES',
       imageUrl: 'https://images.unsplash.com/photo-1512428559087-560fa5ceab42?auto=format&fit=crop&w=1200&q=85',
       clues: [
         'Minha função aproximou pessoas que estavam distantes.',
@@ -1382,7 +1763,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Internet', category: 'COISA', theme: 'TECNOLOGIA',
+      answer: 'Internet',
+      category: 'COISA',
+      theme: 'TECNOLOGIA',
       imageUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1200&q=85',
       aliases: ['rede mundial de computadores', 'world wide web'],
       clues: [
@@ -1409,7 +1792,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Torre Eiffel', category: 'LUGAR', theme: 'ARQUITETURA',
+      answer: 'Torre Eiffel',
+      category: 'LUGAR',
+      theme: 'ARQUITETURA',
       imageUrl: 'https://images.unsplash.com/photo-1511739001486-6bfe10ce785f?auto=format&fit=crop&w=1200&q=85',
       aliases: ['eiffel', 'torre de eiffel'],
       clues: [
@@ -1436,7 +1821,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Mona Lisa', category: 'COISA', theme: 'ARTES VISUAIS',
+      answer: 'Mona Lisa',
+      category: 'COISA',
+      theme: 'ARTES VISUAIS',
       imageUrl: 'https://images.unsplash.com/photo-1577083552431-6e5fd01aa342?auto=format&fit=crop&w=1200&q=85',
       aliases: ['la gioconda', 'gioconda'],
       clues: [
@@ -1463,7 +1850,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: '1500', category: 'ANO', theme: 'HISTÓRIA DO BRASIL',
+      answer: '1500',
+      category: 'ANO',
+      theme: 'HISTÓRIA DO BRASIL',
       imageUrl: 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?auto=format&fit=crop&w=1200&q=85',
       aliases: ['mil e quinhentos'],
       clues: [
@@ -1490,7 +1879,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Ada Lovelace', category: 'PESSOA', theme: 'COMPUTAÇÃO',
+      answer: 'Ada Lovelace',
+      category: 'PESSOA',
+      theme: 'COMPUTAÇÃO',
       imageUrl: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=1200&q=85',
       aliases: ['ada', 'augusta ada king'],
       clues: [
@@ -1517,7 +1908,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Ayrton Senna', category: 'PESSOA', theme: 'AUTOMOBILISMO',
+      answer: 'Ayrton Senna',
+      category: 'PESSOA',
+      theme: 'AUTOMOBILISMO',
       imageUrl: 'https://images.unsplash.com/photo-1503736334956-4c8f8e92946d?auto=format&fit=crop&w=1200&q=85',
       aliases: ['senna'],
       clues: [
@@ -1544,7 +1937,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Coliseu', category: 'LUGAR', theme: 'ROMA ANTIGA',
+      answer: 'Coliseu',
+      category: 'LUGAR',
+      theme: 'ROMA ANTIGA',
       imageUrl: 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=1200&q=85',
       aliases: ['coliseu de roma', 'anfiteatro flavio', 'anfiteatro flaviano'],
       clues: [
@@ -1571,7 +1966,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Ilha de Páscoa', category: 'LUGAR', theme: 'ARQUEOLOGIA E OCEANO',
+      answer: 'Ilha de Páscoa',
+      category: 'LUGAR',
+      theme: 'ARQUEOLOGIA E OCEANO',
       imageUrl: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=85',
       aliases: ['rapa nui', 'ilha rapa nui', 'easter island'],
       clues: [
@@ -1598,7 +1995,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Telescópio', category: 'COISA', theme: 'ASTRONOMIA',
+      answer: 'Telescópio',
+      category: 'COISA',
+      theme: 'ASTRONOMIA',
       imageUrl: 'https://images.unsplash.com/photo-1517976487492-5750f3195933?auto=format&fit=crop&w=1200&q=85',
       aliases: ['telescopio'],
       clues: [
@@ -1625,7 +2024,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Violino', category: 'COISA', theme: 'MÚSICA E INSTRUMENTOS',
+      answer: 'Violino',
+      category: 'COISA',
+      theme: 'MÚSICA E INSTRUMENTOS',
       imageUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&w=1200&q=85',
       aliases: [],
       clues: [
@@ -1652,7 +2053,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: '1989', category: 'ANO', theme: 'HISTÓRIA CONTEMPORÂNEA',
+      answer: '1989',
+      category: 'ANO',
+      theme: 'HISTÓRIA CONTEMPORÂNEA',
       imageUrl: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1200&q=85',
       aliases: ['mil novecentos e oitenta e nove'],
       clues: [
@@ -1679,7 +2082,9 @@ class PerfilSecretoAdapter extends GameAdapter {
       ],
     ),
     PerfilSecretoCard(
-      answer: 'Cataratas do Iguaçu', category: 'LUGAR', theme: 'NATUREZA',
+      answer: 'Cataratas do Iguaçu',
+      category: 'LUGAR',
+      theme: 'NATUREZA',
       imageUrl: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=1200&q=85',
       aliases: ['cataratas iguacu', 'iguacu'],
       clues: [
@@ -1712,13 +2117,20 @@ class PerfilSecretoAdapter extends GameAdapter {
   final Map<String, int> _scores = {};
   final Set<int> _revealedClues = {};
   final List<int> _revealedClueOrder = [];
+
+  /// Ordem das pistas desta carta, embaralhada a cada rodada. As pistas
+  /// são escritas da mais vaga para a mais entregue (a última diz a
+  /// resposta); sem embaralhar, bastaria escolher o número 20 primeiro.
+  List<int> _clueOrder = const [];
+  final List<Map<String, Object?>> _guessLog = [];
   int _roundIndex = 0;
   int _activePlayerIndex = 0;
   int? _pendingClueIndex;
   String? _roundWinnerId;
   bool _roundDone = false;
   bool _matchDone = false;
-  String _result = 'A primeira pessoa escolhe uma pista. O mediador lê e os palpites seguem em ordem.';
+  String _result =
+      'A primeira pessoa escolhe uma pista. O mediador lê e os palpites seguem em ordem.';
 
   int get _readerIndex => _roundIndex % _players.length;
   RoomPlayer get _reader => _players[_readerIndex];
@@ -1742,6 +2154,10 @@ class PerfilSecretoAdapter extends GameAdapter {
       throw ArgumentError('Perfil Secreto precisa de 2 a 8 participantes.');
     }
     _players = List<RoomPlayer>.from(players);
+    _reset();
+  }
+
+  void _reset() {
     _deck = cards.toList()..shuffle(_random);
     _scores
       ..clear()
@@ -1754,23 +2170,64 @@ class PerfilSecretoAdapter extends GameAdapter {
     _matchDone = false;
     _revealedClues.clear();
     _revealedClueOrder.clear();
-    _result = 'O mediador é ' + _reader.name + '. ' + _activePlayer.name + ', escolha a primeira pista.';
+    _guessLog.clear();
+    _shuffleClues();
+    _result =
+        'O mediador é ' +
+        _reader.name +
+        '. ' +
+        _activePlayer.name +
+        ', escolha a primeira pista.';
   }
+
+  void _shuffleClues() {
+    _clueOrder = List<int>.generate(cluesPerCard, (index) => index)
+      ..shuffle(_random);
+  }
+
+  String _clueText(int displayNumber) =>
+      _currentCard.clues[_clueOrder[displayNumber - 1]];
 
   String _normalize(String value) {
     var result = value.toLowerCase().trim();
     const substitutions = {
-      'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a',
-      'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
-      'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i',
-      'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o',
-      'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u',
+      'á': 'a',
+      'à': 'a',
+      'â': 'a',
+      'ã': 'a',
+      'ä': 'a',
+      'é': 'e',
+      'è': 'e',
+      'ê': 'e',
+      'ë': 'e',
+      'í': 'i',
+      'ì': 'i',
+      'î': 'i',
+      'ï': 'i',
+      'ó': 'o',
+      'ò': 'o',
+      'ô': 'o',
+      'õ': 'o',
+      'ö': 'o',
+      'ú': 'u',
+      'ù': 'u',
+      'û': 'u',
+      'ü': 'u',
       'ç': 'c',
     };
     for (final entry in substitutions.entries) {
       result = result.replaceAll(entry.key, entry.value);
     }
-    return result.replaceAll(RegExp(r'[^a-z0-9 ]'), '').replaceAll(RegExp(r'\s+'), ' ');
+    result = result
+        .replaceAll(RegExp(r'[^a-z0-9 ]'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .replaceFirst(RegExp(r'^(o|a|os|as|um|uma) '), '');
+    // "bússolas" ou "as bússolas" contam como "bússola".
+    if (result.length > 3 && result.endsWith('s') && !result.contains(' ')) {
+      result = result.substring(0, result.length - 1);
+    }
+    return result;
   }
 
   bool _matches(String guess) {
@@ -1789,7 +2246,9 @@ class PerfilSecretoAdapter extends GameAdapter {
 
   @override
   Map<String, Object?> viewFor(String playerId) {
-    final player = _players.firstWhere((entry) => entry.id == playerId);
+    final matches = _players.where((entry) => entry.id == playerId);
+    if (matches.isEmpty) return {'gameId': gameId, 'phase': 'unavailable'};
+    final player = matches.first;
     final isReader = playerId == _reader.id;
     final isMyTurn = !_roundDone && playerId == _activePlayer.id;
     final canChooseClue = isMyTurn && _pendingClueIndex == null;
@@ -1797,10 +2256,7 @@ class PerfilSecretoAdapter extends GameAdapter {
     final canSeeAnswer = isReader || _roundDone;
     final revealed = [
       for (final clueIndex in _revealedClueOrder)
-        {
-          'number': clueIndex + 1,
-          'text': _currentCard.clues[clueIndex],
-        },
+        {'number': clueIndex + 1, 'text': _clueText(clueIndex + 1)},
     ];
     final available = [
       for (var number = 1; number <= cluesPerCard; number++)
@@ -1808,17 +2264,27 @@ class PerfilSecretoAdapter extends GameAdapter {
     ];
     return {
       'gameId': gameId,
-      'phase': _matchDone ? 'finished' : (_roundDone ? 'round_finished' : 'playing'),
+      'phase': _matchDone
+          ? 'finished'
+          : (_roundDone ? 'round_finished' : 'playing'),
       'round': _roundIndex + 1,
       'totalRounds': _players.length,
       'category': _currentCard.category,
-      'theme': _currentCard.theme,
+      // O tema entrega demais (ex.: "NAVEGAÇÃO"); só aparece no fim da carta.
+      'theme': _roundDone ? _currentCard.theme : null,
       'totalClues': cluesPerCard,
       'revealedClueCount': _revealedClueOrder.length,
       'revealedClues': revealed,
       'availableClueNumbers': available,
-      'pendingClueNumber': _pendingClueIndex == null ? 0 : _pendingClueIndex! + 1,
-      'pendingClueText': _pendingClueIndex == null ? null : _currentCard.clues[_pendingClueIndex!],
+      'pendingClueNumber': _pendingClueIndex == null
+          ? 0
+          : _pendingClueIndex! + 1,
+      'pendingClueText': _pendingClueIndex == null
+          ? null
+          : _clueText(_pendingClueIndex! + 1),
+      'guessLog': List<Map<String, Object?>>.from(_guessLog),
+      'isHost': player.isHost,
+      'winnerNames': _matchDone ? _winnerNames() : const <String>[],
       'isReader': isReader,
       'readerName': _reader.name,
       'isMyTurn': isMyTurn,
@@ -1849,36 +2315,78 @@ class PerfilSecretoAdapter extends GameAdapter {
 
   @override
   String? handleAction(String playerId, Map<String, Object?> action) {
-    if (!_players.any((entry) => entry.id == playerId)) return 'Você não está nesta partida.';
+    if (!_players.any((entry) => entry.id == playerId)) {
+      return 'Você não está nesta partida.';
+    }
+    if (action['kind'] == 'jogar_de_novo') {
+      final player = _players.firstWhere((entry) => entry.id == playerId);
+      if (!player.isHost) return 'Só o anfitrião pode reiniciar a partida.';
+      if (!isFinished) return 'A partida ainda não terminou.';
+      _reset();
+      return null;
+    }
     if (isFinished) return 'A partida já terminou.';
 
     if (action['kind'] == 'reveal_clue') {
       if (_roundDone) return 'Este perfil já foi encerrado.';
-      if (playerId == _reader.id) return 'O mediador não escolhe pistas nem envia palpites.';
-      if (playerId != _activePlayer.id) return 'Aguarde sua vez de escolher uma pista.';
-      if (_pendingClueIndex != null) return 'Envie seu palpite para liberar a próxima vez.';
+      if (playerId == _reader.id) {
+        return 'O mediador não escolhe pistas nem envia palpites.';
+      }
+      if (playerId != _activePlayer.id) {
+        return 'Aguarde sua vez de escolher uma pista.';
+      }
+      if (_pendingClueIndex != null) {
+        return 'Envie seu palpite para liberar a próxima vez.';
+      }
       final rawNumber = action['number'];
-      if (rawNumber is! num || rawNumber < 1 || rawNumber > cluesPerCard || rawNumber % 1 != 0) {
+      if (rawNumber is! num ||
+          rawNumber < 1 ||
+          rawNumber > cluesPerCard ||
+          rawNumber % 1 != 0) {
         return 'Escolha uma pista entre 1 e 20.';
       }
       final clueIndex = rawNumber.toInt() - 1;
-      if (_revealedClues.contains(clueIndex)) return 'Essa pista já foi revelada. Escolha outra.';
+      if (_revealedClues.contains(clueIndex)) {
+        return 'Essa pista já foi revelada. Escolha outra.';
+      }
       _revealedClues.add(clueIndex);
       _revealedClueOrder.add(clueIndex);
       _pendingClueIndex = clueIndex;
-      _result = 'Pista ' + rawNumber.toInt().toString() + ' revelada. ' + _activePlayer.name + ', envie seu palpite.';
+      _result =
+          'Pista ' +
+          rawNumber.toInt().toString() +
+          ' revelada. ' +
+          _activePlayer.name +
+          ', envie seu palpite.';
       return null;
     }
 
     if (action['kind'] == 'guess') {
       if (_roundDone) return 'Este perfil já foi encerrado.';
-      if (playerId == _reader.id) return 'O mediador não pode adivinhar a própria carta.';
-      if (playerId != _activePlayer.id) return 'Aguarde a vez de ' + _activePlayer.name + '.';
-      if (_pendingClueIndex == null) return 'Escolha uma pista antes de enviar um palpite.';
+      if (playerId == _reader.id) {
+        return 'O mediador não pode adivinhar a própria carta.';
+      }
+      if (playerId != _activePlayer.id) {
+        return 'Aguarde a vez de ' + _activePlayer.name + '.';
+      }
+      if (_pendingClueIndex == null) {
+        return 'Escolha uma pista antes de enviar um palpite.';
+      }
       final guess = action['answer'];
       if (guess is! String || guess.trim().isEmpty || guess.length > 80) {
         return 'Digite um palpite válido.';
       }
+      final alreadyTried = _guessLog.any(
+        (entry) => _normalize(entry['text'] as String) == _normalize(guess),
+      );
+      if (alreadyTried) {
+        return 'Esse palpite já foi tentado nesta carta. Tente outro — sua vez continua.';
+      }
+      _guessLog.add({
+        'name': _activePlayer.name,
+        'text': guess.trim(),
+        'correct': _matches(guess),
+      });
 
       final readerName = _reader.name;
       final revealedCount = _revealedClueOrder.length;
@@ -1889,9 +2397,18 @@ class PerfilSecretoAdapter extends GameAdapter {
         _scores[playerId] = (_scores[playerId] ?? 0) + winnerPoints;
         _roundWinnerId = playerId;
         _roundDone = true;
-        _result = winner.name + ' acertou com ' + revealedCount.toString() +
-            ' pistas e recebeu ' + winnerPoints.toString() + ' pontos. ' +
-            readerName + ', mediador, recebeu ' + revealedCount.toString() + ' pontos.';
+        _result =
+            winner.name +
+            ' acertou com ' +
+            revealedCount.toString() +
+            (revealedCount == 1 ? ' pista' : ' pistas') +
+            ' e recebeu ' +
+            winnerPoints.toString() +
+            ' pontos. ' +
+            readerName +
+            ', mediador, recebeu ' +
+            revealedCount.toString() +
+            ' pontos.';
         return null;
       }
 
@@ -1900,9 +2417,15 @@ class PerfilSecretoAdapter extends GameAdapter {
       if (_revealedClueOrder.length == cluesPerCard) {
         _scores[_reader.id] = (_scores[_reader.id] ?? 0) + cluesPerCard;
         _roundDone = true;
-        _result = 'As vinte pistas foram usadas. ' + readerName + ' recebe 20 pontos como mediador.';
+        _result =
+            'As vinte pistas foram usadas. ' +
+            readerName +
+            ' recebe 20 pontos como mediador.';
       } else {
-        _result = 'O palpite não confere. A vez passa para ' + _activePlayer.name + '.';
+        _result =
+            'O palpite não confere. A vez passa para ' +
+            _activePlayer.name +
+            '.';
       }
       return null;
     }
@@ -1923,10 +2446,28 @@ class PerfilSecretoAdapter extends GameAdapter {
       _roundDone = false;
       _revealedClues.clear();
       _revealedClueOrder.clear();
-      _result = 'O mediador agora é ' + _reader.name + '. ' + _activePlayer.name + ', escolha uma pista.';
+      _guessLog.clear();
+      _shuffleClues();
+      _result =
+          'O mediador agora é ' +
+          _reader.name +
+          '. ' +
+          _activePlayer.name +
+          ', escolha uma pista.';
       return null;
     }
     return 'Ação desconhecida.';
+  }
+
+  List<String> _winnerNames() {
+    final best = _scores.values.fold(
+      0,
+      (top, value) => value > top ? value : top,
+    );
+    return [
+      for (final player in _players)
+        if ((_scores[player.id] ?? 0) == best) player.name,
+    ];
   }
 }
 
@@ -1942,12 +2483,30 @@ class ImperioUrbanoAdapter extends GameAdapter {
   static const int houseBaseCost = 80;
 
   static const List<String> tiles = [
-    'Saída', 'Praça das Flores', 'Mercado Velho', 'Imposto Municipal',
-    'Estação Central', 'Alameda das Artes', 'Sorte ou Azar', 'Jardim do Sol',
-    'Porto dos Ventos', 'Fundo da Cidade', 'Rua das Oficinas', 'Bairro das Palmeiras',
-    'Pedágio Urbano', 'Avenida Imperial', 'Centro Financeiro', 'Sorte ou Azar',
-    'Parque das Nações', 'Distrito das Torres', 'Banco Comunitário', 'Estação Norte',
-    'Taxa de Serviços', 'Praia do Farol', 'Cidade Histórica', 'Praça da Vitória',
+    'Saída',
+    'Praça das Flores',
+    'Mercado Velho',
+    'Imposto Municipal',
+    'Estação Central',
+    'Alameda das Artes',
+    'Sorte ou Azar',
+    'Jardim do Sol',
+    'Porto dos Ventos',
+    'Fundo da Cidade',
+    'Rua das Oficinas',
+    'Bairro das Palmeiras',
+    'Pedágio Urbano',
+    'Avenida Imperial',
+    'Centro Financeiro',
+    'Sorte ou Azar',
+    'Parque das Nações',
+    'Distrito das Torres',
+    'Banco Comunitário',
+    'Estação Norte',
+    'Taxa de Serviços',
+    'Praia do Farol',
+    'Cidade Histórica',
+    'Praça da Vitória',
   ];
 
   static const Map<int, Map<String, Object>> properties = {
@@ -1980,7 +2539,8 @@ class ImperioUrbanoAdapter extends GameAdapter {
   int _diceTwo = 0;
   int? _pendingProperty;
   String _phase = 'roll';
-  String _result = 'A partida começou. Lance os dados para movimentar sua peça.';
+  String _result =
+      'A partida começou. Lance os dados para movimentar sua peça.';
   String? _winnerId;
 
   @override
@@ -1997,15 +2557,99 @@ class ImperioUrbanoAdapter extends GameAdapter {
   String get _currentId => _players[_turnIndex].id;
   int get _turnLimit => _players.length * roundsPerPlayer;
 
+  static int houseCost(int currentHouses) => houseBaseCost + currentHouses * 40;
+
+  static int housesValue(int houses) {
+    var total = 0;
+    for (var i = 0; i < houses; i++) {
+      total += houseCost(i);
+    }
+    return total;
+  }
+
+  List<int> _groupTiles(String group) => [
+    for (final entry in properties.entries)
+      if (entry.value['group'] == group) entry.key,
+  ];
+
+  bool _ownsFullGroup(String playerId, int tile) {
+    final group = properties[tile]?['group'] as String?;
+    if (group == null) return false;
+    return _groupTiles(group).every((index) => _owners[index] == playerId);
+  }
+
+  /// Aluguel com melhorias e bônus de grupo completo (dobra). O guia
+  /// prometia esse bônus, mas o motor não o aplicava.
+  int _rentFor(int tile) {
+    final base = properties[tile]!['rent'] as int;
+    final owner = _owners[tile];
+    final groupMultiplier = owner != null && _ownsFullGroup(owner, tile)
+        ? 2
+        : 1;
+    return base * (1 + (_houses[tile] ?? 0)) * groupMultiplier;
+  }
+
   int _netWorth(String playerId) {
     var total = _money[playerId] ?? 0;
     for (final entry in _owners.entries) {
       if (entry.value == playerId) {
         final price = properties[entry.key]?['price'] as int? ?? 0;
-        total += price + (_houses[entry.key] ?? 0) * houseBaseCost;
+        total += price + housesValue(_houses[entry.key] ?? 0);
       }
     }
     return total;
+  }
+
+  String _nameOf(String playerId) =>
+      _players.firstWhere((player) => player.id == playerId).name;
+
+  /// Paga uma dívida liquidando bens antes de declarar falência:
+  /// vende melhorias (metade do custo) e depois propriedades (metade
+  /// do preço) ao banco. Antes, quem tinha patrimônio mas pouco caixa
+  /// falia na hora e entregava tudo ao credor.
+  /// Retorna true se a dívida foi paga.
+  bool _payDebt(String playerId, int amount, {String? creditorId}) {
+    if ((_money[playerId] ?? 0) < amount) {
+      final sold = <String>[];
+      // Melhorias primeiro: são o bem mais fácil de desfazer.
+      for (final tile in _owners.keys.toList()) {
+        while (_owners[tile] == playerId &&
+            (_houses[tile] ?? 0) > 0 &&
+            (_money[playerId] ?? 0) < amount) {
+          final houses = _houses[tile]!;
+          _houses[tile] = houses - 1;
+          _money[playerId] =
+              (_money[playerId] ?? 0) + houseCost(houses - 1) ~/ 2;
+          sold.add('uma melhoria de ' + tiles[tile]);
+        }
+      }
+      for (final tile in _owners.keys.toList()) {
+        if ((_money[playerId] ?? 0) >= amount) break;
+        if (_owners[tile] != playerId) continue;
+        final price = properties[tile]!['price'] as int;
+        _owners.remove(tile);
+        _houses.remove(tile);
+        _money[playerId] = (_money[playerId] ?? 0) + price ~/ 2;
+        sold.add(tiles[tile]);
+      }
+      if (sold.isNotEmpty) {
+        _result =
+            _nameOf(playerId) +
+            ' vendeu ' +
+            sold.join(', ') +
+            ' ao banco para cobrir a dívida. ';
+      } else {
+        _result = '';
+      }
+    } else {
+      _result = '';
+    }
+    if ((_money[playerId] ?? 0) < amount) return false;
+    _money[playerId] = (_money[playerId] ?? 0) - amount;
+    if (creditorId != null) {
+      _money[creditorId] = (_money[creditorId] ?? 0) + amount;
+    }
+    return true;
   }
 
   List<RoomPlayer> get _activePlayers =>
@@ -2017,13 +2661,32 @@ class ImperioUrbanoAdapter extends GameAdapter {
     return _players.firstWhere((player) => player.id == id).name;
   }
 
+  bool _isTie = false;
+
   void _endByWorth() {
     final candidates = _activePlayers.isEmpty ? _players : _activePlayers;
-    candidates.sort((a, b) => _netWorth(b.id).compareTo(_netWorth(a.id)));
+    int assetsOf(String id) =>
+        _owners.values.where((owner) => owner == id).length;
+    candidates.sort((a, b) {
+      final worth = _netWorth(b.id).compareTo(_netWorth(a.id));
+      if (worth != 0) return worth;
+      final cash = (_money[b.id] ?? 0).compareTo(_money[a.id] ?? 0);
+      if (cash != 0) return cash;
+      return assetsOf(b.id).compareTo(assetsOf(a.id));
+    });
     _winnerId = candidates.first.id;
     _phase = 'finished';
-    _result = candidates.first.name + ' venceu com patrimônio de ' +
-        _netWorth(candidates.first.id).toString() + ' moedas.';
+    _isTie =
+        candidates.length > 1 &&
+        _netWorth(candidates[0].id) == _netWorth(candidates[1].id);
+    _result =
+        candidates.first.name +
+        ' venceu com patrimônio de ' +
+        _netWorth(candidates.first.id).toString() +
+        ' moedas' +
+        (_isTie
+            ? ' (empate no patrimônio; desempate por caixa e propriedades).'
+            : '.');
   }
 
   void _bankruptPlayer(String playerId, {String? creditorId}) {
@@ -2043,9 +2706,9 @@ class ImperioUrbanoAdapter extends GameAdapter {
         }
       }
     }
-    _result = _players.firstWhere((player) => player.id == playerId).name +
-        ' declarou falência e saiu da disputa.';
-    if (_activePlayers.length <= 1) {
+    _result = _nameOf(playerId) + ' declarou falência e saiu da disputa.';
+    _turnCount++;
+    if (_activePlayers.length <= 1 || _turnCount >= _turnLimit) {
       _endByWorth();
     } else {
       _advanceTurn();
@@ -2071,7 +2734,9 @@ class ImperioUrbanoAdapter extends GameAdapter {
     _players = List<RoomPlayer>.from(players);
     _money
       ..clear()
-      ..addEntries(_players.map((player) => MapEntry(player.id, startingMoney)));
+      ..addEntries(
+        _players.map((player) => MapEntry(player.id, startingMoney)),
+      );
     _positions
       ..clear()
       ..addEntries(_players.map((player) => MapEntry(player.id, 0)));
@@ -2085,6 +2750,7 @@ class ImperioUrbanoAdapter extends GameAdapter {
     _pendingProperty = null;
     _phase = 'roll';
     _winnerId = null;
+    _isTie = false;
     _result = 'A partida começou. Lance os dados para movimentar sua peça.';
   }
 
@@ -2098,7 +2764,16 @@ class ImperioUrbanoAdapter extends GameAdapter {
             'index': entry.key,
             'name': tiles[entry.key],
             'houses': _houses[entry.key] ?? 0,
-            'rent': (entry.value['rent'] as int) * (1 + (_houses[entry.key] ?? 0)),
+            'rent': _rentFor(entry.key),
+            'group': entry.value['group'],
+            'groupOwned': _groupTiles(entry.value['group'] as String)
+                .where((index) => _owners[index] == playerId)
+                .length,
+            'groupSize': _groupTiles(entry.value['group'] as String).length,
+            'groupComplete': _ownsFullGroup(playerId, entry.key),
+            'nextBuildCost': (_houses[entry.key] ?? 0) >= houseLimit
+                ? null
+                : houseCost(_houses[entry.key] ?? 0),
           },
     ];
     return {
@@ -2115,22 +2790,42 @@ class ImperioUrbanoAdapter extends GameAdapter {
       'canBuy': current && _phase == 'purchase' && !isFinished,
       'canPass': current && _phase == 'purchase' && !isFinished,
       'canEndTurn': current && _phase == 'turn_end' && !isFinished,
-      'canBuild': current && _phase == 'turn_end' && assets.any((asset) => (asset['houses'] as int) < houseLimit),
+      'canBuild':
+          current &&
+          _phase == 'turn_end' &&
+          assets.any(
+            (asset) =>
+                (asset['houses'] as int) < houseLimit &&
+                (_money[playerId] ?? 0) >= houseCost(asset['houses'] as int),
+          ),
+      'isTie': _isTie,
+      'objective': 'Após ' + roundsPerPlayer.toString() + ' ciclos, vence o maior patrimônio (caixa + propriedades + melhorias). Grupo completo dobra o aluguel; dívida sem caixa vende bens ao banco antes da falência.',
       'myMoney': _money[playerId] ?? 0,
       'myNetWorth': _netWorth(playerId),
       'myAssets': assets,
-      'pendingProperty': _pendingProperty == null ? null : {
-        'index': _pendingProperty,
-        'name': tiles[_pendingProperty!],
-        'price': properties[_pendingProperty!]!['price'],
-        'rent': properties[_pendingProperty!]!['rent'],
-      },
+      'pendingProperty': _pendingProperty == null
+          ? null
+          : {
+              'index': _pendingProperty,
+              'name': tiles[_pendingProperty!],
+              'price': properties[_pendingProperty!]!['price'],
+              'rent': properties[_pendingProperty!]!['rent'],
+              'group': properties[_pendingProperty!]!['group'],
+              'groupOwned': _groupTiles(
+                properties[_pendingProperty!]!['group'] as String,
+              ).where((index) => _owners[index] == playerId).length,
+              'groupSize': _groupTiles(
+                properties[_pendingProperty!]!['group'] as String,
+              ).length,
+            },
       'buildCost': houseBaseCost,
       'houseLimit': houseLimit,
       'dice': [_diceOne, _diceTwo],
       'result': _result,
       'winnerId': _winnerId,
-      'winnerName': _winnerId == null ? null : _players.firstWhere((player) => player.id == _winnerId).name,
+      'winnerName': _winnerId == null
+          ? null
+          : _players.firstWhere((player) => player.id == _winnerId).name,
       'tiles': [
         for (var index = 0; index < tiles.length; index++)
           {
@@ -2142,6 +2837,10 @@ class ImperioUrbanoAdapter extends GameAdapter {
             'group': properties[index]?['group'],
             'ownerId': _owners[index],
             'ownerName': _ownerName(index),
+            'currentRent':
+                properties.containsKey(index) && _owners[index] != null
+                ? _rentFor(index)
+                : properties[index]?['rent'],
             'houses': _houses[index] ?? 0,
             'type': _tileType(index),
           },
@@ -2173,7 +2872,9 @@ class ImperioUrbanoAdapter extends GameAdapter {
   @override
   String? handleAction(String playerId, Map<String, Object?> action) {
     if (isFinished) return 'A partida já terminou.';
-    if (!_players.any((player) => player.id == playerId)) return 'Você não está nesta partida.';
+    if (!_players.any((player) => player.id == playerId)) {
+      return 'Você não está nesta partida.';
+    }
     if (_currentId != playerId) return 'Aguarde sua vez.';
     if (_bankrupt.contains(playerId)) return 'Você já saiu da disputa.';
 
@@ -2185,8 +2886,11 @@ class ImperioUrbanoAdapter extends GameAdapter {
       final steps = _diceOne + _diceTwo;
       final before = _positions[playerId] ?? 0;
       final after = (before + steps) % tiles.length;
+      var salaryNote = '';
       if (before + steps >= tiles.length) {
         _money[playerId] = (_money[playerId] ?? 0) + 200;
+        salaryNote =
+            _nameOf(playerId) + ' passou pela Saída e recebeu 200 moedas. ';
       }
       _positions[playerId] = after;
       _pendingProperty = null;
@@ -2198,105 +2902,185 @@ class ImperioUrbanoAdapter extends GameAdapter {
           if ((_money[playerId] ?? 0) >= price) {
             _pendingProperty = after;
             _phase = 'purchase';
-            _result = 'Você chegou a ' + tiles[after] + '. Deseja comprar esta propriedade?';
+            _result =
+                _nameOf(playerId) +
+                ' chegou a ' +
+                tiles[after] +
+                ' e decide se compra.';
           } else {
             _phase = 'turn_end';
-            _result = 'Você chegou a ' + tiles[after] + ', mas não tem moedas suficientes para comprar.';
+            _result =
+                _nameOf(playerId) +
+                ' chegou a ' +
+                tiles[after] +
+                ', mas não tem moedas suficientes para comprar.';
           }
         } else if (ownerId != playerId) {
-          final rent = (properties[after]!['rent'] as int) * (1 + (_houses[after] ?? 0));
-          if ((_money[playerId] ?? 0) < rent) {
+          final rent = _rentFor(after);
+          final groupNote = _ownsFullGroup(ownerId, after)
+              ? ' (grupo completo: aluguel dobrado)'
+              : '';
+          if (!_payDebt(playerId, rent, creditorId: ownerId)) {
             _bankruptPlayer(playerId, creditorId: ownerId);
           } else {
-            _money[playerId] = (_money[playerId] ?? 0) - rent;
-            _money[ownerId] = (_money[ownerId] ?? 0) + rent;
             _phase = 'turn_end';
-            _result = 'Você pagou ' + rent.toString() + ' moedas de aluguel a ' +
-                _players.firstWhere((player) => player.id == ownerId).name + '.';
+            _result +=
+                _nameOf(playerId) +
+                ' pagou ' +
+                rent.toString() +
+                ' moedas de aluguel a ' +
+                _nameOf(ownerId) +
+                groupNote +
+                '.';
           }
         } else {
           _phase = 'turn_end';
-          _result = 'Você chegou à sua propriedade ' + tiles[after] + '.';
+          _result =
+              _nameOf(playerId) +
+              ' chegou à própria propriedade ' +
+              tiles[after] +
+              '.';
         }
       } else if ([3, 12, 20].contains(after)) {
         final tax = after == 3 ? 100 : (after == 12 ? 150 : 90);
-        if ((_money[playerId] ?? 0) < tax) {
+        if (!_payDebt(playerId, tax)) {
           _bankruptPlayer(playerId);
         } else {
-          _money[playerId] = (_money[playerId] ?? 0) - tax;
           _phase = 'turn_end';
-          _result = 'Taxa municipal: você pagou ' + tax.toString() + ' moedas.';
+          _result +=
+              'Taxa municipal: ' +
+              _nameOf(playerId) +
+              ' pagou ' +
+              tax.toString() +
+              ' moedas.';
         }
       } else if ([9, 18, 23].contains(after)) {
         final bonus = after == 9 ? 120 : (after == 18 ? 160 : 80);
         _money[playerId] = (_money[playerId] ?? 0) + bonus;
         _phase = 'turn_end';
-        _result = 'O fundo da cidade creditou ' + bonus.toString() + ' moedas.';
+        _result =
+            'O fundo da cidade creditou ' +
+            bonus.toString() +
+            ' moedas a ' +
+            _nameOf(playerId) +
+            '.';
       } else if ([6, 15].contains(after)) {
         const events = [
           {'amount': 120, 'message': 'Um investimento local deu certo.'},
-          {'amount': -80, 'message': 'Uma reforma emergencial pesou no orçamento.'},
+          {
+            'amount': -80,
+            'message': 'Uma reforma emergencial pesou no orçamento.',
+          },
           {'amount': 180, 'message': 'Você recebeu um prêmio por inovação.'},
           {'amount': -120, 'message': 'Uma despesa inesperada chegou.'},
           {'amount': 60, 'message': 'Um antigo contrato rendeu dividendos.'},
         ];
         final event = events[_random.nextInt(events.length)];
         final amount = event['amount'] as int;
-        if (amount < 0 && (_money[playerId] ?? 0) < -amount) {
+        if (amount < 0 && !_payDebt(playerId, -amount)) {
           _bankruptPlayer(playerId);
         } else {
-          _money[playerId] = (_money[playerId] ?? 0) + amount;
+          if (amount > 0) {
+            _money[playerId] = (_money[playerId] ?? 0) + amount;
+            _result = '';
+          }
           _phase = 'turn_end';
-          _result = (event['message'] as String) + ' Variação: ' +
-              (amount > 0 ? '+' : '') + amount.toString() + ' moedas.';
+          _result +=
+              (event['message'] as String) +
+              ' (' +
+              _nameOf(playerId) +
+              ': ' +
+              (amount > 0 ? '+' : '') +
+              amount.toString() +
+              ' moedas).';
         }
       } else {
         _phase = 'turn_end';
-        _result = after == 0 ? 'Você parou na Saída.' : 'Esta casa não exige pagamento.';
+        _result = after == 0
+            ? _nameOf(playerId) + ' parou na Saída.'
+            : _nameOf(playerId) + ' parou numa casa sem pagamento.';
+      }
+      if (salaryNote.isNotEmpty && !isFinished) {
+        _result = salaryNote + _result;
       }
       return null;
     }
 
     if (kind == 'buy') {
-      if (_phase != 'purchase' || _pendingProperty == null) return 'Não há propriedade disponível para compra.';
+      if (_phase != 'purchase' || _pendingProperty == null) {
+        return 'Não há propriedade disponível para compra.';
+      }
       final tile = _pendingProperty!;
       final price = properties[tile]!['price'] as int;
-      if ((_money[playerId] ?? 0) < price) return 'Saldo insuficiente para comprar.';
+      if ((_money[playerId] ?? 0) < price) {
+        return 'Saldo insuficiente para comprar.';
+      }
       _money[playerId] = (_money[playerId] ?? 0) - price;
       _owners[tile] = playerId;
       _houses[tile] = 0;
       _pendingProperty = null;
       _phase = 'turn_end';
-      _result = 'Você comprou ' + tiles[tile] + ' por ' + price.toString() + ' moedas.';
+      _result =
+          _nameOf(playerId) +
+          ' comprou ' +
+          tiles[tile] +
+          ' por ' +
+          price.toString() +
+          ' moedas' +
+          (_ownsFullGroup(playerId, tile)
+              ? ' e completou o grupo: aluguel dobrado!'
+              : '.');
       return null;
     }
 
     if (kind == 'pass') {
-      if (_phase != 'purchase' || _pendingProperty == null) return 'Não há compra pendente.';
-      _result = 'Você decidiu não comprar ' + tiles[_pendingProperty!] + '.';
+      if (_phase != 'purchase' || _pendingProperty == null) {
+        return 'Não há compra pendente.';
+      }
+      _result =
+          _nameOf(playerId) +
+          ' decidiu não comprar ' +
+          tiles[_pendingProperty!] +
+          '.';
       _pendingProperty = null;
       _phase = 'turn_end';
       return null;
     }
 
     if (kind == 'build') {
-      if (_phase != 'turn_end') return 'Construa depois de resolver a casa onde parou.';
+      if (_phase != 'turn_end') {
+        return 'Construa depois de resolver a casa onde parou.';
+      }
       final tile = action['tile'];
-      if (tile is! int || _owners[tile] != playerId || !properties.containsKey(tile)) {
+      if (tile is! int ||
+          _owners[tile] != playerId ||
+          !properties.containsKey(tile)) {
         return 'Escolha uma propriedade sua.';
       }
       final houses = _houses[tile] ?? 0;
-      if (houses >= houseLimit) return 'Esta propriedade já atingiu o limite de melhorias.';
-      final cost = houseBaseCost + houses * 40;
-      if ((_money[playerId] ?? 0) < cost) return 'Saldo insuficiente para construir.';
+      if (houses >= houseLimit) {
+        return 'Esta propriedade já atingiu o limite de melhorias.';
+      }
+      final cost = houseCost(houses);
+      if ((_money[playerId] ?? 0) < cost) {
+        return 'Saldo insuficiente para construir.';
+      }
       _money[playerId] = (_money[playerId] ?? 0) - cost;
       _houses[tile] = houses + 1;
-      _result = 'Melhoria construída em ' + tiles[tile] + '. O aluguel aumentou.';
+      _result =
+          _nameOf(playerId) +
+          ' construiu uma melhoria em ' +
+          tiles[tile] +
+          '. Novo aluguel: ' +
+          _rentFor(tile).toString() +
+          ' moedas.';
       return null;
     }
 
     if (kind == 'end_turn') {
-      if (_phase != 'turn_end') return 'Resolva a compra pendente antes de encerrar o turno.';
+      if (_phase != 'turn_end') {
+        return 'Resolva a compra pendente antes de encerrar o turno.';
+      }
       _turnCount++;
       if (_turnCount >= _turnLimit || _activePlayers.length <= 1) {
         _endByWorth();
@@ -2312,11 +3096,11 @@ class ImperioUrbanoAdapter extends GameAdapter {
   }
 }
 
-
 /// Aventura cooperativa em oito etapas. A equipe compartilha vida,
 /// provisões e bússolas; todos vencem ou perdem juntos.
 class GrandeExpedicaoAdapter extends GameAdapter {
-  GrandeExpedicaoAdapter({Random? random}) : _random = random ?? Random.secure();
+  GrandeExpedicaoAdapter({Random? random})
+    : _random = random ?? Random.secure();
 
   final Random _random;
   static const int maxHealth = 8;
@@ -2358,7 +3142,8 @@ class GrandeExpedicaoAdapter extends GameAdapter {
       'challenge': 'Passar pelo desfiladeiro sem perder a carga.',
       'difficulty': 5,
       'success': 'A equipe encontrou apoio firme nas rochas e atravessou o desfiladeiro.',
-      'failure': 'Pedras se soltaram do paredão. A equipe escapou, mas saiu ferida.',
+      'failure':
+          'Pedras se soltaram do paredão. A equipe escapou, mas saiu ferida.',
     },
     {
       'name': 'As galerias submersas',
@@ -2366,7 +3151,8 @@ class GrandeExpedicaoAdapter extends GameAdapter {
       'story': 'Corredores inundados levam ao interior do templo. Inscrições indicam que a água sobe em ciclos.',
       'challenge': 'Abrir a comporta no momento certo.',
       'difficulty': 4,
-      'success': 'A comporta se abriu e revelou o caminho para a câmara central.',
+      'success':
+          'A comporta se abriu e revelou o caminho para a câmara central.',
       'failure': 'A água subiu antes da hora e obrigou todos a voltar para uma área seca.',
     },
     {
@@ -2426,7 +3212,19 @@ class GrandeExpedicaoAdapter extends GameAdapter {
   bool get isFinished => _phase != 'playing';
 
   String get _currentId => _players[_currentIndex].id;
-  Map<String, Object> get _encounter => encounters[_stage.clamp(0, encounters.length - 1).toInt()];
+
+  /// Atalho arriscado: alvo +1 (antes +2 tornava etapas de dificuldade
+  /// 5 impossíveis sem bússola: alvo 7 num dado de 6).
+  static const int daringTargetBonus = 1;
+
+  int _chancePercent(int target) {
+    final needed = target - _preparedBonus;
+    final faces = (7 - needed).clamp(0, 6);
+    return (faces * 100 / 6).round();
+  }
+
+  Map<String, Object> get _encounter =>
+      encounters[_stage.clamp(0, encounters.length - 1).toInt()];
 
   void _advancePlayer() {
     _currentIndex = (_currentIndex + 1) % _players.length;
@@ -2462,6 +3260,14 @@ class GrandeExpedicaoAdapter extends GameAdapter {
     'story': _encounter['story'],
     'challenge': _encounter['challenge'],
     'difficulty': _encounter['difficulty'],
+    'safeTarget': _encounter['difficulty'],
+    'daringTarget': (_encounter['difficulty'] as int) + daringTargetBonus,
+    'safeChancePercent': _chancePercent(_encounter['difficulty'] as int),
+    'daringChancePercent': _chancePercent(
+      (_encounter['difficulty'] as int) + daringTargetBonus,
+    ),
+    'stagesRemaining': encounters.length - _stage,
+    'objective': 'Vença as ' + encounters.length.toString() + ' etapas juntos. Cada tentativa gasta 1 provisão; falhar custa 1 de vitalidade. Atalho arriscado tem alvo +1 e rende 2 relíquias.',
     'health': _health,
     'maxHealth': maxHealth,
     'supplies': _supplies,
@@ -2475,8 +3281,16 @@ class GrandeExpedicaoAdapter extends GameAdapter {
     'lastRoute': _lastRoute,
     'isMyTurn': _currentId == playerId && !isFinished,
     'canExplore': _currentId == playerId && !isFinished && _supplies > 0,
-    'canRest': _currentId == playerId && !isFinished && _health < maxHealth && _supplies >= 2,
-    'canPrepare': _currentId == playerId && !isFinished && _compasses > 0 && _preparedBonus == 0,
+    'canRest':
+        _currentId == playerId &&
+        !isFinished &&
+        _health < maxHealth &&
+        _supplies >= 2,
+    'canPrepare':
+        _currentId == playerId &&
+        !isFinished &&
+        _compasses > 0 &&
+        _preparedBonus == 0,
     'currentPlayerName': _players[_currentIndex].name,
     'result': _result,
     'winnerText': _winnerText,
@@ -2492,33 +3306,47 @@ class GrandeExpedicaoAdapter extends GameAdapter {
     'routeLog': [
       for (var index = 0; index < _stage; index++)
         {'name': encounters[index]['name'], 'completed': true},
-      if (_phase == 'playing')
-        {'name': _encounter['name'], 'completed': false},
+      if (_phase == 'playing') {'name': _encounter['name'], 'completed': false},
     ],
   };
 
   @override
   String? handleAction(String playerId, Map<String, Object?> action) {
     if (isFinished) return 'A expedição já terminou.';
-    if (!_players.any((player) => player.id == playerId)) return 'Você não está nesta expedição.';
-    if (_currentId != playerId) return 'Aguarde sua vez de decidir pela equipe.';
+    if (!_players.any((player) => player.id == playerId)) {
+      return 'Você não está nesta expedição.';
+    }
+    if (_currentId != playerId) {
+      return 'Aguarde sua vez de decidir pela equipe.';
+    }
 
     final kind = action['kind'];
     if (kind == 'prepare') {
-      if (_compasses <= 0 || _preparedBonus > 0) return 'Não há outra bússola disponível agora.';
+      if (_compasses <= 0 || _preparedBonus > 0) {
+        return 'Não há outra bússola disponível agora.';
+      }
       _compasses--;
       _preparedBonus = 2;
-      _result = _players[_currentIndex].name + ' preparou a bússola. O próximo teste recebe +2.';
+      _result =
+          _players[_currentIndex].name +
+          ' preparou a bússola (+2 no próximo teste) e ainda decide a rota.';
       return null;
     }
 
     if (kind == 'rest') {
-      if (_health >= maxHealth) return 'A equipe já está com a vitalidade completa.';
-      if (_supplies < 2) return 'A equipe não tem provisões suficientes para descansar.';
+      if (_health >= maxHealth) {
+        return 'A equipe já está com a vitalidade completa.';
+      }
+      if (_supplies < 2) {
+        return 'A equipe não tem provisões suficientes para descansar.';
+      }
       _supplies -= 2;
       _health = (_health + 2).clamp(0, maxHealth).toInt();
-      _preparedBonus = 0;
-      _result = _players[_currentIndex].name + ' organizou um descanso. A equipe recuperou vitalidade.';
+      // Descansar não apaga a bússola preparada (antes apagava sem avisar).
+      _result =
+          _players[_currentIndex].name +
+          ' organizou um descanso. A equipe recuperou vitalidade' +
+          (_preparedBonus > 0 ? ' e manteve o bônus da bússola.' : '.');
       _advancePlayer();
       return null;
     }
@@ -2526,10 +3354,13 @@ class GrandeExpedicaoAdapter extends GameAdapter {
     if (kind == 'explore') {
       if (_supplies <= 0) return 'A equipe ficou sem provisões.';
       final route = action['route'];
-      if (route != 'safe' && route != 'daring') return 'Escolha uma rota válida.';
+      if (route != 'safe' && route != 'daring') {
+        return 'Escolha uma rota válida.';
+      }
       final encounter = _encounter;
       final baseDifficulty = encounter['difficulty'] as int;
-      final target = baseDifficulty + (route == 'daring' ? 2 : 0);
+      final target =
+          baseDifficulty + (route == 'daring' ? daringTargetBonus : 0);
       final bonus = _preparedBonus;
       final die = _random.nextInt(6) + 1;
       final total = die + bonus;
@@ -2544,22 +3375,39 @@ class GrandeExpedicaoAdapter extends GameAdapter {
         _relics += route == 'daring' ? 2 : 1;
         _stage++;
         _result = encounter['success'] as String;
-        _result += route == 'daring' ? ' A rota ousada rendeu duas relíquias.' : ' A equipe recuperou uma relíquia.';
+        _result += route == 'daring'
+            ? ' A rota ousada rendeu duas relíquias.'
+            : ' A equipe recuperou uma relíquia.';
         if (_stage >= encounters.length) {
           _phase = 'won';
           _winnerText = 'A expedição foi concluída';
-          _result = 'A equipe recuperou o artefato e regressou em segurança com ' + _relics.toString() + ' relíquias.';
+          final grade = _relics >= 13
+              ? 'Lendária'
+              : _relics >= 11
+              ? 'Excelente'
+              : _relics >= 9
+              ? 'Audaciosa'
+              : 'Segura';
+          _result =
+              'A equipe recuperou o artefato e regressou em segurança com ' +
+              _relics.toString() +
+              ' relíquias. Expedição ' +
+              grade +
+              '!';
         } else if (_supplies <= 0) {
           _phase = 'lost';
           _winnerText = 'A equipe ficou sem provisões';
-          _result += ' Sem provisões para continuar, a expedição foi encerrada.';
+          _result +=
+              ' Sem provisões para continuar, a expedição foi encerrada.';
         }
       } else {
         _health = (_health - 1).clamp(0, maxHealth).toInt();
         _result = encounter['failure'] as String;
         if (_health <= 0 || _supplies <= 0) {
           _phase = 'lost';
-          _winnerText = _health <= 0 ? 'A equipe não resistiu' : 'A equipe ficou sem provisões';
+          _winnerText = _health <= 0
+              ? 'A equipe não resistiu'
+              : 'A equipe ficou sem provisões';
           _result += ' A expedição chegou ao fim.';
         }
       }
@@ -2570,23 +3418,53 @@ class GrandeExpedicaoAdapter extends GameAdapter {
   }
 }
 
-
-/// Quiz de conhecimento competitivo: todos recebem a mesma pergunta,
-/// respondem em seus celulares e veem a correção quando a sala inteira votar.
+/// Quiz Clássico: programa de auditório dourado para 2 a 8 celulares.
+///
+/// Todos recebem a mesma pergunta ao mesmo tempo e têm [questionTime] para
+/// responder. Acerto vale os pontos-base da pergunta (100, 125 ou 150,
+/// conforme a dificuldade cresce rodada a rodada), mais bônus de rapidez
+/// (até 50, proporcional ao tempo que sobrou) e bônus de sequência (10 por
+/// acerto seguido, até 30). Pontos e sequência só entram no placar na
+/// revelação: antes disso o placar ao vivo entregaria quem acertou.
+/// Quem não responde a tempo fica sem pontos e perde a sequência; o
+/// anfitrião também pode encerrar a pergunta e, no fim, começar outra
+/// partida com a mesma sala.
 class QuizClassicoAdapter extends GameAdapter {
-  QuizClassicoAdapter({Random? random}) : _random = random ?? Random.secure();
+  QuizClassicoAdapter({
+    Random? random,
+    this.questionTime = const Duration(seconds: 20),
+    DateTime Function()? clock,
+    this.useTimer = true,
+  }) : _random = random ?? Random.secure(),
+       _clock = clock ?? DateTime.now;
 
   final Random _random;
-  static const int totalRounds = 10;
+  final DateTime Function() _clock;
 
-  late List<RoomPlayer> _players;
-  late List<MapEntry<String, QuizQuestion>> _deck;
+  /// Tempo para responder cada pergunta.
+  final Duration questionTime;
+
+  /// Relógio interno que encerra a pergunta e avisa a sala a cada segundo.
+  /// Desligável em testes, que avançam o [clock] manualmente.
+  final bool useTimer;
+
+  static const int totalRounds = 10;
+  static const int maxSpeedBonus = 50;
+  static const int maxStreakBonus = 30;
+
+  List<RoomPlayer> _players = [];
+  List<QuizDeckEntry> _deck = [];
   final Map<String, int> _scores = {};
   final Map<String, int> _streaks = {};
   final Map<String, int> _answers = {};
+  final Map<String, int> _roundPoints = {};
+  final Map<String, int> _speedBonuses = {};
   int _round = 0;
   String _phase = 'answering';
   String _result = 'Prepare-se para a primeira pergunta.';
+  DateTime? _deadline;
+  Timer? _timer;
+  int _lastSeconds = -1;
 
   @override
   String get gameId => 'quiz-classico';
@@ -2599,51 +3477,157 @@ class QuizClassicoAdapter extends GameAdapter {
   @override
   bool get isFinished => _phase == 'finished';
 
-  MapEntry<String, QuizQuestion> get _currentQuestion => _deck[_round];
+  QuizDeckEntry get _current => _deck[_round];
+
+  String? get _hostId {
+    for (final player in _players) {
+      if (player.isHost) return player.id;
+    }
+    return _players.isEmpty ? null : _players.first.id;
+  }
+
+  int get _secondsLeft {
+    final deadline = _deadline;
+    if (_phase != 'answering' || deadline == null) return 0;
+    final remaining = deadline.difference(_clock()).inMilliseconds;
+    if (remaining <= 0) return 0;
+    return (remaining / 1000).ceil();
+  }
+
+  List<String> get _winnerNames {
+    if (_players.isEmpty) return const [];
+    final best = _scores.values.fold<int>(0, (a, b) => a > b ? a : b);
+    return [
+      for (final player in _players)
+        if ((_scores[player.id] ?? 0) == best) player.name,
+    ];
+  }
 
   @override
   void start(List<RoomPlayer> players) {
+    if (players.length < minPlayers || players.length > maxPlayers) {
+      throw ArgumentError.value(
+        players.length,
+        'players',
+        'O Quiz Clássico aceita de 2 a 8 jogadores.',
+      );
+    }
     _players = List<RoomPlayer>.from(players);
-    final all = <MapEntry<String, QuizQuestion>>[
-      for (final entry in quizBank.entries)
-        for (final question in entry.value)
-          MapEntry(entry.key, question),
-    ]..shuffle(_random);
-    _deck = all.take(totalRounds).toList();
+    _resetMatch();
+  }
+
+  void _resetMatch() {
+    _deck = buildQuizDeck(count: totalRounds, random: _random);
     _scores
       ..clear()
       ..addEntries(_players.map((player) => MapEntry(player.id, 0)));
     _streaks
       ..clear()
       ..addEntries(_players.map((player) => MapEntry(player.id, 0)));
-    _answers.clear();
     _round = 0;
+    _result =
+        'Valendo! A primeira pergunta está no ar: responda rápido para '
+        'ganhar o bônus de rapidez.';
+    _beginRound();
+  }
+
+  void _beginRound() {
+    _answers.clear();
+    _roundPoints.clear();
+    _speedBonuses.clear();
     _phase = 'answering';
-    _result = 'A primeira pergunta está no ar. Respondam antes que a sala revele a correção.';
+    _deadline = _clock().add(questionTime);
+    _lastSeconds = _secondsLeft;
+    _timer?.cancel();
+    if (useTimer) {
+      _timer = Timer.periodic(
+        const Duration(milliseconds: 250),
+        (_) => _onTick(),
+      );
+    }
+  }
+
+  void _onTick() {
+    if (_phase != 'answering') {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    if (_checkTimeout()) {
+      onStateChanged?.call();
+      return;
+    }
+    final seconds = _secondsLeft;
+    if (seconds != _lastSeconds) {
+      _lastSeconds = seconds;
+      onStateChanged?.call();
+    }
+  }
+
+  /// Encerra a pergunta se o tempo acabou. Retorna se houve revelação.
+  bool _checkTimeout() {
+    final deadline = _deadline;
+    if (_phase != 'answering' || deadline == null) return false;
+    if (_clock().isBefore(deadline)) return false;
+    _reveal('Tempo esgotado! Confira a resposta certa.');
+    return true;
+  }
+
+  void _reveal(String result) {
+    _phase = 'reveal';
+    _result = result;
+    _timer?.cancel();
+    _timer = null;
+    for (final player in _players) {
+      final correct = _answers[player.id] == _current.question.answer;
+      _scores[player.id] =
+          (_scores[player.id] ?? 0) + (_roundPoints[player.id] ?? 0);
+      _streaks[player.id] = correct ? (_streaks[player.id] ?? 0) + 1 : 0;
+    }
   }
 
   @override
   Map<String, Object?> viewFor(String playerId) {
+    _checkTimeout();
+    RoomPlayer? me;
+    for (final player in _players) {
+      if (player.id == playerId) me = player;
+    }
+    if (me == null || _deck.isEmpty) {
+      return {'gameId': gameId, 'phase': 'unavailable'};
+    }
     final reveal = _phase == 'reveal' || _phase == 'finished';
-    final question = _currentQuestion.value;
-    final me = _players.firstWhere((player) => player.id == playerId);
+    final question = _current.question;
     final submitted = _answers.containsKey(playerId);
+    final winners = isFinished ? _winnerNames : const <String>[];
     return {
       'gameId': gameId,
       'phase': _phase,
       'round': _round + 1,
       'totalRounds': totalRounds,
-      'category': _currentQuestion.key,
+      'category': _current.category,
+      'difficulty': question.difficulty,
+      'basePoints': question.basePoints,
       'prompt': question.prompt,
       'options': question.options,
+      'secondsLeft': _secondsLeft,
+      'questionSeconds': questionTime.inSeconds,
       'isMyTurn': _phase == 'answering' && !submitted,
       'hasAnswered': submitted,
       'myAnswer': _answers[playerId],
+      'myRoundPoints': reveal ? (_roundPoints[playerId] ?? 0) : null,
+      'mySpeedBonus': reveal ? (_speedBonuses[playerId] ?? 0) : null,
       'correctAnswer': reveal ? question.answer : null,
       'fact': reveal ? question.fact : null,
       'isHost': me.isHost,
-      'canAdvance': me.isHost && reveal && !isFinished,
+      'canAdvance': me.isHost && _phase == 'reveal',
+      'canForceReveal': me.isHost && _phase == 'answering',
+      'canPlayAgain': me.isHost && isFinished,
+      'answeredCount': _answers.length,
+      'playerCount': _players.length,
       'result': _result,
+      'winners': winners,
+      'isTie': winners.length > 1,
       'players': [
         for (final player in _players)
           {
@@ -2654,6 +3638,7 @@ class QuizClassicoAdapter extends GameAdapter {
             'hasAnswered': _answers.containsKey(player.id),
             'answer': reveal ? _answers[player.id] : null,
             'correct': reveal ? _answers[player.id] == question.answer : null,
+            'roundPoints': reveal ? (_roundPoints[player.id] ?? 0) : null,
             'isMe': player.id == playerId,
           },
       ],
@@ -2665,60 +3650,116 @@ class QuizClassicoAdapter extends GameAdapter {
     if (!_players.any((player) => player.id == playerId)) {
       return 'Você não está nesta partida.';
     }
-    if (isFinished) return 'A partida já terminou.';
-
-    if (action['kind'] == 'answer') {
-      if (_phase != 'answering') return 'Aguarde a revelação da resposta.';
-      if (_answers.containsKey(playerId)) return 'Você já respondeu esta pergunta.';
-      final selected = action['choice'];
-      if (selected is! int || selected < 0 || selected >= _currentQuestion.value.options.length) {
-        return 'Escolha uma alternativa válida.';
-      }
-      _answers[playerId] = selected;
-      if (selected == _currentQuestion.value.answer) {
-        final streak = _streaks[playerId] ?? 0;
-        _scores[playerId] = (_scores[playerId] ?? 0) + 100 + min(75, streak * 25);
-        _streaks[playerId] = streak + 1;
-      } else {
-        _streaks[playerId] = 0;
-      }
-      if (_answers.length == _players.length) {
-        _phase = 'reveal';
-        _result = 'Todos responderam. A resposta correta foi revelada.';
-      } else {
-        _result = _players.firstWhere((player) => player.id == playerId).name +
-            ' enviou a resposta. Aguardando os demais jogadores.';
-      }
-      return null;
-    }
-
-    if (action['kind'] == 'advance') {
-      final player = _players.firstWhere((entry) => entry.id == playerId);
-      if (!player.isHost) return 'Somente o anfitrião pode avançar a rodada.';
-      if (_phase != 'reveal') return 'Todos precisam responder antes de avançar.';
-      if (_round + 1 >= totalRounds) {
-        _phase = 'finished';
-        _result = 'As dez perguntas foram concluídas. Confira a classificação final.';
+    switch (action['kind']) {
+      case 'answer':
+        if (_checkTimeout()) return 'O tempo desta pergunta acabou.';
+        if (_phase != 'answering') return 'Aguarde a revelação da resposta.';
+        if (_answers.containsKey(playerId)) {
+          return 'Você já respondeu esta pergunta.';
+        }
+        final selected = action['choice'];
+        final question = _current.question;
+        if (selected is! int ||
+            selected < 0 ||
+            selected >= question.options.length) {
+          return 'Escolha uma alternativa válida.';
+        }
+        final remainingMs = _deadline == null
+            ? 0
+            : _deadline!.difference(_clock()).inMilliseconds;
+        final speedBonus = questionTime.inMilliseconds <= 0
+            ? 0
+            : (maxSpeedBonus * remainingMs / questionTime.inMilliseconds)
+                  .round()
+                  .clamp(0, maxSpeedBonus)
+                  .toInt();
+        _answers[playerId] = selected;
+        if (selected == question.answer) {
+          final streakBonus = min(
+            maxStreakBonus,
+            (_streaks[playerId] ?? 0) * 10,
+          );
+          _roundPoints[playerId] =
+              question.basePoints + speedBonus + streakBonus;
+          _speedBonuses[playerId] = speedBonus;
+        } else {
+          _roundPoints[playerId] = 0;
+          _speedBonuses[playerId] = 0;
+        }
+        if (_answers.length == _players.length) {
+          _reveal('Todos responderam. A resposta correta foi revelada.');
+        } else {
+          _result =
+              'Respostas chegando: ${_answers.length} de '
+              '${_players.length}.';
+        }
         return null;
-      }
-      _round++;
-      _answers.clear();
-      _phase = 'answering';
-      _result = 'Nova pergunta! Todos podem responder novamente.';
-      return null;
+      case 'encerrar_pergunta':
+        if (playerId != _hostId) {
+          return 'Somente o anfitrião pode encerrar a pergunta.';
+        }
+        if (_phase != 'answering') return 'A pergunta já foi encerrada.';
+        _reveal('O anfitrião encerrou a pergunta. Confira a correção.');
+        return null;
+      case 'advance':
+        if (playerId != _hostId) {
+          return 'Somente o anfitrião pode avançar a rodada.';
+        }
+        if (_phase != 'reveal') {
+          return 'A correção precisa aparecer antes de avançar.';
+        }
+        if (_round + 1 >= totalRounds) {
+          _phase = 'finished';
+          final winners = _winnerNames;
+          _result = winners.length > 1
+              ? 'Empate no topo entre ${winners.join(' e ')}!'
+              : 'As dez perguntas foram concluídas. '
+                    '${winners.isEmpty ? '' : winners.first} venceu o Quiz Clássico!';
+          return null;
+        }
+        _round++;
+        _result = _round + 1 >= totalRounds
+            ? 'Pergunta final! Ela vale mais pontos: é a hora da virada.'
+            : 'Nova pergunta no ar. Valendo pontos!';
+        _beginRound();
+        return null;
+      case 'jogar_de_novo':
+        if (playerId != _hostId) {
+          return 'Somente o anfitrião pode começar outra partida.';
+        }
+        if (!isFinished) return 'A partida ainda está em andamento.';
+        _resetMatch();
+        return null;
+      default:
+        return 'Ação desconhecida.';
     }
-    return 'Ação desconhecida.';
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+    onStateChanged = null;
   }
 }
 
-
-/// Forca cooperativa: os participantes compartilham a palavra e tentam
-/// resolvê-la antes de esgotar as oito tentativas da equipe.
+/// Forca cooperativa: a turma compartilha a mesma palavra, alterna as
+/// letras e tenta completá-la antes de esgotar as oito tentativas.
+/// Quem arriscar a palavra inteira pode fechar a rodada de uma vez,
+/// mas um chute errado custa duas tentativas. O placar acumula entre
+/// rodadas e a palavra sorteada nunca se repete em seguida.
 class ForcaCooperativaAdapter extends GameAdapter {
-  ForcaCooperativaAdapter({Random? random}) : _random = random ?? Random.secure();
+  ForcaCooperativaAdapter({Random? random})
+    : _random = random ?? Random.secure();
 
   final Random _random;
   static const int maxMistakes = 8;
+
+  /// Palavras muito longas ou curtas demais desequilibram a rodada:
+  /// o sorteio cooperativo fica entre 5 e 12 letras.
+  static List<WordPuzzle> get cooperativePool => wordBank
+      .where((puzzle) => puzzle.word.length >= 5 && puzzle.word.length <= 12)
+      .toList();
 
   late List<RoomPlayer> _players;
   late WordPuzzle _puzzle;
@@ -2726,8 +3767,10 @@ class ForcaCooperativaAdapter extends GameAdapter {
   final Map<String, int> _scores = {};
   int _mistakes = 0;
   int _turnIndex = 0;
+  int _round = 1;
   String _phase = 'playing';
-  String _result = 'A palavra está escondida. A equipe deve descobrir uma letra por vez.';
+  String _result =
+      'A palavra está escondida. A equipe deve descobrir uma letra por vez.';
 
   @override
   String get gameId => 'forca-cooperativa';
@@ -2742,28 +3785,57 @@ class ForcaCooperativaAdapter extends GameAdapter {
 
   String get _currentId => _players[_turnIndex].id;
   String get _word => _puzzle.word;
+  String get _hostId => _players
+      .firstWhere((player) => player.isHost, orElse: () => _players.first)
+      .id;
+  bool get _won => _word.split('').every(_usedLetters.contains);
+
+  WordPuzzle _drawPuzzle({String? avoidWord}) {
+    final pool = cooperativePool;
+    var puzzle = pool[_random.nextInt(pool.length)];
+    // Evita repetir a palavra da rodada anterior sem travar o sorteio.
+    var guard = 0;
+    while (avoidWord != null && puzzle.word == avoidWord && guard < 8) {
+      puzzle = pool[_random.nextInt(pool.length)];
+      guard++;
+    }
+    return puzzle;
+  }
+
+  void _beginRound() {
+    _usedLetters.clear();
+    _mistakes = 0;
+    _phase = 'playing';
+    _result =
+        'Rodada ' +
+        _round.toString() +
+        ': a palavra está escondida. '
+            'A equipe deve descobrir uma letra por vez.';
+  }
 
   @override
   void start(List<RoomPlayer> players) {
     _players = List<RoomPlayer>.from(players);
-    _puzzle = wordBank[_random.nextInt(wordBank.length)];
-    _usedLetters.clear();
+    _puzzle = _drawPuzzle();
     _scores
       ..clear()
       ..addEntries(_players.map((player) => MapEntry(player.id, 0)));
-    _mistakes = 0;
     _turnIndex = 0;
-    _phase = 'playing';
-    _result = 'A palavra está escondida. A equipe deve descobrir uma letra por vez.';
+    _round = 1;
+    _beginRound();
   }
 
   @override
   Map<String, Object?> viewFor(String playerId) {
-    final visible = _word.split('').map((letter) => _usedLetters.contains(letter) ? letter : '').toList();
+    final visible = _word
+        .split('')
+        .map((letter) => _usedLetters.contains(letter) ? letter : '')
+        .toList();
     final done = isFinished;
     return {
       'gameId': gameId,
       'phase': _phase,
+      'round': _round,
       'category': _puzzle.category,
       'hint': _puzzle.hint,
       'maskedWord': visible,
@@ -2776,9 +3848,10 @@ class ForcaCooperativaAdapter extends GameAdapter {
       'currentPlayerName': _players[_turnIndex].name,
       'isMyTurn': !done && _currentId == playerId,
       'canGuess': !done && _currentId == playerId,
+      'isHost': playerId == _hostId,
       'result': _result,
       'answer': done ? _word : null,
-      'won': done && _word.split('').every(_usedLetters.contains),
+      'won': done && _won,
       'players': [
         for (final player in _players)
           {
@@ -2792,15 +3865,103 @@ class ForcaCooperativaAdapter extends GameAdapter {
     };
   }
 
+  static String _normaliseWord(String value) => value
+      .toUpperCase()
+      .replaceAll('Á', 'A')
+      .replaceAll('À', 'A')
+      .replaceAll('Ã', 'A')
+      .replaceAll('Â', 'A')
+      .replaceAll('É', 'E')
+      .replaceAll('Ê', 'E')
+      .replaceAll('Í', 'I')
+      .replaceAll('Ó', 'O')
+      .replaceAll('Ô', 'O')
+      .replaceAll('Õ', 'O')
+      .replaceAll('Ú', 'U')
+      .replaceAll('Ç', 'C')
+      .replaceAll(RegExp(r'[^A-Z]'), '');
+
+  String _nameOf(String playerId) =>
+      _players.firstWhere((player) => player.id == playerId).name;
+
+  void _finishWithWin(String playerId, String lead) {
+    // Bônus de fechamento: sobrar tentativa vale ponto para quem fecha.
+    final bonus = maxMistakes - _mistakes;
+    _scores[playerId] = (_scores[playerId] ?? 0) + bonus;
+    _phase = 'finished';
+    _result =
+        lead +
+        ' A equipe descobriu a palavra! Bônus de fechamento: +' +
+        bonus.toString() +
+        ' pontos para ' +
+        _nameOf(playerId) +
+        '.';
+  }
+
   @override
   String? handleAction(String playerId, Map<String, Object?> action) {
+    if (!_players.any((player) => player.id == playerId)) {
+      return 'Você não está nesta partida.';
+    }
+
+    if (action['kind'] == 'jogar_de_novo') {
+      if (playerId != _hostId) {
+        return 'Só o anfitrião pode começar outra rodada.';
+      }
+      if (!isFinished) return 'A rodada ainda está em andamento.';
+      _puzzle = _drawPuzzle(avoidWord: _word);
+      _round++;
+      // Quem começa gira a cada rodada, para o anfitrião não abrir sempre.
+      _turnIndex = (_round - 1) % _players.length;
+      _beginRound();
+      return null;
+    }
+
     if (isFinished) return 'A palavra já foi revelada.';
-    if (!_players.any((player) => player.id == playerId)) return 'Você não está nesta partida.';
     if (_currentId != playerId) return 'Aguarde sua vez de escolher uma letra.';
+
+    if (action['kind'] == 'guess_word') {
+      final raw = action['text'];
+      if (raw is! String) return 'Digite a palavra que você quer arriscar.';
+      final guess = _normaliseWord(raw);
+      if (guess.length != _word.length) {
+        return 'A palavra tem ' +
+            _word.length.toString() +
+            ' letras. Confira o chute.';
+      }
+      if (guess == _word) {
+        final hidden = _word
+            .split('')
+            .where((letter) => !_usedLetters.contains(letter))
+            .length;
+        _usedLetters.addAll(_word.split(''));
+        _scores[playerId] = (_scores[playerId] ?? 0) + hidden * 2;
+        _finishWithWin(
+          playerId,
+          _nameOf(playerId) + ' arriscou a palavra inteira e acertou!',
+        );
+      } else {
+        _mistakes += 2;
+        _result =
+            _nameOf(playerId) +
+            ' arriscou a palavra inteira, mas não era essa. '
+                'O chute errado custa duas tentativas.';
+        if (_mistakes >= maxMistakes) {
+          _mistakes = maxMistakes;
+          _phase = 'finished';
+          _result += ' As tentativas terminaram.';
+        }
+      }
+      if (!isFinished) _turnIndex = (_turnIndex + 1) % _players.length;
+      return null;
+    }
+
     if (action['kind'] != 'guess') return 'Ação desconhecida.';
 
     final raw = action['letter'];
-    if (raw is! String || raw.length != 1 || !RegExp(r'^[A-Z]$').hasMatch(raw)) {
+    if (raw is! String ||
+        raw.length != 1 ||
+        !RegExp(r'^[A-Z]$').hasMatch(raw)) {
       return 'Escolha uma letra de A a Z.';
     }
     if (_usedLetters.contains(raw)) return 'Essa letra já foi tentada.';
@@ -2810,18 +3971,24 @@ class ForcaCooperativaAdapter extends GameAdapter {
     if (occurrences > 0) {
       final points = occurrences * 2;
       _scores[playerId] = (_scores[playerId] ?? 0) + points;
-      _result = _players.firstWhere((player) => player.id == playerId).name +
-          ' acertou! A letra aparece ' + occurrences.toString() +
+      _result =
+          _nameOf(playerId) +
+          ' acertou! A letra aparece ' +
+          occurrences.toString() +
           (occurrences == 1 ? ' vez.' : ' vezes.') +
-          ' +' + points.toString() + ' pontos.';
-      if (_word.split('').every(_usedLetters.contains)) {
-        _phase = 'finished';
-        _result += ' A equipe descobriu a palavra!';
+          ' +' +
+          points.toString() +
+          ' pontos.';
+      if (_won) {
+        _finishWithWin(playerId, _result);
       }
     } else {
       _mistakes++;
-      _result = _players.firstWhere((player) => player.id == playerId).name +
-          ' tentou ' + raw + ', mas a letra não aparece na palavra.';
+      _result =
+          _nameOf(playerId) +
+          ' tentou ' +
+          raw +
+          ', mas a letra não aparece na palavra.';
       if (_mistakes >= maxMistakes) {
         _phase = 'finished';
         _result += ' As tentativas terminaram.';
