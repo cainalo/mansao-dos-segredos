@@ -18,10 +18,124 @@ Future<ProtocolMessage> nextOfType(
       .timeout(const Duration(seconds: 5));
 }
 
+/// Adaptador mínimo só para testar a sala/servidor sem depender de um
+/// jogo concreto: cada jogador toca para somar pontos.
+class _FakeAdapter extends GameAdapter {
+  final Map<String, int> _taps = {};
+  final Map<String, String> _names = {};
+  String? _lastTapBy;
+
+  @override
+  String get gameId => 'fake';
+
+  @override
+  String get title => 'Jogo de teste';
+
+  @override
+  int get minPlayers => 2;
+
+  @override
+  int get maxPlayers => 12;
+
+  @override
+  bool get isFinished => false;
+
+  @override
+  void start(List<RoomPlayer> players) {
+    _taps.clear();
+    _names.clear();
+    _lastTapBy = null;
+    for (final player in players) {
+      _taps[player.id] = 0;
+      _names[player.id] = player.name;
+    }
+  }
+
+  @override
+  Map<String, Object?> viewFor(String playerId) => {
+    'gameId': gameId,
+    'seusToques': _taps[playerId] ?? 0,
+    'ultimoToqueDe': _lastTapBy == null ? null : _names[_lastTapBy],
+    'placar': [
+      for (final entry in _taps.entries)
+        {'nome': _names[entry.key], 'toques': entry.value},
+    ],
+  };
+
+  @override
+  String? handleAction(String playerId, Map<String, Object?> action) {
+    if (!_taps.containsKey(playerId)) return 'Você não está nesta partida.';
+    if (action['kind'] != 'toque') return 'Ação desconhecida.';
+    _taps[playerId] = (_taps[playerId] ?? 0) + 1;
+    _lastTapBy = playerId;
+    return null;
+  }
+}
+
 void main() {
+  test('convidado envia avatar e cor no join', () async {
+    // Servidor cru só para capturar a mensagem de entrada do cliente.
+    final http = await HttpServer.bind('127.0.0.1', 0);
+    addTearDown(() => http.close(force: true));
+    final captured = Completer<ProtocolMessage>();
+    http.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      socket.listen((raw) {
+        final message = ProtocolMessage.tryDecode(raw);
+        if (message != null && !captured.isCompleted) {
+          captured.complete(message);
+        }
+      });
+    });
+
+    final ana = GuestClient(
+      target: JoinTarget(host: '127.0.0.1', port: http.port, code: 'ABCD'),
+      name: 'Ana',
+      avatarId: 'fantasma',
+      corId: 'turquesa',
+    );
+    await ana.connect();
+    final join = await captured.future.timeout(const Duration(seconds: 5));
+    expect(join.type, MsgType.join);
+    expect(join.stringField('avatarId'), 'fantasma');
+    expect(join.stringField('corId'), 'turquesa');
+    await ana.leave();
+  });
+
+  test('lobby transmitido traz o perfil do anfitrião', () async {
+    final room = Room(
+      code: 'ABCD',
+      hostName: 'Anfitrião',
+      adapter: _FakeAdapter(),
+      hostAvatarId: 'astronauta',
+      hostCorId: 'azul',
+    );
+    final server = HostServer(room: room, port: 0);
+    await server.start();
+    addTearDown(server.stop);
+
+    final ana = GuestClient(
+      target: JoinTarget(
+        host: '127.0.0.1',
+        port: server.actualPort,
+        code: 'ABCD',
+      ),
+      name: 'Ana',
+      avatarId: 'estrela',
+      corId: 'rosa',
+    );
+    final lobby = nextOfType(ana.messages, MsgType.lobby);
+    await ana.connect();
+    final players = (await lobby).fields['players']! as List;
+    final host = players.firstWhere((p) => (p as Map)['isHost'] == true) as Map;
+    expect(host['avatarId'], 'astronauta');
+    expect(host['corId'], 'azul');
+    await ana.leave();
+  });
+
   test('sem APK embutido, download local informa indisponibilidade', () async {
     final server = HostServer(
-      room: Room(code: 'WXYZ', hostName: 'Anfitrião'),
+      room: Room(code: 'WXYZ', hostName: 'Anfitrião', adapter: _FakeAdapter()),
       port: 0,
     );
     await server.start();
@@ -40,7 +154,11 @@ void main() {
   });
 
   test('anfitrião e convidado sincronizam lobby, início e ações', () async {
-    final room = Room(code: 'ABCD', hostName: 'Anfitrião');
+    final room = Room(
+      code: 'ABCD',
+      hostName: 'Anfitrião',
+      adapter: _FakeAdapter(),
+    );
     final server = HostServer(
       room: room,
       port: 0,
