@@ -15,13 +15,79 @@ guia visual "Como jogar" no pôster do catálogo (desde a 2.2.0).
 
 O antigo jogo de investigação **A Mansão dos Segredos** está retirado do catálogo. Não criar novas telas ou fluxos para esse título.
 
-## Próximas frentes (direção do Cainã, 2026-12-17)
+## Programa de revisão jogo a jogo (auditoria de 2026-12-17)
 
-- [ ] Vídeos de transição, cenas e imagens em todos os jogos, cada um no
-      seu estilo (hoje só Última palavra tem vídeos no catálogo).
-- [ ] Motion graphics nas fases dos jogos (revelações, contagens, pódios).
-- [ ] Placar geral da noite somando os jogos da turma.
-- [ ] Testes com aparelhos reais: sala, QR de instalação, reconexão.
+Auditoria completa dos 25 jogos em `AUDITORIA_JOGOS.md` (notas por dimensão,
+achados com evidência e refinamentos por jogo). Cada jogo será revisado no
+pacote completo: regras/equilíbrio, tempos e anti-travamento, jogar de novo
+na mesma sala, guia coerente com as regras reais, arte própria com
+capa/cenas/vídeos e motion graphics nas fases. Ordem das ondas:
+
+### Onda 1 — núcleo da festa (8 jogos)
+- [ ] Cidade Dorme — mídia noite/dia/eliminação, cronômetros, todos os
+      ladrões agindo na vítima, jogar de novo, guia corrigido (ladrões/
+      guardião, vidente, caçador).
+- [ ] Última palavra da frase — refinamentos finos (é o padrão de qualidade:
+      único com vídeos/capa/fundo/motion completos).
+- [ ] Stop da Turma — STOP só com respostas válidas, tempo máximo,
+      categorias sorteáveis/temáticas, carimbo e mídia próprios.
+- [ ] Mímica Relâmpago — relógio com pontos por velocidade, corrigir
+      incentivo do ator, sinônimos/aceite, banco maior, palco com vídeos.
+- [ ] Desenho Relâmpago — desenho e palpites em tempo real, relógio,
+      corrigir incentivo do desenhista, banco maior, arte em aquarela.
+- [ ] Quiz em Equipe + Quiz Clássico (juntos) — velocidade real com
+      cronômetro, equipes equilibradas/escolhíveis, identidades visuais
+      distintas, jogar de novo, auditório com vídeos e pódio.
+- [ ] Infiltrado — banco de pares maior, cronômetros, revelação dramática,
+      mídia noir, placar acumulado.
+
+### Onda 2 — sociais e criativos (7 jogos)
+- [ ] Telefone Desenhado — cadeias paralelas (todos jogando ao mesmo tempo),
+      relógio por etapa, revelação animada, jogar de novo.
+- [ ] Duelo de Pistas — corrigir incentivo da pista, banco maior, 2ª pista.
+- [ ] Sintonia — banco grande embaralhado, modo dupla × grupo, revelação.
+- [ ] Contagem Silenciosa — colisão justa, participação de todos, níveis.
+- [ ] História em Cadeia — tema sorteado, relógio, leitura final encenada.
+- [ ] Forca Cooperativa — série de palavras, dificuldades, arte própria.
+- [ ] Perfil Secreto — imagens próprias embutidas (sair do Unsplash
+      remoto), jogar de novo, mais cartas.
+
+### Onda 3 — tabuleiro e estratégia (5 jogos)
+- [ ] Rastro Sombrio — corrigir vazamento de identidade do fugitivo
+      (prioridade, pode ser feito já na onda 1), bilhetes/transporte,
+      jogar de novo, cidade noir com vídeos.
+- [ ] Mansão 13 — grade de dedução tocável, arte da mansão, jogar de novo.
+- [ ] Territórios — draft/sorteio inicial, combate com escolhas, ritmo
+      mais curto, jogar de novo, mapa ilustrado.
+- [ ] Império Urbano — bônus de grupo completo, leilão/trocas, dados
+      animados, jogar de novo, arte urbana.
+- [ ] A Grande Expedição — decisão coletiva de verdade, encontros
+      sorteados, relíquias com efeito, jogar de novo, mapa animado.
+
+### Onda 4 — individuais/campanhas (5 jogos)
+- [ ] Crônicas de Valedorn — motor separado, escolhas com consequência,
+      uso de XP/ouro, arte e vídeos de capítulo.
+- [ ] Dossiê Véspera — novos casos, arte noir de dossiê.
+- [ ] Linha de Ruptura — eventos sorteados, salvar partida, arte própria.
+- [ ] Conselho de Ferro — conselheiros com retratos, crises sorteadas,
+      corrigir guia (sem indicador "fé"), arte de corte.
+- [ ] Memória — dificuldades, temas ilustrados, virada de carta em 3D.
+
+### Transversais (em paralelo às ondas)
+- [ ] Anti-travamento: timeout de fase e avanço forçado pelo anfitrião (e
+      substituto automático onde fizer sentido) em todos os multiplayer —
+      hoje quem desconecta trava 19 dos 20 jogos.
+- [ ] "Jogar de novo" na mesma sala como contrato de todo adaptador (falta
+      em 10 jogos).
+- [ ] Placar geral da noite somando os jogos da turma e jogadores
+      reaproveitáveis entre jogos.
+- [ ] Catálogo com busca/filtro por nº de jogadores e duração; capas
+      próprias por jogo (hoje vários pôsteres reaproveitam o mesmo desenho).
+- [ ] Som e háptica padronizados (com opção de silenciar) e pódio/
+      celebração comum.
+- [ ] Utilitário único de normalização/sinônimos para palpites de texto.
+- [ ] Testes com aparelhos reais: sala, QR de instalação, reconexão,
+      abandono no meio da partida.
 
 ## Atualização pelo próprio aplicativo
 
@@ -31,22 +97,14 @@ O antigo jogo de investigação **A Mansão dos Segredos** está retirado do cat
 - [x] Abrir o instalador Android com URI segura de FileProvider.
 - [x] Solicitar a permissão especial de instalação apenas quando o Android exigir.
 
-## Em desenvolvimento — ainda não publicar no catálogo
+## Novos jogos (depois das ondas de revisão)
 
-1. **Infiltrado** — semi-colaborativo, com palavras secretas próximas, pistas, blefe, votação e uma chance final do infiltrado.
-2. **Contagem Silenciosa** — cooperativo: o grupo tenta alcançar uma contagem-alvo sem combinar a ordem e sem repetir consecutivamente a pessoa que enviou o número anterior.
-3. **História em Cadeia** — colaborativo: todos escrevem trechos numa ordem circular e formam uma história coletiva.
+Infiltrado, Contagem Silenciosa, História em Cadeia, Stop da Turma,
+Telefone Desenhado, Sintonia e Quiz em Equipe já estão no catálogo (ver
+lista acima) e entram no programa de revisão nas ondas 1–2 — não são mais
+protótipos fora do catálogo.
 
-Esses três protótipos têm adaptadores de sala e interfaces iniciais. Antes de disponibilizar: completar testes automatizados, validar reconexão e abandono, definir tempos/limites de rodada, revisar o equilíbrio e testar partidas com vários aparelhos.
-
-## Próximos jogos para pesquisa e implementação
-
-- **Stop** — competitivo, resposta simultânea por categorias e letra.
-- **Desenho em cadeia** — cooperativo/semi-cooperativo, alternância entre desenho e interpretação.
-- **Sintonize** — cooperativo ou equipes, com pista para localizar um alvo secreto numa escala.
-- **Quiz em equipes** — semi-colaborativo, perguntas privadas, discussão em equipe e resultado coletivo.
-
-Critérios para aprovar um novo jogo: regras que cabem numa explicação curta, pouco tempo parado, decisões simultâneas quando possível, visão privada por participante quando necessário, motor testável e identidade visual própria.
+Critérios para aprovar um novo jogo: regras que cabem numa explicação curta, pouco tempo parado, decisões simultâneas quando possível, visão privada por participante quando necessário, motor testável e identidade visual própria. Fora do catálogo por direção do Cainã: Eu nunca, Verdade ou desafio e clichês meio adultos.
 
 ## Plataforma e multiplayer
 
@@ -66,3 +124,10 @@ Critérios para aprovar um novo jogo: regras que cabem numa explicação curta, 
 - [ ] Testar instalação da atualização pelo app em dispositivos Android com diferentes versões do sistema.
 
 Cada jogo deve manter sua direção artística própria. A interface da plataforma usa índigo, roxo, amarelo, azul, coral e menta; cada experiência pode ter paleta e linguagem independentes.
+
+## Frentes do retorno do Cainã (2026-12-17)
+
+- Redesenho da apresentação dos jogos individuais: uma decisão por vez, cena ilustrada em destaque, texto curto, escolhas em cards grandes, progresso claro, detalhes em camadas sob demanda; complexidade das mecânicas mantida.
+- RPG Crônicas de Valedorn rico: arco narrativo, personagens, lugares, escolhas com consequências duradouras, cenas ilustradas por capítulo e progressão sentida na história.
+- Trilha sonora e efeitos por jogo: clima sonoro próprio, música ambiente, efeitos de ação/vitória/tensão/transição, volume e mudo, produção sintetizada leve.
+- Apresentador estilo programa de TV: personagem apresentador, vinhetas, chamadas de fase, ensino no momento certo, suspense, celebração e placar de auditório, cada jogo no seu estilo e sem travar o fluxo.

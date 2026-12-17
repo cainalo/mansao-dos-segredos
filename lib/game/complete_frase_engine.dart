@@ -5,9 +5,12 @@
 /// embaralhadas e anônimas, e cada um vota na mais engraçada (sem votar
 /// na própria). Pontos: 100 por voto recebido e bônus de 50 para a(s)
 /// resposta(s) mais votada(s) da rodada, com empates dividindo o bônus
-/// (todas as empatadas ganham). Quem não responde a tempo é substituído
-/// pelo **Robô da Mansão**, que entra na votação e acumula pontos no
-/// placar como qualquer jogador.
+/// (todas as empatadas ganham). Na **rodada final** (partidas com mais
+/// de uma rodada) os pontos valem o dobro, para a virada ser possível
+/// até o fim. Quem não responde a tempo é substituído pelo **Robô da
+/// Mansão**, que entra na votação como qualquer jogador — mas, para não
+/// levar vantagem quando vários jogadores faltam, só a resposta do robô
+/// mais votada da rodada soma pontos no placar dele.
 ///
 /// O motor não conhece rede nem relógio do sistema: quem chama passa o
 /// instante atual (`now`) nas ações e em [tick], o que deixa os testes
@@ -37,6 +40,17 @@ class FraseConfig {
   /// Tempo da tela de resultados antes de avançar sozinha.
   final int resultsSeconds;
 
+  /// Versão segura da configuração: valores fora do razoável (vindos de
+  /// JSON antigo ou de uma tela nova) são presos a limites jogáveis em
+  /// vez de quebrarem a partida. Tempos zerados continuam permitidos
+  /// (fase encerra na hora), mas nunca negativos.
+  FraseConfig sanitized() => FraseConfig(
+    rounds: rounds.clamp(1, 20),
+    writeSeconds: writeSeconds.clamp(0, 300),
+    voteSeconds: voteSeconds.clamp(0, 300),
+    resultsSeconds: resultsSeconds.clamp(0, 180),
+  );
+
   Map<String, Object?> toJson() => {
     'rounds': rounds,
     'writeSeconds': writeSeconds,
@@ -62,11 +76,7 @@ class FrasePlayer {
 
 /// Uma resposta da rodada atual.
 class FraseAnswer {
-  FraseAnswer({
-    required this.id,
-    required this.authorId,
-    required this.text,
-  });
+  FraseAnswer({required this.id, required this.authorId, required this.text});
 
   final String id;
 
@@ -80,6 +90,11 @@ class FraseAnswer {
   /// Pontos ganhos nesta rodada (preenchido ao entrar nos resultados).
   int pointsEarned = 0;
 
+  /// Só para respostas do robô: `true` se foi a resposta dele que somou
+  /// pontos na rodada (a mais votada entre as do robô). As demais ficam
+  /// com [pointsEarned] zerado mesmo recebendo votos.
+  bool scoredForRobot = false;
+
   bool get isRobot => authorId == CompleteFraseGame.robotId;
 }
 
@@ -87,11 +102,12 @@ class CompleteFraseGame {
   CompleteFraseGame({
     required List<({String id, String name})> players,
     required this.hostId,
-    this.config = const FraseConfig(),
+    FraseConfig config = const FraseConfig(),
     Random? random,
     List<FrasePrompt>? prompts,
     List<String>? robotAnswers,
-  }) : _random = random ?? Random(),
+  }) : config = config.sanitized(),
+       _random = random ?? Random(),
        _prompts = prompts ?? frasePrompts,
        _robotAnswers = robotAnswers ?? roboRespostas,
        players = [
@@ -147,6 +163,23 @@ class CompleteFraseGame {
 
   FrasePrompt get currentPrompt => _currentPrompt!;
   bool get isFinished => phase == FrasePhase.fim;
+
+  /// Rodada final de uma partida com mais de uma rodada: pontos em dobro.
+  bool get isFinalRound => config.rounds > 1 && round >= config.rounds;
+
+  /// Multiplicador de pontos da rodada atual (2 na final, 1 nas demais).
+  int get pointsMultiplier => isFinalRound ? 2 : 1;
+
+  /// Tempo real de votação: turmas grandes têm mais respostas para ler,
+  /// então ganham 2s extras por jogador acima de 6.
+  int get voteDurationSeconds =>
+      config.voteSeconds + (players.length > 6 ? (players.length - 6) * 2 : 0);
+
+  /// Tempo real dos resultados: 2s extras por jogador acima de 4 (até
+  /// +16s), para dar tempo de ler autores e votos antes de avançar.
+  int get resultsDurationSeconds =>
+      config.resultsSeconds +
+      (players.length > 4 ? min(16, (players.length - 4) * 2) : 0);
 
   FrasePlayer? playerById(String id) {
     for (final player in players) {
@@ -212,9 +245,7 @@ class CompleteFraseGame {
     for (final player in players) {
       final text = _submitted[player.id];
       if (text != null) {
-        answers.add(
-          FraseAnswer(id: '', authorId: player.id, text: text),
-        );
+        answers.add(FraseAnswer(id: '', authorId: player.id, text: text));
       } else {
         answers.add(
           FraseAnswer(id: '', authorId: robotId, text: _nextRobotAnswer()),
@@ -232,28 +263,48 @@ class CompleteFraseGame {
         ),
     ];
     phase = FrasePhase.votacao;
-    _deadline = now.add(Duration(seconds: config.voteSeconds));
+    _deadline = now.add(Duration(seconds: voteDurationSeconds));
   }
 
   void _beginResults(DateTime now) {
     var maxVotes = 0;
+    var bestRobotVotes = 0;
     for (final answer in _answers) {
       if (answer.votes.length > maxVotes) maxVotes = answer.votes.length;
+      if (answer.isRobot && answer.votes.length > bestRobotVotes) {
+        bestRobotVotes = answer.votes.length;
+      }
     }
+    final multiplier = pointsMultiplier;
+    var robotAlreadyScored = false;
     for (final answer in _answers) {
       var points = answer.votes.length * pointsPerVote;
       if (maxVotes > 0 && answer.votes.length == maxVotes) {
         points += winnerBonus;
       }
-      answer.pointsEarned = points;
+      points *= multiplier;
       if (answer.isRobot) {
-        robotScore += points;
+        // O robô pode ter várias respostas na rodada (uma por jogador
+        // ausente), mas só a mais votada soma no placar dele — senão ele
+        // ganharia vantagem justamente quando a turma falta.
+        if (!robotAlreadyScored &&
+            bestRobotVotes > 0 &&
+            answer.votes.length == bestRobotVotes) {
+          answer.pointsEarned = points;
+          answer.scoredForRobot = true;
+          robotScore += points;
+          robotAlreadyScored = true;
+        } else {
+          answer.pointsEarned = 0;
+          answer.scoredForRobot = false;
+        }
       } else {
+        answer.pointsEarned = points;
         playerById(answer.authorId)?.score += points;
       }
     }
     phase = FrasePhase.resultados;
-    _deadline = now.add(Duration(seconds: config.resultsSeconds));
+    _deadline = now.add(Duration(seconds: resultsDurationSeconds));
   }
 
   void _advanceFromResults(DateTime now) {
@@ -319,7 +370,14 @@ class CompleteFraseGame {
       return 'A fase de escrita já acabou.';
     }
     if (playerById(playerId) == null) return 'Você não está nesta partida.';
-    final trimmed = text.trim();
+    // Normaliza para o cartaz ficar limpo: espaços/quebras repetidos
+    // viram um espaço só e reticências digitadas no começo somem (a
+    // frase já termina com elas).
+    final trimmed = text
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .replaceFirst(RegExp(r'^[.…]+\s*'), '')
+        .trim();
     if (trimmed.isEmpty) return 'Escreva uma continuação antes de enviar.';
     if (trimmed.length > maxAnswerLength) {
       return 'Resposta muito longa (máximo de $maxAnswerLength caracteres).';
@@ -367,11 +425,13 @@ class CompleteFraseGame {
   }
 
   /// Vencedores (pode empatar; o Robô pode vencer, para vergonha geral).
+  /// Se ninguém pontuou, não há vencedor — a lista volta vazia.
   List<String> get winnerNames {
     var best = robotScore;
     for (final player in players) {
       if (player.score > best) best = player.score;
     }
+    if (best <= 0) return const [];
     return [
       for (final player in players)
         if (player.score == best) player.name,
@@ -398,9 +458,13 @@ class CompleteFraseGame {
           'robo': true,
         },
     ];
-    entries.sort(
-      (a, b) => (b['pontos'] as int).compareTo(a['pontos'] as int),
-    );
+    // Empates em ordem alfabética: placar igual em todos os celulares,
+    // sem depender da ordem de entrada na sala.
+    entries.sort((a, b) {
+      final byPoints = (b['pontos'] as int).compareTo(a['pontos'] as int);
+      if (byPoints != 0) return byPoints;
+      return (a['nome'] as String).compareTo(b['nome'] as String);
+    });
     return entries;
   }
 
@@ -408,9 +472,7 @@ class CompleteFraseGame {
   /// na escrita ninguém vê a resposta dos outros; na votação as respostas
   /// são anônimas; autores só aparecem nos resultados.
   Map<String, Object?> viewFor(String playerId, DateTime now) {
-    final votedIds = <String>{
-      for (final answer in _answers) ...answer.votes,
-    };
+    final votedIds = <String>{for (final answer in _answers) ...answer.votes};
     String? myVote;
     for (final answer in _answers) {
       if (answer.votes.contains(playerId)) myVote = answer.id;
@@ -424,13 +486,15 @@ class CompleteFraseGame {
       'fase': phase.name,
       'rodada': round,
       'totalRodadas': config.rounds,
+      'rodadaFinal': isFinalRound,
+      'multiplicadorPontos': pointsMultiplier,
       'frase': _currentPrompt?.texto,
       'categoria': _currentPrompt?.categoria,
       'segundosRestantes': secondsLeft(now),
       'tempoDaFase': switch (phase) {
         FrasePhase.escrita => config.writeSeconds,
-        FrasePhase.votacao => config.voteSeconds,
-        FrasePhase.resultados => config.resultsSeconds,
+        FrasePhase.votacao => voteDurationSeconds,
+        FrasePhase.resultados => resultsDurationSeconds,
         FrasePhase.fim => 0,
       },
       'souAnfitriao': playerId == hostId,
@@ -468,11 +532,11 @@ class CompleteFraseGame {
               'autor': authorName(answer.authorId),
               'autorId': answer.authorId,
               'robo': answer.isRobot,
+              'roboPontuou': answer.scoredForRobot,
               'minha': answer.authorId == playerId,
               'votos': answer.votes.length,
               'pontos': answer.pointsEarned,
-              'vencedora':
-                  maxVotes > 0 && answer.votes.length == maxVotes,
+              'vencedora': maxVotes > 0 && answer.votes.length == maxVotes,
               'voteiNela': answer.votes.contains(playerId),
             },
         ],
@@ -490,8 +554,7 @@ class CompleteFraseGame {
     'robotScore': robotScore,
     'secondsLeft': secondsLeft(now),
     'players': [
-      for (final p in players)
-        {'id': p.id, 'name': p.name, 'score': p.score},
+      for (final p in players) {'id': p.id, 'name': p.name, 'score': p.score},
     ],
     'deck': _deck,
     'deckIndex': _deckIndex,
@@ -512,6 +575,7 @@ class CompleteFraseGame {
           'text': a.text,
           'votes': a.votes.toList(),
           'pointsEarned': a.pointsEarned,
+          'scoredForRobot': a.scoredForRobot,
         },
     ],
   };
@@ -551,18 +615,17 @@ class CompleteFraseGame {
         prompt['categoria'] as String,
       );
     }
-    game._submitted.addAll(
-      (json['submitted'] as Map).cast<String, String>(),
-    );
+    game._submitted.addAll((json['submitted'] as Map).cast<String, String>());
     game._answers = [
       for (final a in (json['answers'] as List).cast<Map>())
         FraseAnswer(
-          id: a['id'] as String,
-          authorId: a['authorId'] as String,
-          text: a['text'] as String,
-        )
+            id: a['id'] as String,
+            authorId: a['authorId'] as String,
+            text: a['text'] as String,
+          )
           ..votes.addAll((a['votes'] as List).cast<String>())
-          ..pointsEarned = a['pointsEarned'] as int? ?? 0,
+          ..pointsEarned = a['pointsEarned'] as int? ?? 0
+          ..scoredForRobot = a['scoredForRobot'] as bool? ?? false,
     ];
     final left = json['secondsLeft'] as int? ?? 0;
     game._deadline = game.phase == FrasePhase.fim

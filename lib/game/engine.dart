@@ -58,6 +58,7 @@ class VoteResult {
     this.requiredVotes = 0,
   });
   final int? expelled;
+
   /// True quando a votação não produz uma decisão (empate ou falta de maioria).
   final bool tie;
   final Map<int, int> counts;
@@ -72,10 +73,18 @@ class Game {
     int? seed,
   }) : rng = SerializableRandom(seed ?? DateTime.now().microsecondsSinceEpoch) {
     if (names.length < 4 || names.length > 12) {
-      throw ArgumentError.value(names.length, 'names', 'A partida exige de 4 a 12 jogadores.');
+      throw ArgumentError.value(
+        names.length,
+        'names',
+        'A partida exige de 4 a 12 jogadores.',
+      );
     }
     if (![3, 5, 7].contains(maxNights)) {
-      throw ArgumentError.value(maxNights, 'maxNights', 'A duração deve ser de 3, 5 ou 7 noites.');
+      throw ArgumentError.value(
+        maxNights,
+        'maxNights',
+        'A duração deve ser de 3, 5 ou 7 noites.',
+      );
     }
     if (!scenarioMaps.any((map) => map.id == mapId)) {
       throw ArgumentError.value(mapId, 'mapId', 'Mapa de cenário inexistente.');
@@ -91,9 +100,9 @@ class Game {
   }
 
   Game._restore(Map<String, dynamic> json)
-      : maxNights = (json['maxNights'] as num).toInt(),
-        mapId = json['mapId'] as String,
-        rng = SerializableRandom.fromState((json['rngState'] as num).toInt()) {
+    : maxNights = (json['maxNights'] as num).toInt(),
+      mapId = json['mapId'] as String,
+      rng = SerializableRandom.fromState((json['rngState'] as num).toInt()) {
     if (![3, 5, 7].contains(maxNights)) {
       throw const FormatException('Duração da partida inválida.');
     }
@@ -108,10 +117,13 @@ class Game {
     players = (json['players'] as List)
         .map((item) => Player.fromJson(Map<String, dynamic>.from(item as Map)))
         .toList();
-    if (players.length < 4 || players.length > 12 ||
-        truthThief < 0 || truthThief >= players.length ||
+    if (players.length < 4 ||
+        players.length > 12 ||
+        truthThief < 0 ||
+        truthThief >= players.length ||
         players[truthThief].role != Role.ladrao ||
-        truthRoom < 0 || truthRoom >= mapRooms.length ||
+        truthRoom < 0 ||
+        truthRoom >= mapRooms.length ||
         players.map((player) => player.id).toSet().length != players.length ||
         players.any((player) => player.id.isEmpty)) {
       throw const FormatException('Integridade do estado da partida inválida.');
@@ -121,27 +133,44 @@ class Game {
     if (thiefRoom < 0 || thiefRoom >= mapRooms.length) {
       throw const FormatException('Posição do ladrão inválida.');
     }
-    thiefPath.addAll((json['thiefPath'] as List).map((v) => (v as num).toInt()));
+    thiefPath.addAll(
+      (json['thiefPath'] as List).map((v) => (v as num).toInt()),
+    );
     if (thiefPath.any((room) => room < 0 || room >= mapRooms.length)) {
       throw const FormatException('Trajeto inválido.');
     }
     _links.addAll((json['links'] as List).cast<String>());
-    morningNews.addAll((json['morningNews'] as List? ?? const []).cast<String>());
+    morningNews.addAll(
+      (json['morningNews'] as List? ?? const []).cast<String>(),
+    );
     publicLog.addAll((json['publicLog'] as List? ?? const []).cast<String>());
-    publishedCards.addAll((json['publishedCards'] as List? ?? const []).cast<String>());
+    publishedCards.addAll(
+      (json['publishedCards'] as List? ?? const []).cast<String>(),
+    );
     eventTitle = json['eventTitle'] as String? ?? '';
     eventText = json['eventText'] as String? ?? '';
     over = json['over'] as bool? ?? false;
     investigatorsWon = json['investigatorsWon'] as bool? ?? false;
     endReason = json['endReason'] as String? ?? '';
-    _usedEvents.addAll((json['usedEvents'] as List? ?? const []).map((v) => (v as num).toInt()));
-    final locations = Map<String, dynamic>.from(json['lastLocation'] as Map? ?? const {});
-    lastLocation.addAll(locations.map((key, value) => MapEntry(int.parse(key), (value as num).toInt())));
-    multiplayerPhase = MultiplayerPhase.values.byName(json['multiplayerPhase'] as String? ?? 'setup');
+    _usedEvents.addAll(
+      (json['usedEvents'] as List? ?? const []).map((v) => (v as num).toInt()),
+    );
+    final locations = Map<String, dynamic>.from(
+      json['lastLocation'] as Map? ?? const {},
+    );
+    lastLocation.addAll(
+      locations.map(
+        (key, value) => MapEntry(int.parse(key), (value as num).toInt()),
+      ),
+    );
+    multiplayerPhase = MultiplayerPhase.values.byName(
+      json['multiplayerPhase'] as String? ?? 'setup',
+    );
     for (final item in json['pendingNightActions'] as List? ?? const []) {
       final entry = Map<String, dynamic>.from(item as Map);
-      pendingNightActions[entry['playerId'] as String] =
-          NightAction.fromJson(Map<String, dynamic>.from(entry['action'] as Map));
+      pendingNightActions[entry['playerId'] as String] = NightAction.fromJson(
+        Map<String, dynamic>.from(entry['action'] as Map),
+      );
     }
     for (final item in json['pendingVotes'] as List? ?? const []) {
       final entry = Map<String, dynamic>.from(item as Map);
@@ -149,10 +178,12 @@ class Game {
     }
     for (final item in json['pendingChaseChoices'] as List? ?? const []) {
       final entry = Map<String, dynamic>.from(item as Map);
-      pendingChaseChoices[entry['playerId'] as String] = (entry['room'] as num).toInt();
+      pendingChaseChoices[entry['playerId'] as String] = (entry['room'] as num)
+          .toInt();
     }
     submittedAccusations.addAll(
-        (json['submittedAccusations'] as List? ?? const []).cast<String>());
+      (json['submittedAccusations'] as List? ?? const []).cast<String>(),
+    );
 
     final playerIds = players.map((player) => player.id).toSet();
     final thiefIndexes = [
@@ -165,7 +196,9 @@ class Game {
       ...mapRooms.map((room) => room.name),
       ...objectsInGame,
     };
-    final expectedLinks = mapLinks.map((link) => _key(link[0], link[1])).toSet();
+    final expectedLinks = mapLinks
+        .map((link) => _key(link[0], link[1]))
+        .toSet();
     final pendingActors = <String>{
       ...pendingNightActions.keys,
       ...pendingVotes.keys,
@@ -173,31 +206,38 @@ class Game {
       ...submittedAccusations,
     };
 
-    if (thiefIndexes.length != 1 || thiefIndexes.single != truthThief ||
+    if (thiefIndexes.length != 1 ||
+        thiefIndexes.single != truthThief ||
         !activeMap.storyContexts.contains(scenario) ||
         !activeMap.crimeRoomCandidates.contains(truthRoom) ||
         objectsInGame.length != validObjects.length ||
         !validObjects.contains(stolenObject) ||
-        night < 1 || night > maxNights ||
-        thiefPath.isEmpty || thiefPath.first != truthRoom ||
+        night < 1 ||
+        night > maxNights ||
+        thiefPath.isEmpty ||
+        thiefPath.first != truthRoom ||
         (!over && thiefPath.last != thiefRoom) ||
         publishedCards.any((label) => !validCardLabels.contains(label)) ||
         _links.length != expectedLinks.length ||
         !_links.containsAll(expectedLinks) ||
         pendingActors.any((id) => !playerIds.contains(id)) ||
         (over != (multiplayerPhase == MultiplayerPhase.ended)) ||
-        (pendingNightActions.isNotEmpty && multiplayerPhase != MultiplayerPhase.night) ||
+        (pendingNightActions.isNotEmpty &&
+            multiplayerPhase != MultiplayerPhase.night) ||
         (pendingVotes.isNotEmpty && multiplayerPhase != MultiplayerPhase.day) ||
         (submittedAccusations.isNotEmpty &&
             multiplayerPhase != MultiplayerPhase.day &&
             multiplayerPhase != MultiplayerPhase.ended) ||
-        (pendingChaseChoices.isNotEmpty && multiplayerPhase != MultiplayerPhase.chase)) {
+        (pendingChaseChoices.isNotEmpty &&
+            multiplayerPhase != MultiplayerPhase.chase)) {
       throw const FormatException('Estado do anfitrião inconsistente.');
     }
 
     for (final entry in lastLocation.entries) {
-      if (entry.key < 0 || entry.key >= players.length ||
-          entry.value < 0 || entry.value >= mapRooms.length) {
+      if (entry.key < 0 ||
+          entry.key >= players.length ||
+          entry.value < 0 ||
+          entry.value >= mapRooms.length) {
         throw const FormatException('Localização de jogador inválida.');
       }
     }
@@ -212,7 +252,8 @@ class Game {
       final target = entry.value == null
           ? -1
           : players.indexWhere((player) => player.id == entry.value);
-      if (voter < 0 || players[voter].ghost ||
+      if (voter < 0 ||
+          players[voter].ghost ||
           (entry.value != null &&
               (target < 0 || target == voter || players[target].ghost))) {
         throw const FormatException('Voto pendente inválido.');
@@ -220,8 +261,10 @@ class Game {
     }
     for (final entry in pendingChaseChoices.entries) {
       final index = players.indexWhere((player) => player.id == entry.key);
-      if (index < 0 || players[index].ghost ||
-          entry.value < 0 || entry.value >= mapRooms.length) {
+      if (index < 0 ||
+          players[index].ghost ||
+          entry.value < 0 ||
+          entry.value >= mapRooms.length) {
         throw const FormatException('Escolha de perseguição inválida.');
       }
     }
@@ -271,82 +314,79 @@ class Game {
   /// Snapshot completo para armazenamento privado do anfitrião.
   /// Nunca transmitir este JSON integral aos aparelhos dos participantes.
   Map<String, dynamic> toJson() => {
-        'schemaVersion': 1,
-        'rngState': rng.state,
-        'maxNights': maxNights,
-        'mapId': mapId,
-        'scenario': scenario,
-        'stolenObject': stolenObject,
-        'objectsInGame': List<String>.from(objectsInGame),
-        'truthThief': truthThief,
-        'truthRoom': truthRoom,
-        'players': players.map((player) => player.toJson()).toList(),
-        'night': night,
-        'thiefRoom': thiefRoom,
-        'thiefPath': List<int>.from(thiefPath),
-        'links': _links.toList(),
-        'morningNews': List<String>.from(morningNews),
-        'publicLog': List<String>.from(publicLog),
-        'publishedCards': publishedCards.toList(),
-        'eventTitle': eventTitle,
-        'eventText': eventText,
-        'over': over,
-        'investigatorsWon': investigatorsWon,
-        'endReason': endReason,
-        'usedEvents': List<int>.from(_usedEvents),
-        'lastLocation': {
-          for (final item in lastLocation.entries) item.key.toString(): item.value,
-        },
-        'multiplayerPhase': multiplayerPhase.name,
-        'pendingNightActions': [
-          for (final item in pendingNightActions.entries)
-            {'playerId': item.key, 'action': item.value.toJson()},
-        ],
-        'pendingVotes': [
-          for (final item in pendingVotes.entries)
-            {'playerId': item.key, 'targetId': item.value},
-        ],
-        'pendingChaseChoices': [
-          for (final item in pendingChaseChoices.entries)
-            {'playerId': item.key, 'room': item.value},
-        ],
-        'submittedAccusations': submittedAccusations.toList(),
-      };
+    'schemaVersion': 1,
+    'rngState': rng.state,
+    'maxNights': maxNights,
+    'mapId': mapId,
+    'scenario': scenario,
+    'stolenObject': stolenObject,
+    'objectsInGame': List<String>.from(objectsInGame),
+    'truthThief': truthThief,
+    'truthRoom': truthRoom,
+    'players': players.map((player) => player.toJson()).toList(),
+    'night': night,
+    'thiefRoom': thiefRoom,
+    'thiefPath': List<int>.from(thiefPath),
+    'links': _links.toList(),
+    'morningNews': List<String>.from(morningNews),
+    'publicLog': List<String>.from(publicLog),
+    'publishedCards': publishedCards.toList(),
+    'eventTitle': eventTitle,
+    'eventText': eventText,
+    'over': over,
+    'investigatorsWon': investigatorsWon,
+    'endReason': endReason,
+    'usedEvents': List<int>.from(_usedEvents),
+    'lastLocation': {
+      for (final item in lastLocation.entries) item.key.toString(): item.value,
+    },
+    'multiplayerPhase': multiplayerPhase.name,
+    'pendingNightActions': [
+      for (final item in pendingNightActions.entries)
+        {'playerId': item.key, 'action': item.value.toJson()},
+    ],
+    'pendingVotes': [
+      for (final item in pendingVotes.entries)
+        {'playerId': item.key, 'targetId': item.value},
+    ],
+    'pendingChaseChoices': [
+      for (final item in pendingChaseChoices.entries)
+        {'playerId': item.key, 'room': item.value},
+    ],
+    'submittedAccusations': submittedAccusations.toList(),
+  };
 
   /// Dados que todos os participantes podem conhecer durante a partida.
   /// Nunca inclui papéis secretos, cartas nas mãos ou a solução do caso.
   Map<String, dynamic> publicView() => {
-        'mapId': mapId,
-        'mapName': mapName,
-        'rooms': mapRooms.map((room) => room.name).toList(),
-        'links': mapLinks.map((link) => List<int>.from(link)).toList(),
-        'scenario': scenario,
-        'night': night,
-        'maxNights': maxNights,
-        'phase': multiplayerPhase.name,
-        'players': [
-          for (final player in players)
-            {
-              'id': player.id,
-              'name': player.name,
-              'active': !player.ghost,
-            },
-        ],
-        'publishedCards': publishedCards.toList()..sort(),
-        'eventTitle': eventTitle,
-        'eventText': eventText,
-        'morningNews': List<String>.from(morningNews),
-        'publicLog': List<String>.from(publicLog),
-        'over': over,
-        if (over) 'investigatorsWon': investigatorsWon,
-        if (over) 'endReason': endReason,
-        if (over) 'solution': {
-          'thiefId': thief.id,
-          'room': mapRooms[truthRoom].name,
-          'object': stolenObject,
-          'roles': {for (final player in players) player.id: player.role.name},
-        },
-      };
+    'mapId': mapId,
+    'mapName': mapName,
+    'rooms': mapRooms.map((room) => room.name).toList(),
+    'links': mapLinks.map((link) => List<int>.from(link)).toList(),
+    'scenario': scenario,
+    'night': night,
+    'maxNights': maxNights,
+    'phase': multiplayerPhase.name,
+    'players': [
+      for (final player in players)
+        {'id': player.id, 'name': player.name, 'active': !player.ghost},
+    ],
+    'publishedCards': publishedCards.toList()..sort(),
+    'eventTitle': eventTitle,
+    'eventText': eventText,
+    'morningNews': List<String>.from(morningNews),
+    'publicLog': List<String>.from(publicLog),
+    'over': over,
+    if (over) 'investigatorsWon': investigatorsWon,
+    if (over) 'endReason': endReason,
+    if (over)
+      'solution': {
+        'thiefId': thief.id,
+        'room': mapRooms[truthRoom].name,
+        'object': stolenObject,
+        'roles': {for (final player in players) player.id: player.role.name},
+      },
+  };
 
   /// Visão privada de um só participante. Não inclui caixas postais alheias.
   Map<String, dynamic> privateViewFor(String playerId) {
@@ -392,40 +432,65 @@ class Game {
     bool validRoom(int? room) =>
         room != null && room >= 0 && room < mapRooms.length;
     bool validTarget(int? target) =>
-        target != null && target >= 0 && target < players.length &&
-        target != index && !players[target].ghost;
+        target != null &&
+        target >= 0 &&
+        target < players.length &&
+        target != index &&
+        !players[target].ghost;
     bool canExplore(Role role) => switch (role) {
-          Role.jornalista ||
-          Role.cumplice ||
-          Role.testemunha ||
-          Role.vidente ||
-          Role.herdeiro ||
-          Role.colecionador ||
-          Role.convidado => true,
-          _ => false,
-        };
+      Role.jornalista ||
+      Role.cumplice ||
+      Role.testemunha ||
+      Role.vidente ||
+      Role.herdeiro ||
+      Role.colecionador ||
+      Role.convidado => true,
+      _ => false,
+    };
     return switch (action.type) {
       ActionType.descansar => true,
-      ActionType.mover => player.role == Role.ladrao &&
-          validRoom(action.targetRoom) &&
-          reachable(thiefRoom, thiefMoveAllowance).contains(action.targetRoom),
-      ActionType.investigarJogador => player.role == Role.detetive && validTarget(action.targetPlayer),
-      ActionType.investigarComodo => player.role == Role.detetive && validRoom(action.targetRoom),
-      ActionType.vigiarComodo => player.role == Role.mordomo && validRoom(action.targetRoom),
-      ActionType.publicar => player.role == Role.jornalista &&
-          action.targetRoom != null && action.targetRoom! >= 0 &&
-          action.targetRoom! < player.cards.length,
-      ActionType.vasculhar => canExplore(player.role) && validRoom(action.targetRoom),
-      ActionType.seguir => canExplore(player.role) && validTarget(action.targetPlayer),
-      ActionType.espiarCarta => player.role == Role.vidente && !player.usedVision &&
-          validTarget(action.targetPlayer) &&
-          players[action.targetPlayer!].cards.any((card) => !publishedCards.contains(card.label)),
-      ActionType.examinarObjeto => player.role == Role.herdeiro && !player.usedHeirloom &&
-          action.targetObject != null && objectsInGame.contains(action.targetObject) &&
-          !publishedCards.contains(action.targetObject),
-      ActionType.furtarCarta => player.role == Role.colecionador && !player.usedCollection &&
-          validTarget(action.targetPlayer) &&
-          players[action.targetPlayer!].cards.any((card) => !publishedCards.contains(card.label)),
+      ActionType.mover =>
+        player.role == Role.ladrao &&
+            validRoom(action.targetRoom) &&
+            reachable(
+              thiefRoom,
+              thiefMoveAllowance,
+            ).contains(action.targetRoom),
+      ActionType.investigarJogador =>
+        player.role == Role.detetive && validTarget(action.targetPlayer),
+      ActionType.investigarComodo =>
+        player.role == Role.detetive && validRoom(action.targetRoom),
+      ActionType.vigiarComodo =>
+        player.role == Role.mordomo && validRoom(action.targetRoom),
+      ActionType.publicar =>
+        player.role == Role.jornalista &&
+            action.targetRoom != null &&
+            action.targetRoom! >= 0 &&
+            action.targetRoom! < player.cards.length,
+      ActionType.vasculhar =>
+        canExplore(player.role) && validRoom(action.targetRoom),
+      ActionType.seguir =>
+        canExplore(player.role) && validTarget(action.targetPlayer),
+      ActionType.espiarCarta =>
+        player.role == Role.vidente &&
+            !player.usedVision &&
+            validTarget(action.targetPlayer) &&
+            players[action.targetPlayer!].cards.any(
+              (card) => !publishedCards.contains(card.label),
+            ),
+      ActionType.examinarObjeto =>
+        player.role == Role.herdeiro &&
+            !player.usedHeirloom &&
+            action.targetObject != null &&
+            objectsInGame.contains(action.targetObject) &&
+            !publishedCards.contains(action.targetObject),
+      ActionType.furtarCarta =>
+        player.role == Role.colecionador &&
+            !player.usedCollection &&
+            validTarget(action.targetPlayer) &&
+            players[action.targetPlayer!].cards.any(
+              (card) => !publishedCards.contains(card.label),
+            ),
     };
   }
 
@@ -452,8 +517,12 @@ class Game {
       targetIndex = players.indexWhere((player) => player.id == targetPlayerId);
       if (targetIndex < 0) return 'Alvo não encontrado nesta partida.';
     }
-    final action = NightAction(type,
-        targetPlayer: targetIndex, targetRoom: targetRoom, targetObject: targetObject);
+    final action = NightAction(
+      type,
+      targetPlayer: targetIndex,
+      targetRoom: targetRoom,
+      targetObject: targetObject,
+    );
     if (!_isNightActionAllowed(index, action)) {
       return 'Ação incompatível com seu papel, fase ou alvo.';
     }
@@ -479,13 +548,19 @@ class Game {
   }
 
   String? submitVote(String playerId, String? targetPlayerId) {
-    if (multiplayerPhase != MultiplayerPhase.day) return 'A votação não está aberta.';
+    if (multiplayerPhase != MultiplayerPhase.day) {
+      return 'A votação não está aberta.';
+    }
     final voter = players.indexWhere((player) => player.id == playerId);
     if (voter < 0) return 'Participante não encontrado nesta partida.';
     if (players[voter].ghost) return 'Participante expulso não pode votar.';
-    if (pendingVotes.containsKey(playerId)) return 'Este participante já votou.';
+    if (pendingVotes.containsKey(playerId)) {
+      return 'Este participante já votou.';
+    }
     if (targetPlayerId != null) {
-      final target = players.indexWhere((player) => player.id == targetPlayerId);
+      final target = players.indexWhere(
+        (player) => player.id == targetPlayerId,
+      );
       if (target < 0 || target == voter || players[target].ghost) {
         return 'Alvo de voto inválido.';
       }
@@ -505,18 +580,31 @@ class Game {
     }
     final accuser = players.indexWhere((player) => player.id == accuserId);
     if (accuser < 0) {
-      return (error: 'Participante não encontrado nesta partida.', result: null);
+      return (
+        error: 'Participante não encontrado nesta partida.',
+        result: null,
+      );
     }
     if (players[accuser].ghost) {
       return (error: 'Participante expulso não pode acusar.', result: null);
     }
     if (submittedAccusations.contains(accuserId)) {
-      return (error: 'Este participante já fez uma acusação nesta rodada.', result: null);
+      return (
+        error: 'Este participante já fez uma acusação nesta rodada.',
+        result: null,
+      );
     }
     final suspect = players.indexWhere((player) => player.id == suspectId);
-    if (suspect < 0 || players[suspect].ghost || suspect == accuser ||
-        room < 0 || room >= mapRooms.length || !objectsInGame.contains(object)) {
-      return (error: 'A acusação contém um alvo ou elemento inválido.', result: null);
+    if (suspect < 0 ||
+        players[suspect].ghost ||
+        suspect == accuser ||
+        room < 0 ||
+        room >= mapRooms.length ||
+        !objectsInGame.contains(object)) {
+      return (
+        error: 'A acusação contém um alvo ou elemento inválido.',
+        result: null,
+      );
     }
     submittedAccusations.add(accuserId);
     final result = accuse(accuser, suspect, room, object);
@@ -527,13 +615,17 @@ class Game {
   VoteResult? resolveSubmittedVotes() {
     if (multiplayerPhase != MultiplayerPhase.day || over) return null;
     final active = players.where((player) => !player.ghost);
-    if (active.any((player) => !pendingVotes.containsKey(player.id))) return null;
+    if (active.any((player) => !pendingVotes.containsKey(player.id))) {
+      return null;
+    }
     final votes = <int, int?>{};
     for (var i = 0; i < players.length; i++) {
       final voterId = players[i].id;
       if (!pendingVotes.containsKey(voterId)) continue;
       final targetId = pendingVotes[voterId];
-      votes[i] = targetId == null ? null : players.indexWhere((p) => p.id == targetId);
+      votes[i] = targetId == null
+          ? null
+          : players.indexWhere((p) => p.id == targetId);
     }
     pendingVotes.clear();
     final result = vote(votes);
@@ -550,12 +642,18 @@ class Game {
   }
 
   String? submitChaseChoice(String playerId, int room) {
-    if (multiplayerPhase != MultiplayerPhase.chase) return 'A perseguição final não está aberta.';
+    if (multiplayerPhase != MultiplayerPhase.chase) {
+      return 'A perseguição final não está aberta.';
+    }
     final index = players.indexWhere((player) => player.id == playerId);
     if (index < 0) return 'Participante não encontrado nesta partida.';
-    if (players[index].ghost) return 'Participante expulso não pode participar.';
+    if (players[index].ghost) {
+      return 'Participante expulso não pode participar.';
+    }
     if (room < 0 || room >= mapRooms.length) return 'Cômodo inválido.';
-    if (pendingChaseChoices.containsKey(playerId)) return 'Você já escolheu um cômodo.';
+    if (pendingChaseChoices.containsKey(playerId)) {
+      return 'Você já escolheu um cômodo.';
+    }
     pendingChaseChoices[playerId] = room;
     return null;
   }
@@ -563,12 +661,16 @@ class Game {
   bool resolveSubmittedChase() {
     if (multiplayerPhase != MultiplayerPhase.chase || over) return false;
     final active = players.where((player) => !player.ghost);
-    if (active.any((player) => !pendingChaseChoices.containsKey(player.id))) return false;
+    if (active.any((player) => !pendingChaseChoices.containsKey(player.id))) {
+      return false;
+    }
     final thiefChoice = pendingChaseChoices[thief.id];
     if (thiefChoice == null) return false;
     final guards = <int, int>{
       for (var i = 0; i < players.length; i++)
-        if (i != truthThief && !players[i].ghost && pendingChaseChoices.containsKey(players[i].id))
+        if (i != truthThief &&
+            !players[i].ghost &&
+            pendingChaseChoices.containsKey(players[i].id))
           i: pendingChaseChoices[players[i].id]!,
     };
     finalChase(thiefChoice, guards);
@@ -581,9 +683,9 @@ class Game {
   static String _key(int a, int b) => a < b ? '$a-$b' : '$b-$a';
   bool linked(int a, int b) => _links.contains(_key(a, b));
   List<int> neighbors(int room) => [
-        for (var i = 0; i < mapRooms.length; i++)
-          if (linked(room, i)) i,
-      ];
+    for (var i = 0; i < mapRooms.length; i++)
+      if (linked(room, i)) i,
+  ];
 
   /// Cômodos alcançáveis em até [steps] movimentos.
   Set<int> reachable(int from, int steps) {
@@ -691,12 +793,15 @@ class Game {
         Role.testemunha => _fragment(),
         Role.detetive =>
           'O rastro ainda está fresco. Comece investigando quem tinha motivo.',
-        _ => 'Anote suas cartas no caderno: quem você tem na mão '
-            'NÃO faz parte do trio do crime.',
+        _ =>
+          'Anote suas cartas no caderno: quem você tem na mão '
+              'NÃO faz parte do trio do crime.',
       });
     }
-    publicLog.add('$scenario em $mapName. '
-        'Um objeto valioso desapareceu durante a festa!');
+    publicLog.add(
+      '$scenario em $mapName. '
+      'Um objeto valioso desapareceu durante a festa!',
+    );
   }
 
   /// Gera um fragmento ligado ao local do crime ou a um deslocamento real.
@@ -715,15 +820,17 @@ class Game {
     final fragmentPool = includeObject
         ? witnessFragments
         : witnessFragments
-            .where((fragment) => !fragment.contains('{objeto}'))
-            .toList();
+              .where((fragment) => !fragment.contains('{objeto}'))
+              .toList();
     final availableFragments = hasMovement
         ? fragmentPool
         : fragmentPool
-            .where((fragment) =>
-                !fragment.contains('{origem}') &&
-                !fragment.contains('{destino}'))
-            .toList();
+              .where(
+                (fragment) =>
+                    !fragment.contains('{origem}') &&
+                    !fragment.contains('{destino}'),
+              )
+              .toList();
 
     return availableFragments[rng.nextInt(availableFragments.length)]
         .replaceAll('{comodo}', mapRooms[room].name)
@@ -752,16 +859,16 @@ class Game {
         target != actor &&
         !players[target].ghost;
     bool canExplore(Role role) => switch (role) {
-          Role.guardiao ||
-          Role.jornalista ||
-          Role.cumplice ||
-          Role.testemunha ||
-          Role.vidente ||
-          Role.herdeiro ||
-          Role.colecionador ||
-          Role.convidado => true,
-          _ => false,
-        };
+      Role.guardiao ||
+      Role.jornalista ||
+      Role.cumplice ||
+      Role.testemunha ||
+      Role.vidente ||
+      Role.herdeiro ||
+      Role.colecionador ||
+      Role.convidado => true,
+      _ => false,
+    };
 
     // Jogadores expulsos não agem. Toda ação é validada no motor.
     submittedActions.forEach((playerIndex, action) {
@@ -776,8 +883,10 @@ class Game {
         ActionType.mover =>
           player.role == Role.ladrao &&
               validRoom(action.targetRoom) &&
-              reachable(thiefRoom, thiefMoveAllowance)
-                  .contains(action.targetRoom),
+              reachable(
+                thiefRoom,
+                thiefMoveAllowance,
+              ).contains(action.targetRoom),
         ActionType.investigarJogador =>
           player.role == Role.detetive &&
               validPlayer(playerIndex, action.targetPlayer),
@@ -799,9 +908,9 @@ class Game {
           player.role == Role.vidente &&
               !player.usedVision &&
               validPlayer(playerIndex, action.targetPlayer) &&
-              players[action.targetPlayer!]
-                  .cards
-                  .any((card) => !publishedCards.contains(card.label)),
+              players[action.targetPlayer!].cards.any(
+                (card) => !publishedCards.contains(card.label),
+              ),
         ActionType.examinarObjeto =>
           player.role == Role.herdeiro &&
               !player.usedHeirloom &&
@@ -812,9 +921,9 @@ class Game {
           player.role == Role.colecionador &&
               !player.usedCollection &&
               validPlayer(playerIndex, action.targetPlayer) &&
-              players[action.targetPlayer!]
-                  .cards
-                  .any((card) => !publishedCards.contains(card.label)),
+              players[action.targetPlayer!].cards.any(
+                (card) => !publishedCards.contains(card.label),
+              ),
       };
       if (allowed) actions[playerIndex] = action;
     });
@@ -846,8 +955,7 @@ class Game {
     };
     for (final entry in actions.entries) {
       final action = entry.value;
-      if (action.targetRoom != null &&
-          action.type != ActionType.publicar) {
+      if (action.targetRoom != null && action.type != ActionType.publicar) {
         locations[entry.key] = action.targetRoom!;
       }
     }
@@ -862,56 +970,76 @@ class Game {
         case ActionType.investigarJogador:
           final target = action.targetPlayer!;
           final suspect = target == truthThief;
-          player.inbox.add(suspect
-              ? 'Investigação: ${players[target].name} é SUSPEITO. '
-                  'Há algo muito errado com essa pessoa.'
-              : 'Investigação: ${players[target].name} parece inocente.');
+          player.inbox.add(
+            suspect
+                ? 'Investigação: ${players[target].name} é SUSPEITO. '
+                      'Há algo muito errado com essa pessoa.'
+                : 'Investigação: ${players[target].name} parece inocente.',
+          );
         case ActionType.investigarComodo:
           final room = action.targetRoom!;
           final recent = thiefPath.length >= 2
               ? thiefPath.sublist(thiefPath.length - 2)
               : thiefPath;
-          player.inbox.add(recent.contains(room)
-              ? 'Há rastros recentes do ladrão em ${mapRooms[room].name}!'
-              : 'Nenhum rastro recente do ladrão em ${mapRooms[room].name}.');
+          player.inbox.add(
+            recent.contains(room)
+                ? 'Há rastros recentes do ladrão em ${mapRooms[room].name}!'
+                : 'Nenhum rastro recente do ladrão em ${mapRooms[room].name}.',
+          );
         case ActionType.vigiarComodo:
           final room = action.targetRoom!;
           final who = [
             for (var j = 0; j < players.length; j++)
-              if (j != playerIndex && !players[j].ghost &&
-                  locations[j] == room) players[j].name,
+              if (j != playerIndex && !players[j].ghost && locations[j] == room)
+                players[j].name,
           ];
-          player.inbox.add(who.isEmpty
-              ? 'Ninguém passou por ${mapRooms[room].name} esta noite.'
-              : 'Estiveram em ${mapRooms[room].name} esta noite: ${who.join(', ')}.');
+          player.inbox.add(
+            who.isEmpty
+                ? 'Ninguém passou por ${mapRooms[room].name} esta noite.'
+                : 'Estiveram em ${mapRooms[room].name} esta noite: ${who.join(', ')}.',
+          );
         case ActionType.publicar:
           final card = publicationCards[playerIndex];
           if (card == null) break;
           publishedCards.add(card.label);
-          morningNews.add('O jornal da manhã revela: "${card.label}" '
-              '(${card.typeLabel}) está fora do crime!');
+          morningNews.add(
+            'O jornal da manhã revela: "${card.label}" '
+            '(${card.typeLabel}) está fora do crime!',
+          );
         case ActionType.vasculhar:
           final room = action.targetRoom!;
           if (room == thiefRoom) {
             searchersOnThief++;
-            player.inbox.add('Você viu uma sombra fugindo de '
-                '${mapRooms[room].name}! O ladrão esteve aqui esta noite!');
+            player.inbox.add(
+              'Você viu uma sombra fugindo de '
+              '${mapRooms[room].name}! O ladrão esteve aqui esta noite!',
+            );
           } else if (room == truthRoom) {
-            player.inbox.add('Em ${mapRooms[room].name} há marcas do crime '
-                'original: o roubo aconteceu aqui!');
+            player.inbox.add(
+              'Em ${mapRooms[room].name} há marcas do crime '
+              'original: o roubo aconteceu aqui!',
+            );
           } else if (neighbors(room).contains(thiefRoom)) {
-            player.inbox.add('Em ${mapRooms[room].name}, você ouviu passos '
-                'apressados num cômodo vizinho...');
+            player.inbox.add(
+              'Em ${mapRooms[room].name}, você ouviu passos '
+              'apressados num cômodo vizinho...',
+            );
           } else {
-            player.inbox.add('Você vasculhou ${mapRooms[room].name} e só '
-                'achou poeira e segredos antigos.');
+            player.inbox.add(
+              'Você vasculhou ${mapRooms[room].name} e só '
+              'achou poeira e segredos antigos.',
+            );
           }
         case ActionType.seguir:
           final target = action.targetPlayer!;
-          player.inbox.add('Você seguiu ${players[target].name}: essa pessoa '
-              'esteve em ${mapRooms[locations[target]!].name} esta noite.');
+          player.inbox.add(
+            'Você seguiu ${players[target].name}: essa pessoa '
+            'esteve em ${mapRooms[locations[target]!].name} esta noite.',
+          );
           if (target == truthThief) {
-            player.inbox.add('Havia algo muito suspeito no comportamento dela...');
+            player.inbox.add(
+              'Havia algo muito suspeito no comportamento dela...',
+            );
           }
         case ActionType.espiarCarta:
           final target = players[action.targetPlayer!];
@@ -921,15 +1049,19 @@ class Game {
           if (hidden.isNotEmpty) {
             final card = hidden[rng.nextInt(hidden.length)];
             player.usedVision = true;
-            player.inbox.add('Sua visão revelou uma carta de ${target.name}: '
-                '"${card.label}" (${card.typeLabel}).');
+            player.inbox.add(
+              'Sua visão revelou uma carta de ${target.name}: '
+              '"${card.label}" (${card.typeLabel}).',
+            );
           }
         case ActionType.examinarObjeto:
           final object = action.targetObject!;
           player.usedHeirloom = true;
-          player.inbox.add(object == stolenObject
-              ? 'A análise confirmou: $object é o objeto roubado.'
-              : 'A análise confirmou: $object não é o objeto roubado.');
+          player.inbox.add(
+            object == stolenObject
+                ? 'A análise confirmou: $object é o objeto roubado.'
+                : 'A análise confirmou: $object não é o objeto roubado.',
+          );
         case ActionType.furtarCarta:
           final target = players[action.targetPlayer!];
           final hidden = target.cards
@@ -940,9 +1072,13 @@ class Game {
             target.cards.remove(card);
             player.cards.add(card);
             player.usedCollection = true;
-            player.inbox.add('Você furtou "${card.label}" '
-                '(${card.typeLabel}) de ${target.name}.');
-            target.inbox.add('Uma carta desapareceu de sua mão durante a noite.');
+            player.inbox.add(
+              'Você furtou "${card.label}" '
+              '(${card.typeLabel}) de ${target.name}.',
+            );
+            target.inbox.add(
+              'Uma carta desapareceu de sua mão durante a noite.',
+            );
           }
         case ActionType.mover || ActionType.descansar:
           break;
@@ -960,14 +1096,19 @@ class Game {
     if (night == 2 || night == maxNights - 1) {
       final near = neighbors(thiefRoom);
       final seen = near.isEmpty ? thiefRoom : near[rng.nextInt(near.length)];
-      morningNews.add('Uma criada jura ter visto o ladrão perto de '
-          '${mapRooms[seen].name} durante a noite!');
+      morningNews.add(
+        'Uma criada jura ter visto o ladrão perto de '
+        '${mapRooms[seen].name} durante a noite!',
+      );
     }
 
     lastLocation.addAll(locations);
     if (searchersOnThief >= 3) {
-      _end(true, 'O ladrão foi encurralado em ${mapRooms[thiefRoom].name} '
-          'por dois investigadores na mesma noite!');
+      _end(
+        true,
+        'O ladrão foi encurralado em ${mapRooms[thiefRoom].name} '
+        'por dois investigadores na mesma noite!',
+      );
       publicLog.addAll(morningNews);
       return;
     }
@@ -1005,12 +1146,14 @@ class Game {
           final card = cards[pick];
           publishedCards.add(card.label);
           eventTitle = 'Sino da capela';
-          eventText = '${players[owners[pick]].character} revelou '
+          eventText =
+              '${players[owners[pick]].character} revelou '
               '"${card.label}" (${card.typeLabel}): essa carta está fora do crime.';
           morningNews.add(eventText);
         } else {
           eventTitle = 'Sino da capela';
-          eventText = 'O sino tocou, mas nenhuma carta oculta restou para revelar.';
+          eventText =
+              'O sino tocou, mas nenhuma carta oculta restou para revelar.';
         }
       case 1:
         final innocent = objectsInGame
@@ -1019,11 +1162,13 @@ class Game {
         final object = innocent[rng.nextInt(innocent.length)];
         publishedCards.add(object);
         eventTitle = 'O retrato caído';
-        eventText = 'Uma anotação revelou que "$object" não é o objeto roubado.';
+        eventText =
+            'Uma anotação revelou que "$object" não é o objeto roubado.';
         morningNews.add(eventText);
       case 2:
         eventTitle = 'Janela iluminada';
-        eventText = 'Uma testemunha viu o ladrão perto de '
+        eventText =
+            'Uma testemunha viu o ladrão perto de '
             '${mapRooms[thiefRoom].name}.';
         morningNews.add(eventText);
       case 3:
@@ -1036,23 +1181,31 @@ class Game {
   // ---------- dia ----------
   AccusationResult accuse(int accuser, int suspect, int room, String object) {
     if (over ||
-        accuser < 0 || accuser >= players.length ||
+        accuser < 0 ||
+        accuser >= players.length ||
         players[accuser].ghost ||
-        suspect < 0 || suspect >= players.length ||
-        room < 0 || room >= mapRooms.length ||
+        suspect < 0 ||
+        suspect >= players.length ||
+        room < 0 ||
+        room >= mapRooms.length ||
         !objectsInGame.contains(object)) {
       return AccusationResult(correct: false);
     }
     final correct =
         suspect == truthThief && room == truthRoom && object == stolenObject;
     if (correct) {
-      _end(true, '${players[accuser].name} fez a acusação perfeita: '
-          '${players[suspect].character}, em ${mapRooms[room].name}, '
-          'roubou $object!');
+      _end(
+        true,
+        '${players[accuser].name} fez a acusação perfeita: '
+        '${players[suspect].character}, em ${mapRooms[room].name}, '
+        'roubou $object!',
+      );
       return AccusationResult(correct: true);
     }
-    morningNews.add('${players[accuser].name} fez uma acusação incorreta. '
-        'A investigação continua.');
+    morningNews.add(
+      '${players[accuser].name} fez uma acusação incorreta. '
+      'A investigação continua.',
+    );
     return AccusationResult(correct: false);
   }
 
@@ -1076,14 +1229,22 @@ class Game {
       counts[target!] = (counts[target] ?? 0) + 1;
     });
     if (counts.isEmpty) {
-      return VoteResult(tie: true, counts: counts, requiredVotes: requiredVotes);
+      return VoteResult(
+        tie: true,
+        counts: counts,
+        requiredVotes: requiredVotes,
+      );
     }
 
     final sorted = counts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final tied = sorted.length > 1 && sorted[0].value == sorted[1].value;
     if (tied || sorted.first.value < requiredVotes) {
-      return VoteResult(tie: true, counts: counts, requiredVotes: requiredVotes);
+      return VoteResult(
+        tie: true,
+        counts: counts,
+        requiredVotes: requiredVotes,
+      );
     }
 
     final expelled = sorted.first.key;
@@ -1092,7 +1253,9 @@ class Game {
       _end(true, 'A votação expulsou ${player.character} — era o ladrão!');
     } else {
       player.ghost = true;
-      morningNews.add('${player.character} foi expulso, mas o ladrão continua entre vocês.');
+      morningNews.add(
+        '${player.character} foi expulso, mas o ladrão continua entre vocês.',
+      );
     }
     return VoteResult(
       expelled: expelled,
@@ -1106,15 +1269,20 @@ class Game {
   bool finalChase(int thiefChoice, Map<int, int> guards) {
     if (over || thiefChoice < 0 || thiefChoice >= mapRooms.length) return false;
     thiefRoom = thiefChoice;
-    final caught = guards.entries.any((entry) =>
-        entry.key >= 0 &&
-        entry.key < players.length &&
-        entry.key != truthThief &&
-        !players[entry.key].ghost &&
-        entry.value == thiefChoice);
+    final caught = guards.entries.any(
+      (entry) =>
+          entry.key >= 0 &&
+          entry.key < players.length &&
+          entry.key != truthThief &&
+          !players[entry.key].ghost &&
+          entry.value == thiefChoice,
+    );
     if (caught) {
-      _end(true, 'Na perseguição final, o ladrão foi cercado em '
-          '${mapRooms[thiefChoice].name}!');
+      _end(
+        true,
+        'Na perseguição final, o ladrão foi cercado em '
+        '${mapRooms[thiefChoice].name}!',
+      );
     } else {
       _end(false, 'O ladrão escapou pela noite com $stolenObject!');
     }
@@ -1128,5 +1296,4 @@ class Game {
     investigatorsWon = investigators;
     endReason = reason;
   }
-
 }

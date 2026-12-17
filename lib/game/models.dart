@@ -2,30 +2,63 @@
 library;
 
 enum Role {
-  ladrao('Ladrão', 'Você roubou o objeto. Mova-se em segredo pelo mapa e '
-      'sobreviva até a última noite — ou tente escapar na perseguição final.'),
-  cumplice('Cúmplice', 'Você ajuda o ladrão sem saber quem ele é. Vasculhe '
-      'cômodos, siga suspeitos e ajude a confundir a investigação sem revelar '
-      'sua aliança.'),
-  detetive('Detetive', 'A cada noite, investigue um jogador (descobre se '
-      'ele é suspeito ou inocente — mas o cúmplice parece inocente) ou um '
-      'cômodo (descobre se o ladrão passou por lá).'),
-  guardiao('Guardião', 'Papel reservado, não sorteado nesta versão simplificada.'),
-  mordomo('Mordomo', 'Você conhece o local como ninguém. A cada noite, '
-      'escolha um cômodo e descubra quais convidados estiveram lá.'),
-  testemunha('Testemunha', 'Você viu algo na noite do roubo. Recebe pistas '
-      'verdadeiras sobre o trajeto do ladrão; decida como compartilhá-las.'),
-  jornalista('Jornalista', 'A cada noite pode publicar uma de suas cartas, '
-      'revelando a todos que ela está fora do trio do crime.'),
-  vidente('Vidente', 'Uma vez por partida, veja em segredo uma carta da mão '
-      'de alguém. Nas outras noites, pode vasculhar ou seguir como um convidado.'),
-  herdeiro('Herdeiro', 'Uma vez por partida, descubra em segredo se um objeto '
-      'candidato é o roubado. Nas outras noites, pode vasculhar ou seguir.'),
-  colecionador('Colecionador', 'Você ajuda o ladrão sem saber quem ele é. '
-      'Uma vez por partida, furte uma carta; nas outras noites, pode vasculhar '
-      'ou seguir sem revelar sua aliança.'),
-  convidado('Convidado', 'Vasculhe cômodos, siga suspeitos ou fique em '
-      'segurança. Suas cartas de pista e suas anotações valem ouro.');
+  ladrao(
+    'Ladrão',
+    'Você roubou o objeto. Mova-se em segredo pelo mapa e '
+        'sobreviva até a última noite — ou tente escapar na perseguição final.',
+  ),
+  cumplice(
+    'Cúmplice',
+    'Você ajuda o ladrão sem saber quem ele é. Vasculhe '
+        'cômodos, siga suspeitos e ajude a confundir a investigação sem revelar '
+        'sua aliança.',
+  ),
+  detetive(
+    'Detetive',
+    'A cada noite, investigue um jogador (descobre se '
+        'ele é suspeito ou inocente — mas o cúmplice parece inocente) ou um '
+        'cômodo (descobre se o ladrão passou por lá).',
+  ),
+  guardiao(
+    'Guardião',
+    'Papel reservado, não sorteado nesta versão simplificada.',
+  ),
+  mordomo(
+    'Mordomo',
+    'Você conhece o local como ninguém. A cada noite, '
+        'escolha um cômodo e descubra quais convidados estiveram lá.',
+  ),
+  testemunha(
+    'Testemunha',
+    'Você viu algo na noite do roubo. Recebe pistas '
+        'verdadeiras sobre o trajeto do ladrão; decida como compartilhá-las.',
+  ),
+  jornalista(
+    'Jornalista',
+    'A cada noite pode publicar uma de suas cartas, '
+        'revelando a todos que ela está fora do trio do crime.',
+  ),
+  vidente(
+    'Vidente',
+    'Uma vez por partida, veja em segredo uma carta da mão '
+        'de alguém. Nas outras noites, pode vasculhar ou seguir como um convidado.',
+  ),
+  herdeiro(
+    'Herdeiro',
+    'Uma vez por partida, descubra em segredo se um objeto '
+        'candidato é o roubado. Nas outras noites, pode vasculhar ou seguir.',
+  ),
+  colecionador(
+    'Colecionador',
+    'Você ajuda o ladrão sem saber quem ele é. '
+        'Uma vez por partida, furte uma carta; nas outras noites, pode vasculhar '
+        'ou seguir sem revelar sua aliança.',
+  ),
+  convidado(
+    'Convidado',
+    'Vasculhe cômodos, siga suspeitos ou fique em '
+        'segurança. Suas cartas de pista e suas anotações valem ouro.',
+  );
 
   const Role(this.label, this.description);
   final String label;
@@ -39,21 +72,18 @@ class ClueCard {
   final CardType type;
   final String label;
 
-  Map<String, dynamic> toJson() => {
-        'type': type.name,
-        'label': label,
-      };
+  Map<String, dynamic> toJson() => {'type': type.name, 'label': label};
 
   factory ClueCard.fromJson(Map<String, dynamic> json) => ClueCard(
-        CardType.values.byName(json['type'] as String),
-        json['label'] as String,
-      );
+    CardType.values.byName(json['type'] as String),
+    json['label'] as String,
+  );
 
   String get typeLabel => switch (type) {
-        CardType.personagem => 'Personagem',
-        CardType.comodo => 'Cômodo',
-        CardType.objeto => 'Objeto',
-      };
+    CardType.personagem => 'Personagem',
+    CardType.comodo => 'Cômodo',
+    CardType.objeto => 'Objeto',
+  };
 }
 
 class Player {
@@ -83,21 +113,21 @@ class Player {
   bool usedCollection = false;
   String get display => '$name (${character.split(' ').take(2).join(' ')})';
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'character': character,
-        'female': female,
-        'profession': profession,
-        'secret': secret,
-        'motive': motive,
-        'role': role.name,
-        'cards': cards.map((card) => card.toJson()).toList(),
-        'inbox': List<String>.from(inbox),
-        'ghost': ghost,
-        'usedVision': usedVision,
-        'usedHeirloom': usedHeirloom,
-        'usedCollection': usedCollection,
-      };
+    'id': id,
+    'name': name,
+    'character': character,
+    'female': female,
+    'profession': profession,
+    'secret': secret,
+    'motive': motive,
+    'role': role.name,
+    'cards': cards.map((card) => card.toJson()).toList(),
+    'inbox': List<String>.from(inbox),
+    'ghost': ghost,
+    'usedVision': usedVision,
+    'usedHeirloom': usedHeirloom,
+    'usedCollection': usedCollection,
+  };
   factory Player.fromJson(Map<String, dynamic> json) {
     final player = Player(
       id: json['id'] as String,
@@ -109,8 +139,11 @@ class Player {
       motive: json['motive'] as String? ?? '',
       role: Role.values.byName(json['role'] as String),
     );
-    player.cards.addAll((json['cards'] as List? ?? const []).map((item) =>
-        ClueCard.fromJson(Map<String, dynamic>.from(item as Map))));
+    player.cards.addAll(
+      (json['cards'] as List? ?? const []).map(
+        (item) => ClueCard.fromJson(Map<String, dynamic>.from(item as Map)),
+      ),
+    );
     player.inbox.addAll((json['inbox'] as List? ?? const []).cast<String>());
     player.ghost = json['ghost'] as bool? ?? false;
     player.usedVision = json['usedVision'] as bool? ?? false;
@@ -119,6 +152,7 @@ class Player {
     return player;
   }
 }
+
 /// Ação escolhida por um jogador durante a noite.
 enum ActionType {
   investigarJogador,
@@ -147,16 +181,16 @@ class NightAction {
   final String? targetObject;
 
   Map<String, dynamic> toJson() => {
-        'type': type.name,
-        'targetPlayer': targetPlayer,
-        'targetRoom': targetRoom,
-        'targetObject': targetObject,
-      };
+    'type': type.name,
+    'targetPlayer': targetPlayer,
+    'targetRoom': targetRoom,
+    'targetObject': targetObject,
+  };
 
   factory NightAction.fromJson(Map<String, dynamic> json) => NightAction(
-        ActionType.values.byName(json['type'] as String),
-        targetPlayer: (json['targetPlayer'] as num?)?.toInt(),
-        targetRoom: (json['targetRoom'] as num?)?.toInt(),
-        targetObject: json['targetObject'] as String?,
-      );
+    ActionType.values.byName(json['type'] as String),
+    targetPlayer: (json['targetPlayer'] as num?)?.toInt(),
+    targetRoom: (json['targetRoom'] as num?)?.toInt(),
+    targetObject: json['targetObject'] as String?,
+  );
 }

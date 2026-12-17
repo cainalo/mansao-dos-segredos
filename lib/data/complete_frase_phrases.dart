@@ -26,7 +26,7 @@ const List<String> fraseCategorias = [
   'Tecnologia',
 ];
 
-/// Todas as frases do jogo (132: 22 por categoria).
+/// Todas as frases do jogo (150: 25 por categoria).
 const List<FrasePrompt> frasePrompts = [
   // Cotidiano
   FrasePrompt('O segredo para acordar cedo é…', 'Cotidiano'),
@@ -54,14 +54,14 @@ const List<FrasePrompt> frasePrompts = [
   FrasePrompt('Quando ninguém está olhando, eu…', 'Cotidiano'),
   FrasePrompt('O trânsito só trava quando…', 'Cotidiano'),
   FrasePrompt('Minha maior conquista adulta até hoje foi…', 'Cotidiano'),
+  FrasePrompt('O plano perfeito para o domingo é…', 'Cotidiano'),
+  FrasePrompt('Quando o alarme toca no feriado, eu…', 'Cotidiano'),
+  FrasePrompt('A gaveta da bagunça guarda…', 'Cotidiano'),
 
   // Escola e trabalho
   FrasePrompt('A prova estava tão difícil que…', 'Escola e trabalho'),
   FrasePrompt('O professor só chama meu nome quando…', 'Escola e trabalho'),
-  FrasePrompt(
-    'Na reunião que podia ser um e-mail, eu…',
-    'Escola e trabalho',
-  ),
+  FrasePrompt('Na reunião que podia ser um e-mail, eu…', 'Escola e trabalho'),
   FrasePrompt('O trabalho em grupo sempre sobra para…', 'Escola e trabalho'),
   FrasePrompt(
     'Quando o chefe diz "é rapidinho", significa…',
@@ -80,7 +80,10 @@ const List<FrasePrompt> frasePrompts = [
     'Quando acaba o café no escritório, acontece…',
     'Escola e trabalho',
   ),
-  FrasePrompt('A lição de casa comeu meu cachorro porque…', 'Escola e trabalho'),
+  FrasePrompt(
+    'A lição de casa comeu meu cachorro porque…',
+    'Escola e trabalho',
+  ),
   FrasePrompt('O recreio era o momento de…', 'Escola e trabalho'),
   FrasePrompt(
     'Se eu fosse diretor da escola por um dia, eu…',
@@ -96,17 +99,26 @@ const List<FrasePrompt> frasePrompts = [
     'Escola e trabalho',
   ),
   FrasePrompt('A cola mais criativa que já vi foi…', 'Escola e trabalho'),
-  FrasePrompt('Meu chefe acha que eu trabalho melhor quando…', 'Escola e trabalho'),
+  FrasePrompt(
+    'Meu chefe acha que eu trabalho melhor quando…',
+    'Escola e trabalho',
+  ),
   FrasePrompt('A formatura só fica boa depois que…', 'Escola e trabalho'),
   FrasePrompt('Se notas fossem dinheiro, eu estaria…', 'Escola e trabalho'),
+  FrasePrompt('O lanche da cantina só perde para…', 'Escola e trabalho'),
+  FrasePrompt(
+    'Quando a aula acaba cinco minutos antes, todo mundo…',
+    'Escola e trabalho',
+  ),
+  FrasePrompt(
+    'O e-mail marcado como urgente geralmente é sobre…',
+    'Escola e trabalho',
+  ),
 
   // Família
   FrasePrompt('Minha mãe sempre sabe quando eu…', 'Família'),
   FrasePrompt('O churrasco de família só começa depois que…', 'Família'),
-  FrasePrompt(
-    'A tia que pergunta dos namorados sempre aparece quando…',
-    'Família',
-  ),
+  FrasePrompt('A tia que pergunta do futuro sempre aparece quando…', 'Família'),
   FrasePrompt('Meu pai conserta qualquer coisa com…', 'Família'),
   FrasePrompt('A avó acredita que chá resolve…', 'Família'),
   FrasePrompt('Na foto de família, sempre tem alguém…', 'Família'),
@@ -126,6 +138,12 @@ const List<FrasePrompt> frasePrompts = [
   FrasePrompt('Se eu fosse o filho favorito, eu…', 'Família'),
   FrasePrompt('A mala da minha mãe tem sempre…', 'Família'),
   FrasePrompt('O almoço de domingo só termina quando…', 'Família'),
+  FrasePrompt('A foto antiga da família prova que…', 'Família'),
+  FrasePrompt(
+    'Quando a avó diz "come só mais um pouquinho", significa…',
+    'Família',
+  ),
+  FrasePrompt('O primo que mora longe sempre volta com…', 'Família'),
 
   // Animais
   FrasePrompt(
@@ -153,6 +171,9 @@ const List<FrasePrompt> frasePrompts = [
   FrasePrompt('O esquilo esconde as nozes e depois…', 'Animais'),
   FrasePrompt('A aranha da parede já viu coisas como…', 'Animais'),
   FrasePrompt('Se eu pudesse ter um animal exótico, escolheria…', 'Animais'),
+  FrasePrompt('Se o cachorro tivesse um emprego, ele seria…', 'Animais'),
+  FrasePrompt('A capivara é a prova viva de que…', 'Animais'),
+  FrasePrompt('Quando o gato encara o nada, ele está vendo…', 'Animais'),
 
   // Comida
   FrasePrompt('Pizza com abacaxi é…', 'Comida'),
@@ -177,30 +198,60 @@ const List<FrasePrompt> frasePrompts = [
   FrasePrompt('A farofa só fica boa com…', 'Comida'),
   FrasePrompt('Se a pimenta falasse, ela diria…', 'Comida'),
   FrasePrompt('O churrasco perfeito precisa de…', 'Comida'),
+  FrasePrompt('O miojo da madrugada tem gosto de…', 'Comida'),
+  FrasePrompt(
+    'Se a feijoada fosse uma festa, o convidado de honra seria…',
+    'Comida',
+  ),
+  FrasePrompt('A última fatia de pizza sempre vai para…', 'Comida'),
 
   // Tecnologia
   FrasePrompt('Meu celular sabe mais de mim do que…', 'Tecnologia'),
   FrasePrompt('A senha que eu sempre esqueço é a do…', 'Tecnologia'),
   FrasePrompt('Quando o aplicativo atualiza, ele sempre…', 'Tecnologia'),
-  FrasePrompt('Se a inteligência artificial fosse minha amiga, ela…', 'Tecnologia'),
-  FrasePrompt('O grupo da família no WhatsApp manda bom dia com…', 'Tecnologia'),
+  FrasePrompt(
+    'Se a inteligência artificial fosse minha amiga, ela…',
+    'Tecnologia',
+  ),
+  FrasePrompt(
+    'O grupo da família no WhatsApp manda bom dia com…',
+    'Tecnologia',
+  ),
   FrasePrompt('A bateria acaba bem na hora de…', 'Tecnologia'),
-  FrasePrompt('Se eu pudesse deletar um aplicativo da humanidade, seria…', 'Tecnologia'),
-  FrasePrompt('O robô aspirador da casa tem vida própria porque…', 'Tecnologia'),
+  FrasePrompt(
+    'Se eu pudesse deletar um aplicativo da humanidade, seria…',
+    'Tecnologia',
+  ),
+  FrasePrompt(
+    'O robô aspirador da casa tem vida própria porque…',
+    'Tecnologia',
+  ),
   FrasePrompt('Quando a internet volta, todo mundo…', 'Tecnologia'),
   FrasePrompt('Meu histórico de busca revelaria que eu…', 'Tecnologia'),
   FrasePrompt('A impressora só funciona quando…', 'Tecnologia'),
   FrasePrompt('Se os emojis falassem, o mais usado diria…', 'Tecnologia'),
-  FrasePrompt('O despertador do celular é meu maior inimigo porque…', 'Tecnologia'),
+  FrasePrompt(
+    'O despertador do celular é meu maior inimigo porque…',
+    'Tecnologia',
+  ),
   FrasePrompt('Quando o vídeo trava no melhor momento, eu…', 'Tecnologia'),
   FrasePrompt('A câmera do celular sempre abre na hora de…', 'Tecnologia'),
   FrasePrompt('Se eu fosse um aplicativo, seria o que…', 'Tecnologia'),
   FrasePrompt('O carregador some sempre quando…', 'Tecnologia'),
   FrasePrompt('A reunião online sempre tem alguém que…', 'Tecnologia'),
   FrasePrompt('Meu computador faz barulho de avião quando…', 'Tecnologia'),
-  FrasePrompt('Se a senha do Wi-Fi fosse um segredo de Estado, ela…', 'Tecnologia'),
+  FrasePrompt(
+    'Se a senha do Wi-Fi fosse um segredo de Estado, ela…',
+    'Tecnologia',
+  ),
   FrasePrompt('O autocorretor já me fez passar vergonha quando…', 'Tecnologia'),
   FrasePrompt('Quando o celular cai no chão, o coração…', 'Tecnologia'),
+  FrasePrompt('Quando o Wi-Fi do vizinho aparece, eu…', 'Tecnologia'),
+  FrasePrompt('A foto de perfil da minha mãe é…', 'Tecnologia'),
+  FrasePrompt(
+    'Se o celular tivesse sentimentos, ele reclamaria de…',
+    'Tecnologia',
+  ),
 ];
 
 /// Respostas automáticas do **Robô da Mansão**, usadas quando um jogador
@@ -231,4 +282,10 @@ const List<String> roboRespostas = [
   'foi o vizinho, sempre é o vizinho.',
   'isso aí nem o detetive resolve.',
   'porque sim, ué.',
+  'isso aí foi ideia do gato.',
+  'anota aí: culpa da gravidade.',
+  'eu vi, mas não conto.',
+  'só depois da sobremesa.',
+  'o mordomo aprova essa versão.',
+  'isso merece replay em câmera lenta.',
 ];
