@@ -72,6 +72,38 @@ jobs:
           VERSION=$(sed -n "s/^version: //p" pubspec.yaml | tr -d "'\"")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: Validate version is newer than published release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CURRENT_VERSION: ${{ steps.app_version.outputs.version }}
+        run: |
+          LATEST_BODY="$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" | jq -r '.body // ""')"
+          LATEST_VERSION="$(printf '%s\n' "$LATEST_BODY" | sed -n 's/^Turmora-Version:[[:space:]]*//p' | head -n 1)"
+          if [ -n "$LATEST_VERSION" ]; then
+            python - "$CURRENT_VERSION" "$LATEST_VERSION" <<'PY'
+          import re
+          import sys
+
+          def key(value):
+              match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)\+(\d+)", value.strip())
+              if not match:
+                  raise SystemExit(f"Versão inválida: {value}")
+              return tuple(int(part) for part in match.groups())
+
+          current, published = map(key, sys.argv[1:])
+          if current <= published:
+              raise SystemExit(
+                  f"::error::A versão {sys.argv[1]} precisa ser maior que a última publicada ({sys.argv[2]})."
+              )
+          print(f"Versão {sys.argv[1]} maior que {sys.argv[2]}.")
+          PY
+          else
+            echo "Não encontrei metadado de versão na release anterior; seguindo."
+          fi
+
       # Os testes do motor rodam antes da análise integral para que falhas da UI
       # não ocultem regressões no núcleo e no protocolo multiplayer.
       - name: Test
@@ -135,5 +167,8 @@ jobs:
           body: |
             Turmora-Version: ${{ steps.app_version.outputs.version }}
 
-            Atualização oficial da Turmora. O aplicativo pode verificar esta versão, baixar o APK e abrir o instalador do Android.
+            ## Novidades
+            - Desenho, Impostor, Quem sou? e Mímica agora têm identidades visuais próprias.
+            - Configuração, partida, cronômetro e placar acompanham o estilo de cada jogo.
+            - Verificação de atualizações reforçada.
           files: Turmora.apk
