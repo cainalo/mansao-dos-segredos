@@ -235,6 +235,7 @@ class _QuemSouEuSetupScreenState extends State<QuemSouEuSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return PartySetupShell(
+      artStyle: PartyArtStyle.quizShow,
       nome: 'Quem sou eu?',
       capa: quemSouEuCapa,
       cor: quemSouEuCor,
@@ -257,6 +258,7 @@ class _QuemSouEuSetupScreenState extends State<QuemSouEuSetupScreen> {
         }
         _abrir(
           PartySoloSetup(
+          artStyle: PartyArtStyle.quizShow,
             nomeJogo: 'Quem sou eu?',
             cor: quemSouEuCor,
             minBots: 2,
@@ -1050,7 +1052,8 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
   Widget build(BuildContext context) {
     return Material(
       color: TurmoraColors.background,
-      child: TurmoraBackground(
+      child: PartyIdentityBackground(
+        style: PartyArtStyle.quizShow,
         child: Stack(
           children: [
             Positioned.fill(
@@ -1064,6 +1067,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
             if (_explicacaoAberta)
               Positioned.fill(
                 child: PartyExplicacao(
+        artStyle: PartyArtStyle.quizShow,
                   titulo: 'Quem sou eu? · Rodada $_rodada de $_totalRodadas',
                   cor: quemSouEuCor,
                   onDone: _fecharExplicacao,
