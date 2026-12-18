@@ -99,6 +99,9 @@ class PartyAvisoGirar extends StatelessWidget {
     final tamanho = MediaQuery.sizeOf(context);
     final deitada = tamanho.width > tamanho.height;
     final visivel = querDeitada != deitada;
+    final skin = partyArtTokens(
+      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
+    );
     return Positioned(
       left: 0,
       right: 0,
@@ -111,9 +114,9 @@ class PartyAvisoGirar extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               decoration: BoxDecoration(
-                color: TurmoraColors.ink,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: TurmoraColors.yellow, width: 2.5),
+                color: skin.surface,
+                borderRadius: BorderRadius.circular(skin.buttonRadius),
+                border: Border.all(color: skin.accent, width: 2.5),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -123,7 +126,7 @@ class PartyAvisoGirar extends StatelessWidget {
                         ? Icons.stay_current_landscape_rounded
                         : Icons.stay_current_portrait_rounded,
                     size: 18,
-                    color: TurmoraColors.yellow,
+                    color: skin.accent,
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -607,14 +610,18 @@ class PartyCronometro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = partyArtTokens(
+      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
+    );
     final fracao = total <= 0 ? 0.0 : (segundos / total).clamp(0.0, 1.0);
     final urgente = segundos <= 10;
+    final corAtiva = cor == TurmoraColors.yellow ? skin.accent : cor;
     return Row(
       children: [
         Icon(
           Icons.timer_rounded,
           size: 18,
-          color: urgente ? TurmoraColors.coral : cor,
+          color: urgente ? TurmoraColors.coral : corAtiva,
         ),
         const SizedBox(width: 7),
         Expanded(
@@ -623,7 +630,7 @@ class PartyCronometro extends StatelessWidget {
             child: LinearProgressIndicator(
               value: fracao,
               minHeight: 8,
-              color: urgente ? TurmoraColors.coral : cor,
+              color: urgente ? TurmoraColors.coral : corAtiva,
               backgroundColor: Colors.white.withValues(alpha: 0.14),
             ),
           ),
@@ -659,6 +666,9 @@ class PartyPlacar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = partyArtTokens(
+      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
+    );
     return Column(
       children: [
         for (var i = 0; i < placar.length; i++)
@@ -671,12 +681,12 @@ class PartyPlacar extends StatelessWidget {
               ),
               decoration: BoxDecoration(
                 color: pvStr(placar[i]['id']) == meuId
-                    ? TurmoraColors.yellow
-                    : TurmoraColors.surface,
+                    ? skin.accent
+                    : skin.surface,
                 borderRadius: BorderRadius.circular(15),
                 border: Border.all(
                   color: pvStr(placar[i]['id']) == meuId
-                      ? TurmoraColors.ink
+                      ? skin.outline
                       : TurmoraColors.border,
                   width: 2,
                 ),
@@ -689,7 +699,7 @@ class PartyPlacar extends StatelessWidget {
                       '${pvInt(placar[i]['posicao'], i + 1)}º',
                       style: TextStyle(
                         color: pvStr(placar[i]['id']) == meuId
-                            ? TurmoraColors.ink
+                            ? skin.outline
                             : TurmoraColors.muted,
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
@@ -709,7 +719,7 @@ class PartyPlacar extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: pvStr(placar[i]['id']) == meuId
-                            ? TurmoraColors.ink
+                            ? skin.outline
                             : TurmoraColors.paper,
                         fontSize: 15.5,
                         fontWeight: FontWeight.w900,
@@ -732,7 +742,7 @@ class PartyPlacar extends StatelessWidget {
                     '${pvInt(placar[i]['pontos'])} pts',
                     style: TextStyle(
                       color: pvStr(placar[i]['id']) == meuId
-                          ? TurmoraColors.ink
+                          ? skin.outline
                           : TurmoraColors.paper,
                       fontSize: 15.5,
                       fontWeight: FontWeight.w900,
@@ -768,12 +778,15 @@ class PartyPodio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = partyArtTokens(
+      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
+    );
     final vencedor = placar.isEmpty ? const <String, Object?>{} : placar.first;
     final euVenci = pvStr(vencedor['id']) == meuId;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Icon(Icons.emoji_events_rounded, size: 54, color: TurmoraColors.yellow),
+        Icon(Icons.emoji_events_rounded, size: 54, color: skin.accent),
         const SizedBox(height: 10),
         PartyTitulo(titulo, tamanho: 30),
         const SizedBox(height: 6),
@@ -920,7 +933,7 @@ class _PartyExplicacaoState extends State<PartyExplicacao> {
                           border: Border.all(color: skin.outline, width: 3),
                           boxShadow: [partySombraDura(skin.shadow, 5)],
                         ),
-                        child: Icon(passo.icone, size: 48, color: TurmoraColors.ink),
+                        child: Icon(passo.icone, size: 48, color: skin.outline),
                       ),
                       const SizedBox(height: 26),
                       PartyTitulo(passo.titulo, tamanho: 29),
@@ -949,7 +962,7 @@ class _PartyExplicacaoState extends State<PartyExplicacao> {
                       height: 8,
                       margin: const EdgeInsets.symmetric(horizontal: 3),
                       decoration: BoxDecoration(
-                        color: i == _passo ? widget.cor : TurmoraColors.surface,
+                        color: i == _passo ? widget.cor : skin.track,
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),
