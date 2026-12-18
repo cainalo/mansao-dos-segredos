@@ -692,9 +692,10 @@ class StopSoloSession {
 
   /// Cliques do bot na categoria em validação, com critério por
   /// personalidade: ele declara o estado que quer para cada
-  /// resposta e o motor marca a inversão só quando difere do
-  /// padrão (resposta respondida nasce válida; só a letra nasce
-  /// inválida). Quem não respondeu nem aparece na visão.
+  /// **grupo** de respostas iguais e o motor marca a inversão só
+  /// quando difere do padrão (grupo respondido nasce válido; só a
+  /// letra nasce inválida). Quem não respondeu nem aparece na
+  /// visão, e bot autor do grupo não vota nele (`possoVotar`).
   bool _botVota(SoloBot bot, DateTime now) {
     if (_game.fase != StopFase.validacao) return false;
     final view = _game.viewFor(bot.id, now);
@@ -711,7 +712,7 @@ class StopSoloSession {
     for (final entry in (view['validacaoRespostas'] as List? ?? const [])) {
       if (entry is! Map) continue;
       if (entry['possoVotar'] != true) continue;
-      final alvoId = entry['jogadorId'] as String;
+      final alvoId = entry['grupoId'] as String;
       final texto = entry['texto'] as String? ?? '';
       final noBanco = banco.contains(normalizarRespostaStop(texto));
       final chanceVale = noBanco
@@ -744,9 +745,10 @@ class StopSoloSession {
   bool action(String tipo, Map<String, Object?> dados, DateTime now) {
     _garantirInicio(now);
     final categoriaId = dados['categoriaId'];
-    // A tela manda `jogadorId` como alvo e pode omitir a categoria
-    // (vale a que está em validação).
-    final alvoId = dados['alvoId'] ?? dados['jogadorId'];
+    // A tela manda `grupoId` como alvo (card anônimo agrupado) e
+    // pode omitir a categoria (vale a que está em validação);
+    // `alvoId`/`jogadorId` antigos resolvem para o grupo no motor.
+    final alvoId = dados['grupoId'] ?? dados['alvoId'] ?? dados['jogadorId'];
     final categoriaVoto = categoriaId is String
         ? categoriaId
         : (_game.fase == StopFase.validacao
@@ -853,10 +855,38 @@ class StopSoloSession {
           'personalidade': bot.personality.nome,
         },
     };
+    final validacao = view['validacaoRespostas'];
+    if (validacao is List) {
+      view['validacaoRespostas'] = [
+        for (final entry in validacao)
+          if (entry is Map)
+            {
+              for (final field in entry.entries)
+                if (!const {
+                  'jogadorId',
+                  'id',
+                  'nome',
+                  'personagem',
+                  'cor',
+                  'avatarId',
+                  'corId',
+                  'isBot',
+                  'souEu',
+                  'autores',
+                  'autorId',
+                }.contains(field.key.toString()))
+                  field.key.toString(): field.value,
+            }
+          else
+            entry,
+      ];
+    }
     view['perfis'] = profiles;
     view['solo'] = true;
     view['letrasUsadas'] = letrasUsadas;
-    for (final key in const ['jogadores', 'placar', 'validacaoRespostas']) {
+    // Jogadores e placar ganham avatar/cor; a validação NÃO: card
+    // anônimo agrupado, sem nome/avatar/cor/id de autor.
+    for (final key in const ['jogadores', 'placar']) {
       final list = view[key];
       if (list is! List) continue;
       view[key] = [

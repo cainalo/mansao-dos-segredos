@@ -56,7 +56,7 @@ class _PartidaFalsaState extends State<_PartidaFalsa> {
               Map<String, Object?>.of((r as Map).cast<String, Object?>()),
           ];
           for (final resposta in respostas) {
-            if (resposta['jogadorId'] == acao['jogadorId']) {
+            if (resposta['grupoId'] == acao['grupoId']) {
               final marcada = !(resposta['minhaMarca'] == true);
               resposta['minhaMarca'] = marcada;
               resposta['marcasInverter'] =
@@ -134,13 +134,13 @@ Map<String, Object?> _viewValidacao() => {
   'validacaoTotal': 3,
   'validacaoCategoriaId': 'nome',
   'validacaoCategoriaNome': 'Nome de pessoa',
+  // Validação anônima e agrupada: card sem nome/avatar/cor de autor.
   'validacaoRespostas': [
     {
-      'jogadorId': 'voce',
-      'nome': 'Você',
-      'personagem': 0,
-      'cor': 0,
+      'grupoId': 'grupo:maria',
       'texto': 'Maria',
+      'quantidade': 1,
+      'repetida': false,
       'padraoValida': true,
       'validaParcial': true,
       'minhaMarca': false,
@@ -148,14 +148,13 @@ Map<String, Object?> _viewValidacao() => {
       'votantes': 1,
       'precisaParaInverter': 1,
       'possoVotar': false,
-      'souEu': true,
+      'minhaResposta': true,
     },
     {
-      'jogadorId': 'bia',
-      'nome': 'Bia',
-      'personagem': 1,
-      'cor': 4,
+      'grupoId': 'grupo:marta',
       'texto': 'Marta',
+      'quantidade': 1,
+      'repetida': false,
       'padraoValida': true,
       'validaParcial': true,
       'minhaMarca': false,
@@ -163,7 +162,7 @@ Map<String, Object?> _viewValidacao() => {
       'votantes': 1,
       'precisaParaInverter': 1,
       'possoVotar': true,
-      'souEu': false,
+      'minhaResposta': false,
     },
   ],
   'confirmados': <String>[],
@@ -185,8 +184,8 @@ void main() {
       expect(find.text('Complete a frase!'), findsOneWidget);
       expect(find.text('Stop!'), findsOneWidget);
       // Os dois cards mostram só nome + jogadores.
-      expect(find.text('1 a 12 jogadores'), findsNWidgets(2));
-      expect(find.byTooltip('Como jogar'), findsNWidgets(2));
+      expect(find.text('1 a 12 jogadores'), findsNWidgets(6));
+      expect(find.byTooltip('Como jogar'), findsNWidgets(6));
     });
 
     testWidgets('como jogar do Stop abre o guia sem entrar no jogo', (
@@ -197,9 +196,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
 
-      await tester.ensureVisible(find.text('Stop!'));
+      // 6 cards na home: Complete a frase, Stop, Desenho, Impostor,
+      // Mímica, Quem sou eu — o "Como jogar" do Stop é o segundo.
+      await tester.ensureVisible(find.byTooltip('Como jogar').at(1));
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byTooltip('Como jogar').last);
+      await tester.tap(find.byTooltip('Como jogar').at(1));
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
 
@@ -390,7 +391,7 @@ void main() {
       expect(guide, isNotNull);
       expect(guide!.title, 'Stop!');
       expect(guide.capa, 'assets/images/stop/capa.webp');
-      expect(turmoraGameGuides.length, 2);
+      expect(turmoraGameGuides.length, 6);
     });
   });
 
@@ -520,6 +521,9 @@ void main() {
       expect(find.text('Vale ou não vale?'), findsOneWidget);
       expect(find.text('Nome de pessoa'), findsOneWidget);
       expect(find.text('Marta'), findsOneWidget);
+      // Card anônimo: nenhum nome de autor na validação.
+      expect(find.text('Bia'), findsNothing);
+      expect(find.text('Você'), findsNothing);
       // Sem botões Vale/Não vale: o estado está no card (VALE) e
       // o clique no card inverte.
       expect(find.text('Vale'), findsNothing);
@@ -535,12 +539,13 @@ void main() {
         findsOneWidget,
       );
 
-      // Clicar na resposta da Bia marca a inversão: com 1 votante,
+      // Clicar no card marca a inversão do grupo: com 1 votante,
       // a maioria derruba e o card vira NÃO VALE.
       await tester.tap(find.text('Marta'));
       await tester.pump(const Duration(milliseconds: 400));
       final clique = acoes.lastWhere((a) => a['tipo'] == 'alternar_validacao');
-      expect(clique['jogadorId'], 'bia');
+      expect(clique['grupoId'], 'grupo:marta');
+      expect(clique.containsKey('jogadorId'), isFalse);
       expect(clique['categoriaId'], 'nome');
       expect(find.text('NÃO VALE'), findsOneWidget);
       expect(find.textContaining('você marcou'), findsOneWidget);

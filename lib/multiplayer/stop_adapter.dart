@@ -17,9 +17,12 @@
 /// (aliases `enviar`/`enviar_respostas`: enviar é enviar — trava as
 /// respostas do autor de vez, sem confirmação geral da escrita;
 /// `resposta` depois da trava volta com o erro do motor),
-/// `alternar_validacao` (alvoId + categoriaId: clique que
-/// marca/desmarca a inversão da resposta — sem botões vale/não
-/// vale; `voto_validacao` com `vale` declara o estado desejado),
+/// `alternar_validacao` (grupoId + categoriaId: clique que
+/// marca/desmarca a inversão do **grupo** de respostas iguais —
+/// a validação é anônima, sem nome/avatar/cor de autor e com
+/// iguais num card só; sem botões vale/não vale;
+/// `voto_validacao` com `vale` declara o estado desejado;
+/// `alvoId`/`jogadorId` antigos ainda resolvem para o grupo),
 /// `confirmar`
 /// (validação/placar: vi/votei, pode passar), `avancar` (só o
 /// anfitrião, saída de emergência), `cena_aberta`/`cena_fechada`
@@ -189,7 +192,6 @@ class StopAdapter extends GameAdapter {
         .sanitized();
   }
 
-  List<RoomPlayer> _players = const [];
   int _lastSeconds = -1;
   String _lastKey = '';
 
@@ -215,7 +217,6 @@ class StopAdapter extends GameAdapter {
   @override
   void start(List<RoomPlayer> players) {
     _timer?.cancel();
-    _players = List.of(players);
     final host = players.firstWhere(
       (p) => p.isHost,
       orElse: () => players.first,
@@ -378,9 +379,10 @@ class StopAdapter extends GameAdapter {
     view['confirmados'] = game.confirmados;
     view['euConfirmei'] = game.confirmou(playerId);
     view['todosConfirmaram'] = game.todosConfirmaram;
-    // Respostas reveladas ganham avatar/cor do autor (a sala já
-    // enriquece jogadores/placar/perfils; a validação é do Stop).
-    final byId = {for (final player in _players) player.id: player};
+    // Validação anônima também na sala: nenhum card leva nome,
+    // avatar, cor ou id de autor para o convidado (nem se o motor
+    // um dia voltar a expor). Jogadores/placar continuam com
+    // perfil, como a sala já enriquece.
     final validacao = view['validacaoRespostas'];
     if (validacao is List) {
       view['validacaoRespostas'] = [
@@ -388,9 +390,20 @@ class StopAdapter extends GameAdapter {
           if (entry is Map)
             {
               for (final field in entry.entries)
-                field.key.toString(): field.value,
-              'avatarId': byId[entry['jogadorId']]?.avatarId ?? 'raposa',
-              'corId': byId[entry['jogadorId']]?.corId ?? 'amarelo',
+                if (!const {
+                  'jogadorId',
+                  'id',
+                  'nome',
+                  'personagem',
+                  'cor',
+                  'avatarId',
+                  'corId',
+                  'isBot',
+                  'souEu',
+                  'autores',
+                  'autorId',
+                }.contains(field.key.toString()))
+                  field.key.toString(): field.value,
             }
           else
             entry,
@@ -413,9 +426,10 @@ class StopAdapter extends GameAdapter {
     // Ações vêm da rede: tipo inesperado vira valor vazio (erro
     // legível do motor), nunca uma exceção que derruba o anfitrião.
     final categoriaId = action['categoriaId'];
-    // A tela manda `jogadorId` como alvo e pode omitir a categoria
-    // (vale a que está em validação).
-    final alvoId = action['alvoId'] ?? action['jogadorId'];
+    // A tela manda `grupoId` como alvo (card anônimo agrupado) e
+    // pode omitir a categoria (vale a que está em validação);
+    // `alvoId`/`jogadorId` antigos resolvem para o grupo no motor.
+    final alvoId = action['grupoId'] ?? action['alvoId'] ?? action['jogadorId'];
     final categoriaVoto = categoriaId is String
         ? categoriaId
         : (game.fase == StopFase.validacao

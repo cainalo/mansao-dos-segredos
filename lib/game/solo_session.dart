@@ -4,15 +4,18 @@
 /// A sessão roda o mesmo motor da sala ([CompleteFraseGame], um
 /// contra um) com o jogador humano como anfitrião e os bots como os
 /// demais jogadores. Quem chama avança o relógio com [step]: os bots
-/// respondem aos 2 desafios secretos de cada um e votam nos
-/// confrontos alheios (nunca no próprio), nos seus tempos simulados,
-/// cada um no ritmo da personalidade. Nomes dos bots e do humano
+/// respondem aos 2 desafios secretos de cada um, votam nos
+/// confrontos alheios (nunca no próprio) e **confirmam para passar
+/// da revelação e dos resultados** (que não têm relógio: esperam
+/// todo mundo, humano incluso), nos seus tempos simulados, cada um
+/// no ritmo da personalidade. Nomes dos bots e do humano
 /// entram nos prompts com nome. A visão devolvida é a mesma da sala
 /// (enriquecida com avatar/cor), então a tela do programa de TV é
 /// exatamente a mesma. Ações do humano: `responder` (desafioId +
-/// texto), `votar` (answerId), `cena_aberta`/`cena_fechada`,
-/// `avancar` e `jogar_de_novo` (as antigas `resposta`/`voto` também
-/// funcionam).
+/// texto; enviou, travou), `votar` (answerId), `confirmar`
+/// (passar da revelação/resultados), `cena_aberta`/`cena_fechada`,
+/// `avancar` (emergência do anfitrião) e `jogar_de_novo` (as
+/// antigas `resposta`/`voto` também funcionam).
 ///
 /// Variedade: os bots são sorteados do elenco, os quadros e prompts
 /// vêm do sorteio do motor sem repetição na partida (N prompts por
@@ -154,7 +157,8 @@ class SoloSession {
   /// Ações de bots agendadas. Na escrita, [desafioId] é o desafio a
   /// responder; na votação é nulo e a ação é votar; na criação,
   /// [criacaoTexto]/[criacaoQuadroId] trazem a frase do bot (nulos =
-  /// ele pula).
+  /// ele pula); [confirmar] é o bot confirmando para passar da
+  /// revelação/resultados, no ritmo dele.
   final List<
     ({
       DateTime at,
@@ -162,6 +166,7 @@ class SoloSession {
       String? desafioId,
       String? criacaoTexto,
       String? criacaoQuadroId,
+      bool confirmar,
     })
   >
   _botQueue = [];
@@ -215,13 +220,43 @@ class SoloSession {
       // Histórico anti-reprise: todos os prompts da rodada contam.
       seenPromptTexts.addAll(_game.roundPromptTexts);
     }
+    // Tempo só na hora de responder: criação/escrita têm prazo e
+    // os bots se espalham dentro dele. Votação não tem relógio
+    // (ritmo de voto é só simulação) e revelação/resultados
+    // esperam a confirmação de todos — bots confirmam com atrasos
+    // variados, sem travar a mesa esperando o humano.
+    if (_game.aguardandoConfirmacao) {
+      for (final bot in bots) {
+        if (_game.confirmou(bot.id)) continue;
+        final delay = ((1.2 + _random.nextDouble() * 4.5) * bot.speedFactor)
+            .clamp(0.8, 8.0);
+        _botQueue.add((
+          at: now.add(Duration(milliseconds: (delay * 1000).round())),
+          botId: bot.id,
+          desafioId: null,
+          criacaoTexto: null,
+          criacaoQuadroId: null,
+          confirmar: true,
+        ));
+      }
+      _botQueue.sort((a, b) => a.at.compareTo(b.at));
+      return;
+    }
     final phaseSeconds = switch (_game.phase) {
       FrasePhase.criacao => _game.creationDurationSeconds,
       FrasePhase.escrita => _game.writeDurationSeconds,
-      FrasePhase.votacao => _game.voteDurationSeconds,
+      // Ritmo simulado do voto (não é prazo): referência da
+      // configuração, presa a uma faixa jogável.
+      FrasePhase.votacao => _game.voteDurationSeconds.clamp(12, 24),
       _ => 0,
     };
     if (phaseSeconds <= 0) return;
+    // Apresentação do confronto é ritmo da cena: bots só votam
+    // quando a votação abrir (a virada de etapa reagenda).
+    if (_game.phase == FrasePhase.votacao &&
+        _game.confrontoEtapa != ConfrontoEtapa.votacao) {
+      return;
+    }
     for (final bot in bots) {
       final view = _game.viewFor(bot.id, now);
       switch (_game.phase) {
@@ -242,6 +277,7 @@ class SoloSession {
             desafioId: null,
             criacaoTexto: frase?.texto,
             criacaoQuadroId: frase?.quadroId,
+            confirmar: false,
           ));
         case FrasePhase.escrita:
           // Os 2 desafios secretos do bot, em tempos próprios: o
@@ -258,6 +294,7 @@ class SoloSession {
               desafioId: desafio['id'] as String?,
               criacaoTexto: null,
               criacaoQuadroId: null,
+              confirmar: false,
             ));
             delay += phaseSeconds * 0.16 * bot.speedFactor;
             if (delay > phaseSeconds * 0.9) delay = phaseSeconds * 0.9;
@@ -273,10 +310,12 @@ class SoloSession {
               desafioId: null,
               criacaoTexto: null,
               criacaoQuadroId: null,
+              confirmar: false,
             ));
           }
         case FrasePhase.resultados:
         case FrasePhase.fim:
+          // Resultados: confirmações já agendadas acima.
           break;
       }
     }
@@ -322,11 +361,18 @@ class SoloSession {
       String? desafioId,
       String? criacaoTexto,
       String? criacaoQuadroId,
+      bool confirmar,
     })
     due,
     DateTime now,
   ) {
     final botId = due.botId;
+    if (due.confirmar) {
+      // Revelação/resultados: bot confirma no ritmo dele. Se a
+      // etapa já passou (emergência do humano), o motor recusa e
+      // nada acontece.
+      return _game.confirmAdvance(botId, now) == null;
+    }
     final desafioId = due.desafioId;
     final bot = bots.firstWhere((b) => b.id == botId);
     switch (_game.phase) {
@@ -431,6 +477,7 @@ class SoloSession {
         desafioId is String ? desafioId : '',
         now,
       ),
+      'confirmar' || 'confirmar_avanco' => _game.confirmAdvance(humanId, now),
       'avancar_cena' => _game.forceAdvance(humanId, now),
       'cena_aberta' => _sceneAction(true, now),
       'cena_fechada' => _sceneAction(false, now),
@@ -501,6 +548,7 @@ class SoloSession {
             desafioId: entry.desafioId,
             criacaoTexto: entry.criacaoTexto,
             criacaoQuadroId: entry.criacaoQuadroId,
+            confirmar: entry.confirmar,
           );
         }
       }
@@ -554,14 +602,19 @@ class SoloSession {
             entry,
       ];
     }
+    // Autoria só depois dos votos: sem autorId na visão (apresentação
+    // e votação anônimas), avatar/cor do autor vão nulos — nada de
+    // cair no perfil do humano e vazar (ou sugerir) quem escreveu.
     Map<String, Object?> enrichAnswer(Map entry) => {
       for (final field in entry.entries) field.key.toString(): field.value,
-      'autorAvatarId':
-          profiles[entry['autorId']]?['avatarId'] ??
-          (entry['robo'] == true ? 'robo' : humanAvatarId),
-      'autorCorId':
-          profiles[entry['autorId']]?['corId'] ??
-          (entry['robo'] == true ? 'turquesa' : humanCorId),
+      'autorAvatarId': entry['autorId'] == null
+          ? null
+          : profiles[entry['autorId']]?['avatarId'] ??
+                (entry['robo'] == true ? 'robo' : null),
+      'autorCorId': entry['autorId'] == null
+          ? null
+          : profiles[entry['autorId']]?['corId'] ??
+                (entry['robo'] == true ? 'turquesa' : null),
     };
     Map<String, Object?> enrichConfronto(Map confronto) => {
       for (final field in confronto.entries)
@@ -588,6 +641,32 @@ class SoloSession {
     }
     final ultimo = view['ultimoConfronto'];
     if (ultimo is Map) view['ultimoConfronto'] = enrichConfronto(ultimo);
+    // Confronto em cena: na revelação ganha avatar/cor do autor;
+    // antes dela, enrichAnswer mantém os dois nulos (anônimo).
+    final atual = view['confrontoAtual'];
+    if (atual is Map) view['confrontoAtual'] = enrichConfronto(atual);
+    // Confirmação para passar: avatar/cor ao lado de quem já
+    // confirmou e de quem falta, para a tela mostrar a mesa.
+    final confirmacao = view['confirmacao'];
+    if (confirmacao is Map) {
+      Map<String, Object?> enrichPessoa(Object? entry) => entry is Map
+          ? {
+              for (final field in entry.entries)
+                field.key.toString(): field.value,
+              'avatarId': profiles[entry['id']]?['avatarId'] ?? humanAvatarId,
+              'corId': profiles[entry['id']]?['corId'] ?? humanCorId,
+            }
+          : <String, Object?>{};
+      view['confirmacao'] = {
+        for (final field in confirmacao.entries)
+          field.key.toString(): switch (field.key) {
+            'confirmados' || 'faltam' when field.value is List => [
+              for (final entry in field.value as List) enrichPessoa(entry),
+            ],
+            _ => field.value,
+          },
+      };
+    }
     return view;
   }
 }

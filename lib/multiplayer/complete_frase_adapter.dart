@@ -3,9 +3,16 @@
 /// Liga o motor puro ([CompleteFraseGame], um contra um estilo
 /// Quiplash: cada jogador responde 2 prompts secretos e a votação é
 /// confronto por confronto) ao contrato [GameAdapter]:
-/// o anfitrião é a autoridade, um relógio interno avança as fases por
-/// tempo e avisa a sala a cada segundo (contagem regressiva) ou virada
-/// de fase, para todos os celulares verem o mesmo cronômetro.
+/// o anfitrião é a autoridade e um relógio interno avisa a sala a
+/// cada segundo de contagem ou virada de fase/etapa/confirmação.
+///
+/// **Tempo só na hora de responder** (2026-12-17): criação, escrita
+/// e o ritmo curto da apresentação têm relógio; votação fecha
+/// quando todos os elegíveis votarem, e revelação (quem votou em
+/// quem + pontos) e resultados/placar só passam quando **todo
+/// mundo conectado confirmar** (ação `confirmar`). `avancar`/
+/// `avancar_cena` continuam sendo a **emergência do anfitrião**,
+/// não o fluxo normal. Resposta enviada trava (sem editar).
 ///
 /// A configuração ([FraseConfig]) traz o modo da partida
 /// (`classico`/`polemica`/`familia`/`relampago`/`maratona`, preset de
@@ -20,11 +27,19 @@
 /// visão e em `view['regras']`, para a tela de configurações e o
 /// guia. A escrita expõe `meusDesafios` (os 2 prompts do jogador, sem
 /// revelar o oponente) e a votação expõe `confrontoAtual` +
-/// `ultimoConfronto` (autores revelados só ao fechar o confronto).
-/// Ações: `responder` (desafioId + texto), `votar` (answerId do
-/// confronto atual), `cena_aberta`/`cena_fechada`, `avancar` (na
-/// votação, fecha o confronto atual) e `jogar_de_novo`; as ações
-/// antigas `resposta`/`voto`/`desvotar` continuam aceitas. Antes de
+/// `ultimoConfronto` (autores revelados só na revelação, depois
+/// dos votos; apresentação e votação são anônimas).
+/// Ações: `responder` (desafioId + texto; enviou, travou), `votar`
+/// (answerId do confronto atual), `confirmar` (passar da
+/// revelação/resultados — a etapa só anda com todos os conectados
+/// confirmados), `cena_aberta`/`cena_fechada`, `avancar`/
+/// `avancar_cena` (emergência do anfitrião) e `jogar_de_novo`; as
+/// ações antigas `resposta`/`voto`/`desvotar` continuam aceitas.
+/// A visão expõe `aguardandoConfirmacao`, `confirmacao`
+/// (contexto/confirmados/faltam com id+nome), `confirmados` (ids),
+/// `euConfirmei`, `faltamConfirmar` (ids), `semRelogio` e
+/// `confirmou` em cada jogador de `jogadores` (avatar/cor vêm do
+/// enriquecimento da sala em `jogadores`/`perfis`). Antes de
 /// começar, [viewFor] já expõe esses campos a partir da configuração
 /// do adaptador.
 ///
@@ -49,7 +64,7 @@
 /// Cenas explicativas: a tela de cada jogador avisa `cena_aberta` /
 /// `cena_fechada`; enquanto qualquer cena estiver aberta, o relógio
 /// da fase fica pausado no anfitrião para ninguém perder tempo de
-/// escrita ou votação lendo a explicação.
+/// escrita lendo a explicação.
 library;
 
 import 'dart:async';
@@ -99,6 +114,7 @@ class CompleteFraseAdapter extends GameAdapter {
   int _lastRound = -1;
   int _lastConfronto = -1;
   String _lastEtapa = '';
+  String _lastConfirmados = '';
 
   @override
   String get gameId => 'complete-a-frase';
@@ -143,13 +159,16 @@ class CompleteFraseAdapter extends GameAdapter {
     _lastRound = -1;
     _lastConfronto = -1;
     _lastEtapa = '';
+    _lastConfirmados = '';
     _startClock();
   }
 
   void _startClock() {
     _timer?.cancel();
-    // Relógio da partida: encerra fases por tempo e mantém a contagem
-    // regressiva igual em todos os celulares.
+    // Relógio da partida: encerra criação/escrita/apresentação por
+    // tempo, mantém a contagem igual em todos os celulares e
+    // detecta viradas de etapa/confirmação. Votação, revelação e
+    // resultados não avançam por tempo (esperam voto/confirmação).
     _timer = Timer.periodic(
       const Duration(milliseconds: 250),
       (_) => _onTick(),
@@ -167,12 +186,14 @@ class CompleteFraseAdapter extends GameAdapter {
         game.phase != _lastPhase ||
         game.round != _lastRound ||
         game.confrontoIndice != _lastConfronto ||
-        '${game.confrontoEtapa.name}-${game.confrontoPasso}' != _lastEtapa) {
+        '${game.confrontoEtapa.name}-${game.confrontoPasso}' != _lastEtapa ||
+        game.confirmados.join(',') != _lastConfirmados) {
       _lastSeconds = seconds;
       _lastPhase = game.phase;
       _lastRound = game.round;
       _lastConfronto = game.confrontoIndice;
       _lastEtapa = '${game.confrontoEtapa.name}-${game.confrontoPasso}';
+      _lastConfirmados = game.confirmados.join(',');
       onStateChanged?.call();
     }
     if (game.isFinished) {
@@ -195,6 +216,8 @@ class CompleteFraseAdapter extends GameAdapter {
     _lastPhase = game.phase;
     _lastRound = game.round;
     _lastConfronto = game.confrontoIndice;
+    _lastEtapa = '${game.confrontoEtapa.name}-${game.confrontoPasso}';
+    _lastConfirmados = game.confirmados.join(',');
     onStateChanged?.call();
     if (game.isFinished && phaseBefore != FrasePhase.fim) {
       _timer?.cancel();
@@ -238,9 +261,50 @@ class CompleteFraseAdapter extends GameAdapter {
         'confrontoIndice': 0,
         'confrontosTotal': 0,
         'confrontos': const [],
+        'aguardandoConfirmacao': false,
+        'confirmacao': null,
+        'confirmados': const <String>[],
+        'euConfirmei': false,
+        'faltamConfirmar': const <String>[],
+        'semRelogio': false,
       };
     }
-    return game.viewFor(playerId, _clock());
+    return _anonimizarAntesDaRevelacao(game.viewFor(playerId, _clock()));
+  }
+
+  /// Cinto e suspensório do anonimato na sala: mesmo que o motor
+  /// um dia exponha autor antes da hora, a visão que sai para o
+  /// convidado (QR) não carrega nome/id/avatar/cor do autor na
+  /// apresentação nem na votação — autoria só na revelação.
+  Map<String, Object?> _anonimizarAntesDaRevelacao(Map<String, Object?> view) {
+    final confronto = view['confrontoAtual'];
+    if (confronto is! Map || confronto['etapa'] == 'revelacao') {
+      return view;
+    }
+    Map<String, Object?> limpaResposta(Object? entry) => entry is Map
+        ? {
+            for (final field in entry.entries)
+              field.key.toString(): switch (field.key.toString()) {
+                'autor' || 'autorId' || 'autorAvatarId' || 'autorCorId' => null,
+                'robo' => false,
+                _ => field.value,
+              },
+          }
+        : <String, Object?>{};
+    final respostas = confronto['respostas'];
+    final confrontoLimpo = <String, Object?>{
+      for (final field in confronto.entries)
+        field.key.toString():
+            field.key.toString() == 'respostas' && respostas is List
+            ? [for (final entry in respostas) limpaResposta(entry)]
+            : field.value,
+    };
+    return {
+      ...view,
+      'confrontoAtual': confrontoLimpo,
+      if (view.containsKey('respostas'))
+        'respostas': confrontoLimpo['respostas'],
+    };
   }
 
   @override
@@ -269,7 +333,8 @@ class CompleteFraseAdapter extends GameAdapter {
         now,
       ),
       // Ação antiga sem desafioId: responde o primeiro desafio ainda
-      // sem resposta do jogador (ou o primeiro, para editar).
+      // sem resposta do jogador (se todos enviados, o primeiro —
+      // e o motor recusa, porque enviou, travou).
       'resposta' => game.submitAnswer(
         playerId,
         desafioId is String
@@ -286,6 +351,10 @@ class CompleteFraseAdapter extends GameAdapter {
         desafioId is String ? desafioId : '',
         now,
       ),
+      // Fluxo normal de revelação/resultados: cada um confirma, a
+      // etapa passa com todos os conectados confirmados.
+      'confirmar' || 'confirmar_avanco' => game.confirmAdvance(playerId, now),
+      // Emergência do anfitrião (não é o fluxo normal).
       'avancar_cena' => game.forceAdvance(playerId, now),
       'cena_aberta' => game.setSceneOpen(playerId, true, now),
       'cena_fechada' => game.setSceneOpen(playerId, false, now),
@@ -300,6 +369,8 @@ class CompleteFraseAdapter extends GameAdapter {
       _lastPhase = game.phase;
       _lastRound = game.round;
       _lastConfronto = game.confrontoIndice;
+      _lastEtapa = '${game.confrontoEtapa.name}-${game.confrontoPasso}';
+      _lastConfirmados = game.confirmados.join(',');
     }
     return error;
   }

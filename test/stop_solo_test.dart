@@ -100,24 +100,27 @@ void main() {
         case 'validacao':
           for (final entry in view['validacaoRespostas'] as List) {
             final resposta = entry as Map;
-            if (resposta['isBot'] == true) {
-              final texto = resposta['texto'] as String;
-              if (texto.isNotEmpty) {
-                respostasBotsVistas.add(texto);
-                // Toda resposta de bot começa com a letra da rodada.
-                expect(
-                  stopInicial(texto),
-                  stopInicial(view['letra'] as String),
-                  reason:
-                      'bot respondeu "$texto" para a letra '
-                      '${view['letra']}',
-                );
-              }
+            // Validação anônima e agrupada: sem autor no card.
+            expect(resposta.containsKey('jogadorId'), isFalse);
+            expect(resposta.containsKey('nome'), isFalse);
+            expect(resposta.containsKey('avatarId'), isFalse);
+            expect(resposta.containsKey('corId'), isFalse);
+            final texto = resposta['texto'] as String;
+            if (texto.isNotEmpty) {
+              respostasBotsVistas.add(texto);
+              // Toda resposta (humano e bots) começa com a letra.
+              expect(
+                stopInicial(texto),
+                stopInicial(view['letra'] as String),
+                reason:
+                    'resposta "$texto" para a letra '
+                    '${view['letra']}',
+              );
             }
-            if (resposta['possoVotar'] == true && resposta['meuVoto'] == null) {
+            if (resposta['possoVotar'] == true) {
               expect(
                 solo.action('voto_validacao', {
-                  'alvoId': resposta['jogadorId'],
+                  'grupoId': resposta['grupoId'],
                   'categoriaId': view['validacaoCategoriaId'],
                   'vale': true,
                 }, now),
@@ -328,12 +331,13 @@ void main() {
         for (final entry in view['validacaoRespostas'] as List) {
           final resposta = entry as Map;
           final texto = resposta['texto'] as String;
-          if (resposta['isBot'] == true && texto.isNotEmpty) {
+          expect(resposta.containsKey('jogadorId'), isFalse);
+          if (texto.isNotEmpty) {
             respostasBots++;
             expect(
               stopInicial(texto),
               stopInicial(view['letra'] as String),
-              reason: 'bot respondeu "$texto" para ${view['letra']}',
+              reason: 'resposta "$texto" para ${view['letra']}',
             );
           }
         }
@@ -424,14 +428,26 @@ void main() {
       view = adapter.viewFor('p2');
       expect(view['fase'], 'validacao');
       final validacao = view['validacaoRespostas'] as List;
-      final doP1 =
-          validacao.firstWhere((r) => (r as Map)['jogadorId'] == 'p1') as Map;
-      expect(doP1['avatarId'], 'gato');
-      // Voto no formato da tela: jogadorId + vale, sem categoria.
+      // Visão do convidado anônima: card sem autor, só o grupo.
+      final doP1 = validacao.firstWhere(
+        (r) => ((r as Map)['texto'] as String).contains('resposta'),
+      ) as Map;
+      for (final campo in [
+        'jogadorId',
+        'nome',
+        'personagem',
+        'cor',
+        'avatarId',
+        'corId',
+        'isBot',
+      ]) {
+        expect(doP1.containsKey(campo), isFalse, reason: campo);
+      }
+      // Voto no formato da tela: grupoId + vale, sem categoria.
       expect(
         adapter.handleAction('p2', {
           'kind': 'voto_validacao',
-          'jogadorId': 'p1',
+          'grupoId': doP1['grupoId'],
           'vale': true,
         }),
         isNull,
@@ -606,7 +622,8 @@ void main() {
       while (solo.game.fase == StopFase.validacao && guard++ < 10) {
         final view = solo.view(instante);
         for (final entry in (view['validacaoRespostas'] as List).cast<Map>()) {
-          if (entry['isBot'] == true && (entry['texto'] as String).isNotEmpty) {
+          expect(entry.containsKey('jogadorId'), isFalse);
+          if ((entry['texto'] as String).isNotEmpty) {
             respostasBots.add(entry['texto'] as String);
           }
         }

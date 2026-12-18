@@ -82,36 +82,59 @@ void _answerAll(CompleteFraseGame game, {Set<String> skip = const {}}) {
   }
 }
 
-/// Vota em todos os confrontos: [choose] recebe as respostas do
-/// confronto e devolve o id escolhido (ou null para não votar e
-/// forçar o avanço pelo anfitrião).
+/// Todos os conectados confirmam para passar da etapa atual
+/// (revelação ou resultados) — o fluxo normal, sem relógio.
+void _confirmarTodos(CompleteFraseGame game, {Set<String> skip = const {}}) {
+  for (final player in game.players) {
+    if (!player.connected || skip.contains(player.id)) continue;
+    expect(game.confirmAdvance(player.id, _t0), isNull, reason: player.id);
+  }
+}
+
+/// Vota em todos os confrontos pelo fluxo normal: apresentação pelo
+/// relógio (3s por passo), votação sem relógio fechando nos votos e
+/// revelação passando só com a confirmação de todos. [choose]
+/// recebe as respostas do confronto e devolve o id escolhido (ou
+/// null para não votar; se ninguém votar, o anfitrião fecha o
+/// confronto pela emergência).
 void _voteAll(
   CompleteFraseGame game, {
   String? Function(List<Map> respostas, String voterId)? choose,
 }) {
   var guard = 0;
-  while (game.phase == FrasePhase.votacao && guard++ < 100) {
-    final indiceAntes = game.confrontoIndice;
-    for (final player in game.players) {
-      if (game.phase != FrasePhase.votacao ||
-          game.confrontoIndice != indiceAntes) {
-        break;
-      }
-      final view = game.viewFor(player.id, _t0);
-      final confronto = view['confrontoAtual'] as Map?;
-      if (confronto == null || confronto['possoVotar'] != true) continue;
-      if (confronto['meuVoto'] != null) continue;
-      final respostas = (confronto['respostas'] as List).cast<Map>();
-      final alvo = choose == null
-          ? respostas.first['id'] as String
-          : choose(respostas, player.id);
-      if (alvo == null) continue;
-      expect(game.vote(player.id, alvo, _t0), isNull);
-    }
-    if (game.phase == FrasePhase.votacao &&
-        game.confrontoIndice == indiceAntes) {
-      // Ninguém (mais) votou: anfitrião fecha o confronto.
-      expect(game.forceAdvance(game.hostId, _t0), isNull);
+  var now = _t0;
+  while (game.phase == FrasePhase.votacao && guard++ < 300) {
+    switch (game.confrontoEtapa) {
+      case ConfrontoEtapa.apresentacao:
+        now = now.add(const Duration(seconds: 3));
+        game.tick(now);
+      case ConfrontoEtapa.revelacao:
+        _confirmarTodos(game);
+      case ConfrontoEtapa.votacao:
+        var votou = false;
+        for (final player in game.players) {
+          if (game.phase != FrasePhase.votacao ||
+              game.confrontoEtapa != ConfrontoEtapa.votacao) {
+            break;
+          }
+          final view = game.viewFor(player.id, now);
+          final confronto = view['confrontoAtual'] as Map?;
+          if (confronto == null || confronto['possoVotar'] != true) continue;
+          if (confronto['meuVoto'] != null) continue;
+          final respostas = (confronto['respostas'] as List).cast<Map>();
+          final alvo = choose == null
+              ? respostas.first['id'] as String
+              : choose(respostas, player.id);
+          if (alvo == null) continue;
+          expect(game.vote(player.id, alvo, now), isNull);
+          votou = true;
+        }
+        if (!votou &&
+            game.phase == FrasePhase.votacao &&
+            game.confrontoEtapa == ConfrontoEtapa.votacao) {
+          // Ninguém votou: emergência do anfitrião fecha o confronto.
+          expect(game.forceAdvance(game.hostId, now), isNull);
+        }
     }
   }
   expect(game.phase, FrasePhase.resultados);
@@ -207,7 +230,7 @@ void main() {
       final rodada1 = paresDaRodada();
       _answerAll(game);
       _voteAll(game);
-      expect(game.forceAdvance('p1', _t0), isNull);
+      _confirmarTodos(game); // placar só passa confirmando
       final rodada2 = paresDaRodada();
       expect(rodada2, isNot(rodada1));
       expect(
@@ -254,8 +277,9 @@ void main() {
   });
 
   group('votação confronto por confronto', () {
-    test('cena do confronto: apresentação passo a passo, votação com '
-        'autores visíveis, revelação de votos e pontos', () {
+    test('cena do confronto: apresentação passo a passo pelo relógio, '
+        'votação sem relógio e anônima, revelação completa com autores '
+        'só passando com todos confirmando', () {
       final game = _game(players: 4);
       _answerAll(game);
       expect(game.phase, FrasePhase.votacao);
@@ -295,30 +319,37 @@ void main() {
         isNotNull,
       );
 
-      // Anfitrião avança a cena: primeira resposta, segunda resposta,
-      // e só então a votação abre.
-      expect(game.forceAdvance('p1', _t0), isNull);
+      // Apresentação pelo relógio (3s por passo): primeira resposta,
+      // segunda resposta, e só então a votação abre.
+      expect(game.tick(_t0.add(const Duration(milliseconds: 2900))), isFalse);
+      expect(game.confrontoPasso, 0);
+      game.tick(_t0.add(const Duration(seconds: 3)));
       expect(game.confrontoEtapa, ConfrontoEtapa.apresentacao);
       expect(game.confrontoPasso, 1);
-      expect(game.forceAdvance('p1', _t0), isNull);
+      game.tick(_t0.add(const Duration(seconds: 6)));
       expect(game.confrontoPasso, 2);
-      expect(game.forceAdvance('p1', _t0), isNull);
+      game.tick(_t0.add(const Duration(seconds: 9)));
       expect(game.confrontoEtapa, ConfrontoEtapa.votacao);
 
-      // Na votação os autores estão visíveis nos cards e só os
-      // não-autores votam.
+      // Votação sem relógio: horas depois, continua aberta esperando
+      // os votos (tempo só na hora de responder).
+      final depois = _t0.add(const Duration(hours: 5));
+      expect(game.tick(depois), isFalse);
+      expect(game.confrontoEtapa, ConfrontoEtapa.votacao);
+      expect(game.confrontoIndice, 1);
+      expect(game.viewFor('p1', depois)['semRelogio'], isTrue);
+      expect(game.viewFor('p1', depois)['aguardandoConfirmacao'], isFalse);
+
+      // Na votação os cards são anônimos (autoria só depois dos
+      // votos) e só os não-autores votam.
       for (final player in game.players) {
         final confronto = game.viewFor(player.id, _t0)['confrontoAtual'] as Map;
         expect(confronto['etapa'], 'votacao');
         final respostas = (confronto['respostas'] as List).cast<Map>();
         expect(
-          respostas.map((r) => r['autorId']).toSet(),
-          autores.toSet(),
-          reason: 'autores visíveis durante a votação',
-        );
-        expect(
-          respostas.every((r) => (r['autor'] as String).isNotEmpty),
+          respostas.every((r) => r['autorId'] == null && r['autor'] == null),
           isTrue,
+          reason: 'autoria escondida durante a votação',
         );
         expect(
           confronto['possoVotar'],
@@ -352,58 +383,58 @@ void main() {
       expect(view['quantosVotaram'], 1);
       expect(view['faltamVotar'], 1);
 
-      // Último elegível fecha a votação e abre a revelação: o
-      // confronto ainda é o mesmo, nenhum voto revelado ainda.
+      // Último elegível fecha a votação e abre a revelação completa
+      // de uma vez: quem votou em quem + pontos, tudo na hora.
       expect(
         game.vote(elegiveis.last, respostas[1]['id'] as String, _t0),
         isNull,
       );
       expect(game.confrontoIndice, 1);
       expect(game.confrontoEtapa, ConfrontoEtapa.revelacao);
-      var cena = game.viewFor('p1', _t0)['confrontoAtual'] as Map;
+      final cena = game.viewFor('p1', _t0)['confrontoAtual'] as Map;
       expect(cena['totalVotos'], 2);
-      expect(cena['votosRevelados'], isEmpty);
-      expect(cena['pontosRevelados'], isFalse);
-      // Votar na revelação é recusado.
-      expect(
-        game.vote(elegiveis.first, respostas[0]['id'] as String, _t0),
-        isNotNull,
-      );
-
-      // Votos revelados um a um, com votante e autor de cada um.
-      expect(game.forceAdvance('p1', _t0), isNull);
-      cena = game.viewFor('p1', _t0)['confrontoAtual'] as Map;
-      var revelados = (cena['votosRevelados'] as List).cast<Map>();
-      expect(revelados, hasLength(1));
-      expect(elegiveis, contains(revelados.single['votanteId']));
-      expect(
-        autores.map((id) => 'Jogador ${id.substring(1)}'),
-        contains(revelados.single['autor']),
-      );
-      expect(cena['pontosRevelados'], isFalse);
-      expect(game.forceAdvance('p1', _t0), isNull);
-      cena = game.viewFor('p1', _t0)['confrontoAtual'] as Map;
-      revelados = (cena['votosRevelados'] as List).cast<Map>();
+      final revelados = (cena['votosRevelados'] as List).cast<Map>();
       expect(revelados, hasLength(2));
       expect(revelados.map((v) => v['votanteId']).toSet(), elegiveis.toSet());
       expect(
         revelados.every((v) => v['respostaId'] == respostas[1]['id']),
         isTrue,
       );
-
-      // Depois dos votos, os pontos; só então o próximo confronto.
-      expect(game.forceAdvance('p1', _t0), isNull);
-      cena = game.viewFor('p1', _t0)['confrontoAtual'] as Map;
+      expect(
+        revelados.every(
+          (v) => autores
+              .map((id) => 'Jogador ${id.substring(1)}')
+              .contains(v['autor']),
+        ),
+        isTrue,
+      );
       expect(cena['pontosRevelados'], isTrue);
       final pontuadas = (cena['respostas'] as List).cast<Map>();
+      // Na revelação a autoria aparece, junto com votos e pontos.
+      expect(pontuadas.map((r) => r['autorId']).toSet(), autores.toSet());
       final vencedora = pontuadas.firstWhere(
         (r) => r['id'] == respostas[1]['id'],
       );
       expect(vencedora['votosRevelados'], 2);
       expect(vencedora['pontos'], 2 * 100 + 50);
       expect(vencedora['vencedora'], isTrue);
-      expect(game.confrontoIndice, 1, reason: 'pontos ainda em cena');
-      expect(game.forceAdvance('p1', _t0), isNull);
+      // Votar na revelação é recusado.
+      expect(
+        game.vote(elegiveis.first, respostas[0]['id'] as String, _t0),
+        isNotNull,
+      );
+
+      // Revelação sem relógio: tempo nenhum passa dela; só a
+      // confirmação de todos os conectados.
+      expect(game.tick(depois), isFalse);
+      expect(game.confrontoEtapa, ConfrontoEtapa.revelacao);
+      expect(game.confrontoIndice, 1, reason: 'votos e pontos em cena');
+      expect(game.viewFor('p1', depois)['aguardandoConfirmacao'], isTrue);
+      _confirmarTodos(game, skip: {'p4'});
+      expect(game.confrontoIndice, 1, reason: 'ainda falta o p4 confirmar');
+      expect(game.viewFor('p4', _t0)['euConfirmei'], isFalse);
+      expect(game.viewFor('p4', _t0)['faltamConfirmar'], ['p4']);
+      expect(game.confirmAdvance('p4', _t0), isNull);
       expect(game.confrontoIndice, 2);
       expect(game.confrontoEtapa, ConfrontoEtapa.apresentacao);
       expect(game.confrontoPasso, 0);
@@ -621,7 +652,7 @@ void main() {
         formatos.add(game.currentFormat.id);
         _answerAll(game);
         _voteAll(game);
-        expect(game.forceAdvance('p1', _t0), isNull);
+        _confirmarTodos(game); // placar só passa confirmando
       }
       expect(game.phase, FrasePhase.fim);
       expect(formatos[0], 'completar');
@@ -650,7 +681,7 @@ void main() {
         }
         _answerAll(game);
         _voteAll(game);
-        expect(game.forceAdvance('p1', _t0), isNull);
+        _confirmarTodos(game); // placar só passa confirmando
       }
       expect(formatos[0], 'completar');
       expect(formatos[2], 'tripla');
@@ -669,32 +700,46 @@ void main() {
       );
       _answerAll(game);
       _voteAll(game);
-      expect(game.forceAdvance('p1', _t0), isNull);
+      _confirmarTodos(game); // placar só passa confirmando
       expect(game.currentFormat.id, 'tripla');
       expect(game.answerItems, 3);
       final desafio = _meusDesafios(game, 'p1').first;
       final id = desafio['id'] as String;
+      // Tentativas inválidas são recusadas sem travar o slot.
       expect(game.submitAnswer('p1', id, 'um\ndois', _t0), isNotNull);
       expect(
         game.submitAnswer('p1', id, 'um\ndois\ntrês\nquatro', _t0),
         isNotNull,
       );
       expect(
-        game.submitAnswer('p1', id, 'um\n\ndois\ntrês', _t0),
-        isNull,
-        reason: 'linha vazia no meio é ignorada, sobram 3 itens',
-      );
-      expect(
         game.submitAnswer('p1', id, '${'x' * 41}\ndois\ntrês', _t0),
         isNotNull,
         reason: 'limite por item da tripla é 40',
       );
-      expect(game.submitAnswer('p1', id, 'um\ndois\ntrês', _t0), isNull);
-      final salvo = _meusDesafios(
-        game,
-        'p1',
-      ).firstWhere((d) => d['id'] == id)['minhaResposta'];
-      expect(salvo, 'um\ndois\ntrês');
+      expect(
+        _meusDesafios(
+          game,
+          'p1',
+        ).firstWhere((d) => d['id'] == id)['respondido'],
+        isFalse,
+        reason: 'recusa não envia nem trava',
+      );
+      expect(
+        game.submitAnswer('p1', id, 'um\n\ndois\nquatro', _t0),
+        isNull,
+        reason: 'linha vazia no meio é ignorada, sobram 3 itens',
+      );
+      // Enviou, travou: reenviar no mesmo slot é recusado e o texto
+      // enviado fica preservado.
+      expect(
+        game.submitAnswer('p1', id, 'um\ndois\ntrês', _t0),
+        isNotNull,
+        reason: 'tripla enviada não se edita',
+      );
+      final salvo = _meusDesafios(game, 'p1').firstWhere((d) => d['id'] == id);
+      expect(salvo['minhaResposta'], 'um\ndois\nquatro');
+      expect(salvo['travado'], isTrue);
+      expect(salvo['editavel'], isFalse);
     });
 
     test('uma palavra continua validado por prompt', () {
@@ -721,7 +766,7 @@ void main() {
       );
       _answerAll(game);
       _voteAll(game);
-      expect(game.forceAdvance('p1', _t0), isNull);
+      _confirmarTodos(game); // placar só passa confirmando
       expect(
         game.currentFormat.id,
         'uma-palavra',
@@ -738,8 +783,8 @@ void main() {
       );
     });
 
-    test('tempos: escrita base × fator × 1,5; votação por confronto '
-        'com mínimo de 10s', () {
+    test('tempos: escrita base × fator × 1,5 é o único prazo; '
+        'votação/resultados são só referência de ritmo', () {
       final game = _game(
         config: const FraseConfig(
           rounds: 1,
@@ -769,7 +814,16 @@ void main() {
           resultsSeconds: 15,
         ),
       );
-      expect(curto.voteDurationSeconds, 10, reason: 'mínimo por confronto');
+      expect(
+        curto.voteDurationSeconds,
+        10,
+        reason: 'mínimo da referência de ritmo (não é prazo)',
+      );
+      // O contrato anuncia as regras novas para tela/guia.
+      expect(game.rulesJson['tempoSoNaEscrita'], isTrue);
+      expect(game.rulesJson['votacaoSemRelogio'], isTrue);
+      expect(game.rulesJson['resultadoPorConfirmacao'], isTrue);
+      expect(game.rulesJson['respostaEnviadaTrava'], isTrue);
     });
   });
 
@@ -798,7 +852,7 @@ void main() {
         }
         _answerAll(game);
         _voteAll(game);
-        expect(game.forceAdvance('p1', _t0), isNull);
+        _confirmarTodos(game); // placar só passa confirmando
       }
       expect(vistos, hasLength(30), reason: '5 rodadas × 6 jogadores');
       game.restart(_t0);
@@ -851,9 +905,11 @@ void main() {
         FrasePhase.votacao,
         reason: 'conectados responderam os 2: fecha sem o p6',
       );
-      // Apresentação do confronto até abrir a votação.
+      // Apresentação do confronto até abrir a votação (3s por passo).
+      var agora = _t0;
       while (game.confrontoEtapa == ConfrontoEtapa.apresentacao) {
-        expect(game.forceAdvance('p1', _t0), isNull);
+        agora = agora.add(const Duration(seconds: 3));
+        game.tick(agora);
       }
       final elegiveisConectados = [
         for (final player in game.players)
@@ -882,31 +938,36 @@ void main() {
         ConfrontoEtapa.revelacao,
         reason: 'elegível desconectado não segura o fechamento da votação',
       );
-      // Revelação: votos, pontos e só então o próximo confronto.
-      while (game.confrontoIndice == 1) {
-        expect(game.forceAdvance('p1', _t0), isNull);
-      }
+      // Revelação completa em cena; desconectados não travam: os
+      // conectados confirmando, o próximo confronto entra.
+      expect(game.viewFor('p1', _t0)['aguardandoConfirmacao'], isTrue);
+      _confirmarTodos(game);
       expect(game.confrontoIndice, 2);
       expect(game.confrontoEtapa, ConfrontoEtapa.apresentacao);
     });
 
-    test('editar resposta antes de fechar é permitido', () {
+    test('enviar trava: editar/reenviar é recusado e preserva a '
+        'primeira; a outra frase segue livre', () {
       final game = _game(players: 3);
-      final desafio = _meusDesafios(game, 'p1').first;
+      final desafios = _meusDesafios(game, 'p1');
+      final desafio = desafios.first;
       expect(
         game.submitAnswer('p1', desafio['id'] as String, 'primeira', _t0),
         isNull,
       );
       expect(
         game.submitAnswer('p1', desafio['id'] as String, 'melhorada', _t0),
-        isNull,
+        isNotNull,
+        reason: 'enviou, travou — sem confirmação geral extra',
       );
       final salvo = _meusDesafios(
         game,
         'p1',
       ).firstWhere((d) => d['id'] == desafio['id']);
-      expect(salvo['minhaResposta'], 'melhorada');
+      expect(salvo['minhaResposta'], 'primeira');
       expect(salvo['respondido'], isTrue);
+      expect(salvo['travado'], isTrue);
+      expect(salvo['editavel'], isFalse);
       final view = game.viewFor('p1', _t0);
       expect(view['respostasEnviadas'], 1);
       expect(view['quantosResponderam'], 0, reason: 'só respondeu 1 dos 2');
@@ -916,6 +977,16 @@ void main() {
         )['jaRespondeu'],
         isFalse,
       );
+      // A outra frase continua editável até enviar; enviadas as
+      // duas, a escrita do jogador encerra sozinha.
+      expect(
+        game.submitAnswer('p1', desafios[1]['id'] as String, 'segunda', _t0),
+        isNull,
+      );
+      final fim = game.viewFor('p1', _t0);
+      expect(fim['minhasRespostasEnviadas'], 2);
+      expect(fim['termineiEscrita'], isTrue);
+      expect(game.phase, FrasePhase.escrita, reason: 'os outros escrevem');
     });
   });
 
@@ -924,10 +995,15 @@ void main() {
       final game = _game(players: 5);
       _answerAll(game);
       var guard = 0;
+      var agora = _t0;
       while (game.confrontoIndice == 1 && guard++ < 40) {
-        if (game.confrontoEtapa != ConfrontoEtapa.votacao) {
-          // Apresentação/revelação: anfitrião avança a cena.
-          expect(game.forceAdvance('p1', _t0), isNull);
+        if (game.confrontoEtapa == ConfrontoEtapa.apresentacao) {
+          agora = agora.add(const Duration(seconds: 3));
+          game.tick(agora);
+          continue;
+        }
+        if (game.confrontoEtapa == ConfrontoEtapa.revelacao) {
+          _confirmarTodos(game);
           continue;
         }
         for (final player in game.players) {

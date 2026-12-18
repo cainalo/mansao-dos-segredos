@@ -289,42 +289,73 @@ void main() {
       game.submitAnswer('p3', categoria.id, game.letra, t0);
       game.advance('p1', t0);
       final respostas = game.viewFor('p1', t0)['validacaoRespostas'] as List;
-      final porJogador = {
-        for (final r in respostas) (r as Map)['jogadorId']: r,
-      };
-      // Quem não respondeu nem aparece na validação.
-      expect(porJogador.keys, containsAll(['p2', 'p3']));
-      expect(porJogador.containsKey('p1'), isFalse);
-      expect(porJogador['p2']!['padraoValida'], isTrue);
-      expect(porJogador['p2']!['validaParcial'], isTrue);
-      expect(porJogador['p3']!['padraoValida'], isFalse);
-      expect(porJogador['p3']!['validaParcial'], isFalse);
-      // Sem clique na própria nem em quem não respondeu.
-      expect(game.alternarValidacao('p2', 'p2', categoria.id, t0), isFalse);
+      // Validação anônima e agrupada: um card por resposta, sem
+      // nome/avatar/cor/id de autor. Quem não respondeu nem aparece.
+      expect(respostas.length, 2);
+      for (final r in respostas) {
+        final card = r as Map;
+        for (final campo in [
+          'jogadorId',
+          'id',
+          'nome',
+          'personagem',
+          'cor',
+          'avatarId',
+          'corId',
+          'isBot',
+          'souEu',
+        ]) {
+          expect(card.containsKey(campo), isFalse, reason: campo);
+        }
+      }
+      Map cardDe(String texto) =>
+          respostas.firstWhere((r) => (r as Map)['texto'] == texto) as Map;
+      Map cardAtual(String grupoId) =>
+          (game.viewFor('p1', t0)['validacaoRespostas'] as List).firstWhere(
+            (r) => (r as Map)['grupoId'] == grupoId,
+          ) as Map;
+      final grupoErrada = cardDe('${inicialErrada}errada')['grupoId'] as String;
+      final grupoLetra = cardDe(game.letra)['grupoId'] as String;
+      expect(cardDe('${inicialErrada}errada')['padraoValida'], isTrue);
+      expect(cardDe('${inicialErrada}errada')['validaParcial'], isTrue);
+      expect(cardDe(game.letra)['padraoValida'], isFalse);
+      expect(cardDe(game.letra)['validaParcial'], isFalse);
+      // Sem clique no próprio grupo nem em quem não respondeu.
+      expect(
+        game.alternarValidacao('p2', grupoErrada, categoria.id, t0),
+        isFalse,
+      );
       expect(game.alternarValidacao('p2', 'p1', categoria.id, t0), isFalse);
       // Um clique (1 de 2 votantes) não derruba: empate mantém.
-      expect(game.alternarValidacao('p1', 'p2', categoria.id, t0), isTrue);
-      var view = game.viewFor('p1', t0)['validacaoRespostas'] as List;
-      var p2 = view.firstWhere((r) => (r as Map)['jogadorId'] == 'p2') as Map;
-      expect(p2['minhaMarca'], isTrue);
-      expect(p2['marcasInverter'], 1);
-      expect(p2['precisaParaInverter'], 2);
-      expect(p2['validaParcial'], isTrue);
+      expect(
+        game.alternarValidacao('p1', grupoErrada, categoria.id, t0),
+        isTrue,
+      );
+      expect(cardAtual(grupoErrada)['minhaMarca'], isTrue);
+      expect(cardAtual(grupoErrada)['marcasInverter'], 1);
+      expect(cardAtual(grupoErrada)['precisaParaInverter'], 2);
+      expect(cardAtual(grupoErrada)['validaParcial'], isTrue);
       // Maioria clicando derruba; clicar de novo desfaz.
-      expect(game.alternarValidacao('p3', 'p2', categoria.id, t0), isTrue);
-      view = game.viewFor('p1', t0)['validacaoRespostas'] as List;
-      p2 = view.firstWhere((r) => (r as Map)['jogadorId'] == 'p2') as Map;
-      expect(p2['validaParcial'], isFalse);
-      expect(game.alternarValidacao('p3', 'p2', categoria.id, t0), isTrue);
-      view = game.viewFor('p1', t0)['validacaoRespostas'] as List;
-      p2 = view.firstWhere((r) => (r as Map)['jogadorId'] == 'p2') as Map;
-      expect(p2['validaParcial'], isTrue);
+      expect(
+        game.alternarValidacao('p3', grupoErrada, categoria.id, t0),
+        isTrue,
+      );
+      expect(cardAtual(grupoErrada)['validaParcial'], isFalse);
+      expect(
+        game.alternarValidacao('p3', grupoErrada, categoria.id, t0),
+        isTrue,
+      );
+      expect(cardAtual(grupoErrada)['validaParcial'], isTrue);
       // Só a letra: maioria clicando recupera.
-      expect(game.alternarValidacao('p1', 'p3', categoria.id, t0), isTrue);
-      expect(game.alternarValidacao('p2', 'p3', categoria.id, t0), isTrue);
-      view = game.viewFor('p1', t0)['validacaoRespostas'] as List;
-      final p3 = view.firstWhere((r) => (r as Map)['jogadorId'] == 'p3') as Map;
-      expect(p3['validaParcial'], isTrue);
+      expect(
+        game.alternarValidacao('p1', grupoLetra, categoria.id, t0),
+        isTrue,
+      );
+      expect(
+        game.alternarValidacao('p2', grupoLetra, categoria.id, t0),
+        isTrue,
+      );
+      expect(cardAtual(grupoLetra)['validaParcial'], isTrue);
     });
 
     test('inicial com acento nasce válida (Á conta como A)', () {
@@ -344,10 +375,13 @@ void main() {
       game.submitAnswer('p2', categoria, 'arvore', t0);
       game.advance('p1', t0);
       final respostas = game.viewFor('p1', t0)['validacaoRespostas'] as List;
-      for (final r in respostas) {
-        expect((r as Map)['padraoValida'], isTrue);
-        expect(r['validaParcial'], isTrue);
-      }
+      // "Árvore" e "arvore" são a mesma resposta: um card só.
+      expect(respostas.length, 1);
+      final card = respostas.single as Map;
+      expect(card['quantidade'], 2);
+      expect(card['repetida'], isTrue);
+      expect(card['padraoValida'], isTrue);
+      expect(card['validaParcial'], isTrue);
       fecharValidacao(game, t0);
       // Mesma resposta normalizada: repetida para os dois (5 × 2 da
       // última rodada).
@@ -366,7 +400,7 @@ void main() {
       game.advance('p1', t0);
       Map respostaDe(String id) =>
           (game.viewFor('p1', t0)['validacaoRespostas'] as List).firstWhere(
-            (r) => (r as Map)['jogadorId'] == id,
+            (r) => (r as Map)['texto'] == '${game.letra}resposta$id',
           ) as Map;
       // p2: 4 votantes, precisa de 3 marcas para derrubar.
       expect(respostaDe('p2')['votantes'], 4);

@@ -16,10 +16,14 @@ import 'package:mansao_dos_segredos/ui/complete_frase_screen.dart';
 /// por rodada, responde uma por vez e vota confronto a confronto.
 /// Na 3.3.0 não há apresentador nem overlays de vídeo/abertura/
 /// votação/resultados/pódio: antes de cada rodada, uma única tela de
-/// explicação que só avança no toque, com o relógio pausado. Os
-/// testes de tela usam visão falsa (mapas no contrato novo), então
-/// passam independentemente do motor; os dois últimos guardam o
-/// contrato mantido do relógio pausado durante a leitura da cena.
+/// explicação que só avança no toque, com o relógio pausado.
+///
+/// Regras do Cainã (2026-12-17): tempo só na hora de responder;
+/// enviou, travou (sem editar depois); revelação e resultados só
+/// passam com todo mundo confirmando. Os testes de tela usam visão
+/// falsa (mapas no contrato novo), então passam independentemente
+/// do motor; os dois últimos guardam o contrato mantido do relógio
+/// pausado durante a leitura da cena.
 
 Map<String, Object?> _jogador(
   String id,
@@ -64,6 +68,8 @@ Map<String, Object?> _desafio(
   'limiteCaracteres': 80,
   'minhaResposta': null,
   'respondido': false,
+  'travado': false,
+  'editavel': true,
   'textoOriginal': frase,
   'minhaPronta': false,
   'temRespostaPronta': true,
@@ -148,6 +154,8 @@ class _FakeGameState extends State<_FakeGame> {
           for (final desafio in desafios) {
             if (desafio['id'] == action['desafioId']) {
               desafio['respondido'] = true;
+              desafio['travado'] = true;
+              desafio['editavel'] = false;
               desafio['minhaResposta'] = action['texto'];
             }
           }
@@ -165,6 +173,8 @@ class _FakeGameState extends State<_FakeGame> {
           for (final desafio in desafios) {
             if (desafio['id'] == action['desafioId']) {
               desafio['respondido'] = true;
+              desafio['travado'] = true;
+              desafio['editavel'] = false;
               desafio['minhaPronta'] = true;
               desafio['minhaResposta'] =
                   'resposta pronta de ${action['desafioId']}';
@@ -186,6 +196,9 @@ class _FakeGameState extends State<_FakeGame> {
             _view['faltamVotar'] = (_view['faltamVotar'] as int? ?? 1) - 1;
           }
           confronto['meuVoto'] = action['answerId'];
+        case 'confirmar':
+          _view['euConfirmei'] = true;
+          _view['confirmados'] = ['eu'];
       }
     });
   }
@@ -295,11 +308,17 @@ void main() {
     await _tapVisible(tester, find.text('Enviar resposta'));
     await tester.pump(const Duration(milliseconds: 800));
 
-    // As duas respondidas: espera simples mostrando quantos faltam.
+    // As duas respondidas: espera simples mostrando quantos faltam
+    // e as respostas travadas — enviou, travou, sem editar depois.
     expect(find.text('Tudo respondido!'), findsOneWidget);
     expect(find.textContaining('Faltam 3 jogadores'), findsOneWidget);
-    expect(find.text('Editar frase 1'), findsOneWidget);
-    expect(find.text('Editar frase 2'), findsOneWidget);
+    expect(find.text('ENVIADA · TRAVADA'), findsNWidgets(2));
+    expect(
+      find.text('Enviou, travou: as respostas ficam assim até os confrontos.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Editar frase'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
 
     // Ações no contrato novo, uma por frase, e cenas avisadas para
     // pausar o relógio durante a leitura.
@@ -314,7 +333,7 @@ void main() {
     expect(kinds.lastIndexOf('cena_fechada'), greaterThan(0));
   });
 
-  testWidgets('votação mostra o confronto com autores visíveis, vota '
+  testWidgets('votação mostra o confronto anônimo, vota '
       'e pode trocar o voto', (tester) async {
     final actions = <Map<String, Object?>>[];
     await _pumpFake(
@@ -377,7 +396,7 @@ void main() {
 
     // Transição de tela inteira anunciando o confronto; depois do
     // toque, a votação limpa (sem card de confronto/etapa), com os
-    // autores visíveis nos cards e só o numerinho discreto.
+    // cards anônimos (autoria só na revelação) e o numerinho.
     expect(find.text('Confronto 2'), findsOneWidget);
     await tester.tap(find.text('Confronto 2'));
     await tester.pump(const Duration(milliseconds: 600));
@@ -386,12 +405,14 @@ void main() {
     expect(find.textContaining('CONFRONTO'), findsNothing);
     expect(find.text('VOTAÇÃO'), findsNothing);
     expect(find.text('2/6'), findsOneWidget);
-    expect(find.text('Resposta de Ana'), findsOneWidget);
-    expect(find.text('Resposta de Elisa'), findsOneWidget);
+    expect(find.text('RESPOSTA A'), findsOneWidget);
+    expect(find.text('RESPOSTA B'), findsOneWidget);
+    expect(find.textContaining('Ana'), findsNothing);
+    expect(find.textContaining('Elisa'), findsNothing);
     expect(find.text('um par de meias furadas'), findsOneWidget);
     expect(find.text('um abraço com vale-presente vencido'), findsOneWidget);
-    // Resposta pronta vem marcada no card.
-    expect(find.text('pronta'), findsOneWidget);
+    // Resposta pronta não é marcada antes da revelação (anonimato).
+    expect(find.text('pronta'), findsNothing);
 
     await _tapVisible(tester, find.text('um par de meias furadas'));
     expect(find.text('SEU VOTO'), findsOneWidget);
@@ -476,8 +497,12 @@ void main() {
       find.text('Você está neste confronto — aguardando os votos'),
       findsOneWidget,
     );
-    expect(find.text('Sua resposta'), findsOneWidget);
-    expect(find.text('Resposta de Beto'), findsOneWidget);
+    // Nem a própria resposta é destacada: os dois cartazes são
+    // anônimos até a revelação.
+    expect(find.text('Sua resposta'), findsNothing);
+    expect(find.text('RESPOSTA A'), findsOneWidget);
+    expect(find.text('RESPOSTA B'), findsOneWidget);
+    expect(find.textContaining('Beto'), findsNothing);
     // Nada de revelação do confronto anterior ocupando a tela: ela já
     // foi mostrada na cena dele.
     expect(find.text('CONFRONTO ANTERIOR'), findsNothing);
@@ -552,8 +577,10 @@ void main() {
     expect(find.byType(TextField), findsNWidgets(3));
   });
 
-  testWidgets('resultados da rodada são só o placar (confrontos já '
-      'foram mostrados na cena)', (tester) async {
+  testWidgets('resultados da rodada são só o placar e só passam com '
+      'todos confirmando (confrontos já foram mostrados na cena)', (
+    tester,
+  ) async {
     final actions = <Map<String, Object?>>[];
     Map<String, Object?> jogador(
       String id,
@@ -583,6 +610,11 @@ void main() {
           'placar': placar,
           'confrontoIndice': 6,
           'confrontosTotal': 6,
+          'semRelogio': true,
+          'aguardandoConfirmacao': true,
+          'euConfirmei': false,
+          'confirmados': const <String>[],
+          'faltamConfirmar': ['eu', 'ana', 'beto', 'cida', 'davi', 'elisa'],
         },
       ),
       actions,
@@ -598,10 +630,29 @@ void main() {
     expect(find.textContaining('Cainã (você)'), findsWidgets);
     expect(find.text('+450'), findsOneWidget);
     expect(find.text('700 pts'), findsOneWidget);
+    // Sem relógio: a próxima rodada NÃO começa sozinha; o placar
+    // fica em cena até todo mundo confirmar.
+    expect(find.textContaining('começa sozinha'), findsNothing);
     expect(
-      find.text('A próxima rodada começa sozinha em instantes…'),
+      find.text(
+        '0 de 6 confirmaram · avança quando todos confirmarem, '
+        'sem pressa',
+      ),
       findsOneWidget,
     );
+    expect(find.text('Confirmar · próxima rodada'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 30));
+    expect(
+      find.text('PLACAR DA RODADA 2'),
+      findsOneWidget,
+      reason: 'resultados não avançam por tempo',
+    );
+    expect(actions.where((a) => a['kind'] == 'confirmar'), isEmpty);
+
+    // Confirmar manda a ação e o botão vira aguardando a turma.
+    await _tapVisible(tester, find.text('Confirmar · próxima rodada'));
+    expect(actions.where((a) => a['kind'] == 'confirmar'), hasLength(1));
+    expect(find.text('Confirmado · aguardando'), findsOneWidget);
   });
 
   test('solo: relógio e bots esperam a cena explicativa fechar', () {
@@ -610,7 +661,10 @@ void main() {
       humanAvatarId: 'raposa',
       humanCorId: 'amarelo',
       config: const SoloConfig(
-        fraseConfig: FraseConfig(modo: FraseConfig.modoClassico, criacaoFrases: false),
+        fraseConfig: FraseConfig(
+          modo: FraseConfig.modoClassico,
+          criacaoFrases: false,
+        ),
         botCount: 5,
       ),
       random: Random(42),

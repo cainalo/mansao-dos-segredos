@@ -6,7 +6,7 @@ void main() {
   group('guia Como jogar do Complete a frase', () {
     test('guias dos jogos atuais, completos e coerentes com as regras', () {
       // Um jogo de cada vez: Complete a frase e, desde a 3.6.0, o Stop.
-      expect(turmoraGameGuides.length, 2);
+      expect(turmoraGameGuides.length, 6);
       final guide = turmoraGameGuides.first;
       expect(identical(guide, completeFraseGuide), isTrue);
       expect(guide.slug, 'ultima-palavra');
@@ -41,7 +41,7 @@ void main() {
       // Votação cinematográfica com autores visíveis, revelação de
       // quem votou em quem e pontuação real do motor.
       expect(passos, isNot(contains('anônimas')));
-      expect(passos, contains('com o nome dele'));
+      expect(passos, contains('cartazes anônimos'));
       expect(passos, contains('quem votou em quem'));
       expect(passos, contains('100 pontos'));
       expect(passos, contains('bônus de 50'));

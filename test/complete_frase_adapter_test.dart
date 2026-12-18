@@ -47,10 +47,26 @@ void _responderTodos(Room room, CompleteFraseAdapter adapter) {
   }
 }
 
+/// Todos confirmam para passar da etapa atual (revelação ou
+/// resultados) — tempo só na hora de responder.
+void _confirmarTodos(Room room) {
+  for (final player in room.players) {
+    final result = room.act(player.id, {'kind': 'confirmar'});
+    expect(result.ok, isTrue, reason: '${player.name}: ${result.errorCode}');
+  }
+}
+
 void _votarTodos(Room room, CompleteFraseAdapter adapter) {
   var guard = 0;
-  while (adapter.viewFor(room.host.id)['fase'] == 'votacao' && guard++ < 50) {
+  while (adapter.viewFor(room.host.id)['fase'] == 'votacao' && guard++ < 100) {
     final indice = adapter.viewFor(room.host.id)['confrontoIndice'];
+    final etapa = adapter.viewFor(room.host.id)['etapaConfronto'];
+    if (etapa == 'revelacao') {
+      // Revelação completa em cena: só passa com todos confirmando.
+      expect(adapter.viewFor(room.host.id)['aguardandoConfirmacao'], isTrue);
+      _confirmarTodos(room);
+      continue;
+    }
     for (final player in room.players) {
       final view = adapter.viewFor(player.id);
       if (view['fase'] != 'votacao' || view['confrontoIndice'] != indice) {
@@ -67,9 +83,11 @@ void _votarTodos(Room room, CompleteFraseAdapter adapter) {
       expect(result.ok, isTrue, reason: '${player.name}: ${result.errorCode}');
     }
     if (adapter.viewFor(room.host.id)['fase'] == 'votacao' &&
-        adapter.viewFor(room.host.id)['confrontoIndice'] == indice) {
-      // Anfitrião fecha o confronto travado.
-      expect(room.act(room.host.id, {'kind': 'avancar'}).ok, isTrue);
+        adapter.viewFor(room.host.id)['confrontoIndice'] == indice &&
+        adapter.viewFor(room.host.id)['etapaConfronto'] == 'apresentacao') {
+      // Apresentação é o único ritmo temporizado (3s por passo);
+      // aqui o anfitrião adianta a cena para o teste não esperar.
+      expect(room.act(room.host.id, {'kind': 'avancar_cena'}).ok, isTrue);
     }
   }
 }
@@ -131,9 +149,12 @@ void main() {
       expect(resultados['fase'], 'resultados');
       expect((resultados['confrontos'] as List), hasLength(4));
       expect(resultados['ultimoConfronto'], isNotNull);
+      expect(resultados['aguardandoConfirmacao'], isTrue);
+      expect(resultados['semRelogio'], isTrue);
 
-      // Anfitrião avança para o pódio; sala marca encerrada.
-      expect(room.act(room.host.id, {'kind': 'avancar'}).ok, isTrue);
+      // Placar só passa com todos confirmando; aí vem o pódio e a
+      // sala marca encerrada.
+      _confirmarTodos(room);
       expect(adapter.isFinished, isTrue);
       expect(room.phase, RoomPhase.finished);
       expect(adapter.viewFor(room.host.id)['vencedores'], isNotEmpty);
@@ -165,8 +186,13 @@ void main() {
       expect(adapter.viewFor(room.host.id)['fase'], 'votacao');
       var guard = 0;
       while (adapter.viewFor(room.host.id)['fase'] == 'votacao' &&
-          guard++ < 50) {
+          guard++ < 100) {
         final indice = adapter.viewFor(room.host.id)['confrontoIndice'];
+        if (adapter.viewFor(room.host.id)['etapaConfronto'] == 'revelacao') {
+          // Revelação só passa com todos confirmando.
+          _confirmarTodos(room);
+          continue;
+        }
         for (final player in room.players) {
           final view = adapter.viewFor(player.id);
           if (view['fase'] != 'votacao' || view['confrontoIndice'] != indice) {
@@ -184,10 +210,11 @@ void main() {
             isTrue,
           );
         }
-        // Cena cinematográfica: apresentação e revelação avançam um
-        // passo por toque do anfitrião quando ninguém pode votar.
+        // Apresentação (único ritmo temporizado): o anfitrião
+        // adianta a cena para o teste não esperar os 3s por passo.
         if (adapter.viewFor(room.host.id)['fase'] == 'votacao' &&
-            adapter.viewFor(room.host.id)['confrontoIndice'] == indice) {
+            adapter.viewFor(room.host.id)['confrontoIndice'] == indice &&
+            adapter.viewFor(room.host.id)['etapaConfronto'] == 'apresentacao') {
           expect(room.act(room.host.id, {'kind': 'avancar_cena'}).ok, isTrue);
         }
       }

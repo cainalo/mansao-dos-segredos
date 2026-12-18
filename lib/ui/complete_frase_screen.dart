@@ -2,10 +2,11 @@
 ///
 /// Arte do jogo: **cartazes tipográficos coloridos**. Letras grandes e
 /// expressivas, paleta vibrante (amarelo, rosa choque, turquesa,
-/// laranja, verde, azul) sobre roxo profundo, cards como cartazes de
-/// papel creme com borda grossa de tinta, sombra dura deslocada e leve
-/// rotação de cartaz colado na parede. Visual simples e legível, sem
-/// excesso de estímulo (feedback do Cainã).
+/// laranja, verde, azul) sobre roxo profundo e cards **coloridos**
+/// (cada fase/lado com a sua cor), borda grossa de tinta e sombra
+/// dura deslocada na cor do cartaz. Simplificar é tirar elementos,
+/// não a cor (feedback do Cainã, 2026-12-17): nada de card branco
+/// apagado, títulos com letras coloridas e tela inteira limpa.
 ///
 /// **Sem apresentador** (decisão do Cainã, 2026-12-17): antes de cada
 /// rodada, UMA tela de explicação (quadro, regra e pontos) que só
@@ -28,9 +29,19 @@
 /// quem) recebeu a mesma frase. Botão de resposta pronta (escrita para
 /// aquela frase, metade dos pontos) para quem travou. A votação é
 /// **cinematográfica, confronto por confronto**: a frase entra com
-/// suspense, depois a resposta de cada jogador com o nome dele, a
-/// turma vota, e a revelação mostra quem votou em quem, um a um, e os
-/// pontos — só então vem o próximo confronto.
+/// suspense, depois as duas respostas **anônimas** (cartaz A × cartaz
+/// B, sem nome/avatar/cor do autor), a turma vota, e só na revelação
+/// aparece quem escreveu cada uma, junto com quem votou em quem e os
+/// pontos — só então vem o próximo confronto. (Autoria só depois dos
+/// votos: decisão do Cainã, 2026-12-17.)
+///
+/// **Estilo refeito (2026-12-17)**: mesma família estética do Stop —
+/// papel, card colorido com borda grossa de tinta e sombra dura,
+/// título com personalidade, poucos elementos — mas com identidade
+/// própria de **cartaz de programa de TV de humor**: faixa de
+/// marquise com lâmpadas no topo do card, meio-tom (halftone) de
+/// cartaz impresso, aspas gigantes, picote de ingresso e carimbo
+/// "SEU VOTO". Nada de caderno pautado: aqui é palco e cartolina.
 library;
 
 import 'dart:math' as math;
@@ -298,6 +309,38 @@ class _StagePainter extends CustomPainter {
       beamAlpha * 1.25,
     );
 
+    // Meio-tom de cartaz impresso nos cantos: pontinhos que somem
+    // para o centro, sem competir com os cards.
+    final dotPaint = Paint()
+      ..color = Colors.white.withValues(alpha: suspense ? 0.05 : 0.09);
+    const gap = 26.0;
+    for (var x = gap / 2; x < size.width; x += gap) {
+      for (var y = gap / 2; y < size.height; y += gap) {
+        final dx = (x - size.width / 2) / (size.width / 2);
+        final dy = (y - size.height / 2) / (size.height / 2);
+        final dist = math.sqrt(dx * dx + dy * dy);
+        if (dist < 0.55) continue;
+        canvas.drawCircle(Offset(x, y), 2.6 * (dist - 0.45), dotPaint);
+      }
+    }
+
+    // Marquise do programa: fileira de lâmpadas no topo da tela.
+    final bulbGap = 34.0;
+    var bulb = 0;
+    for (var x = bulbGap / 2; x < size.width; x += bulbGap, bulb++) {
+      final color = FraseColors.acento(bulb);
+      canvas.drawCircle(
+        Offset(x, 7),
+        6.5,
+        Paint()..color = color.withValues(alpha: suspense ? 0.25 : 0.5),
+      );
+      canvas.drawCircle(
+        Offset(x, 7),
+        3.2,
+        Paint()..color = Colors.white.withValues(alpha: suspense ? 0.5 : 0.95),
+      );
+    }
+
     // Vinheta cinematográfica: bordas escurecem, centro respira.
     final vignette = Paint()
       ..shader = RadialGradient(
@@ -409,62 +452,91 @@ class _PosterCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.onTap,
     this.selected = false,
-    this.dimmed = false,
   });
 
   final Widget child;
+
+  /// Cor do cartaz: tinge o fundo, pinta a sombra dura e, quando
+  /// selecionado, acende o card. Cada fase/lado passa a sua cor.
   final Color accent;
+
   final double rotation;
   final EdgeInsets padding;
   final VoidCallback? onTap;
   final bool selected;
-  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(16);
-    // Calmo de propósito (feedback do Cainã): sem rotação de cartaz,
-    // sombra suave e borda fina — o foco é o texto, não a moldura.
+    final radius = BorderRadius.circular(18);
+    // Cartolina colorida de verdade (feedback do Cainã: nada de
+    // branco apagado): papel tingido forte na cor do cartaz, com
+    // degradê de papel, meio-tom impresso, borda grossa de tinta e
+    // sombra dura deslocada na mesma cor.
+    final fundoTopo = Color.lerp(
+      accent,
+      FraseColors.papel,
+      selected ? 0.30 : 0.48,
+    )!;
+    final fundoBase = Color.lerp(
+      accent,
+      FraseColors.papel,
+      selected ? 0.52 : 0.68,
+    )!;
     return AnimatedScale(
       scale: selected ? 1.01 : 1,
       duration: TurmoraMotion.micro,
       curve: TurmoraMotion.curveSpring,
-      child: Opacity(
-        opacity: dimmed ? 0.55 : 1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            boxShadow: [
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(color: accent, offset: const Offset(6, 6)),
+            const BoxShadow(
+              color: FraseColors.tinta,
+              offset: Offset(6, 6),
+              blurRadius: 0,
+              spreadRadius: -3,
+            ),
+            if (selected)
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.30),
-                offset: const Offset(0, 8),
-                blurRadius: 16,
+                color: accent.withValues(alpha: 0.55),
+                blurRadius: 18,
+                spreadRadius: 1,
               ),
-              if (selected)
-                BoxShadow(
-                  color: accent.withValues(alpha: 0.45),
-                  blurRadius: 16,
-                  spreadRadius: 1,
-                ),
-            ],
-          ),
-          child: Material(
-            color: FraseColors.papel,
+          ],
+        ),
+        child: Material(
+          color: fundoBase,
+          borderRadius: radius,
+          child: InkWell(
             borderRadius: radius,
-            child: InkWell(
-              borderRadius: radius,
-              onTap: onTap,
-              child: AnimatedContainer(
-                duration: TurmoraMotion.micro,
-                padding: padding,
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  border: Border.all(
-                    color: selected ? accent : FraseColors.tinta,
-                    width: selected ? 3 : 1.5,
-                  ),
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: TurmoraMotion.micro,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [fundoTopo, fundoBase],
                 ),
-                child: child,
+                border: Border.all(
+                  color: FraseColors.tinta,
+                  width: selected ? 4 : 3,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(painter: _HalftonePainter(accent)),
+                      ),
+                    ),
+                    Padding(padding: padding, child: child),
+                  ],
+                ),
               ),
             ),
           ),
@@ -472,6 +544,324 @@ class _PosterCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Meio-tom de cartaz impresso: pontinhos na cor do cartaz, maiores
+/// no canto inferior direito e sumindo para o resto do papel.
+class _HalftonePainter extends CustomPainter {
+  const _HalftonePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color.withValues(alpha: 0.16);
+    const gap = 15.0;
+    var row = 0;
+    for (var y = gap / 2; y < size.height; y += gap, row++) {
+      for (
+        var x = gap / 2 + (row.isOdd ? gap / 2 : 0);
+        x < size.width;
+        x += gap
+      ) {
+        final t = (x / size.width + y / size.height) / 2;
+        if (t < 0.45) continue;
+        canvas.drawCircle(Offset(x, y), 1 + 2.4 * (t - 0.45), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HalftonePainter old) => old.color != color;
+}
+
+/// Card de resposta em cartaz de TV de humor — a peça central do
+/// confronto. Faixa de marquise com lâmpadas no topo (letra A/B ou,
+/// na revelação, o autor), picote de ingresso, aspas gigantes em
+/// meio-tom e o texto grande em papel colorido com borda grossa e
+/// sombra dura. Na apresentação e na votação o cabeçalho é anônimo
+/// ("RESPOSTA A · autor secreto"): nada de nome, avatar ou cor do
+/// autor — a cor é da posição no confronto, não da pessoa.
+class _RespostaCartaz extends StatelessWidget {
+  const _RespostaCartaz({
+    required this.accent,
+    required this.letra,
+    required this.titulo,
+    required this.child,
+    this.leading,
+    this.trailing,
+    this.selected = false,
+    this.dimmed = false,
+    this.compacto = false,
+    this.onTap,
+  });
+
+  final Color accent;
+
+  /// Letra da posição no confronto (A/B): identidade do cartaz,
+  /// nunca do autor.
+  final String letra;
+
+  /// "RESPOSTA A" no anonimato; nome do autor na revelação.
+  final String titulo;
+
+  /// Avatar do autor — só na revelação; nulo no anonimato.
+  final Widget? leading;
+
+  /// Selo da direita: "autor secreto", carimbo do voto, troféu…
+  final Widget? trailing;
+
+  final bool selected;
+  final bool dimmed;
+  final bool compacto;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(18);
+    final faixa = compacto ? 30.0 : 42.0;
+    final fundoTopo = Color.lerp(
+      accent,
+      FraseColors.papel,
+      selected ? 0.22 : 0.40,
+    )!;
+    final fundoBase = Color.lerp(
+      accent,
+      FraseColors.papel,
+      selected ? 0.45 : 0.62,
+    )!;
+    final tituloClaro =
+        accent != FraseColors.amarelo && accent != FraseColors.verde;
+    return AnimatedScale(
+      scale: selected ? 1.015 : 1,
+      duration: TurmoraMotion.micro,
+      curve: TurmoraMotion.curveSpring,
+      child: Opacity(
+        opacity: dimmed ? 0.6 : 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: [
+              BoxShadow(color: accent, offset: const Offset(6, 6)),
+              if (selected)
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.6),
+                  blurRadius: 20,
+                  spreadRadius: 1,
+                ),
+            ],
+          ),
+          child: Material(
+            color: fundoBase,
+            borderRadius: radius,
+            child: InkWell(
+              borderRadius: radius,
+              onTap: onTap,
+              child: AnimatedContainer(
+                duration: TurmoraMotion.micro,
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [fundoTopo, fundoBase],
+                  ),
+                  border: Border.all(
+                    color: FraseColors.tinta,
+                    width: selected ? 4.5 : 3.5,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: radius,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(painter: _HalftonePainter(accent)),
+                        ),
+                      ),
+                      // Aspas gigantes de cartaz, atrás do texto.
+                      Positioned(
+                        right: compacto ? 2 : 8,
+                        top: faixa - (compacto ? 14 : 18),
+                        child: IgnorePointer(
+                          child: Text(
+                            '”',
+                            style: TextStyle(
+                              fontSize: compacto ? 74 : 104,
+                              height: 1,
+                              fontWeight: FontWeight.w900,
+                              color: accent.withValues(alpha: 0.28),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Column(
+                        mainAxisSize: compacto
+                            ? MainAxisSize.max
+                            : MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Faixa de marquise: lâmpadas + título.
+                          Container(
+                            height: faixa,
+                            decoration: BoxDecoration(
+                              color: accent,
+                              border: const Border(
+                                bottom: BorderSide(
+                                  color: FraseColors.tinta,
+                                  width: 3,
+                                ),
+                              ),
+                            ),
+                            child: Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: _MarquisePainter(),
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: compacto ? 9 : 13,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: compacto ? 24 : 30,
+                                        height: compacto ? 24 : 30,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: FraseColors.tinta,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          letra,
+                                          style: TextStyle(
+                                            fontSize: compacto ? 13 : 16,
+                                            fontWeight: FontWeight.w900,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      if (leading != null) ...[
+                                        leading!,
+                                        const SizedBox(width: 8),
+                                      ],
+                                      Expanded(
+                                        child: Text(
+                                          titulo,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: compacto ? 14.5 : 17,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: 0.6,
+                                            color: tituloClaro
+                                                ? Colors.white
+                                                : FraseColors.tinta,
+                                            shadows: tituloClaro
+                                                ? const [
+                                                    Shadow(
+                                                      color: FraseColors.tinta,
+                                                      offset: Offset(1.5, 1.5),
+                                                    ),
+                                                  ]
+                                                : null,
+                                          ),
+                                        ),
+                                      ),
+                                      ?trailing,
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          // Picote de ingresso entre faixa e texto.
+                          SizedBox(
+                            height: compacto ? 5 : 9,
+                            child: CustomPaint(painter: _PicotePainter()),
+                          ),
+                          // Deitado: o corpo ocupa a altura que sobra
+                          // (texto encolhe, nunca corta nem rola).
+                          // Em pé: altura natural do conteúdo.
+                          if (compacto)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  11,
+                                  0,
+                                  11,
+                                  7,
+                                ),
+                                child: child,
+                              ),
+                            )
+                          else
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(17, 2, 17, 15),
+                              child: child,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lâmpadas da marquise: pontinhos brancos alternados na faixa.
+class _MarquisePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = Colors.white.withValues(alpha: 0.55);
+    const gap = 22.0;
+    for (var x = gap / 2; x < size.width; x += gap) {
+      canvas.drawCircle(Offset(x, 4.5), 2.2, paint);
+      canvas.drawCircle(Offset(x + gap / 2, size.height - 4.5), 2.2, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MarquisePainter old) => false;
+}
+
+/// Picote de ingresso: tracinhos de tinta sobre o papel.
+class _PicotePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = FraseColors.tinta.withValues(alpha: 0.45)
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    const dash = 7.0;
+    const gap = 6.0;
+    for (var x = 8.0; x < size.width - 8; x += dash + gap) {
+      canvas.drawLine(
+        Offset(x, size.height / 2),
+        Offset(math.min(x + dash, size.width - 8), size.height / 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PicotePainter old) => false;
 }
 
 /// Etiqueta adesiva: pílula colorida com borda de tinta e texto forte.
@@ -629,7 +1019,7 @@ class _FraseChip extends StatelessWidget {
     return TurmoraPressable(
       scale: 0.94,
       child: Material(
-        color: selected ? color : FraseColors.papel,
+        color: selected ? color : Color.lerp(color, FraseColors.papel, 0.55),
         borderRadius: radius,
         child: InkWell(
           borderRadius: radius,
@@ -675,6 +1065,55 @@ TextStyle _posterTitle(double size, {Color color = FraseColors.amarelo}) {
     color: color,
     shadows: const [Shadow(color: FraseColors.tinta, offset: Offset(3, 3))],
   );
+}
+
+/// Título com personalidade: cada letra numa cor do cartaz, peso
+/// máximo e sombra dura de tinta. É um [Text.rich], então o texto
+/// continua legível para leitores de tela e buscas.
+class _TituloCartaz extends StatelessWidget {
+  const _TituloCartaz(
+    this.texto, {
+    this.size = 24,
+    this.textAlign = TextAlign.start,
+    this.maxLines,
+  });
+
+  final String texto;
+  final double size;
+  final TextAlign textAlign;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    var cor = 0;
+    return Text.rich(
+      TextSpan(
+        children: [
+          for (final letra in texto.split(''))
+            TextSpan(
+              text: letra,
+              style: TextStyle(
+                color: letra.trim().isEmpty
+                    ? FraseColors.amarelo
+                    : FraseColors.acento(cor++),
+              ),
+            ),
+        ],
+      ),
+      textAlign: textAlign,
+      maxLines: maxLines,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: size,
+        height: 1.08,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 0.4,
+        shadows: const [
+          Shadow(color: FraseColors.tinta, offset: Offset(2.5, 2.5)),
+        ],
+      ),
+    );
+  }
 }
 
 /// Cronômetro simples: reloginho + segundos, sem pulsar nem competir
@@ -866,11 +1305,7 @@ class _WaitingPoster extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: _posterTitle(26),
-                ),
+                _TituloCartaz(title, size: 26, textAlign: TextAlign.center),
                 const SizedBox(height: 10),
                 Text(
                   body,
@@ -2654,10 +3089,10 @@ class _QuadroAnnouncement extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text(
+                  _TituloCartaz(
                     quadro.nome.toUpperCase(),
+                    size: 34,
                     textAlign: TextAlign.center,
-                    style: _posterTitle(34),
                   ),
                   const SizedBox(height: 14),
                   _PosterCard(
@@ -2770,10 +3205,10 @@ class _ConfrontoTransition extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     TurmoraEntrance(
-                      child: Text(
+                      child: _TituloCartaz(
                         'Confronto $numero',
+                        size: 44,
                         textAlign: TextAlign.center,
-                        style: _posterTitle(44, color: Colors.white),
                       ),
                     ),
                     if (total > 0) ...[
@@ -2894,6 +3329,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   /// pé): só chama `setPreferredOrientations` quando o grupo muda.
   bool? _deitadaAplicada;
 
+  /// Confirmação local otimista da etapa sem tempo atual (chave da
+  /// etapa), até a visão confirmar em `confirmados`/`euConfirmei`.
+  String? _confirmadoLocal;
+
   void _sincronizarOrientacao() {
     final deitada = completeFraseFaseDeitada(_fase);
     if (_deitadaAplicada == deitada) return;
@@ -2957,6 +3396,321 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   bool _respondido(Map<String, Object?> desafio) =>
       desafio['respondido'] == true ||
       _sentLocally.contains(_desafioKey(desafio));
+
+  // --- Confirmação de todos (tempo só na hora de responder) ---
+  //
+  // Revelação e placar avançam só quando todo mundo conectado
+  // confirmar (regra do Cainã, 2026-12-17; na votação, o próprio
+  // voto é a confirmação e não há relógio). Contrato do motor:
+  // `confirmados` (ids), `euConfirmei`, `jaConfirmou` por jogador e
+  // o mapa `confirmacao`; o botão manda a ação `confirmar`. A
+  // leitura continua tolerante a nomes alternativos.
+
+  /// Chave da etapa que espera confirmação.
+  String get _chaveConfirmacao {
+    if (_fase != 'votacao') return '$_partida-$_fase-$_rodada';
+    final confronto = _confronto;
+    final total = _intOf(confronto['total'], _intOf(view['confrontosTotal']));
+    return '$_partida-votacao-$_rodada-'
+        '${_confrontoNumero(confronto, total)}-'
+        '${_strOf(confronto['etapa'], 'votacao')}-'
+        '${confronto['pontosRevelados'] == true}';
+  }
+
+  /// Ids de quem já confirmou nesta etapa.
+  Set<String> get _confirmadosIds {
+    final ids = <String>{};
+    for (final fonte in [view, _confronto, _mapOf(view['confirmacao'])]) {
+      for (final chave in [
+        'confirmados',
+        'confirmacoes',
+        'quemConfirmou',
+        'jaConfirmaram',
+      ]) {
+        final bruto = fonte[chave];
+        if (bruto is List) {
+          for (final item in bruto) {
+            if (item is Map) {
+              final id = _strOf(item['jogadorId'], _strOf(item['id']));
+              if (id.isNotEmpty) ids.add(id);
+            } else if (item != null) {
+              ids.add(item.toString());
+            }
+          }
+        }
+      }
+    }
+    for (final jogador in _jogadores) {
+      final id = _strOf(jogador['id']);
+      if (id.isEmpty) continue;
+      if (jogador['jaConfirmou'] == true ||
+          jogador['confirmou'] == true ||
+          jogador['jaAvancou'] == true) {
+        ids.add(id);
+      }
+    }
+    return ids;
+  }
+
+  bool get _euConfirmei =>
+      view['euConfirmei'] == true ||
+      view['jaConfirmei'] == true ||
+      _confronto['euConfirmei'] == true ||
+      _mapOf(view['confirmacao'])['euConfirmei'] == true ||
+      _confirmadoLocal == _chaveConfirmacao ||
+      _jogadores.any(
+        (j) => j['souEu'] == true && _confirmadosIds.contains(_strOf(j['id'])),
+      );
+
+  void _confirmar() {
+    HapticFeedback.selectionClick();
+    setState(() => _confirmadoLocal = _chaveConfirmacao);
+    widget.onAction({'kind': 'confirmar'});
+  }
+
+  /// Avatares pequenos de todo mundo embaixo: quem já confirmou
+  /// acende com um check, quem falta fica apagado — sem ocupar a
+  /// tela nem empurrar o conteúdo.
+  Widget _avataresConfirmacao({
+    bool compacto = false,
+    Set<String>? ids,
+    String feito = 'já confirmou',
+    String falta = 'ainda não confirmou',
+  }) {
+    final confirmados = ids ?? _confirmadosIds;
+    // Deitado com a turma cheia, avatar menor para caber numa
+    // linha só embaixo, sem empurrar os cards.
+    final tamanho = compacto ? (_jogadores.length > 8 ? 18.0 : 21.0) : 30.0;
+    return Wrap(
+      alignment: compacto ? WrapAlignment.start : WrapAlignment.center,
+      spacing: compacto ? 3 : 6,
+      runSpacing: compacto ? 3 : 6,
+      children: [
+        for (final jogador in _jogadores)
+          Builder(
+            builder: (context) {
+              final confirmou =
+                  confirmados.contains(_strOf(jogador['id'])) ||
+                  (ids == null && jogador['souEu'] == true && _euConfirmei);
+              return Semantics(
+                label:
+                    '${_strOf(jogador['nome'], '?')} '
+                    '${confirmou ? feito : falta}',
+                child: Opacity(
+                  opacity: confirmou ? 1 : 0.35,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      // Semântica própria do badge fora: quem
+                      // anuncia é o rótulo de confirmação acima.
+                      ExcludeSemantics(
+                        child: _PlayerBadge.fromMap(jogador, size: tamanho),
+                      ),
+                      if (confirmou)
+                        Positioned(
+                          right: -3,
+                          bottom: -3,
+                          child: Container(
+                            width: compacto ? 12 : 15,
+                            height: compacto ? 12 : 15,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: FraseColors.verde,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: FraseColors.tinta,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.check_rounded,
+                              size: compacto ? 8 : 10,
+                              color: FraseColors.tinta,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
+  /// Barra de confirmação da etapa sem tempo: avatares de quem já
+  /// confirmou + botão claro de confirmar/passar. Deitado, tudo
+  /// menor numa linha só embaixo, com o recado da cena por cima dos
+  /// avatares quando houver.
+  Widget _barraConfirmacao(
+    String label, {
+    bool compacto = false,
+    String recado = '',
+  }) {
+    final jogadores = _jogadores.where((j) => j['conectado'] != false).toList();
+    final total = jogadores.isNotEmpty ? jogadores.length : _totalJogadores;
+    final confirmados = _confirmadosIds;
+    var quantos = jogadores
+        .where(
+          (j) =>
+              confirmados.contains(_strOf(j['id'])) ||
+              (j['souEu'] == true && _euConfirmei),
+        )
+        .length;
+    if (jogadores.isEmpty) {
+      quantos = _intOf(
+        view['quantosConfirmaram'],
+        _euConfirmei ? 1 : 0,
+      ).clamp(0, total);
+    }
+    final texto = total > 0
+        ? (compacto
+              ? '$quantos/$total confirmaram'
+              : '$quantos de $total confirmaram')
+        : 'Aguardando a turma confirmar';
+    final botao = _FraseButton(
+      label: _euConfirmei
+          ? (compacto ? 'Confirmado' : 'Confirmado · aguardando')
+          : label,
+      icon: _euConfirmei ? Icons.check_circle_rounded : Icons.check_rounded,
+      color: FraseColors.verde,
+      compacto: compacto,
+      onPressed: _euConfirmei ? null : _confirmar,
+    );
+    if (compacto) {
+      return Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (recado.isNotEmpty)
+                  Text(
+                    recado,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                      color: FraseColors.amarelo,
+                    ),
+                  ),
+                Row(
+                  children: [
+                    Flexible(child: _avataresConfirmacao(compacto: true)),
+                    const SizedBox(width: 8),
+                    Text(
+                      texto,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          botao,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_jogadores.isNotEmpty) _avataresConfirmacao(),
+        const SizedBox(height: 7),
+        Text(
+          '$texto · avança quando todos confirmarem, sem pressa',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: Colors.white.withValues(alpha: 0.85),
+          ),
+        ),
+        const SizedBox(height: 12),
+        botao,
+      ],
+    );
+  }
+
+  /// Votação aberta: sem relógio, avança quando todos votarem.
+  /// Depois do meu voto (ou sendo autor), mostro quem já votou em
+  /// avatares pequenos, sem botão extra de confirmar.
+  Widget _progressoVotos({bool compacto = false, String recado = ''}) {
+    final votaramIds = {
+      for (final jogador in _jogadores)
+        if (jogador['jaVotou'] == true) _strOf(jogador['id']),
+    };
+    final avatares = _avataresConfirmacao(
+      compacto: compacto,
+      ids: votaramIds,
+      feito: 'já votou',
+      falta: 'ainda não votou',
+    );
+    if (compacto) {
+      return Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (recado.isNotEmpty)
+                  Text(
+                    recado,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                      color: FraseColors.amarelo,
+                    ),
+                  ),
+                avatares,
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        if (_jogadores.isNotEmpty) avatares,
+        const SizedBox(height: 7),
+        Text(
+          'A votação fecha quando todo mundo votar, sem pressa.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: Colors.white.withValues(alpha: 0.85),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Saída de emergência discreta do anfitrião (forçar a cena),
+  /// sem competir com o botão de confirmar de todo mundo.
+  Widget _emergenciaAnfitriao(String label) {
+    return TextButton(
+      onPressed: () => widget.onAction({'kind': 'avancar_cena'}),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: Colors.white.withValues(alpha: 0.6),
+        ),
+      ),
+    );
+  }
 
   /// Campos da frase, criados sob demanda e pré-preenchidos com a
   /// resposta já enviada (para editar) enquanto o jogador não mexeu.
@@ -3296,7 +4050,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         return Stack(
           children: [
             _panel(),
-            PartyAvisoGirar(querDeitada: completeFraseFaseDeitada(_fase)),
             if (_quadroOverlay)
               Positioned(
                 top: 0,
@@ -3328,6 +4081,9 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   },
                 ),
               ),
+            // Por cima das cenas: se o aparelho ainda não girou, o
+            // aviso discreto continua visível sem cobrir o toque.
+            PartyAvisoGirar(querDeitada: completeFraseFaseDeitada(_fase)),
           ],
         );
       },
@@ -3448,7 +4204,11 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       _ => 'Rodada $_rodada de $_totalRodadas',
     };
     final mostrarRelogio =
-        _fase == 'criacao' || _fase == 'escrita' || _fase == 'votacao';
+        view['semRelogio'] != true &&
+        (_fase == 'criacao' ||
+            _fase == 'escrita' ||
+            (_fase == 'votacao' &&
+                _strOf(_confronto['etapa'], 'votacao') == 'apresentacao'));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -3576,7 +4336,9 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             ),
           ),
         ),
-        if (_fase == 'votacao')
+        if (_fase == 'votacao' &&
+            view['semRelogio'] != true &&
+            _strOf(_confronto['etapa'], 'votacao') == 'apresentacao')
           Text(
             '${_intOf(view['segundosRestantes'])}s',
             style: const TextStyle(
@@ -3613,16 +4375,11 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (rotulo.isNotEmpty) ...[
-            Text(
-              rotulo,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
-                color: Color(0xFF8A7FA8),
-              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _Sticker(rotulo.toUpperCase(), color: quadro.color),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 9),
           ],
           RichText(
             text: _fraseSpan(
@@ -3791,15 +4548,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Crie uma frase para a turma responder',
-          style: TextStyle(
-            fontSize: 24,
-            height: 1.2,
-            fontWeight: FontWeight.w900,
-            color: Colors.white,
-          ),
-        ),
+        const _TituloCartaz('Crie uma frase para a turma responder', size: 25),
         const SizedBox(height: 8),
         Text(
           'Opcional: se criar, ela pode entrar numa rodada desta '
@@ -3967,8 +4716,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     final regra = _strOf(quadro['regra']);
     return Material(
       color: selected
-          ? FraseColors.papel
-          : Colors.white.withValues(alpha: 0.12),
+          ? FraseColors.amarelo
+          : Color.lerp(FraseColors.turquesa, FraseColors.fundo, 0.55),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -3978,10 +4727,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected
-                  ? FraseColors.tinta
-                  : Colors.white.withValues(alpha: 0.3),
-              width: selected ? 2 : 1,
+              color: FraseColors.tinta,
+              width: selected ? 3 : 2,
             ),
           ),
           child: Row(
@@ -4118,8 +4865,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           Expanded(
             child: Material(
               color: current == i
-                  ? FraseColors.papel
-                  : Colors.white.withValues(alpha: 0.14),
+                  ? FraseColors.amarelo
+                  : _respondido(desafios[i])
+                  ? FraseColors.verde
+                  : FraseColors.acento(i + 2),
               borderRadius: BorderRadius.circular(999),
               child: InkWell(
                 borderRadius: BorderRadius.circular(999),
@@ -4132,10 +4881,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
-                      color: current == i
-                          ? FraseColors.tinta
-                          : Colors.white.withValues(alpha: 0.35),
-                      width: current == i ? 2 : 1,
+                      color: FraseColors.tinta,
+                      width: current == i ? 3 : 2.5,
                     ),
                   ),
                   child: Row(
@@ -4143,12 +4890,12 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     children: [
                       Icon(
                         _respondido(desafios[i])
-                            ? Icons.check_circle_rounded
+                            ? Icons.lock_rounded
                             : Icons.edit_rounded,
                         size: 16,
-                        color: current == i
+                        color: current == i || _respondido(desafios[i])
                             ? FraseColors.tinta
-                            : Colors.white.withValues(alpha: 0.85),
+                            : Colors.white,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
@@ -4159,10 +4906,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: current == i
+                            fontWeight: FontWeight.w900,
+                            color: current == i || _respondido(desafios[i])
                                 ? FraseColors.tinta
-                                : Colors.white.withValues(alpha: 0.85),
+                                : Colors.white,
                           ),
                         ),
                       ),
@@ -4194,6 +4941,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         _strOf(desafio['formato']).toLowerCase().contains('palavra');
     final jaRespondido = _respondido(desafio);
     final outra = desafios.length > 1 ? 1 - index : null;
+    // Enviou, travou (regra do Cainã): a frase enviada vira só
+    // leitura com selo, sem editar nem trocar por pronta. Trocar
+    // entre as duas antes de enviar continua pelo indicador/botão.
+    if (jaRespondido) return _desafioTravado(desafios, index);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -4349,7 +5100,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   ],
                   const SizedBox(height: 12),
                   _FraseButton(
-                    label: jaRespondido ? 'Enviar troca' : 'Enviar resposta',
+                    label: 'Enviar resposta',
                     icon: Icons.send_rounded,
                     sound: false,
                     onPressed: !completo
@@ -4379,7 +5130,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     const SizedBox(height: 10),
                     _FraseButton(
                       label: _respondido(desafios[outra])
-                          ? 'Editar a outra frase'
+                          ? 'Ver a outra frase (travada)'
                           : 'Ir para a outra frase',
                       icon: Icons.swap_horiz_rounded,
                       color: FraseColors.azul,
@@ -4401,15 +5152,13 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                       desafio['temRespostaPronta'] == true) ...[
                     const SizedBox(height: 10),
                     _FraseButton(
-                      label: desafio['minhaPronta'] == true
-                          ? 'Trocar por outra resposta pronta'
-                          : 'Travou? Usar resposta pronta',
+                      label: 'Travou? Usar resposta pronta',
                       icon: Icons.auto_awesome_rounded,
                       color: FraseColors.laranja,
                       onPressed: () {
                         _sentLocally.add(_desafioKey(desafio));
                         // A resposta pronta chega pela visão e
-                        // preenche o campo (dá para editar depois).
+                        // aparece na tela travada (enviou, travou).
                         _touched.remove(_desafioKey(desafio));
                         widget.onAction({
                           'kind': 'resposta_pronta',
@@ -4429,12 +5178,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      desafio['minhaPronta'] == true
-                          ? 'Você usou a resposta pronta: ela vale '
-                                'metade dos pontos. Escreva a sua para '
-                                'valer o dobro!'
-                          : 'Resposta pronta é escrita para esta frase '
-                                'e vale metade dos pontos.',
+                      'Resposta pronta é escrita para esta frase '
+                      'e vale metade dos pontos.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 12.5,
@@ -4452,8 +5197,80 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     );
   }
 
+  /// Frase já enviada: só leitura, com selo de travada. Dá para ir
+  /// para a outra frase (se ainda pendente), nunca editar esta.
+  Widget _desafioTravado(List<Map<String, Object?>> desafios, int index) {
+    final desafio = desafios[index];
+    final outra = desafios.length > 1 ? 1 - index : null;
+    final enviada = _fieldsFor(desafio).map((f) => f.text.trim()).join('\n');
+    final texto = enviada.trim().isNotEmpty
+        ? enviada
+        : _strOf(desafio['minhaResposta']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _phrasePoster(
+          frase: _strOf(desafio['frase']),
+          categoria: _strOf(desafio['categoria']),
+          nomeCitado: _strOf(desafio['nomeCitado']),
+          sticker: 'FRASE ${index + 1} DE ${desafios.length}',
+        ),
+        const SizedBox(height: 16),
+        _PosterCard(
+          accent: FraseColors.verde,
+          selected: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _Sticker(
+                'ENVIADA · TRAVADA',
+                color: FraseColors.verde,
+                icon: Icons.lock_rounded,
+              ),
+              const SizedBox(height: 12),
+              if (texto.trim().isNotEmpty)
+                _respostaTexto(
+                  texto,
+                  itens: _intOf(desafio['itens'], _quadro.itens),
+                )
+              else
+                const Text(
+                  'Sua resposta foi enviada.',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: FraseColors.tinta,
+                  ),
+                ),
+              const SizedBox(height: 10),
+              const Text(
+                'Enviou, travou: esta resposta não dá mais para editar.',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF5A4E7A),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (outra != null) ...[
+          const SizedBox(height: 14),
+          _FraseButton(
+            label: _respondido(desafios[outra])
+                ? 'Ver a outra frase (travada)'
+                : 'Ir para a outra frase',
+            icon: Icons.swap_horiz_rounded,
+            color: FraseColors.azul,
+            onPressed: () => setState(() => _writingFocus = outra),
+          ),
+        ],
+      ],
+    );
+  }
+
   /// As duas frases respondidas: espera simples, mostrando quantos
-  /// faltam e permitindo editar qualquer uma até o relógio zerar.
+  /// faltam e as respostas travadas (enviou, travou).
   Widget _waitingWriting(List<Map<String, Object?>> desafios, int faltam) {
     if (desafios.isEmpty) {
       return const _PosterCard(
@@ -4536,16 +5353,18 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               fontSize: 16,
             ),
             const SizedBox(height: 8),
-            _FraseButton(
-              label: 'Editar frase ${i + 1}',
-              icon: Icons.edit_rounded,
-              color: FraseColors.turquesa,
-              onPressed: () => setState(() => _writingFocus = i),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: _Sticker(
+                'ENVIADA · TRAVADA',
+                color: FraseColors.verde,
+                icon: Icons.lock_rounded,
+              ),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           const Text(
-            'Pode trocar qualquer resposta até o relógio zerar.',
+            'Enviou, travou: as respostas ficam assim até os confrontos.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
@@ -4661,10 +5480,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           const SizedBox(height: 16),
           if (etapa == 'apresentacao') ...[
             if (passo == 0)
-              Text(
+              const _TituloCartaz(
                 'Dois jogadores responderam a esta frase…',
+                size: 19,
                 textAlign: TextAlign.center,
-                style: _posterTitle(19, color: Colors.white),
               )
             else
               for (var i = 0; i < respostas.length && i < passo; i++) ...[
@@ -4699,11 +5518,11 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 ),
               ),
           ] else if (etapa == 'votacao') ...[
-            Text(
+            _TituloCartaz(
               souAutor
                   ? 'Você está neste confronto — aguardando os votos'
                   : _quadro.perguntaVoto,
-              style: _posterTitle(20, color: Colors.white),
+              size: 20,
             ),
             const SizedBox(height: 14),
             for (var i = 0; i < respostas.length; i++) ...[
@@ -4732,15 +5551,14 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             ],
             const SizedBox(height: 16),
             _ProgressLine('$votaram de $totalVotos votos neste confronto'),
-            if (widget.isHost) ...[
+            if (meuVoto != null || souAutor) ...[
               const SizedBox(height: 16),
-              _FraseButton(
-                label: 'Encerrar votação ($votaram/$totalVotos)',
-                icon: Icons.emoji_events_rounded,
-                color: FraseColors.azul,
-                onPressed: () => widget.onAction({'kind': 'avancar_cena'}),
-              ),
+              _progressoVotos(),
             ],
+            if (widget.isHost)
+              _emergenciaAnfitriao(
+                'Encerrar votação mesmo assim ($votaram/$totalVotos)',
+              ),
           ] else ...[
             // Revelação: o avatar de cada votante aparece junto da
             // resposta em que votou, um a um conforme a cena avança —
@@ -4768,10 +5586,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             ],
             const SizedBox(height: 16),
             if (votosRevelados.isEmpty && !pontosRevelados)
-              Text(
+              const _TituloCartaz(
                 'E os votos foram…',
+                size: 19,
                 textAlign: TextAlign.center,
-                style: _posterTitle(19, color: Colors.white),
               )
             else if (votosRevelados.isEmpty)
               const Text(
@@ -4785,32 +5603,27 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               ),
             if (pontosRevelados) ...[
               const SizedBox(height: 6),
-              Text(
+              _TituloCartaz(
                 confronto['empate'] == true
                     ? 'Empate! O bônus foi dividido.'
                     : 'Quem venceu o confronto leva o bônus!',
+                size: 18,
                 textAlign: TextAlign.center,
-                style: _posterTitle(18, color: FraseColors.amarelo),
               ),
             ],
             const SizedBox(height: 16),
+            _barraConfirmacao(
+              pontosRevelados
+                  ? (numero >= total && total > 0
+                        ? 'Confirmar · ver o placar'
+                        : 'Confirmar e passar')
+                  : 'Confirmar',
+            ),
             if (widget.isHost)
-              cenaButton(
+              _emergenciaAnfitriao(
                 pontosRevelados
-                    ? (numero >= total && total > 0
-                          ? 'Ver o placar da rodada'
-                          : 'Próximo confronto')
-                    : 'Revelar o próximo voto',
-              )
-            else
-              const Text(
-                'A cena avança sozinha em instantes…',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
+                    ? 'Passar mesmo assim (anfitrião)'
+                    : 'Revelar o próximo voto (anfitrião)',
               ),
           ],
         ],
@@ -4859,8 +5672,20 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     }
 
     Widget cardDe(int i) => switch (etapa) {
-      'apresentacao' => _apresentacaoCard(respostas[i], i, itens, compacto: true),
-      'votacao' => _voteCard(respostas[i], i, meuVoto, podeTocar, itens, compacto: true),
+      'apresentacao' => _apresentacaoCard(
+        respostas[i],
+        i,
+        itens,
+        compacto: true,
+      ),
+      'votacao' => _voteCard(
+        respostas[i],
+        i,
+        meuVoto,
+        podeTocar,
+        itens,
+        compacto: true,
+      ),
       _ => _revelacaoCard(
         respostas[i],
         i,
@@ -4894,33 +5719,26 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     } else if (pontosRevelados) {
       recado = confronto['empate'] == true
           ? 'Empate! O bônus foi dividido.'
-          : 'Quem venceu o confronto leva o bônus!';
+          : 'Bônus para a resposta vencedora!';
     } else {
       recado = votosRevelados.isEmpty ? 'E os votos foram…' : '';
     }
 
+    // Apresentação: o anfitrião conduz a cena. Votação concluída
+    // (já votei ou sou autor) e revelação: confirmação de todos,
+    // sem relógio empurrando.
+    final mostrarConfirmacao = etapa == 'revelacao';
+    final mostrarProgressoVotos =
+        etapa == 'votacao' && (meuVoto != null || souAutor);
     Widget? botaoCena;
-    if (widget.isHost) {
-      final rotulo = switch (etapa) {
-        'apresentacao' =>
-          passo == 0
-              ? 'Mostrar a primeira resposta'
-              : passo < respostas.length
-              ? 'Mostrar a outra resposta'
-              : 'Abrir a votação',
-        'votacao' => 'Encerrar votação ($votaram/$totalVotos)',
-        _ =>
-          pontosRevelados
-              ? (numero >= total && total > 0
-                    ? 'Ver o placar da rodada'
-                    : 'Próximo confronto')
-              : 'Revelar o próximo voto',
-      };
+    if (widget.isHost && etapa == 'apresentacao') {
       botaoCena = _FraseButton(
-        label: rotulo,
-        icon: etapa == 'votacao'
-            ? Icons.emoji_events_rounded
-            : Icons.skip_next_rounded,
+        label: passo == 0
+            ? 'Mostrar a primeira resposta'
+            : passo < respostas.length
+            ? 'Mostrar a outra resposta'
+            : 'Abrir a votação',
+        icon: Icons.skip_next_rounded,
         color: FraseColors.azul,
         compacto: true,
         onPressed: () => widget.onAction({'kind': 'avancar_cena'}),
@@ -4937,8 +5755,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 frase: _strOf(confronto['frase']),
                 categoria: '',
                 compact: true,
-                fontSize: 16,
-                padding: 11,
+                fontSize: 15.5,
+                padding: 8,
                 nomeCitado: _strOf(confronto['nomeCitado']),
               ),
             ),
@@ -4955,7 +5773,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             ],
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Expanded(
           child: visiveis == 0
               ? const Center(
@@ -4979,100 +5797,103 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   ],
                 ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                recado,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
+        const SizedBox(height: 8),
+        if (mostrarConfirmacao)
+          _barraConfirmacao(
+            pontosRevelados
+                ? (numero >= total && total > 0
+                      ? 'Confirmar · ver o placar'
+                      : 'Confirmar e passar')
+                : 'Confirmar',
+            compacto: true,
+            recado: recado,
+          )
+        else if (mostrarProgressoVotos)
+          _progressoVotos(compacto: true, recado: recado)
+        else
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  recado,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
                 ),
               ),
-            ),
-            if (etapa == 'votacao') ...[
-              const SizedBox(width: 10),
-              Text(
-                '$votaram de $totalVotos votos',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white.withValues(alpha: 0.75),
+              if (etapa == 'votacao') ...[
+                const SizedBox(width: 10),
+                Text(
+                  '$votaram de $totalVotos votos',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white.withValues(alpha: 0.75),
+                  ),
                 ),
-              ),
+              ],
+              if (botaoCena != null) ...[const SizedBox(width: 12), botaoCena],
             ],
-            if (botaoCena != null) ...[
-              const SizedBox(width: 12),
-              botaoCena,
-            ] else if (etapa != 'votacao') ...[
-              const SizedBox(width: 12),
-              Text(
-                'A cena avança sozinha em instantes…',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white.withValues(alpha: 0.75),
-                ),
-              ),
-            ],
-          ],
-        ),
+          ),
       ],
     );
   }
 
-  /// Resposta sendo apresentada na cena: nome do autor em destaque e
-  /// o texto dele, entrando um de cada vez.
+  /// Resposta sendo apresentada na cena: cartaz anônimo (letra da
+  /// posição + "autor secreto"), entrando um de cada vez. Quem
+  /// escreveu só aparece na revelação, depois dos votos.
   Widget _apresentacaoCard(
     Map<String, Object?> resposta,
     int i,
     int itens, {
     bool compacto = false,
   }) {
-    final autor = _strOf(resposta['autor'], '?');
-    return _PosterCard(
-      accent: FraseColors.acento(i),
-      rotation: i.isEven ? -0.008 : 0.008,
-      padding: EdgeInsets.all(compacto ? 10 : 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final letra = String.fromCharCode(65 + i);
+    return _RespostaCartaz(
+      accent: FraseColors.acento(i + 1),
+      letra: letra,
+      titulo: 'RESPOSTA $letra',
+      compacto: compacto,
+      trailing: _seloAutorSecreto(compacto: compacto),
+      child: compacto
+          ? _textoQueCabe(_strOf(resposta['texto']), itens)
+          : _respostaTexto(_strOf(resposta['texto']), itens: itens),
+    );
+  }
+
+  /// Selo do anonimato: olho fechado + "autor secreto".
+  Widget _seloAutorSecreto({bool compacto = false}) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compacto ? 7 : 9,
+        vertical: compacto ? 3 : 4,
+      ),
+      decoration: BoxDecoration(
+        color: FraseColors.tinta,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white, width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              _autorBadge(resposta, size: compacto ? 24 : 30),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  resposta['minha'] == true
-                      ? 'Você respondeu:'
-                      : '$autor respondeu:',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                    color: FraseColors.tinta,
-                  ),
-                ),
-              ),
-              if (resposta['pronta'] == true)
-                const Text(
-                  'resposta pronta',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF8A7FA8),
-                  ),
-                ),
-            ],
+          Icon(
+            Icons.visibility_off_rounded,
+            size: compacto ? 12 : 14,
+            color: FraseColors.amarelo,
           ),
-          SizedBox(height: compacto ? 7 : 10),
-          if (compacto)
-            Expanded(child: _textoQueCabe(_strOf(resposta['texto']), itens))
-          else
-            _respostaTexto(_strOf(resposta['texto']), itens: itens),
+          const SizedBox(width: 4),
+          Text(
+            'autor secreto',
+            style: TextStyle(
+              fontSize: compacto ? 10.5 : 12,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+            ),
+          ),
         ],
       ),
     );
@@ -5093,8 +5914,9 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     );
   }
 
-  /// Resposta na revelação: autor, os avatares de quem votou nela
-  /// (aparecendo um a um) e, no fim da cena, os pontos do confronto.
+  /// Resposta na revelação: **agora sim** o autor aparece (avatar +
+  /// nome na faixa do cartaz), junto com os avatares de quem votou
+  /// nela (um a um) e os pontos do confronto.
   Widget _revelacaoCard(
     Map<String, Object?> resposta,
     int i,
@@ -5106,45 +5928,33 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   }) {
     final vencedora = pontosRevelados && resposta['vencedora'] == true;
     final votos = _intOf(resposta['votosRevelados']);
-    return _PosterCard(
-      accent: vencedora ? FraseColors.amarelo : FraseColors.acento(i),
+    final letra = String.fromCharCode(65 + i);
+    final autor = _strOf(resposta['autor'], '?');
+    return _RespostaCartaz(
+      accent: vencedora ? FraseColors.amarelo : FraseColors.acento(i + 1),
+      letra: letra,
+      titulo:
+          '${autor.toUpperCase()}'
+          '${resposta['minha'] == true ? ' (VOCÊ)' : ''}',
+      leading: _autorBadge(resposta, ring: vencedora, size: compacto ? 24 : 30),
+      trailing: vencedora
+          ? Icon(
+              Icons.emoji_events_rounded,
+              size: compacto ? 22 : 27,
+              color: FraseColors.tinta,
+            )
+          : null,
       selected: vencedora,
-      rotation: i.isEven ? -0.008 : 0.008,
-      padding: EdgeInsets.all(compacto ? 10 : 18),
+      compacto: compacto,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              _autorBadge(resposta,
-                  ring: vencedora, size: compacto ? 24 : 30),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  '${_strOf(resposta['autor'], '?')}'
-                  '${resposta['minha'] == true ? ' (você)' : ''}',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                    color: FraseColors.tinta,
-                  ),
-                ),
-              ),
-              if (vencedora)
-                const Icon(
-                  Icons.emoji_events_rounded,
-                  size: 24,
-                  color: FraseColors.laranja,
-                ),
-            ],
-          ),
-          SizedBox(height: compacto ? 7 : 10),
           if (compacto)
             Expanded(child: _textoQueCabe(_strOf(resposta['texto']), itens))
           else
             _respostaTexto(_strOf(resposta['texto']), itens: itens),
           if (votantes.isNotEmpty) ...[
-            SizedBox(height: compacto ? 8 : 12),
+            SizedBox(height: compacto ? 4 : 12),
             Wrap(
               spacing: compacto ? 5 : 8,
               runSpacing: compacto ? 5 : 8,
@@ -5160,7 +5970,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               ],
             ),
           ],
-          SizedBox(height: compacto ? 7 : 10),
+          SizedBox(height: compacto ? 4 : 10),
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -5180,7 +5990,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   Colors.white,
                   compacto: compacto,
                 ),
-              if (vencedora && !compacto)
+              if (vencedora)
                 _miniChip(
                   Icons.emoji_events_rounded,
                   'venceu o confronto',
@@ -5230,12 +6040,9 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       child: Container(
         padding: EdgeInsets.fromLTRB(3, 3, compacto ? 7 : 11, 3),
         decoration: BoxDecoration(
-          color: FraseColors.turquesa.withValues(alpha: 0.18),
+          color: Color.lerp(FraseColors.turquesa, FraseColors.papel, 0.45),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: FraseColors.turquesa.withValues(alpha: 0.65),
-            width: 1.5,
-          ),
+          border: Border.all(color: FraseColors.tinta, width: 2),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -5245,13 +6052,13 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 nome: nome,
                 avatarId: avatarId,
                 corId: corId.isEmpty ? null : corId,
-                size: compacto ? 18 : 26,
+                size: compacto ? 16 : 26,
                 robo: jogador['robo'] == true,
               )
             else
               Container(
-                width: compacto ? 18 : 26,
-                height: compacto ? 18 : 26,
+                width: compacto ? 16 : 26,
+                height: compacto ? 16 : 26,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: FraseColors.acento(nome.hashCode),
@@ -5269,15 +6076,15 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               ),
             const SizedBox(width: 6),
             ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: compacto ? 62 : 140),
+              constraints: BoxConstraints(maxWidth: compacto ? 52 : 140),
               child: Text(
                 nome,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: compacto ? 11 : 13.5,
-                fontWeight: FontWeight.w800,
-                color: FraseColors.tinta,
+                style: TextStyle(
+                  fontSize: compacto ? 10.5 : 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: FraseColors.tinta,
                 ),
               ),
             ),
@@ -5287,27 +6094,39 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     );
   }
 
+  /// Selo VS em losango de cartaz, com sombra dura.
   Widget _vsBadge() {
-    return Container(
-      width: 36,
-      height: 36,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: FraseColors.rosa,
-        shape: BoxShape.circle,
-        border: Border.all(color: FraseColors.tinta, width: 2),
-      ),
-      child: const Text(
-        'VS',
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w900,
-          color: Colors.white,
+    return Transform.rotate(
+      angle: -0.12,
+      child: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: FraseColors.rosa,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: FraseColors.tinta, width: 3),
+          boxShadow: const [
+            BoxShadow(color: FraseColors.tinta, offset: Offset(3, 3)),
+          ],
+        ),
+        child: const Text(
+          'VS',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 0.5,
+            color: Colors.white,
+          ),
         ),
       ),
     );
   }
 
+  /// Cartaz de votação: anônimo de propósito — letra da posição e
+  /// "autor secreto", sem nome/avatar/cor de quem escreveu e sem
+  /// destacar a própria resposta. O voto escolhido ganha o carimbo
+  /// "SEU VOTO" tortinho, como carimbo de programa de TV.
   Widget _voteCard(
     Map<String, Object?> resposta,
     int i,
@@ -5319,20 +6138,54 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     final mine = resposta['minha'] == true;
     final selected = meuVoto != null && meuVoto == resposta['id'];
     final texto = _strOf(resposta['texto']);
+    final letra = String.fromCharCode(65 + i);
     return Semantics(
       button: podeTocar && !mine,
       selected: selected,
-      label: mine ? 'Sua resposta: $texto' : 'Votar em: $texto',
-      child: _PosterCard(
-        accent: selected
-            ? FraseColors.rosa
-            : mine
-            ? FraseColors.verde
-            : FraseColors.acento(i),
-        rotation: i.isEven ? -0.008 : 0.008,
-        selected: selected || mine,
-        dimmed: !mine && !podeTocar && meuVoto == null,
-        padding: EdgeInsets.all(compacto ? 10 : 18),
+      label: 'Votar na resposta $letra: $texto',
+      child: _RespostaCartaz(
+        accent: FraseColors.acento(i + 1),
+        letra: letra,
+        titulo: 'RESPOSTA $letra',
+        selected: selected,
+        dimmed: !podeTocar && meuVoto == null && !mine,
+        compacto: compacto,
+        trailing: selected
+            ? Transform.rotate(
+                angle: -0.09,
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: compacto ? 7 : 9,
+                    vertical: compacto ? 3 : 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: FraseColors.rosa, width: 2.5),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.check_rounded,
+                        size: compacto ? 12 : 14,
+                        color: FraseColors.rosa,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        'SEU VOTO',
+                        style: TextStyle(
+                          fontSize: compacto ? 10.5 : 12,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.8,
+                          color: FraseColors.rosa,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : _seloAutorSecreto(compacto: compacto),
         onTap: !podeTocar || mine
             ? null
             : () => widget.onAction({
@@ -5341,56 +6194,26 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 // Alias do nome antigo, por segurança na integração.
                 'respostaId': resposta['id'],
               }),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _autorBadge(resposta, size: compacto ? 24 : 30),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    mine
-                        ? 'Sua resposta'
-                        : 'Resposta de ${_strOf(resposta['autor'], '?')}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      color: FraseColors.tinta,
-                    ),
-                  ),
-                ),
-                if (resposta['pronta'] == true)
-                  const Text(
-                    'pronta',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF8A7FA8),
-                    ),
-                  )
-                else if (selected)
-                  const _Sticker('SEU VOTO', icon: Icons.check_rounded),
-              ],
-            ),
-            SizedBox(height: compacto ? 8 : 12),
-            if (compacto)
-              Expanded(child: _textoQueCabe(texto, itens))
-            else
-              _respostaTexto(texto, itens: itens),
-          ],
-        ),
+        child: compacto
+            ? _textoQueCabe(texto, itens)
+            : _respostaTexto(texto, itens: itens),
       ),
     );
   }
 
   /// Avatar do autor revelado, buscando avatar/cor na lista de
   /// jogadores quando a resposta só traz autor e autorId.
-  Widget _autorBadge(Map<String, Object?> resposta,
-      {bool ring = false, double size = 30}) {
-    final merged = {...resposta};
+  Widget _autorBadge(
+    Map<String, Object?> resposta, {
+    bool ring = false,
+    double size = 30,
+  }) {
+    final merged = {
+      ...resposta,
+      // Solo enriquece como autorAvatarId/autorCorId (só na revelação).
+      'avatarId': resposta['avatarId'] ?? resposta['autorAvatarId'],
+      'corId': resposta['corId'] ?? resposta['autorCorId'],
+    };
     for (final jogador in _jogadores) {
       if (jogador['id'] == resposta['autorId']) {
         merged['avatarId'] ??= jogador['avatarId'];
@@ -5416,31 +6239,16 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
+        _TituloCartaz(
           ultima ? 'PLACAR FINAL DA RODADA' : 'PLACAR DA RODADA $_rodada',
-          style: _posterTitle(20, color: Colors.white),
+          size: 20,
         ),
         const SizedBox(height: 12),
         _scoreboard(deltas: deltas),
         const SizedBox(height: 16),
-        if (widget.isHost)
-          _FraseButton(
-            label: ultima ? 'Ver o pódio final' : 'Próxima rodada',
-            icon: Icons.arrow_forward_rounded,
-            onPressed: () => widget.onAction({'kind': 'avancar'}),
-          )
-        else
-          Text(
-            ultima
-                ? 'O pódio já vem aí…'
-                : 'A próxima rodada começa sozinha em instantes…',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
+        _barraConfirmacao(
+          ultima ? 'Confirmar · ver o pódio' : 'Confirmar · próxima rodada',
+        ),
       ],
     );
   }
@@ -5457,10 +6265,13 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         padding: const EdgeInsets.symmetric(horizontal: 9),
         decoration: BoxDecoration(
           color: entry['souEu'] == true
-              ? FraseColors.amarelo.withValues(alpha: 0.35)
-              : Colors.white.withValues(alpha: 0.06),
+              ? FraseColors.amarelo
+              : Color.lerp(FraseColors.acento(i), FraseColors.fundo, 0.45),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+          border: Border.all(color: FraseColors.tinta, width: 2),
+          boxShadow: const [
+            BoxShadow(color: FraseColors.tinta, offset: Offset(2.5, 2.5)),
+          ],
         ),
         child: Row(
           children: [
@@ -5468,10 +6279,12 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               width: 22,
               child: Text(
                 '${i + 1}º',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w900,
-                  color: FraseColors.amarelo,
+                  color: entry['souEu'] == true
+                      ? FraseColors.tinta
+                      : FraseColors.amarelo,
                 ),
               ),
             ),
@@ -5482,10 +6295,12 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 '${entry['nome']}${entry['souEu'] == true ? ' (você)' : ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                  color: entry['souEu'] == true
+                      ? FraseColors.tinta
+                      : Colors.white,
                 ),
               ),
             ),
@@ -5503,10 +6318,12 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               ),
             Text(
               '${_intOf(entry['pontos'])} pts',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w900,
-                color: Colors.white,
+                color: entry['souEu'] == true
+                    ? FraseColors.tinta
+                    : Colors.white,
               ),
             ),
           ],
@@ -5555,38 +6372,26 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
+        _TituloCartaz(
           ultima ? 'PLACAR FINAL DA RODADA' : 'PLACAR DA RODADA $_rodada',
-          style: _posterTitle(16, color: Colors.white),
+          size: 16,
         ),
         const SizedBox(height: 10),
-        Expanded(child: SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          child: _scoreboardCompacto(deltas: deltas),
-        )),
+        // Sem rolagem: se apertar, o placar encolhe inteiro.
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: 760,
+              child: _scoreboardCompacto(deltas: deltas),
+            ),
+          ),
+        ),
         const SizedBox(height: 10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            if (widget.isHost)
-              _FraseButton(
-                label: ultima ? 'Ver o pódio final' : 'Próxima rodada',
-                icon: Icons.arrow_forward_rounded,
-                compacto: true,
-                onPressed: () => widget.onAction({'kind': 'avancar'}),
-              )
-            else
-              Text(
-                ultima
-                    ? 'O pódio já vem aí…'
-                    : 'A próxima rodada começa sozinha em instantes…',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-          ],
+        _barraConfirmacao(
+          ultima ? 'Confirmar · ver o pódio' : 'Confirmar · próxima rodada',
+          compacto: true,
         ),
       ],
     );
@@ -5622,15 +6427,14 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             ),
             const SizedBox(width: 9),
             Expanded(
-              child: Text(
+              child: _TituloCartaz(
                 vencedores.length > 1
                     ? 'EMPATE NO TOPO! ${vencedores.join(' e ')}'
                     : vencedores.isEmpty
                     ? 'NINGUÉM PONTUOU!'
                     : '${vencedores.first} VENCEU!',
+                size: 20,
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _posterTitle(20),
               ),
             ),
           ],
@@ -5672,9 +6476,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               const SizedBox(width: 14),
               Expanded(
                 flex: 6,
-                child: SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  child: _scoreboardCompacto(),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(width: 460, child: _scoreboardCompacto()),
                 ),
               ),
             ],
@@ -5706,12 +6511,17 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     );
   }
 
-  Widget _miniChip(IconData icon, String label, Color bg, Color fg,
-      {bool compacto = false}) {
+  Widget _miniChip(
+    IconData icon,
+    String label,
+    Color bg,
+    Color fg, {
+    bool compacto = false,
+  }) {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compacto ? 8 : 10,
-        vertical: compacto ? 3 : 5,
+        vertical: compacto ? 2 : 5,
       ),
       decoration: BoxDecoration(
         color: bg,
@@ -5726,7 +6536,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           Text(
             label,
             style: TextStyle(
-              fontSize: compacto ? 11 : 12.5,
+              fontSize: compacto ? 10.5 : 12.5,
               fontWeight: FontWeight.w800,
               color: fg,
             ),
@@ -5766,13 +6576,26 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           for (var i = 0; i < placar.length; i++)
             TurmoraEntrance(
               index: i,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Color.lerp(
+                    FraseColors.acento(i),
+                    FraseColors.papel,
+                    placar[i]['souEu'] == true ? 0.25 : 0.55,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: FraseColors.tinta,
+                    width: placar[i]['souEu'] == true ? 2.5 : 1.5,
+                  ),
+                ),
                 child: Row(
                   children: [
                     Container(
-                      width: 29,
-                      height: 29,
+                      width: 26,
+                      height: 26,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: FraseColors.acento(i),
@@ -5788,9 +6611,9 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    _PlayerBadge.fromMap(placar[i], size: 34, ring: i == 0),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 8),
+                    _PlayerBadge.fromMap(placar[i], size: 30, ring: i == 0),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         '${placar[i]['nome']}'
@@ -5883,7 +6706,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
+              _TituloCartaz(
                 vencedores.length > 1
                     ? 'EMPATE NO TOPO!'
                     : vencedores.isEmpty
@@ -5891,8 +6714,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     : robotWon
                     ? 'O ROBÔ VENCEU!'
                     : '${vencedores.first} VENCEU!',
+                size: 31,
                 textAlign: TextAlign.center,
-                style: _posterTitle(31),
               ),
               if (vencedores.length > 1) ...[
                 const SizedBox(height: 6),

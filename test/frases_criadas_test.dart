@@ -696,6 +696,12 @@ void main() {
               }, now);
             }
         }
+        // Revelação/resultados só passam com todos confirmando
+        // (bots no ritmo deles; o humano, aqui).
+        if (view['aguardandoConfirmacao'] == true &&
+            view['euConfirmei'] != true) {
+          expect(session.humanAction({'kind': 'confirmar'}, now), isNull);
+        }
         now = now.add(const Duration(seconds: 1));
         session.step(now);
       }

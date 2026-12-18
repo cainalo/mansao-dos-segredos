@@ -49,12 +49,15 @@ Map<String, Object?> _viewValidacao12() => {
   'validacaoTotal': 6,
   'validacaoCategoriaId': 'profissao',
   'validacaoCategoriaNome': 'Profissão',
+  // Validação anônima e agrupada: card sem nome/avatar/cor de autor.
   'validacaoRespostas': [
     for (var i = 1; i <= 12; i++)
       {
-        ..._jogador(i, souEu: i == 1),
+        'grupoId': 'grupo:resposta$i',
         // Respostas longas (perto do teto de 40 letras).
         'texto': 'Profissional de panificação artesanal $i',
+        'quantidade': 1,
+        'repetida': false,
         'padraoValida': true,
         'validaParcial': true,
         'minhaMarca': false,
@@ -62,6 +65,7 @@ Map<String, Object?> _viewValidacao12() => {
         'votantes': 11,
         'precisaParaInverter': 6,
         'possoVotar': i != 1,
+        'minhaResposta': i == 1,
       },
   ],
   'jogadores': [for (var i = 1; i <= 12; i++) _jogador(i, souEu: i == 1)],
@@ -130,12 +134,15 @@ void main() {
         expect(find.byType(Scrollable), findsNothing);
         expect(find.text('Vale'), findsNothing);
         expect(find.text('Não vale'), findsNothing);
-        // Título bem pequenininho e categoria numa linha só.
+        // Título discreto e categoria em destaque, numa linha só
+        // (cards menores liberaram altura para ela).
         expect(
           tester.getSize(find.text('Vale ou não vale?')).height,
           lessThan(20),
         );
-        expect(tester.getSize(find.text('Profissão')).height, lessThan(26));
+        expect(tester.getSize(find.text('Profissão')).height, lessThan(28));
+        // Nenhum nome de autor nos cards.
+        expect(find.text('Jogador 2'), findsNothing);
         // Todas as 12 respostas completas e dentro da tela.
         for (var i = 1; i <= 12; i++) {
           final finder = find.text('Profissional de panificação artesanal $i');
@@ -156,7 +163,11 @@ void main() {
         // Clicar num card marca a inversão.
         await tester.tap(find.text('Profissional de panificação artesanal 2'));
         await tester.pump(const Duration(milliseconds: 300));
-        expect(acoes.map((a) => a['tipo']), contains('alternar_validacao'));
+        final clique = acoes.lastWhere(
+          (a) => a['tipo'] == 'alternar_validacao',
+        );
+        expect(clique['grupoId'], 'grupo:resposta2');
+        expect(clique.containsKey('jogadorId'), isFalse);
         expect(tester.takeException(), isNull);
       });
 

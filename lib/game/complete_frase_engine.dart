@@ -24,10 +24,25 @@
 /// votação é **um contra um, confronto por confronto** em ordem
 /// embaralhada: votam todos menos os dois autores, as respostas são
 /// anônimas e os autores só são revelados depois que o confronto
-/// fecha. Dá para trocar a resposta e o voto até fechar. A
-/// fase/confronto fecha quando todos os **conectados** elegíveis
-/// agiram ou quando o tempo zera; quem desconectou nunca trava a
-/// turma, e o anfitrião pode forçar o avanço a qualquer momento.
+/// fecha. **Enviar trava:** resposta enviada (inclusive a pronta)
+/// não se edita nem se troca — dá para alternar entre as duas
+/// frases antes de enviar cada uma, e enviadas as duas a escrita
+/// daquele jogador encerra na hora, sem confirmação extra. O voto,
+/// esse sim, pode trocar enquanto a votação estiver aberta.
+///
+/// **Tempo só na hora de responder** (decisão do Cainã,
+/// 2026-12-17): criação e escrita têm prazo; a apresentação do
+/// confronto (frase → respostas) mantém um ritmo temporizado
+/// curto, mas **votação, revelação (quem votou em quem + pontos) e
+/// resultados/placar da rodada não avançam por tempo, nunca** — a
+/// votação fecha quando todos os elegíveis conectados votarem, e
+/// a revelação e os resultados só passam quando **todo mundo
+/// conectado confirmar** para passar
+/// ([CompleteFraseGame.confirmAdvance], ação `confirmar` na sala e
+/// no solo; bots confirmam nos ritmos deles). Quem desconectou
+/// nunca trava a turma, e o anfitrião mantém o avanço de
+/// emergência ([CompleteFraseGame.forceAdvance], ação `avancar`),
+/// que não é o fluxo normal.
 ///
 /// Pontuação por confronto (configurável pelo anfitrião): por padrão
 /// 100 por voto recebido e bônus de 50 para quem tiver mais votos no
@@ -63,12 +78,12 @@
 /// também entram no sorteio. Frase da turma não tem resposta pronta
 /// específica: bots e Robô respondem pelos moldes do quadro.
 ///
-/// As cenas explicativas (abertura, explicação do quadro, chamada de
-/// votação, revelação entre confrontos, resultados) **pausam o
-/// relógio** enquanto estiverem abertas em qualquer celular
+/// As cenas explicativas (abertura, explicação do quadro) **pausam
+/// o relógio** enquanto estiverem abertas em qualquer celular
 /// ([CompleteFraseGame.setSceneOpen]): ler a explicação sem pressa
-/// nunca come o tempo de escrever ou votar. O prazo só volta a correr
-/// quando o último jogador toca para avançar.
+/// nunca come o tempo de escrever. O prazo só volta a correr
+/// quando o último jogador toca para avançar. Votação, revelação e
+/// resultados nem relógio têm: esperam voto/confirmação de todos.
 library;
 
 import 'dart:math';
@@ -80,11 +95,14 @@ enum FrasePhase { criacao, escrita, votacao, resultados, fim }
 
 /// Etapa cinematográfica de um confronto na votação (decisão do
 /// Cainã, 2026-12-17): primeiro a **apresentação** com suspense
-/// (a frase, depois a resposta de cada jogador com o nome dele),
-/// depois a **votação** propriamente dita e por fim a **revelação**
-/// (quem votou em quem, um a um, e a distribuição de pontos). Só
-/// então o próximo confronto entra. Nada fica escondido para ver
-/// depois: cada rodada mostra tudo, na hora.
+/// (a frase, depois a resposta de cada jogador com o nome dele, em
+/// ritmo temporizado), depois a **votação** propriamente dita (sem
+/// relógio: fecha quando todos os elegíveis votarem) e por fim a
+/// **revelação**: quem votou em quem e os pontos, tudo exposto de
+/// uma vez na visão para a tela animar a entrada dos avatares —
+/// e a etapa **só passa quando todo mundo conectado confirmar**.
+/// Nada fica escondido para ver depois: cada rodada mostra tudo,
+/// na hora, e ninguém é atropelado pelo relógio vendo o resultado.
 enum ConfrontoEtapa { apresentacao, votacao, revelacao }
 
 /// Um modo de partida: preset coerente de clima, rodadas e tempos,
@@ -387,10 +405,16 @@ class FraseConfig {
   /// fator sobre ele).
   int get writeSeconds => _writeSeconds ?? infoModo.writeSeconds;
 
-  /// Tempo base de votação, em segundos.
+  /// Tempo base de votação, em segundos. **Não é mais prazo de
+  /// votação** (votação não tem relógio desde 2026-12-17): o campo
+  /// fica por compatibilidade de configuração/JSON e como
+  /// referência de ritmo (apresentação instantânea quando zerado;
+  /// ritmo dos bots no solo). Ver [CompleteFraseGame.voteDurationSeconds].
   int get voteSeconds => _voteSeconds ?? infoModo.voteSeconds;
 
-  /// Tempo da tela de resultados antes de avançar sozinha.
+  /// Tempo base de resultados, em segundos. **Não avança mais
+  /// nada**: resultados/placar só passam com a confirmação de
+  /// todos os conectados. Campo mantido por compatibilidade.
   int get resultsSeconds => _resultsSeconds ?? infoModo.resultsSeconds;
 
   /// O Robô da Mansão cobre quem não responde a tempo. Desligado,
@@ -895,11 +919,19 @@ class CompleteFraseGame {
   ConfrontoEtapa _etapa = ConfrontoEtapa.apresentacao;
   int _etapaPasso = 0;
 
-  /// Ordem (embaralhada) em que os votos são revelados, um a um, e
-  /// quantos já apareceram; depois dos votos vêm os pontos.
+  /// Ordem (embaralhada) em que os votos entram na revelação, para
+  /// a tela animar a entrada um a um. No motor a revelação nasce
+  /// completa (todos os votos e os pontos expostos) e espera a
+  /// confirmação de todos — nada avança por tempo aqui.
   List<String> _revelacaoOrdem = [];
   int _votosRevelados = 0;
   bool _pontosRevelados = false;
+
+  /// Quem já confirmou para passar da etapa atual de confirmação
+  /// (revelação do confronto ou resultados da rodada). Zera ao
+  /// entrar em cada etapa; desconectado não entra na conta, então
+  /// nunca trava a mesa. Ver [confirmAdvance].
+  final Set<String> _confirmacoes = {};
 
   /// Respostas específicas já usadas na partida (pronta, robô),
   /// por texto do prompt, para não repetir a mesma graça.
@@ -1081,16 +1113,19 @@ class CompleteFraseGame {
   int get writeDurationSeconds =>
       (config.writeSeconds * currentFormat.fatorEscrita * 1.5).round();
 
-  /// Tempo de votação **por confronto**: tempo base × fator do quadro,
-  /// com mínimo de 10s para dar tempo de ler as duas respostas (tempo
-  /// base zerado continua encerrando na hora).
+  /// Referência histórica de ritmo da votação: tempo base × fator
+  /// do quadro, com mínimo de 10s. **Não é prazo**: a votação não
+  /// tem relógio e fecha quando todos os elegíveis conectados
+  /// votarem (ou na emergência do anfitrião). O valor segue exposto
+  /// por compatibilidade (configuração, guia e ritmo dos bots).
   int get voteDurationSeconds {
     if (config.voteSeconds <= 0) return 0;
     return max(10, (config.voteSeconds * currentFormat.fatorVotacao).round());
   }
 
-  /// Tempo real dos resultados: 2s extras por jogador acima de 4 (até
-  /// +16s), para dar tempo de ler autores e votos antes de avançar.
+  /// Referência histórica dos resultados. **Não é prazo**: o
+  /// placar da rodada só passa com a confirmação de todos os
+  /// conectados (ou na emergência do anfitrião).
   int get resultsDurationSeconds =>
       config.resultsSeconds +
       (players.length > 4 ? min(16, (players.length - 4) * 2) : 0);
@@ -1115,18 +1150,46 @@ class CompleteFraseGame {
   /// resposta, 2 = segunda resposta; na revelação, votos mostrados.
   int get confrontoPasso => _etapaPasso;
 
-  /// Duração de cada passo da apresentação do confronto. Com o tempo
-  /// de votação zerado (testes/ritmo instantâneo), a cena também é
-  /// instantânea e o tick atravessa os passos de uma vez.
+  /// Duração de cada passo da apresentação do confronto — o único
+  /// ritmo temporizado da votação. Com o tempo de votação zerado
+  /// (testes/ritmo instantâneo), a apresentação é instantânea e o
+  /// tick atravessa os passos até abrir a votação (que aí espera
+  /// os votos, sem relógio).
   Duration get _apresentacaoPassoDuration =>
       config.voteSeconds <= 0 ? Duration.zero : const Duration(seconds: 3);
 
-  /// Duração de cada voto revelado e da tela de pontos do confronto.
-  Duration get _revelacaoVotoDuration => config.voteSeconds <= 0
-      ? Duration.zero
-      : const Duration(milliseconds: 1200);
-  Duration get _revelacaoPontosDuration =>
-      config.voteSeconds <= 0 ? Duration.zero : const Duration(seconds: 4);
+  /// A etapa atual espera a confirmação de todos os conectados
+  /// para passar: revelação do confronto (votos + pontos em cena)
+  /// ou resultados/placar da rodada. Fora dessas etapas, `false`.
+  bool get aguardandoConfirmacao =>
+      phase == FrasePhase.resultados ||
+      (phase == FrasePhase.votacao && _etapa == ConfrontoEtapa.revelacao);
+
+  /// Contexto da confirmação pendente (`revelacao` ou
+  /// `resultados`), ou `null` fora de etapa de confirmação.
+  String? get contextoConfirmacao => !aguardandoConfirmacao
+      ? null
+      : phase == FrasePhase.resultados
+      ? 'resultados'
+      : 'revelacao';
+
+  /// Ids de quem já confirmou para passar (ordem da sala).
+  List<String> get confirmados => [
+    for (final player in players)
+      if (_confirmacoes.contains(player.id)) player.id,
+  ];
+
+  /// Este jogador já confirmou para passar da etapa atual?
+  bool confirmou(String playerId) => _confirmacoes.contains(playerId);
+
+  /// Todos os **conectados** já confirmaram. Desconectado não
+  /// trava; se ninguém está conectado, ninguém avança a mesa (só a
+  /// emergência do anfitrião ou uma reconexão).
+  bool get _todosConfirmaram {
+    final connected = _connectedPlayers;
+    return connected.isNotEmpty &&
+        connected.every((p) => _confirmacoes.contains(p.id));
+  }
 
   _Desafio? get _currentConfronto {
     if (phase != FrasePhase.votacao) return null;
@@ -1196,6 +1259,7 @@ class CompleteFraseGame {
     _criacaoDecisoes.clear();
     _criadasAgendadas.clear();
     _guardadasUsadas.clear();
+    _confirmacoes.clear();
     _desafios = [];
     _confrontoOrder = [];
     _confrontoCursor = 0;
@@ -1226,6 +1290,7 @@ class CompleteFraseGame {
   }
 
   void _beginCreation(DateTime now) {
+    _confirmacoes.clear();
     phase = FrasePhase.criacao;
     round = 1;
     _roundPoints.clear();
@@ -1733,6 +1798,7 @@ class CompleteFraseGame {
   }
 
   void _beginWriting(DateTime now) {
+    _confirmacoes.clear();
     phase = FrasePhase.escrita;
     _roundPoints.clear();
     _robotRoundPoints = 0;
@@ -2029,9 +2095,10 @@ class CompleteFraseGame {
   }
 
   /// Abre o confronto atual pela apresentação cinematográfica:
-  /// a frase em foco, depois cada resposta com o nome do autor,
-  /// e só então a votação.
+  /// a frase em foco, depois cada resposta anônima (sem autor),
+  /// e só então a votação. A autoria só aparece na revelação.
   void _beginConfronto(DateTime now) {
+    _confirmacoes.clear();
     _etapa = ConfrontoEtapa.apresentacao;
     _etapaPasso = 0;
     _revelacaoOrdem = [];
@@ -2041,8 +2108,9 @@ class CompleteFraseGame {
   }
 
   /// Avança um passo da cena do confronto (apresentação → votação →
-  /// revelação de votos e pontos → próximo confronto/resultados).
-  /// Usado pelo relógio e pelo toque do anfitrião para avançar a cena.
+  /// revelação → próximo confronto/resultados). O relógio só chama
+  /// isto na apresentação; na revelação, quem chama é a confirmação
+  /// de todos ([confirmAdvance]) ou a emergência do anfitrião.
   void _advanceConfrontoStep(DateTime now) {
     final desafio = _currentConfronto;
     if (desafio == null) {
@@ -2057,28 +2125,22 @@ class CompleteFraseGame {
           _etapaPasso++;
           _deadline = now.add(_apresentacaoPassoDuration);
         } else {
+          // Votação sem relógio: espera todos os elegíveis votarem.
           _etapa = ConfrontoEtapa.votacao;
           _etapaPasso = 0;
-          _deadline = now.add(Duration(seconds: voteDurationSeconds));
+          _deadline = null;
         }
       case ConfrontoEtapa.votacao:
         _closeVoting(now);
       case ConfrontoEtapa.revelacao:
-        if (_votosRevelados < _revelacaoOrdem.length) {
-          _votosRevelados++;
-          _etapaPasso = _votosRevelados;
-          _deadline = now.add(_revelacaoVotoDuration);
-        } else if (!_pontosRevelados) {
-          _pontosRevelados = true;
-          _deadline = now.add(_revelacaoPontosDuration);
+        // Só chega aqui com a confirmação de todos os conectados
+        // (ou emergência do anfitrião): próximo confronto/placar.
+        _ultimoConfrontoIndex = _confrontoOrder[_confrontoCursor];
+        _confrontoCursor++;
+        if (_confrontoCursor >= _confrontoOrder.length) {
+          _beginResults(now);
         } else {
-          _ultimoConfrontoIndex = _confrontoOrder[_confrontoCursor];
-          _confrontoCursor++;
-          if (_confrontoCursor >= _confrontoOrder.length) {
-            _beginResults(now);
-          } else {
-            _beginConfronto(now);
-          }
+          _beginConfronto(now);
         }
     }
   }
@@ -2095,8 +2157,8 @@ class CompleteFraseGame {
   /// pelo menos um voto; sem voto, fica só com os pontos de voto (0).
   /// O dobro da rodada final multiplica tudo.
   /// Fecha a votação do confronto atual: calcula os pontos e abre a
-  /// revelação cinematográfica (quem votou em quem, um a um, depois
-  /// os pontos). O cursor só anda quando a revelação termina.
+  /// revelação completa (quem votou em quem + pontos, sem relógio).
+  /// O cursor só anda quando todos confirmarem para passar.
   void _closeVoting(DateTime now) {
     final desafio = _currentConfronto;
     if (desafio == null) return;
@@ -2123,17 +2185,16 @@ class CompleteFraseGame {
     }
     desafio.fechado = true;
     _etapa = ConfrontoEtapa.revelacao;
-    _etapaPasso = 0;
-    _votosRevelados = 0;
-    _pontosRevelados = false;
+    // Revelação completa de uma vez (quem votou em quem + pontos):
+    // a tela anima a entrada na ordem de [_revelacaoOrdem], e a
+    // etapa fica em cena até todo mundo conectado confirmar.
     _revelacaoOrdem = [for (final answer in answers) ...answer.votes]
       ..shuffle(_random);
-    _deadline = now.add(
-      _revelacaoOrdem.isEmpty
-          ? _revelacaoPontosDuration
-          : _revelacaoVotoDuration,
-    );
-    if (_revelacaoOrdem.isEmpty) _pontosRevelados = true;
+    _votosRevelados = _revelacaoOrdem.length;
+    _etapaPasso = _votosRevelados;
+    _pontosRevelados = true;
+    _confirmacoes.clear();
+    _deadline = null;
   }
 
   void _beginResults(DateTime now) {
@@ -2177,10 +2238,14 @@ class CompleteFraseGame {
       }
     }
     phase = FrasePhase.resultados;
-    _deadline = now.add(Duration(seconds: resultsDurationSeconds));
+    // Placar da rodada sem relógio: só passa com a confirmação de
+    // todos os conectados (ou emergência do anfitrião).
+    _confirmacoes.clear();
+    _deadline = null;
   }
 
   void _advanceFromResults(DateTime now) {
+    _confirmacoes.clear();
     if (round >= config.rounds) {
       phase = FrasePhase.fim;
       _deadline = null;
@@ -2227,6 +2292,9 @@ class CompleteFraseGame {
       }
     } else if (_sceneReaders.remove(playerId) && _sceneReaders.isEmpty) {
       _resumeClock(now);
+      // Algo pode ter ficado pronto durante a leitura (todos
+      // votaram/confirmaram): o tick destrava na retomada.
+      tick(now);
     }
     return null;
   }
@@ -2282,8 +2350,10 @@ class CompleteFraseGame {
         .every((p) => _votouNoConfronto(desafio, p.id));
   }
 
-  /// Avança o relógio: encerra fases/confrontos por tempo ou por todo
-  /// mundo ter agido. Retorna `true` se algo mudou.
+  /// Avança o estado: criação/escrita/apresentação por tempo ou
+  /// por todo mundo ter agido; votação por todos terem votado;
+  /// revelação/resultados só por todos terem confirmado (nunca por
+  /// tempo). Retorna `true` se algo mudou.
   bool tick(DateTime now) {
     if (!_started || phase == FrasePhase.fim) return false;
     // Alguém lendo a cena explicativa: tudo fica congelado, sem
@@ -2307,10 +2377,10 @@ class CompleteFraseGame {
           _beginResults(now);
           return true;
         }
-        // Cena cinematográfica: apresentação e revelação avançam
-        // passo a passo pelo relógio; a votação fecha quando todos
-        // votaram ou o tempo zera. Com tempos zerados, atravessa
-        // todos os passos de uma vez.
+        // Tempo só na apresentação. Votação fecha quando todos os
+        // elegíveis conectados votaram; revelação só passa com a
+        // confirmação de todos os conectados. Nenhuma das duas
+        // avança por tempo, por mais que o relógio ande.
         var mudou = false;
         var guard = 0;
         while (phase == FrasePhase.votacao && guard++ < 500) {
@@ -2319,13 +2389,21 @@ class CompleteFraseGame {
             mudou = true;
             continue;
           }
-          if (!_isExpiredAt(now)) break;
+          if (_etapa == ConfrontoEtapa.revelacao && _todosConfirmaram) {
+            _advanceConfrontoStep(now);
+            mudou = true;
+            continue;
+          }
+          if (_etapa != ConfrontoEtapa.apresentacao || !_isExpiredAt(now)) {
+            break;
+          }
           _advanceConfrontoStep(now);
           mudou = true;
         }
         return mudou;
       case FrasePhase.resultados:
-        if (expired) {
+        // Placar sem relógio: só a confirmação de todos avança.
+        if (_todosConfirmaram) {
           _advanceFromResults(now);
           return true;
         }
@@ -2353,11 +2431,15 @@ class CompleteFraseGame {
     return true;
   }
 
-  /// Envia (ou troca) a resposta do jogador para um dos dois desafios
-  /// dele, identificado por [desafioId] (o `id` de `meusDesafios` na
-  /// visão). Retorna erro legível ou `null` se ok. A visão de escrita
-  /// nunca revela o oponente: responder a um desafio que não é seu é
-  /// recusado sem dizer de quem ele é.
+  /// Envia a resposta do jogador para um dos dois desafios dele,
+  /// identificado por [desafioId] (o `id` de `meusDesafios` na
+  /// visão). **Enviou, travou** (decisão do Cainã, 2026-12-17):
+  /// reenviar/editar um slot já enviado é recusado, sem confirmação
+  /// geral extra; trocar entre as duas frases antes de enviar cada
+  /// uma continua livre, e enviadas as duas a escrita do jogador
+  /// encerra automaticamente. Retorna erro legível ou `null` se
+  /// ok. A visão de escrita nunca revela o oponente: responder a
+  /// um desafio que não é seu é recusado sem dizer de quem ele é.
   String? submitAnswer(
     String playerId,
     String desafioId,
@@ -2377,6 +2459,10 @@ class CompleteFraseGame {
     }
     if (desafio == null || !desafio.autorIds.contains(playerId)) {
       return 'Esse desafio não é seu.';
+    }
+    if (desafio.submitted.containsKey(playerId)) {
+      return 'Resposta já enviada — ela está travada e não dá para '
+          'editar. Capricha na outra frase!';
     }
     final itens = answerItems;
     // Normaliza para o cartaz ficar limpo: espaços repetidos viram um
@@ -2422,8 +2508,9 @@ class CompleteFraseGame {
 
   /// Botão de resposta pronta: usa uma resposta escrita para esta
   /// frase específica (nunca genérica), valendo metade dos pontos.
-  /// Pode trocar depois escrevendo a própria resposta. Retorna erro
-  /// legível ou `null` se ok.
+  /// Também trava ao enviar: não dá para trocar depois pela própria
+  /// resposta nem pedir outra pronta. Retorna erro legível ou
+  /// `null` se ok.
   String? useReadyAnswer(String playerId, String desafioId, DateTime now) {
     if (!_started) return 'A partida ainda não começou.';
     if (phase != FrasePhase.escrita || _isExpiredAt(now)) {
@@ -2437,6 +2524,10 @@ class CompleteFraseGame {
     }
     if (desafio == null || !desafio.autorIds.contains(playerId)) {
       return 'Esse desafio não é seu.';
+    }
+    if (desafio.submitted.containsKey(playerId)) {
+      return 'Resposta já enviada — ela está travada e não dá para '
+          'editar. Capricha na outra frase!';
     }
     if (desafio.daTurma) {
       return 'Frase criada pela turma não tem resposta pronta — '
@@ -2454,13 +2545,13 @@ class CompleteFraseGame {
   }
 
   /// Vota numa resposta do confronto atual (pode trocar o voto
-  /// enquanto o confronto estiver aberto). Só vota quem não é autor
-  /// neste confronto. Retorna erro legível ou `null` se ok.
+  /// enquanto a votação estiver aberta; ela não tem relógio e só
+  /// fecha quando todos os elegíveis conectados votarem). Só vota
+  /// quem não é autor neste confronto. Retorna erro legível ou
+  /// `null` se ok.
   String? vote(String playerId, String answerId, DateTime now) {
     if (!_started) return 'A partida ainda não começou.';
-    if (phase != FrasePhase.votacao ||
-        _etapa != ConfrontoEtapa.votacao ||
-        _isExpiredAt(now)) {
+    if (phase != FrasePhase.votacao || _etapa != ConfrontoEtapa.votacao) {
       tick(now);
       return 'A votação não está aberta.';
     }
@@ -2487,9 +2578,7 @@ class CompleteFraseGame {
   /// Retira o voto do confronto atual (arrependeu-se antes de fechar).
   String? removeVote(String playerId, DateTime now) {
     if (!_started) return 'A partida ainda não começou.';
-    if (phase != FrasePhase.votacao ||
-        _etapa != ConfrontoEtapa.votacao ||
-        _isExpiredAt(now)) {
+    if (phase != FrasePhase.votacao || _etapa != ConfrontoEtapa.votacao) {
       tick(now);
       return 'A votação não está aberta.';
     }
@@ -2502,9 +2591,33 @@ class CompleteFraseGame {
     return null;
   }
 
-  /// O anfitrião força o avanço: na escrita abre a votação, na votação
-  /// fecha o confronto atual e passa ao próximo (ou aos resultados),
-  /// nos resultados avança a rodada.
+  /// Confirma para passar da etapa atual de confirmação — a
+  /// revelação do confronto (quem votou em quem + pontos em cena)
+  /// ou os resultados/placar da rodada. É o fluxo normal de avanço
+  /// dessas etapas (ação `confirmar` na sala e no solo): a etapa só
+  /// passa quando **todos os conectados** confirmarem; desconectado
+  /// não trava, e confirmar de novo é inofensivo. Fora de etapa de
+  /// confirmação, retorna erro legível.
+  String? confirmAdvance(String playerId, DateTime now) {
+    if (!_started) return 'A partida ainda não começou.';
+    if (playerById(playerId) == null) return 'Você não está nesta partida.';
+    if (!aguardandoConfirmacao) {
+      return 'Nada para confirmar agora.';
+    }
+    _confirmacoes.add(playerId);
+    // Com cena explicativa aberta o avanço espera a leitura acabar
+    // (o tick da retomada destrava); sem cena, todos confirmando
+    // passa na hora.
+    if (!clockPaused) tick(now);
+    return null;
+  }
+
+  /// **Emergência do anfitrião** (ação `avancar`/`avancar_cena`):
+  /// força o avanço sem esperar voto/confirmação de todos — na
+  /// escrita abre a votação, na votação avança a cena/fecha o
+  /// confronto, na revelação/resultados passa direto. Não é o fluxo
+  /// normal: revelação e resultados avançam pela confirmação de
+  /// todos ([confirmAdvance]).
   String? forceAdvance(String playerId, DateTime now) {
     if (!_started) return 'A partida ainda não começou.';
     if (playerId != hostId) return 'Só o anfitrião pode avançar a fase.';
@@ -2662,7 +2775,11 @@ class CompleteFraseGame {
     'pontosPorVoto': config.pontosPorVoto,
     'bonusMaisVotada': config.bonusMaisVotada,
     'tempoEscrita': writeDurationSeconds,
+    // Legado/ritmo: votação e resultados não têm relógio.
     'tempoVotacao': voteDurationSeconds,
+    'votacaoSemRelogio': true,
+    'resultadoPorConfirmacao': true,
+    'respostaEnviadaTrava': true,
     'limiteCaracteres': answerLimit,
     'umaPalavra': currentFormat.umaPalavra,
     'itens': answerItems,
@@ -2700,6 +2817,11 @@ class CompleteFraseGame {
     // Regra do robô quando ele está ligado; com o robô desligado,
     // quem não responde fica sem resposta no confronto.
     'roboPontuaMetade': true,
+    // Tempo só na hora de responder; o resto espera todo mundo.
+    'tempoSoNaEscrita': true,
+    'votacaoSemRelogio': true,
+    'resultadoPorConfirmacao': true,
+    'respostaEnviadaTrava': true,
     'maxCaracteresResposta': maxAnswerLength,
     'clima': config.clima,
     'climas': FraseConfig.climas,
@@ -2745,6 +2867,9 @@ class CompleteFraseGame {
     'nomeCitado': desafio.nomeCitado,
     'minhaResposta': desafio.submitted[playerId],
     'respondido': desafio.submitted.containsKey(playerId),
+    // Enviou, travou: a tela não oferece edição deste slot.
+    'travado': desafio.submitted.containsKey(playerId),
+    'editavel': !desafio.submitted.containsKey(playerId),
     // Texto do banco (com {nome}) para bots/resposta pronta acharem
     // as respostas escritas para esta frase.
     'textoOriginal': desafio.textoOriginal,
@@ -2820,8 +2945,9 @@ class CompleteFraseGame {
 
   /// Visão serializável do jogo para um jogador, sem vazar segredos:
   /// na escrita, cada um só vê os próprios 2 desafios (sem oponente);
-  /// na votação, um confronto por vez, respostas anônimas e autores
-  /// só revelados depois que o confronto fecha.
+  /// na votação, um confronto por vez, respostas anônimas na
+  /// apresentação e na votação; autores só na revelação, depois
+  /// que os votos fecham.
   Map<String, Object?> viewFor(String playerId, DateTime now) {
     final meusDesafios = [
       for (final desafio in _desafios)
@@ -2878,8 +3004,9 @@ class CompleteFraseGame {
         'comNome': confronto.comNome,
         'nomeCitado': confronto.nomeCitado,
         'daTurma': confronto.daTurma,
-        // Cena cinematográfica: apresentação (frase → respostas com
-        // autores) → votação → revelação (votos um a um → pontos).
+        // Cena cinematográfica: apresentação (frase → respostas
+        // anônimas) → votação anônima → revelação (autores, quem
+        // votou em quem e pontos, tudo junto).
         'etapa': _etapa.name,
         'passo': _etapaPasso,
         'pontosRevelados':
@@ -2896,11 +3023,12 @@ class CompleteFraseGame {
           for (var i = 0; i < confronto.displayAnswers.length; i++)
             () {
               final answer = confronto.displayAnswers[i];
-              // A visão não vaza o que a cena ainda não mostrou:
-              // autor só depois do passo dele na apresentação, votos
-              // e pontos só na revelação.
-              final autorRevelado =
-                  _etapa != ConfrontoEtapa.apresentacao || _etapaPasso > i;
+              // Autoria só depois dos votos (decisão do Cainã,
+              // 2026-12-17): apresentação e votação são anônimas —
+              // sem nome, id nem selo de robô que identifique quem
+              // escreveu. O autor aparece só na revelação, junto
+              // com quem votou em quem e os pontos.
+              final autorRevelado = _etapa == ConfrontoEtapa.revelacao;
               final votosReveladosTotal =
                   _etapa == ConfrontoEtapa.revelacao && _pontosRevelados;
               return {
@@ -2928,6 +3056,42 @@ class CompleteFraseGame {
         ],
       };
     }
+    // Confirmação para passar (revelação/resultados): quem já
+    // confirmou, quem falta (só conectados travam) e a ação que a
+    // tela manda. Avatar/cor a tela resolve por `jogadores`/`perfis`
+    // (a sala e o solo enriquecem); aqui vão id + nome.
+    final confirmacao = aguardandoConfirmacao
+        ? <String, Object?>{
+            'aguardando': true,
+            'contexto': contextoConfirmacao,
+            'acao': 'confirmar',
+            'euConfirmei': _confirmacoes.contains(playerId),
+            'confirmados': [
+              for (final player in players)
+                if (_confirmacoes.contains(player.id))
+                  {
+                    'id': player.id,
+                    'nome': player.name,
+                    'conectado': player.connected,
+                    'souEu': player.id == playerId,
+                  },
+            ],
+            'faltam': [
+              for (final player in players)
+                if (player.connected && !_confirmacoes.contains(player.id))
+                  {
+                    'id': player.id,
+                    'nome': player.name,
+                    'conectado': true,
+                    'souEu': player.id == playerId,
+                  },
+            ],
+            'totalConfirmados': connected
+                .where((p) => _confirmacoes.contains(p.id))
+                .length,
+            'totalConectados': connected.length,
+          }
+        : null;
     final minhaCriacao = _criacaoDecisoes[playerId];
     final ultimo = _ultimoConfrontoIndex == null
         ? null
@@ -2998,20 +3162,35 @@ class CompleteFraseGame {
       // Relógio congelado enquanto alguém lê a cena explicativa.
       'relogioPausado': clockPaused,
       'lendoCena': _sceneReaders.length,
+      // Tempo só na hora de responder (criação/escrita) e no ritmo
+      // curto da apresentação; votação, revelação e resultados
+      // são 0 = sem relógio, esperam voto/confirmação de todos.
       'tempoDaFase': switch (phase) {
         FrasePhase.criacao => creationDurationSeconds,
         FrasePhase.escrita => writeDurationSeconds,
         FrasePhase.votacao => switch (_etapa) {
           ConfrontoEtapa.apresentacao => _apresentacaoPassoDuration.inSeconds,
-          ConfrontoEtapa.votacao => voteDurationSeconds,
-          ConfrontoEtapa.revelacao =>
-            _pontosRevelados
-                ? _revelacaoPontosDuration.inSeconds
-                : _revelacaoVotoDuration.inSeconds,
+          ConfrontoEtapa.votacao => 0,
+          ConfrontoEtapa.revelacao => 0,
         },
-        FrasePhase.resultados => resultsDurationSeconds,
+        FrasePhase.resultados => 0,
         FrasePhase.fim => 0,
       },
+      'semRelogio':
+          phase == FrasePhase.resultados ||
+          phase == FrasePhase.fim ||
+          (phase == FrasePhase.votacao &&
+              _etapa != ConfrontoEtapa.apresentacao),
+      // Confirmação para passar (ver `confirmacao`): atalhos planos
+      // no mesmo padrão do Stop, para a tela não cavar o mapa.
+      'aguardandoConfirmacao': aguardandoConfirmacao,
+      'confirmacao': confirmacao,
+      'confirmados': confirmados,
+      'euConfirmei': _confirmacoes.contains(playerId),
+      'faltamConfirmar': [
+        for (final player in connected)
+          if (!_confirmacoes.contains(player.id)) player.id,
+      ],
       'etapaConfronto': phase == FrasePhase.votacao ? _etapa.name : null,
       'passoConfronto': phase == FrasePhase.votacao ? _etapaPasso : 0,
       'souAnfitriao': playerId == hostId,
@@ -3033,6 +3212,9 @@ class CompleteFraseGame {
             'jaVotou':
                 confronto != null && _votouNoConfronto(confronto, player.id),
             'jaDecidiuCriacao': _criacaoDecisoes.containsKey(player.id),
+            // Confirmou para passar da revelação/resultados.
+            'confirmou': _confirmacoes.contains(player.id),
+            'jaConfirmou': _confirmacoes.contains(player.id),
           },
       ],
       'meusDesafios': [
@@ -3042,6 +3224,10 @@ class CompleteFraseGame {
           ? null
           : meusDesafios.first.submitted[playerId],
       'respostasEnviadas': respostasEnviadas,
+      // Escrita deste jogador: enviadas as duas, encerrou para ele
+      // (sem confirmação extra), mesmo com a fase ainda aberta.
+      'minhasRespostasEnviadas': _submittedCount(playerId),
+      'termineiEscrita': _respondeuTudo(playerId),
       'totalRespostas': desafiosPorJogador * players.length,
       'quantosResponderam': quantosResponderam,
       'faltamResponder': connected.where((p) => !_respondeuTudo(p.id)).length,
@@ -3178,6 +3364,7 @@ class CompleteFraseGame {
       for (final e in _usedSpecificAnswers.entries) e.key: e.value.toList(),
     },
     'ultimoConfrontoIndex': _ultimoConfrontoIndex,
+    'confirmacoes': _confirmacoes.toList(),
     'scoresApplied': _scoresApplied,
     'roundPoints': _roundPoints,
     'robotRoundPoints': _robotRoundPoints,
@@ -3539,10 +3726,20 @@ class CompleteFraseGame {
             _pairKey(desafio.autorIds[0], desafio.autorIds[1]),
       };
     }
+    game._confirmacoes.addAll([
+      for (final id in (json['confirmacoes'] as List? ?? const []))
+        if (id is String && game.playerById(id) != null) id,
+    ]);
     final left = _asInt(json['secondsLeft']) ?? 0;
-    game._deadline = game.phase == FrasePhase.fim
-        ? null
-        : now.add(Duration(seconds: left));
+    // Votação (fora a apresentação), revelação e resultados não têm
+    // relógio: save antigo com prazo nessas etapas volta sem prazo,
+    // esperando voto/confirmação como manda o fluxo atual.
+    final semRelogio =
+        game.phase == FrasePhase.fim ||
+        game.phase == FrasePhase.resultados ||
+        (game.phase == FrasePhase.votacao &&
+            game._etapa != ConfrontoEtapa.apresentacao);
+    game._deadline = semRelogio ? null : now.add(Duration(seconds: left));
     // Salvo no meio da leitura da cena: restaura já pausado, com o
     // tempo congelado até o último leitor avançar.
     game._sceneReaders.addAll([

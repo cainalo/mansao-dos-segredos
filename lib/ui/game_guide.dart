@@ -92,13 +92,15 @@ const GameGuide completeFraseGuide = GameGuide(
         'metade dos pontos. Quem não responder pode ser substituído '
         'pelo Robô da Mansão, se ele estiver ligado.',
     'Etapa Vote: um contra um, em cena de programa! Primeiro '
-        'aparece a frase, depois a resposta de cada jogador com o '
-        'nome dele — e aí a turma vota na mais engraçada. Os dois '
+        'aparece a frase, depois as duas respostas como cartazes '
+        'anônimos, sem dizer quem escreveu — a turma vota na mais '
+        'engraçada e só na revelação descobre os autores. Os dois '
         'autores não votam no próprio confronto. No padrão, cada '
         'voto vale 100 pontos e quem vence o confronto ganha um '
         'bônus de 50. Perdeu mas recebeu votos? Pontua também.',
-    'Etapa Revele: logo depois de votar, a cena mostra quem votou '
-        'em quem, um a um, e a distribuição de pontos do confronto. '
+    'Etapa Revele: logo depois de votar, a cena revela quem '
+        'escreveu cada resposta, quem votou em quem, um a um, e a '
+        'distribuição de pontos do confronto. '
         'Só então entra o próximo confronto — tudo é mostrado na '
         'hora, sem ficar para depois.',
     'Na rodada tripla, cada frase pede TRÊS itens — tipo três '
@@ -214,8 +216,10 @@ const GameGuide stopGuide = GameGuide(
     'Na validação, a turma confere categoria por categoria, com '
         'o celular deitado: toda resposta respondida já nasce '
         'valendo (só a letra sozinha nasce inválida, e quem não '
-        'respondeu nem aparece). Toque numa resposta para derrubar '
-        'ou recuperar — a maioria decide — e toque em Confirmar. '
+        'respondeu nem aparece). Ninguém vê quem escreveu: respostas '
+        'iguais aparecem uma vez só, e o toque vale para todas elas '
+        'de uma vez. Toque numa resposta para derrubar ou recuperar '
+        '— a maioria decide — e toque em Confirmar. '
         'Sem relógio empurrando: só avança quando todo mundo '
         'confirmar.',
     'Pontos: resposta válida que só você deu vale mais; se outra '
@@ -278,8 +282,235 @@ const GameGuide stopGuide = GameGuide(
       'alguém pode dar STOP antes de você!',
 );
 
+
+/// Guia do Desenho (telefone desenhado), noite de 2026-12-17.
+const GameGuide desenhoGuide = GameGuide(
+  slug: 'desenho',
+  title: 'Desenho',
+  capa: 'assets/images/desenho/capa.webp',
+  objective:
+      'Desenhar, palpitar e ver a corrente virar outra coisa: o '
+      'telefone desenhado da turma, cada um no seu celular.',
+  steps: [
+    'De 3 a 12 pessoas, cada uma no seu celular na mesma Wi-Fi — '
+        'ou sozinho contra a turma simulada, que desenha de verdade.',
+    'Cada jogador começa uma corrente: escolha um dos 3 temas '
+        'sorteados ou escreva o seu, e envie. Enviar é enviar: '
+        'travou.',
+    'As correntes giram: você recebe um tema (ou o palpite de '
+        'alguém) e desenha no canvas, com cores, espessuras, '
+        'borracha e desfazer. Depois recebe o desenho de outra '
+        'pessoa e escreve o que acha que é — sem ver o tema!',
+    'Desenho e palpite alternam até fechar a corrente. O relógio '
+        'só corre na hora de desenhar e palpitar; quem já enviou '
+        'espera a turma.',
+    'Na revelação, com o celular deitado, cada corrente aparece '
+        'passo a passo: tema, desenho, palpite, desenho… A turma '
+        'confirma para passar ao próximo passo, sem pressa.',
+    'No fim, vote no desenho ou palpite mais engraçado (um '
+        'finalista de cada corrente). Cada voto vale 100 pontos '
+        'para o autor, e palpite que acerta o tema original rende '
+        'bônus para quem palpitou e para quem desenhou.',
+  ],
+  sections: [
+    (
+      title: 'Configurações do anfitrião',
+      icon: Icons.tune_rounded,
+      body:
+          'Comprimento da corrente (curta, média ou completa), '
+          'tempo de desenho e de palpite, categorias de temas '
+          'ligadas ou desligadas, tema próprio e votação. Temas '
+          'criados pela turma ficam guardados no aparelho e entram '
+          'no sorteio das próximas partidas.',
+    ),
+    (
+      title: 'Jogar sozinho',
+      icon: Icons.smart_toy_rounded,
+      body:
+          'Os bots escolhem temas, desenham com traço próprio '
+          '(casa, gato, foguete…), palpitam e votam com viés de '
+          'personalidade. Dá para testar o jogo inteiro sozinho.',
+    ),
+  ],
+  win: 'Vence quem somar mais pontos entre votos e acertos de tema.',
+  tip:
+      'Desenho simples e grande se entende melhor que desenho '
+      'detalhado e pequeno. E palpite absurdo costuma render o '
+      'voto mais engraçado!',
+);
+
+/// Guia do Impostor, noite de 2026-12-17.
+const GameGuide impostorGuide = GameGuide(
+  slug: 'impostor',
+  title: 'Impostor',
+  capa: 'assets/images/impostor/capa.webp',
+  objective:
+      'Todo mundo sabe a palavra secreta, menos o impostor. Dê '
+      'pistas sem entregar o jogo e descubra quem está blefando.',
+  steps: [
+    'De 4 a 12 pessoas, cada uma no seu celular — ou sozinho '
+        'contra a turma simulada. Você pode ser o impostor!',
+    'A rodada sorteia uma palavra de uma categoria. Todos veem a '
+        'palavra, menos o impostor, que só vê a categoria (se o '
+        'anfitrião deixar a dica ligada).',
+    'Um por vez, cada jogador escreve UMA palavra de pista, '
+        'contra o relógio. Não pode ser a palavra secreta nem '
+        'repetir pista já dada. Enviar trava a pista.',
+    'Depois das pistas, a turma discute ao vivo: quem deu pista '
+        'vaga demais? Quem parecia não saber de nada? A etapa só '
+        'avança quando todo mundo confirmar.',
+    'Vote em quem você acha que é o impostor. Se ele for o único '
+        'mais votado, foi pego — mas ainda pode chutar a palavra '
+        'secreta e roubar os pontos. Empate no topo: ele escapou!',
+    'Pontos: votou no impostor, +100. Impostor escapou, +200. '
+        'Pego mas acertou o chute, +150. A última rodada vale o '
+        'dobro.',
+  ],
+  sections: [
+    (
+      title: 'Configurações do anfitrião',
+      icon: Icons.tune_rounded,
+      body:
+          'Rodadas, tempo de pista, dica de categoria para o '
+          'impostor, duas voltas de pistas, dois impostores (com '
+          '7 ou mais jogadores), última rodada em dobro e as '
+          'categorias que entram. Palavras criadas pela turma '
+          'ficam guardadas no aparelho.',
+    ),
+    (
+      title: 'Jogar sozinho',
+      icon: Icons.smart_toy_rounded,
+      body:
+          'Os bots dão pistas das associações da palavra, o '
+          'impostor disfarça com pista vaga e a votação julga a '
+          'suspeita de cada pista — inclusive a sua. Se você for '
+          'o impostor, deduza a palavra pelas pistas e disfarce.',
+    ),
+  ],
+  win: 'Vence quem somar mais pontos ao fim das rodadas.',
+  tip:
+      'Pista boa é específica para quem sabe e vaga para quem não '
+      'sabe. Pista óbvia demais entrega a palavra para o impostor!',
+);
+
+/// Guia da Mímica, noite de 2026-12-17.
+const GameGuide mimicaGuide = GameGuide(
+  slug: 'mimica',
+  title: 'Mímica',
+  capa: 'assets/images/mimica/capa.webp',
+  objective:
+      'Um atua sem falar, a turma adivinha digitando: acerte '
+      'rápido e faça sua vez valer pontos para você e para o ator.',
+  steps: [
+    'De 3 a 12 pessoas, cada uma no seu celular — ou sozinho: '
+        'os bots atuam com pistas visuais e palpitam na sua vez.',
+    'Na sua vez de atuar, só você vê a palavra, a categoria e a '
+        'dificuldade. Respire, pense no gesto e toque em começar '
+        'quando estiver pronto: o relógio só corre atuando.',
+    'Atue sem falar nem escrever no ar! A turma digita os '
+        'palpites no feed ao vivo; quem acertar primeiro encerra '
+        'a vez na hora.',
+    'Travou numa palavra? Passe (há um limite por vez) e receba '
+        'outra. Na metade do tempo, uma dica extra pode aparecer '
+        'para quem palpita.',
+    'Na revelação, com o celular deitado, aparecem a palavra, '
+        'quem acertou e os pontos. Todo mundo confirma para '
+        'passar ao próximo ator.',
+    'Pontos: quem acerta leva 100 mais bônus de velocidade; o '
+        'ator leva 80 quando alguém acerta. A última volta vale '
+        'o dobro.',
+  ],
+  sections: [
+    (
+      title: 'Configurações do anfitrião',
+      icon: Icons.tune_rounded,
+      body:
+          'Voltas, tempo por vez, categorias, dificuldade, dica '
+          'de categoria, dica na metade do tempo, passes por vez '
+          'e última volta em dobro. Palavras criadas pela turma '
+          'ficam guardadas no aparelho.',
+    ),
+    (
+      title: 'Jogar sozinho',
+      icon: Icons.smart_toy_rounded,
+      body:
+          'Quando o bot atua, as pistas visuais aparecem em '
+          'sequência e você digita o palpite — mas os outros bots '
+          'também palpitam e podem acertar antes. Na sua vez, '
+          'atue de verdade: os bots assistem e palpitam no feed.',
+    ),
+  ],
+  win: 'Vence quem somar mais pontos ao fim das voltas.',
+  tip:
+      'Comece pela categoria com um gesto grande e só depois '
+      'detalhe. Quem palpita: digite rápido, palpite errado não '
+      'tira ponto!',
+);
+
+/// Guia do Quem sou eu?, noite de 2026-12-17.
+const GameGuide quemSouEuGuide = GameGuide(
+  slug: 'quem-sou-eu',
+  title: 'Quem sou eu?',
+  capa: 'assets/images/quem-sou-eu/capa.webp',
+  objective:
+      'Todo mundo vê a identidade na sua testa, menos você. '
+      'Pergunte sim ou não, deduza e adivinhe quem você é.',
+  steps: [
+    'De 3 a 12 pessoas, cada uma no seu celular — ou sozinho '
+        'contra bots que deduzem por eliminação de verdade.',
+    'Cada jogador recebe uma identidade secreta: na sua tela '
+        'aparecem as identidades de todos os outros, e a sua '
+        'fica como ??? até você acertar.',
+    'Na sua vez, faça UMA pergunta de sim ou não: escolha uma '
+        'pergunta pronta (o app responde na hora) ou escreva a '
+        'sua, que a turma responde votando Sim, Não ou Não sei.',
+    'Em vez de perguntar, você pode palpitar quem você é. '
+        'Acertou: pontos conforme as perguntas usadas. Errou: '
+        'perde a vez e o palpite fica no seu histórico.',
+    'O histórico de perguntas e respostas de todo mundo fica '
+        'visível — use o dos outros para não repetir pergunta.',
+    'A rodada acaba quando todos acertarem ou baterem o teto '
+        'de perguntas. Na revelação deitada, todas as '
+        'identidades aparecem e a turma confirma para seguir.',
+  ],
+  sections: [
+    (
+      title: 'Configurações do anfitrião',
+      icon: Icons.tune_rounded,
+      body:
+          'Rodadas, categorias de identidades, teto de perguntas '
+          'por jogador, tempo por vez e pergunta livre ligada ou '
+          'desligada. Identidades criadas pela turma ficam '
+          'guardadas no aparelho; para elas, pergunta pronta '
+          'responde "não sei".',
+    ),
+    (
+      title: 'Jogar sozinho',
+      icon: Icons.smart_toy_rounded,
+      body:
+          'Os bots eliminam candidatos do banco a cada resposta e '
+          'perguntam o que melhor divide as opções — eles acertam '
+          'rápido se você enrolar. Pergunta livre sua eles '
+          'respondem pelo que sabem da sua identidade.',
+    ),
+  ],
+  win:
+      'Vence quem somar mais pontos: acertar com poucas perguntas '
+      'vale mais, e o primeiro da rodada ganha bônus.',
+  tip:
+      'Comece pelas perguntas que dividem o mundo no meio: ser '
+      'vivo? humano? de verdade? Só depois afunila.',
+);
+
 /// Guias exibidos no app, na ordem do catálogo.
-const List<GameGuide> turmoraGameGuides = [completeFraseGuide, stopGuide];
+const List<GameGuide> turmoraGameGuides = [
+  completeFraseGuide,
+  stopGuide,
+  desenhoGuide,
+  impostorGuide,
+  mimicaGuide,
+  quemSouEuGuide,
+];
 
 /// Busca o guia pelo slug; retorna null se o jogo não tiver guia.
 /// Aceita `ultima-palavra` (catálogo), `complete-a-frase` (sala) e

@@ -28,8 +28,9 @@ SoloSession _session({
 }
 
 /// Roda a partida inteira com relógio falso: o humano responde os 2
-/// desafios e vota nos confrontos alheios; os bots agem nos tempos
-/// simulados.
+/// desafios (enviou, travou), vota nos confrontos alheios e confirma
+/// para passar da revelação/resultados; os bots agem nos tempos
+/// simulados e confirmam no ritmo deles.
 SoloSession _playFullMatch(SoloSession session) {
   var now = DateTime(2026, 12, 17, 12);
   session.start(now);
@@ -66,6 +67,11 @@ SoloSession _playFullMatch(SoloSession session) {
           }, now);
           expect(erro, isNull);
         }
+    }
+    // Revelação/resultados não passam por tempo: o humano confirma
+    // (os bots confirmam sozinhos no ritmo deles).
+    if (view['aguardandoConfirmacao'] == true && view['euConfirmei'] != true) {
+      expect(session.humanAction({'kind': 'confirmar'}, now), isNull);
     }
     now = now.add(const Duration(seconds: 1));
     session.step(now);
@@ -205,6 +211,10 @@ void main() {
             'kind': 'votar',
             'answerId': respostas.first['id'],
           }, now);
+        }
+        // Revelação só passa com todo mundo confirmando.
+        if (v['aguardandoConfirmacao'] == true && v['euConfirmei'] != true) {
+          expect(session.humanAction({'kind': 'confirmar'}, now), isNull);
         }
         now = now.add(const Duration(seconds: 1));
         session.step(now);

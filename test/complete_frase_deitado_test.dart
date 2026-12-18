@@ -90,6 +90,7 @@ Map<String, Object?> _confronto({
 Map<String, Object?> _view({
   required String fase,
   Map<String, Object?>? confronto,
+  List<String> confirmados = const ['j1', 'j2', 'j3'],
 }) => {
   'gameId': 'complete-a-frase',
   'fase': fase,
@@ -120,6 +121,9 @@ Map<String, Object?> _view({
   'confrontosTotal': confronto?['total'] ?? 0,
   'quantosVotaram': 7,
   'faltamVotar': 3,
+  // Confirmação de todos (etapas sem tempo): quem já confirmou.
+  'confirmados': confirmados,
+  'euConfirmei': false,
 };
 
 Future<void> _pumpDeitado(
@@ -127,6 +131,7 @@ Future<void> _pumpDeitado(
   Map<String, Object?> view, {
   Size tamanho = const Size(844, 390),
   bool isHost = true,
+  List<Map<String, Object?>>? acoes,
 }) async {
   tester.view.physicalSize = tamanho;
   tester.view.devicePixelRatio = 1;
@@ -138,17 +143,16 @@ Future<void> _pumpDeitado(
           view: view,
           isHost: isHost,
           topInset: 8,
-          onAction: (_) {},
+          onAction: (acao) => acoes?.add(acao),
         ),
       ),
     ),
   );
   await tester.pump(const Duration(milliseconds: 600));
-  // Transição "Confronto N" (se aparecer) sai no toque.
-  final transicao = find.textContaining('Confronto');
-  if (transicao.evaluate().isNotEmpty &&
-      find.textContaining('meias furadas').evaluate().isEmpty) {
-    await tester.tap(transicao.first);
+  // Transição "Confronto N" (se aparecer) sai no toque. As respostas
+  // já existem na árvore embaixo dela, então o sinal é o convite.
+  if (find.text('Toque para continuar').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Toque para continuar'));
     await tester.pump(const Duration(milliseconds: 600));
   }
 }
@@ -166,10 +170,9 @@ void main() {
     expect(completeFraseFaseDeitada('votacao'), isTrue);
     expect(completeFraseFaseDeitada('resultados'), isTrue);
     expect(completeFraseFaseDeitada('fim'), isTrue);
-    expect(
-      orientacoesPreferidasCompleteFrase('escrita'),
-      [DeviceOrientation.portraitUp],
-    );
+    expect(orientacoesPreferidasCompleteFrase('escrita'), [
+      DeviceOrientation.portraitUp,
+    ]);
     expect(
       orientacoesPreferidasCompleteFrase('votacao'),
       contains(DeviceOrientation.landscapeLeft),
@@ -189,7 +192,10 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       // Frase em cima e as duas respostas visíveis de uma vez.
-      expect(find.textContaining('pior presente', findRichText: true), findsOneWidget);
+      expect(
+        find.textContaining('pior presente', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.textContaining('meias furadas'), findsOneWidget);
       expect(find.textContaining('abraço vencido'), findsOneWidget);
       expect(find.text('VS'), findsOneWidget);
@@ -226,8 +232,42 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('PLACAR DA RODADA 2'), findsOneWidget);
       expect(find.textContaining('Jogador 11'), findsOneWidget);
-      expect(find.text('Próxima rodada'), findsOneWidget);
+      // Placar sem tempo: confirmação de todos embaixo, sem rolagem.
+      expect(find.text('Confirmar · próxima rodada'), findsOneWidget);
+      expect(find.text('3/12 confirmaram'), findsOneWidget);
+      expect(find.byType(SingleChildScrollView), findsNothing);
     });
+
+    testWidgets(
+      'revelação deitada: confirmar chama a ação confirmar em $tamanho',
+      (tester) async {
+        final acoes = <Map<String, Object?>>[];
+        await _pumpDeitado(
+          tester,
+          _view(
+            fase: 'votacao',
+            confronto: _confronto(
+              etapa: 'revelacao',
+              pontosRevelados: true,
+              votantes: 10,
+            ),
+          ),
+          tamanho: tamanho,
+          isHost: false,
+          acoes: acoes,
+        );
+        expect(tester.takeException(), isNull);
+        // Não-anfitrião também confirma; avatares de quem confirmou
+        // e contagem embaixo, sem ocupar a tela.
+        expect(find.text('3/12 confirmaram'), findsOneWidget);
+        await tester.tap(find.text('Confirmar e passar'));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(acoes, contains(equals({'kind': 'confirmar'})));
+        expect(find.text('Confirmado'), findsOneWidget);
+        expect(find.text('4/12 confirmaram'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('pódio deitado com 12 jogadores cabe em $tamanho', (
       tester,
@@ -237,6 +277,7 @@ void main() {
       expect(find.textContaining('VENCEU'), findsOneWidget);
       expect(find.textContaining('Jogador 11'), findsOneWidget);
       expect(find.text('Jogar de novo na mesma sala'), findsOneWidget);
+      expect(find.byType(SingleChildScrollView), findsNothing);
     });
   }
 }

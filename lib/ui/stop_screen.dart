@@ -76,15 +76,17 @@
 ///   `segundosRestantes`, `relogioPausado`, `minhasRespostas` (mapa
 ///   categoriaId → texto), `preenchidas`, `possoStop`, `stopPor`,
 ///   `gracaRestante`, `validacaoCategoria`, `validacaoTotal`,
-///   `validacaoRespostas` (só quem respondeu; lista de
-///   `{jogadorId, nome, personagem, cor, texto, padraoValida,
-///   validaParcial, minhaMarca, marcasInverter, votantes,
-///   precisaParaInverter}`), `placar` (lista de `{jogadorId, nome,
+///   `validacaoRespostas` (validação **anônima e agrupada**: um
+///   card por grupo de respostas iguais, sem nome/avatar/cor/id de
+///   autor; lista de `{grupoId, texto, quantidade, repetida,
+///   padraoValida, validaParcial, minhaMarca, marcasInverter,
+///   votantes, precisaParaInverter, possoVotar, minhaResposta}`),
+///   `placar` (lista de `{jogadorId, nome,
 ///   personagem, cor, pontos, pontosRodada}`) e `jogadores`;
 /// - ações emitidas por [StopView.onAction] com `kind` e `tipo`
 ///   iguais: `resposta` (`categoriaId` + `texto`), `stop`,
-///   `alternar_validacao` (`jogadorId`: clique que marca/desmarca
-///   a inversão), `confirmar`,
+///   `alternar_validacao` (`grupoId`: clique que marca/desmarca a
+///   inversão do grupo inteiro), `confirmar`,
 ///   `avancar` (emergência do anfitrião),
 ///   `cena_aberta`, `cena_fechada` e `revanche` — os mesmos tipos da
 ///   sessão solo (`StopSoloSession.action(tipo, dados, now)`);
@@ -3075,7 +3077,7 @@ class _StopViewState extends State<StopView> {
   /// muda de verdade, nunca a cada rebuild do cronômetro).
   MomentoSonoro? _ultimoMomento;
 
-  /// Marca de inversão otimista local por jogadorId na categoria
+  /// Marca de inversão otimista local por grupoId na categoria
   /// atual, até a visão confirmar em `minhaMarca`.
   final Map<String, bool> _marcaLocal = {};
   String _marcaLocalCategoria = '';
@@ -3467,8 +3469,9 @@ class _StopViewState extends State<StopView> {
     );
   }
 
-  /// Cabeçalho deitado: uma linha só, título bem pequenininho,
-  /// destaque da categoria e detalhe discreto à direita.
+  /// Cabeçalho deitado: uma linha só, título discreto, categoria
+  /// em destaque (os cards da validação encolheram e liberaram
+  /// altura para ela) e detalhe à direita.
   Widget _cabecalhoDeitado({
     required String titulo,
     required String destaque,
@@ -3476,14 +3479,14 @@ class _StopViewState extends State<StopView> {
     required String detalhe,
   }) {
     return SizedBox(
-      height: 30,
+      height: 36,
       child: Row(
         children: [
           Transform.rotate(
             angle: -0.07,
             child: Container(
-              width: 28,
-              height: 28,
+              width: 34,
+              height: 34,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
@@ -3499,7 +3502,7 @@ class _StopViewState extends State<StopView> {
                 _letra,
                 style: const TextStyle(
                   color: StopColors.branco,
-                  fontSize: 16,
+                  fontSize: 19,
                   fontWeight: FontWeight.w900,
                   height: 1,
                 ),
@@ -3511,7 +3514,7 @@ class _StopViewState extends State<StopView> {
             titulo,
             style: const TextStyle(
               color: StopColors.tintaSuave,
-              fontSize: 12.5,
+              fontSize: 13.5,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -3521,7 +3524,7 @@ class _StopViewState extends State<StopView> {
               destaque,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: _tituloCartaz(cor: corDestaque, tamanho: 17),
+              style: _tituloCartaz(cor: corDestaque, tamanho: 21),
             ),
           ),
           const SizedBox(width: 10),
@@ -4335,8 +4338,18 @@ class _StopViewState extends State<StopView> {
     return _int(view['validacaoIndice'], _int(view['categoriaIndice'], -1));
   }
 
+  /// Chave do card na validação: o `grupoId` anônimo do grupo de
+  /// respostas iguais (visão antiga, com `jogadorId`, ainda lê).
+  String _grupoIdDe(Map<String, Object?> resposta) => _str(
+    resposta['grupoId'],
+    _str(resposta['alvoId'], _str(resposta['jogadorId'], _str(resposta['id']))),
+  );
+
+  /// Eu escrevi esta resposta? (Só a minha tela sabe, para eu não
+  /// clicar no meu card; o card em si não diz quem escreveu.)
   bool _ehMinha(Map<String, Object?> resposta) {
-    if (resposta['souEu'] == true ||
+    if (resposta['minhaResposta'] == true ||
+        resposta['souEu'] == true ||
         resposta['minha'] == true ||
         resposta['eu'] == true) {
       return true;
@@ -4345,18 +4358,18 @@ class _StopViewState extends State<StopView> {
     return _meuId.isNotEmpty && jogadorId == _meuId;
   }
 
-  /// Minha marca de inversão nesta resposta (otimista local até a
+  /// Minha marca de inversão neste grupo (otimista local até a
   /// visão confirmar).
   bool _minhaMarca(Map<String, Object?> resposta) {
-    final jogadorId = _str(resposta['jogadorId'], _str(resposta['id']));
+    final grupoId = _grupoIdDe(resposta);
     if (_marcaLocalCategoria == _validacaoCategoriaId &&
-        _marcaLocal.containsKey(jogadorId)) {
-      return _marcaLocal[jogadorId]!;
+        _marcaLocal.containsKey(grupoId)) {
+      return _marcaLocal[grupoId]!;
     }
     return _bool(resposta['minhaMarca']);
   }
 
-  /// Estado atual da resposta com as marcas (incluindo a minha
+  /// Estado atual do grupo com as marcas (incluindo a minha
   /// otimista): padrão, a menos que a maioria tenha marcado para
   /// inverter; empate mantém o padrão.
   bool _validaAtual(Map<String, Object?> resposta) {
@@ -4386,10 +4399,11 @@ class _StopViewState extends State<StopView> {
     return marcas;
   }
 
-  /// Clique no card: marca a inversão (derrubar/recuperar) ou
-  /// desfaz a marca clicando de novo. Sem botões vale/não vale.
+  /// Clique no card: marca a inversão do grupo inteiro
+  /// (derrubar/recuperar) ou desfaz a marca clicando de novo. Sem
+  /// botões vale/não vale e sem autor no card.
   void _alternar(Map<String, Object?> resposta) {
-    final jogadorId = _str(resposta['jogadorId'], _str(resposta['id']));
+    final grupoId = _grupoIdDe(resposta);
     ServicoDeSom.instancia.tocarCueStop(CueSonoroStop.validacaoVoto);
     HapticFeedback.selectionClick();
     setState(() {
@@ -4397,25 +4411,28 @@ class _StopViewState extends State<StopView> {
         _marcaLocal.clear();
         _marcaLocalCategoria = _validacaoCategoriaId;
       }
-      _marcaLocal[jogadorId] = !_minhaMarca(resposta);
+      _marcaLocal[grupoId] = !_minhaMarca(resposta);
     });
     _acao('alternar_validacao', {
-      'jogadorId': jogadorId,
+      'grupoId': grupoId,
       'categoriaId': _validacaoCategoriaId,
     });
   }
 
-  /// Card de uma resposta na validação, na cor do jogador, com o
-  /// estado bem claro no próprio card (VALE verde / NÃO VALE
-  /// vermelho riscado) e clique para inverter. [compacto] é o
-  /// modo deitado: tudo menor para caber sem cortar nem rolar.
+  /// Card anônimo de um grupo de respostas iguais na validação:
+  /// sem nome, avatar nem cor de autor — a cor gira pela posição
+  /// do card na grade, igual para todo mundo. O estado fica bem
+  /// claro no próprio card (VALE verde / NÃO VALE vermelho
+  /// riscado) e o clique inverte o grupo inteiro. [compacto] é o
+  /// modo deitado: card menor, resposta inteira sem corte e sem
+  /// rolagem, liberando altura para o título/categoria.
   Widget _cardValidacao(
     Map<String, Object?> resposta, {
     bool compacto = false,
+    int indice = 0,
   }) {
-    final nome = _str(resposta['nome'], 'Jogador');
     final texto = _str(resposta['texto']);
-    final minha = _ehMinha(resposta);
+    final quantidade = _int(resposta['quantidade'], 1);
     final valida = _validaAtual(resposta);
     final padrao = resposta['padraoValida'] is bool
         ? resposta['padraoValida'] as bool
@@ -4424,21 +4441,23 @@ class _StopViewState extends State<StopView> {
     final marcas = _marcasAtuais(resposta);
     final votantes = _int(resposta['votantes']);
     final precisa = _int(resposta['precisaParaInverter'], votantes ~/ 2 + 1);
-    final possoClicar = !minha && resposta['possoVotar'] != false;
-    final corId = _corIdDe(resposta['cor'], resposta['corId']);
-    final corJogador = corDoJogador(corId);
+    final possoClicar = !_ehMinha(resposta) && resposta['possoVotar'] != false;
+    final corCard = _corStop(indice);
     final corEstado = valida ? StopColors.verde : StopColors.vermelho;
     // Fonte da resposta adapta ao tamanho do texto para caber
-    // inteira no card deitado (resposta tem no máximo 40 letras).
+    // inteira no card deitado (resposta tem no máximo 40 letras e
+    // ocupa a largura toda do card, sem avatar do lado).
     final fonteResposta = compacto
         ? (texto.length <= 16
-              ? 15.0
+              ? 15.5
               : texto.length <= 26
               ? 13.5
-              : 12.0)
-        : 17.0;
-    final rodape = minha
-        ? 'sua resposta'
+              : texto.length <= 34
+              ? 11.5
+              : 10.5)
+        : 18.0;
+    final rodape = !possoClicar
+        ? 'quem escreveu não vota nesta'
         : minhaMarca
         ? 'você marcou para ${padrao ? 'derrubar' : 'recuperar'} · '
               'toque para desfazer'
@@ -4448,21 +4467,17 @@ class _StopViewState extends State<StopView> {
         : 'toque para ${padrao ? 'derrubar' : 'recuperar'}';
     final card = Container(
       padding: compacto
-          ? const EdgeInsets.fromLTRB(9, 5, 9, 5)
+          ? const EdgeInsets.fromLTRB(8, 4, 8, 4)
           : const EdgeInsets.fromLTRB(14, 11, 14, 11),
       decoration: BoxDecoration(
-        color: valida ? _fundoDoJogador(corId) : const Color(0xFFF6E3E6),
+        color: valida ? corCard.fundo : const Color(0xFFF6E3E6),
         borderRadius: BorderRadius.circular(compacto ? 13 : 17),
         border: Border.all(
-          color: valida
-              ? (minha ? StopColors.amarelo : corJogador)
-              : StopColors.vermelho,
+          color: valida ? corCard.forte : StopColors.vermelho,
           width: compacto ? 2.5 : 3,
         ),
         boxShadow: _sombraDura(
-          valida
-              ? (minha ? StopColors.amarelo : corJogador)
-              : StopColors.vermelho,
+          valida ? corCard.forte : StopColors.vermelho,
           compacto ? 3 : 4,
         ),
       ),
@@ -4473,51 +4488,27 @@ class _StopViewState extends State<StopView> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PlayerAvatar(
-                avatarId: _avatarIdDe(
-                  resposta['personagem'],
-                  resposta['avatarId'],
-                ),
-                corId: corId,
-                size: compacto ? 24 : 40,
-              ),
-              SizedBox(width: compacto ? 7 : 11),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      minha ? '$nome · você' : nome,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: StopColors.tintaSuave,
-                        fontSize: compacto ? 10.5 : 12.5,
-                        fontWeight: FontWeight.w800,
-                        height: 1.1,
-                      ),
-                    ),
-                    Text(
-                      texto,
-                      maxLines: compacto ? 3 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: valida
-                            ? StopColors.tinta
-                            : StopColors.tintaSuave,
-                        fontSize: fonteResposta,
-                        fontWeight: FontWeight.w900,
-                        height: 1.12,
-                        decoration: valida ? null : TextDecoration.lineThrough,
-                        decorationColor: StopColors.vermelho,
-                        decorationThickness: 2,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  texto,
+                  maxLines: compacto ? 4 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: valida ? StopColors.tinta : StopColors.tintaSuave,
+                    fontSize: fonteResposta,
+                    fontWeight: FontWeight.w900,
+                    height: 1.12,
+                    decoration: valida ? null : TextDecoration.lineThrough,
+                    decorationColor: StopColors.vermelho,
+                    decorationThickness: 2,
+                  ),
                 ),
               ),
-              const SizedBox(width: 6),
+            ],
+          ),
+          SizedBox(height: compacto ? 2 : 7),
+          Row(
+            children: [
               Container(
                 padding: EdgeInsets.symmetric(
                   horizontal: compacto ? 7 : 9,
@@ -4549,11 +4540,7 @@ class _StopViewState extends State<StopView> {
                   ],
                 ),
               ),
-            ],
-          ),
-          SizedBox(height: compacto ? 2 : 7),
-          Row(
-            children: [
+              const SizedBox(width: 7),
               if (minhaMarca)
                 Icon(
                   Icons.touch_app_rounded,
@@ -4574,6 +4561,31 @@ class _StopViewState extends State<StopView> {
                   ),
                 ),
               ),
+              if (quantidade > 1) ...[
+                const SizedBox(width: 6),
+                // Iguais juntas num card só: o selo diz quantas
+                // vezes a resposta apareceu (repetida vale menos
+                // para cada autor), sem dizer quem escreveu.
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: compacto ? 6 : 8,
+                    vertical: compacto ? 2 : 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: StopColors.amarelo,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: StopColors.tinta, width: 1.6),
+                  ),
+                  child: Text(
+                    compacto ? '×$quantidade' : '×$quantidade repetida',
+                    style: TextStyle(
+                      color: StopColors.tinta,
+                      fontSize: compacto ? 9.5 : 10.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
               if (!padrao)
                 Text(
                   'só a letra',
@@ -4612,8 +4624,8 @@ class _StopViewState extends State<StopView> {
         ? 'Categoria ${indice + 1} de $total'
         : 'Respostas com a letra $_letra';
     if (_telaDeitada) {
-      // Deitado: título pequenininho numa linha, todas as
-      // respostas na grade sem rolar e confirmar menor embaixo.
+      // Deitado: categoria em destaque numa linha, cards anônimos
+      // menores na grade sem rolar e confirmar menor embaixo.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -4638,9 +4650,9 @@ class _StopViewState extends State<StopView> {
                   )
                 : _gradeAdaptativa(
                     total: respostas.length,
-                    formatoAlvo: 2.0,
+                    formatoAlvo: 2.4,
                     itemBuilder: (i) =>
-                        _cardValidacao(respostas[i], compacto: true),
+                        _cardValidacao(respostas[i], compacto: true, indice: i),
                   ),
           ),
           const SizedBox(height: 7),
@@ -4663,8 +4675,9 @@ class _StopViewState extends State<StopView> {
         ),
         const SizedBox(height: 4),
         Text(
-          '$detalheCategoria · respostas com a letra $_letra já '
-          'nascem valendo: toque numa para derrubar ou recuperar',
+          '$detalheCategoria · respostas iguais aparecem juntas, '
+          'sem dizer quem escreveu, e já nascem valendo: toque '
+          'numa para derrubar ou recuperar',
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: StopColors.tintaSuave,
@@ -4691,7 +4704,7 @@ class _StopViewState extends State<StopView> {
                   itemCount: respostas.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 13),
                   itemBuilder: (context, index) =>
-                      _cardValidacao(respostas[index]),
+                      _cardValidacao(respostas[index], indice: index),
                 ),
         ),
         const SizedBox(height: 12),

@@ -3,7 +3,7 @@ description: "Turmora — Complete a frase, para jogar junto, cada um no seu cel
 publish_to: 'none'
 # 3.0.0: virada de escopo (2026-12-17) — o catálogo de 25 jogos saiu e
 # o app foca em um jogo de cada vez, começando pelo Complete a frase.
-version: 3.6.2+31
+version: 4.0.0+35
 environment:
   sdk: ^3.14.2
 
@@ -30,6 +30,10 @@ flutter:
   assets:
     - assets/images/complete-frase/
     - assets/images/stop/
+    - assets/images/desenho/
+    - assets/images/impostor/
+    - assets/images/mimica/
+    - assets/images/quem-sou-eu/
     - assets/videos/complete-frase/
     - assets/installer/
     - assets/audio/

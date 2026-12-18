@@ -157,6 +157,46 @@ Turmora-Image: https://example.com/capa.png
       );
     });
 
+    test('tour 3.6.2 conta o ajuste do Complete a frase', () {
+      final paginas = paginasTourPendentes(
+        versaoInstalada: '3.6.2+31',
+        ultimaVersaoVista: '3.6.1+30',
+      );
+      final texto = paginas.map((p) => '${p.titulo} ${p.texto}').join(' ');
+      // Confrontos deitados + regras novas do Cainã (2026-12-17).
+      expect(texto, contains('deitados'));
+      expect(texto, contains('só corre enquanto você escreve'));
+      expect(texto, contains('todo mundo confirmar'));
+      expect(texto, contains('Enviou, travou'));
+      expect(texto, contains('não dá para editar depois'));
+      expect(texto, contains('cores voltaram'));
+      expect(texto, contains('cards coloridos'));
+    });
+
+    test('pular da 3.6.1 para a 4.0.0 mostra tudo em ordem, sem perder '
+        'as páginas dos jogos da noite', () {
+      final paginas = paginasTourPendentes(
+        versaoInstalada: '4.0.0+35',
+        ultimaVersaoVista: '3.6.1+30',
+      );
+      final titulos = paginas.map((p) => p.titulo).toList();
+      // Primeiro o ajuste do Complete a frase (3.6.2)...
+      expect(titulos.first, contains('Confrontos deitados'));
+      // ...depois cada jogo da noite, na ordem das versões.
+      final ordem = [
+        titulos.indexWhere((t) => t.contains('Desenho')),
+        titulos.indexWhere((t) => t.contains('Impostor')),
+        titulos.indexWhere((t) => t.contains('Mímica')),
+        titulos.indexWhere((t) => t.contains('Quem sou eu')),
+      ];
+      expect(ordem, everyElement(greaterThan(0)));
+      expect(ordem, orderedEquals([...ordem]..sort()));
+      // Nenhuma página da noite foi removida.
+      for (final versao in ['3.7.0', '3.8.0', '3.9.0', '4.0.0']) {
+        expect(tourPorVersao[versao], isNotEmpty, reason: versao);
+      }
+    });
+
     test('persistência: aparece uma vez após atualizar e não repete', () async {
       SharedPreferences.setMockInitialValues({
         chaveUltimaVersaoVista: '3.5.0+28',
@@ -327,6 +367,50 @@ Turmora-Image: https://example.com/capa.png
         await tester.pumpAndSettle();
         expect(tentativas, 2);
         expect(find.textContaining('Confirme a instalação'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'falha no instalador mostra erro e tentar de novo sem baixar de novo '
+      'nem desbloquear',
+      (tester) async {
+        var downloads = 0;
+        var chamadasInstalador = 0;
+        await abrirModal(
+          tester,
+          baixar: (_, {required onProgress}) async {
+            downloads++;
+            onProgress(1);
+            return File('/tmp/Turmora-update.apk');
+          },
+          instalar: (_) async {
+            chamadasInstalador++;
+            if (chamadasInstalador == 1) {
+              throw StateError('instalador indisponível');
+            }
+            return ApkInstallResult.launched;
+          },
+        );
+
+        await tester.tap(find.textContaining('Baixar e atualizar'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Não foi possível abrir o instalador'),
+          findsOneWidget,
+        );
+        expect(find.text('Tentar de novo'), findsOneWidget);
+        // Erro não desbloqueia: modal continua na tela, sem saída.
+        expect(find.byType(ModalAtualizacaoBloqueante), findsOneWidget);
+        expect(find.text('Depois'), findsNothing);
+        expect(find.text('Fechar'), findsNothing);
+
+        await tester.tap(find.text('Tentar de novo'));
+        await tester.pumpAndSettle();
+        // O APK já tinha baixado: tenta só o instalador, sem baixar tudo.
+        expect(downloads, 1);
+        expect(chamadasInstalador, 2);
+        expect(find.textContaining('Confirme a instalação'), findsOneWidget);
+        expect(find.byType(ModalAtualizacaoBloqueante), findsOneWidget);
       },
     );
 

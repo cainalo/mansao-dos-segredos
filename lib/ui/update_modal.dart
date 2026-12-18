@@ -632,6 +632,143 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       imagem: 'assets/images/complete-frase/capa.webp',
       icone: Icons.stay_current_landscape_rounded,
     ),
+    PaginaTour(
+      titulo: 'Tempo só para responder',
+      texto:
+          'O relógio agora só corre enquanto você escreve suas '
+          'respostas. Criar uma frase, ler a explicação da rodada, '
+          'votar e ver o resultado não têm pressa: a votação e o '
+          'resultado só avançam quando todo mundo confirmar no '
+          'próprio celular. Nada passa sozinho enquanto você ainda '
+          'está vendo quem votou em quem e quantos pontos cada um '
+          'fez.',
+      imagem: 'assets/images/complete-frase/capa.webp',
+      icone: Icons.timer_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Enviou, travou',
+      texto:
+          'Enviou uma resposta, ela trava na tela: não dá para '
+          'editar depois. Antes de enviar, você pode trocar entre '
+          'as suas duas frases à vontade; quando as duas forem '
+          'enviadas, a sua rodada termina sozinha, sem confirmação '
+          'extra. Então pense, capriche e só então envie!',
+      imagem: 'assets/images/complete-frase/capa.webp',
+      icone: Icons.lock_rounded,
+    ),
+    PaginaTour(
+      titulo: 'As cores voltaram',
+      texto:
+          'Simplificar não era apagar: os cards coloridos, as '
+          'bordas com efeito e as letras diferenciadas dos títulos '
+          'voltaram ao Complete a frase. A tela continua limpa, sem '
+          'um monte de coisa ao mesmo tempo, mas com a cara '
+          'divertida de cartaz colorido — nada de card branco '
+          'apagado.',
+      imagem: 'assets/images/complete-frase/capa.webp',
+      icone: Icons.palette_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Autor secreto até o fim',
+      texto:
+          'Na apresentação e na votação do Complete a frase, as '
+          'respostas viraram cartazes anônimos: ninguém sabe quem '
+          'escreveu cada uma. O autor só aparece na revelação, '
+          'junto com quem votou em quem e os pontos. No Stop!, a '
+          'validação também é anônima e respostas iguais aparecem '
+          'uma vez só.',
+      imagem: 'assets/images/complete-frase/capa.webp',
+      icone: Icons.visibility_off_rounded,
+    ),
+  ],
+  '3.7.0': [
+    PaginaTour(
+      titulo: 'Chegou o Desenho!',
+      texto:
+          'O telefone desenhado entrou na Turmora: cada um começa '
+          'uma corrente com um tema, desenha no canvas do próprio '
+          'celular, o próximo palpita o que é, o seguinte desenha '
+          'o palpite… e a corrente vira outra coisa.',
+      imagem: 'assets/images/desenho/capa.webp',
+      icone: Icons.brush_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Como jogar o Desenho',
+      texto:
+          'Toque no card do Desenho: crie a sala e mostre os QR '
+          'codes, entre pelo QR de alguém ou jogue sozinho contra '
+          'a turma simulada, que desenha de verdade. Na revelação, '
+          'vire o celular deitado e veja cada corrente passo a '
+          'passo; no fim, vote no desenho ou palpite mais engraçado.',
+      imagem: 'assets/images/desenho/capa.webp',
+      icone: Icons.draw_rounded,
+    ),
+  ],
+  '3.8.0': [
+    PaginaTour(
+      titulo: 'Chegou o Impostor!',
+      texto:
+          'Todo mundo sabe a palavra secreta, menos o impostor. '
+          'Um por vez, cada jogador dá uma pista de uma palavra '
+          'só — específica para quem sabe, vaga para quem não '
+          'sabe — e a turma discute e vota em quem está blefando.',
+      imagem: 'assets/images/impostor/capa.webp',
+      icone: Icons.visibility_off_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Como jogar o Impostor',
+      texto:
+          'Se o impostor for o único mais votado, foi pego — mas '
+          'ainda pode chutar a palavra e roubar os pontos. '
+          'Empatou no topo, ele escapou. No solo, você pode ser '
+          'o impostor: deduza a palavra pelas pistas dos bots e '
+          'disfarce com uma pista vaga.',
+      imagem: 'assets/images/impostor/capa.webp',
+      icone: Icons.search_rounded,
+    ),
+  ],
+  '3.9.0': [
+    PaginaTour(
+      titulo: 'Chegou a Mímica!',
+      texto:
+          'Um atua sem falar, a turma adivinha digitando no feed '
+          'ao vivo. Quem acerta primeiro leva os pontos — e o '
+          'ator também pontua quando alguém acerta a vez dele.',
+      imagem: 'assets/images/mimica/capa.webp',
+      icone: Icons.theater_comedy_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Como jogar a Mímica',
+      texto:
+          'Na sua vez, só você vê a palavra: respire, pense no '
+          'gesto e toque em começar. Travou? Passe e receba '
+          'outra. Sozinho, os bots atuam com pistas visuais e '
+          'palpitam na sua vez — atue de verdade!',
+      imagem: 'assets/images/mimica/capa.webp',
+      icone: Icons.pan_tool_rounded,
+    ),
+  ],
+  '4.0.0': [
+    PaginaTour(
+      titulo: 'Chegou o Quem sou eu?!',
+      texto:
+          'Todo mundo vê a identidade na sua testa, menos você. '
+          'Faça perguntas de sim ou não, deduza pelas respostas '
+          'e adivinhe quem você é com o menor número de perguntas.',
+      imagem: 'assets/images/quem-sou-eu/capa.webp',
+      icone: Icons.help_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Seis jogos na Turmora!',
+      texto:
+          'Complete a frase, Stop!, Desenho, Impostor, Mímica e '
+          'Quem sou eu? — todos com sala por QR code na mesma '
+          'Wi-Fi, modo solo com a turma simulada, configuração do '
+          'anfitrião por etapas e trilha própria. É só escolher '
+          'o jogo da noite no catálogo.',
+      imagem: 'assets/images/quem-sou-eu/capa.webp',
+      icone: Icons.celebration_rounded,
+    ),
   ],
 };
 

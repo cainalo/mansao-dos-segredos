@@ -17,6 +17,10 @@ import '../services/app_update_service.dart';
 import '../services/sound_service.dart';
 import 'brand.dart';
 import 'complete_frase_screen.dart';
+import 'desenho_screen.dart';
+import 'impostor_screen.dart';
+import 'mimica_screen.dart';
+import 'quem_sou_eu_screen.dart';
 import 'game_guide.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
@@ -625,6 +629,98 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
                           TurmoraColors.background,
                         ],
                         accent: TurmoraColors.coral,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TurmoraEntrance(
+                  index: 6,
+                  child: _GameCard(
+                    nome: 'Desenho',
+                    jogadores: '1 a 12 jogadores',
+                    capa: 'assets/images/desenho/capa.webp',
+                    onTap: () => _open(const DesenhoSetupScreen()),
+                    onComoJogar: () {
+                      final guide = gameGuideBySlug('desenho');
+                      if (guide == null) return;
+                      showGameGuide(
+                        context,
+                        guide,
+                        colors: const [
+                          TurmoraColors.backgroundLight,
+                          TurmoraColors.background,
+                        ],
+                        accent: TurmoraColors.mint,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TurmoraEntrance(
+                  index: 7,
+                  child: _GameCard(
+                    nome: 'Impostor',
+                    jogadores: '1 a 12 jogadores',
+                    capa: 'assets/images/impostor/capa.webp',
+                    onTap: () => _open(const ImpostorSetupScreen()),
+                    onComoJogar: () {
+                      final guide = gameGuideBySlug('impostor');
+                      if (guide == null) return;
+                      showGameGuide(
+                        context,
+                        guide,
+                        colors: const [
+                          TurmoraColors.backgroundLight,
+                          TurmoraColors.background,
+                        ],
+                        accent: TurmoraColors.coral,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TurmoraEntrance(
+                  index: 8,
+                  child: _GameCard(
+                    nome: 'Mímica',
+                    jogadores: '1 a 12 jogadores',
+                    capa: 'assets/images/mimica/capa.webp',
+                    onTap: () => _open(const MimicaSetupScreen()),
+                    onComoJogar: () {
+                      final guide = gameGuideBySlug('mimica');
+                      if (guide == null) return;
+                      showGameGuide(
+                        context,
+                        guide,
+                        colors: const [
+                          TurmoraColors.backgroundLight,
+                          TurmoraColors.background,
+                        ],
+                        accent: TurmoraColors.yellow,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TurmoraEntrance(
+                  index: 9,
+                  child: _GameCard(
+                    nome: 'Quem sou eu?',
+                    jogadores: '1 a 12 jogadores',
+                    capa: 'assets/images/quem-sou-eu/capa.webp',
+                    onTap: () => _open(const QuemSouEuSetupScreen()),
+                    onComoJogar: () {
+                      final guide = gameGuideBySlug('quem-sou-eu');
+                      if (guide == null) return;
+                      showGameGuide(
+                        context,
+                        guide,
+                        colors: const [
+                          TurmoraColors.backgroundLight,
+                          TurmoraColors.background,
+                        ],
+                        accent: TurmoraColors.blue,
                       );
                     },
                   ),

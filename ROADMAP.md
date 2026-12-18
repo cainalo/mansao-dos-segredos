@@ -1,12 +1,15 @@
 # Roadmap — Turmora
 
-Direção atual (Cainã, 2026-12-17): **um jogo de cada vez**. O catálogo
-de 25 jogos foi excluído e o app foca no **Complete a frase**, que
-define o padrão de qualidade. Novos jogos só entram um por vez, depois
-da aprovação do Cainã — nada de catálogo, "em breve" ou lista de jogos
-removidos na superfície do app. O histórico do git preserva o removido;
-a auditoria dos 25 jogos fica registrada em `AUDITORIA_JOGOS.md`,
-`BALANCEAMENTO.md` e `GUIAS_REVISAO.md`.
+Direção atual (Cainã, 2026-12-17): **um jogo de cada vez**, cada um
+completo no padrão do Complete a frase. O catálogo de 25 jogos foi
+excluído; a fila aprovada por ele (Complete a frase → Stop → Desenho →
+Impostor → Mímica → Quem sou eu? → Quiz da turma → Cidade Dorme) foi
+executada até o Quem sou eu? na **noite de jogos de 2026-12-17→18**
+(versões 3.6.2 a 4.0.0), a pedido dele, para acordar com pelo menos
+6 jogos completos. Próximos da fila: Quiz da turma e Cidade Dorme,
+um de cada vez, após ele testar e aprovar os atuais. O histórico do
+git preserva o removido; a auditoria dos 25 jogos fica registrada em
+`AUDITORIA_JOGOS.md`, `BALANCEAMENTO.md` e `GUIAS_REVISAO.md`.
 
 Cada participante usa o próprio celular: uma pessoa cria a sala, os
 demais entram por QR/código na mesma rede Wi-Fi. O aparelho anfitrião
@@ -161,9 +164,18 @@ após o anterior estar redondo e aprovado):
    respostas travadas, validação pela turma com confirmação de
    todos, personalização ampla, solo simulado, sala via QR,
    visual colorido, orientação por fase, trilha/sons próprios.
-3. **Desenho estilo Gartic Phone** — escolha do Cainã para depois do Stop.
-4. **Impostor** — palavra secreta para todos menos um, blefe e votação.
-5. **Mímica e adivinhar a palavra**.
-6. **Quem sou eu?** — personagem na testa virtual, perguntas sim/não.
+3. **Desenho estilo Gartic Phone** — pronto na 3.7.0 (noite de
+   2026-12-17): correntes tema→desenho→palpite, canvas com cores/
+   borracha/desfazer, 252 temas, revelação deitada passo a passo,
+   votação no mais engraçado, solo com bots que desenham procedural.
+4. **Impostor** — pronto na 3.8.0: palavra secreta, pistas de uma
+   palavra, discussão, votação, chute do impostor pego, 252 palavras
+   em 14 categorias, solo com bots que julgam suspeita.
+5. **Mímica e adivinhar a palavra** — pronto na 3.9.0: ator secreto,
+   palpites digitados no feed, 320 palavras com pistas visuais para
+   o solo, passar/desistir, bônus de velocidade.
+6. **Quem sou eu?** — pronto na 4.0.0: identidade na testa virtual,
+   perguntas prontas respondidas pelos atributos + pergunta livre
+   votada pela turma, 223 identidades, bots deduzindo por eliminação.
 7. **Quiz da turma** — perguntas rápidas, pontos por velocidade.
 8. **Cidade Dorme** — papéis secretos, noite/dia, votação.

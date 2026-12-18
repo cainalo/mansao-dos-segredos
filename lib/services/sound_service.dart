@@ -413,6 +413,12 @@ class ServicoDeSom {
   /// Slug do Stop no registro de trilhas.
   static const String jogoStop = 'stop';
 
+  /// Slugs dos jogos da noite de 2026-12-17 no registro de trilhas.
+  static const String jogoDesenho = 'desenho';
+  static const String jogoImpostor = 'impostor';
+  static const String jogoMimica = 'mimica';
+  static const String jogoQuemSouEu = 'quem-sou-eu';
+
   /// Registro de trilhas por jogo e momento (caminhos dentro de
   /// `assets/`). Jogo novo entra aqui com os momentos que usa; não é
   /// preciso mexer no restante do serviço.
@@ -429,6 +435,30 @@ class ServicoDeSom {
       MomentoSonoro.escrita: 'audio/stop_escrita.ogg',
       MomentoSonoro.validacao: 'audio/stop_validacao.ogg',
       MomentoSonoro.podio: 'audio/stop_podio.ogg',
+    },
+    jogoDesenho: {
+      MomentoSonoro.escrita: 'audio/desenho_escrita.ogg',
+      MomentoSonoro.votacao: 'audio/desenho_votacao.ogg',
+      MomentoSonoro.revelacao: 'audio/desenho_revelacao.ogg',
+      MomentoSonoro.podio: 'audio/desenho_podio.ogg',
+    },
+    jogoImpostor: {
+      MomentoSonoro.escrita: 'audio/impostor_escrita.ogg',
+      MomentoSonoro.votacao: 'audio/impostor_votacao.ogg',
+      MomentoSonoro.revelacao: 'audio/impostor_revelacao.ogg',
+      MomentoSonoro.podio: 'audio/impostor_podio.ogg',
+    },
+    jogoMimica: {
+      MomentoSonoro.escrita: 'audio/mimica_escrita.ogg',
+      MomentoSonoro.votacao: 'audio/mimica_votacao.ogg',
+      MomentoSonoro.revelacao: 'audio/mimica_revelacao.ogg',
+      MomentoSonoro.podio: 'audio/mimica_podio.ogg',
+    },
+    jogoQuemSouEu: {
+      MomentoSonoro.escrita: 'audio/quem_sou_eu_escrita.ogg',
+      MomentoSonoro.votacao: 'audio/quem_sou_eu_votacao.ogg',
+      MomentoSonoro.revelacao: 'audio/quem_sou_eu_revelacao.ogg',
+      MomentoSonoro.podio: 'audio/quem_sou_eu_podio.ogg',
     },
   };
 

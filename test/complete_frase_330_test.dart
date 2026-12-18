@@ -23,11 +23,16 @@ import 'package:mansao_dos_segredos/ui/home_screen.dart';
 
 /// Turmora 3.3.0 — Complete a frase sem apresentador:
 /// uma explicação por rodada (só avança no toque, relógio pausado),
-/// duas frases trocáveis/editáveis, resposta pronta específica da
-/// frase valendo metade, bots e robô respondendo do banco da frase,
-/// votação cinematográfica (apresentação → votação com autores →
-/// revelação de votos um a um → pontos → próximo confronto) e home
-/// como catálogo, com as ações dentro da tela do jogo.
+/// duas frases trocáveis antes de enviar cada uma, resposta pronta
+/// específica da frase valendo metade, bots e robô respondendo do
+/// banco da frase, votação cinematográfica (apresentação →
+/// votação com autores → revelação completa → próximo confronto) e
+/// home como catálogo, com as ações dentro da tela do jogo.
+///
+/// Regras do Cainã (2026-12-17) por cima disso: tempo só na hora de
+/// responder (votação sem relógio, revelação/resultados só com
+/// todos confirmando) e enviou, travou (resposta enviada, inclusive
+/// a pronta, não se edita nem se troca).
 
 final _t0 = DateTime(2026, 12, 17, 12);
 
@@ -103,42 +108,59 @@ void _answerRest(CompleteFraseGame game, {Set<String> skip = const {}}) {
   }
 }
 
-/// Atravessa a votação inteira: anfitrião avança a cena
-/// (apresentação/revelação) e os elegíveis votam com [choose].
+/// Todos os conectados confirmam para passar da etapa atual
+/// (revelação ou resultados) — o fluxo normal, sem relógio.
+void _confirmarTodos(CompleteFraseGame game, {Set<String> skip = const {}}) {
+  for (final player in game.players) {
+    if (!player.connected || skip.contains(player.id)) continue;
+    expect(game.confirmAdvance(player.id, _t0), isNull, reason: player.id);
+  }
+}
+
+/// Atravessa a votação inteira pelo fluxo normal: apresentação pelo
+/// relógio (3s por passo), elegíveis votam com [choose] (votação
+/// sem relógio) e a revelação só passa com todos confirmando.
 void _voteAll(
   CompleteFraseGame game, {
   String? Function(List<Map> respostas, String voterId)? choose,
 }) {
   var guard = 0;
+  var now = _t0;
   while (game.phase == FrasePhase.votacao && guard++ < 300) {
-    if (game.confrontoEtapa != ConfrontoEtapa.votacao) {
-      expect(game.forceAdvance(game.hostId, _t0), isNull);
-      continue;
-    }
-    var votou = false;
-    for (final player in game.players) {
-      if (game.phase != FrasePhase.votacao ||
-          game.confrontoEtapa != ConfrontoEtapa.votacao) {
-        break;
-      }
-      final confronto = game.viewFor(player.id, _t0)['confrontoAtual'] as Map?;
-      if (confronto == null ||
-          confronto['possoVotar'] != true ||
-          confronto['meuVoto'] != null) {
-        continue;
-      }
-      final respostas = (confronto['respostas'] as List).cast<Map>();
-      final alvo = choose == null
-          ? respostas.first['id'] as String
-          : choose(respostas, player.id);
-      if (alvo == null) continue;
-      expect(game.vote(player.id, alvo, _t0), isNull);
-      votou = true;
-    }
-    if (!votou &&
-        game.phase == FrasePhase.votacao &&
-        game.confrontoEtapa == ConfrontoEtapa.votacao) {
-      expect(game.forceAdvance(game.hostId, _t0), isNull);
+    switch (game.confrontoEtapa) {
+      case ConfrontoEtapa.apresentacao:
+        now = now.add(const Duration(seconds: 3));
+        game.tick(now);
+      case ConfrontoEtapa.revelacao:
+        _confirmarTodos(game);
+      case ConfrontoEtapa.votacao:
+        var votou = false;
+        for (final player in game.players) {
+          if (game.phase != FrasePhase.votacao ||
+              game.confrontoEtapa != ConfrontoEtapa.votacao) {
+            break;
+          }
+          final confronto =
+              game.viewFor(player.id, now)['confrontoAtual'] as Map?;
+          if (confronto == null ||
+              confronto['possoVotar'] != true ||
+              confronto['meuVoto'] != null) {
+            continue;
+          }
+          final respostas = (confronto['respostas'] as List).cast<Map>();
+          final alvo = choose == null
+              ? respostas.first['id'] as String
+              : choose(respostas, player.id);
+          if (alvo == null) continue;
+          expect(game.vote(player.id, alvo, now), isNull);
+          votou = true;
+        }
+        if (!votou &&
+            game.phase == FrasePhase.votacao &&
+            game.confrontoEtapa == ConfrontoEtapa.votacao) {
+          // Ninguém votou: emergência do anfitrião fecha o confronto.
+          expect(game.forceAdvance(game.hostId, now), isNull);
+        }
     }
   }
   expect(game.phase, FrasePhase.resultados);
@@ -340,10 +362,15 @@ void main() {
       expect(pronta['vencedora'], isTrue);
     });
 
-    test('escrever a própria por cima cancela o selo de pronta', () {
+    test('pronta enviada trava: escrever por cima ou pedir outra '
+        'é recusado e o selo fica', () {
       final game = _officialGame(players: 4);
       final desafio = _meusDesafios(game, 'p1').first;
       expect(game.useReadyAnswer('p1', desafio['id'] as String, _t0), isNull);
+      final pronta = _meusDesafios(
+        game,
+        'p1',
+      ).firstWhere((d) => d['id'] == desafio['id'])['minhaResposta'];
       expect(
         game.submitAnswer(
           'p1',
@@ -351,14 +378,22 @@ void main() {
           'minha resposta de verdade',
           _t0,
         ),
-        isNull,
+        isNotNull,
+        reason: 'enviou a pronta, travou',
+      );
+      expect(
+        game.useReadyAnswer('p1', desafio['id'] as String, _t0),
+        isNotNull,
+        reason: 'não troca por outra pronta',
       );
       final salvo = _meusDesafios(
         game,
         'p1',
       ).firstWhere((d) => d['id'] == desafio['id']);
-      expect(salvo['minhaPronta'], isFalse);
-      expect(salvo['minhaResposta'], 'minha resposta de verdade');
+      expect(salvo['minhaPronta'], isTrue, reason: 'pronta vale metade');
+      expect(salvo['minhaResposta'], pronta);
+      expect(salvo['travado'], isTrue);
+      expect(salvo['editavel'], isFalse);
     });
 
     test('frase sem banco específico recusa a resposta pronta', () {
@@ -554,9 +589,13 @@ void main() {
               'kind': 'votar',
               'answerId': respostas.first['id'],
             }, now);
-          } else if (confronto != null && confronto['etapa'] != 'votacao') {
-            session.humanAction({'kind': 'avancar_cena'}, now);
           }
+        }
+        // Revelação/resultados só passam com todos confirmando
+        // (bots confirmam no ritmo deles; o humano, aqui).
+        if (view['aguardandoConfirmacao'] == true &&
+            view['euConfirmei'] != true) {
+          expect(session.humanAction({'kind': 'confirmar'}, now), isNull);
         }
         now = now.add(const Duration(seconds: 1));
         session.step(now);
@@ -588,9 +627,10 @@ void main() {
     });
   });
 
-  group('votação cinematográfica pelo relógio', () {
-    test('apresentação 3s/passo, voto revelado 1,2s, pontos 4s, '
-        'depois o próximo confronto', () {
+  group('votação cinematográfica: apresentação pelo relógio, '
+      'votação e revelação sem relógio', () {
+    test('apresentação 3s/passo; votação espera os votos e a '
+        'revelação completa espera todos confirmarem', () {
       final game = _officialGame(
         players: 4,
         config: const FraseConfig(
@@ -614,8 +654,16 @@ void main() {
       game.tick(_t0.add(const Duration(seconds: 9)));
       expect(game.confrontoEtapa, ConfrontoEtapa.votacao);
 
-      // Elegíveis votam; o último fecha e abre a revelação.
-      final tVoto = _t0.add(const Duration(seconds: 9));
+      // Votação sem relógio: horas depois, continua aberta.
+      final depois = _t0.add(const Duration(hours: 5));
+      expect(game.tick(depois), isFalse);
+      expect(game.confrontoEtapa, ConfrontoEtapa.votacao);
+      expect(game.viewFor('p1', depois)['semRelogio'], isTrue);
+      expect(game.viewFor('p1', depois)['tempoDaFase'], 0);
+
+      // Elegíveis votam (ainda vale, sem prazo); o último fecha e
+      // abre a revelação completa de uma vez.
+      final tVoto = depois;
       for (final player in game.players) {
         final confronto =
             game.viewFor(player.id, tVoto)['confrontoAtual'] as Map;
@@ -627,38 +675,33 @@ void main() {
       }
       expect(game.confrontoEtapa, ConfrontoEtapa.revelacao);
       expect(game.confrontoIndice, 1);
-      var cena = game.viewFor('p1', tVoto)['confrontoAtual'] as Map;
+      final cena = game.viewFor('p1', tVoto)['confrontoAtual'] as Map;
       expect(cena['totalVotos'], 2);
-      expect(cena['votosRevelados'], isEmpty);
-      expect(cena['pontosRevelados'], isFalse);
-
-      // Um voto a cada 1,2s.
-      game.tick(tVoto.add(const Duration(milliseconds: 1100)));
-      cena = game.viewFor('p1', tVoto)['confrontoAtual'] as Map;
-      expect(cena['votosRevelados'], isEmpty);
-      game.tick(tVoto.add(const Duration(milliseconds: 1200)));
-      cena = game.viewFor('p1', tVoto)['confrontoAtual'] as Map;
-      expect((cena['votosRevelados'] as List), hasLength(1));
-      expect(cena['pontosRevelados'], isFalse);
-      game.tick(tVoto.add(const Duration(milliseconds: 2400)));
-      cena = game.viewFor('p1', tVoto)['confrontoAtual'] as Map;
-      expect((cena['votosRevelados'] as List), hasLength(2));
-      expect(cena['pontosRevelados'], isFalse);
-
-      // Pontos entram depois dos votos e ficam 4s em cena.
-      game.tick(tVoto.add(const Duration(milliseconds: 3600)));
-      cena = game.viewFor('p1', tVoto)['confrontoAtual'] as Map;
+      expect(
+        (cena['votosRevelados'] as List),
+        hasLength(2),
+        reason: 'quem votou em quem, tudo de uma vez',
+      );
       expect(cena['pontosRevelados'], isTrue);
+
+      // Revelação sem relógio: tempo nenhum passa dela.
+      final bemDepois = tVoto.add(const Duration(hours: 5));
+      expect(game.tick(bemDepois), isFalse);
+      expect(game.confrontoEtapa, ConfrontoEtapa.revelacao);
+      expect(game.confrontoIndice, 1, reason: 'votos e pontos em cena');
+      expect(game.viewFor('p1', bemDepois)['aguardandoConfirmacao'], isTrue);
+
+      // Todos menos um confirmam: continua; o último destrava.
+      _confirmarTodos(game, skip: {'p4'});
       expect(game.confrontoIndice, 1);
-      game.tick(tVoto.add(const Duration(milliseconds: 7500)));
-      expect(game.confrontoIndice, 1, reason: 'pontos ainda em cena');
-      game.tick(tVoto.add(const Duration(milliseconds: 7600)));
+      expect(game.confirmAdvance('p4', bemDepois), isNull);
       expect(game.confrontoIndice, 2);
       expect(game.confrontoEtapa, ConfrontoEtapa.apresentacao);
       expect(game.confrontoPasso, 0);
     });
 
-    test('com voteSeconds=0 a cena inteira é instantânea no tick', () {
+    test('com voteSeconds=0 só a apresentação é instantânea; '
+        'votação, revelação e resultados esperam gente, não relógio', () {
       final game = _officialGame(
         players: 4,
         config: const FraseConfig(
@@ -670,33 +713,80 @@ void main() {
       );
       _answerRest(game);
       expect(game.phase, FrasePhase.votacao);
+      expect(game.confrontoEtapa, ConfrontoEtapa.apresentacao);
       game.tick(_t0);
       expect(
-        game.phase,
-        FrasePhase.resultados,
-        reason: 'apresentação, votação e revelação atravessadas de uma vez',
+        game.confrontoEtapa,
+        ConfrontoEtapa.votacao,
+        reason: 'apresentação atravessada de uma vez no tick',
       );
-      expect(_confrontos(game), hasLength(4));
-      for (final confronto in _confrontos(game)) {
-        for (final resposta in (confronto['respostas'] as List).cast<Map>()) {
-          expect(resposta['votos'], 0);
-          expect(resposta['pontos'], 0);
-        }
+      expect(game.confrontoIndice, 1);
+
+      // Nem com o tempo zerado a votação fecha sozinha.
+      final depois = _t0.add(const Duration(hours: 5));
+      expect(game.tick(depois), isFalse);
+      expect(game.phase, FrasePhase.votacao);
+      expect(game.confrontoEtapa, ConfrontoEtapa.votacao);
+
+      // Votando todos, a revelação abre completa — e também não
+      // passa por tempo, só com todos confirmando.
+      for (final player in game.players) {
+        final confronto =
+            game.viewFor(player.id, depois)['confrontoAtual'] as Map;
+        if (confronto['possoVotar'] != true) continue;
+        final alvo =
+            ((confronto['respostas'] as List).cast<Map>()).first['id']
+                as String;
+        expect(game.vote(player.id, alvo, depois), isNull);
       }
+      expect(game.confrontoEtapa, ConfrontoEtapa.revelacao);
+      expect(game.tick(depois.add(const Duration(hours: 5))), isFalse);
+      expect(game.confrontoIndice, 1);
+      _confirmarTodos(game);
+      expect(game.confrontoIndice, 2);
+      expect(
+        game.confrontoEtapa,
+        ConfrontoEtapa.votacao,
+        reason: 'apresentação do próximo também é instantânea',
+      );
+
+      // Resto da votação pelo fluxo normal até o placar; resultados
+      // idem: sem relógio, só confirmação de todos leva ao pódio.
+      _voteAll(game);
+      expect(game.phase, FrasePhase.resultados);
+      expect(_confrontos(game), hasLength(4));
+      expect(game.tick(depois.add(const Duration(days: 1))), isFalse);
+      expect(game.phase, FrasePhase.resultados);
+      _confirmarTodos(game);
+      expect(game.phase, FrasePhase.fim);
     });
 
-    test('resultados da rodada expõem só o placar, sem repetir a cena', () {
+    test('resultados expõem só o placar e só passam com todos '
+        'confirmando, sem repetir a cena', () {
       final game = _officialGame(players: 4);
       _answerRest(game);
       _voteAll(game);
       final view = game.viewFor('p1', _t0);
       expect(view['fase'], 'resultados');
       expect(view['confrontoAtual'], isNull);
+      expect(view['semRelogio'], isTrue);
+      expect(view['aguardandoConfirmacao'], isTrue);
+      expect((view['confirmacao'] as Map)['contexto'], 'resultados');
       final placar = (view['placar'] as List).cast<Map>();
       expect(placar, hasLength(4));
       final total = placar.fold<int>(0, (s, e) => s + (e['pontos'] as int));
       expect(total, greaterThan(0));
       expect(placar.every((e) => (e['pontosRodada'] as int) >= 0), isTrue);
+
+      // Tempo nenhum sai do placar; todos menos um confirmando,
+      // idem; o último leva ao pódio (rodada única).
+      final depois = _t0.add(const Duration(hours: 5));
+      expect(game.tick(depois), isFalse);
+      expect(game.phase, FrasePhase.resultados);
+      _confirmarTodos(game, skip: {'p2'});
+      expect(game.phase, FrasePhase.resultados);
+      expect(game.confirmAdvance('p2', depois), isNull);
+      expect(game.phase, FrasePhase.fim);
     });
   });
 
@@ -767,6 +857,12 @@ void main() {
                 isNull,
               );
             }
+        }
+        // Revelação/resultados só passam com todos confirmando
+        // (bots no ritmo deles; o humano, aqui).
+        if (view['aguardandoConfirmacao'] == true &&
+            view['euConfirmei'] != true) {
+          expect(session.humanAction({'kind': 'confirmar'}, now), isNull);
         }
         now = now.add(const Duration(seconds: 1));
         session.step(now);
@@ -863,8 +959,8 @@ void main() {
       expect(kinds.where((k) => k == 'cena_fechada'), hasLength(2));
     });
 
-    testWidgets('trocar entre as duas frases pelo indicador e pelo '
-        'botão, e editar depois de enviar', (tester) async {
+    testWidgets('trocar entre as duas frases antes de enviar; '
+        'enviada, trava sem editar', (tester) async {
       final actions = <Map<String, Object?>>[];
       await _pumpFakeGame(tester, _fakeView(fase: 'escrita'), actions);
       await tester.tap(find.text('Entendi, vamos lá'));
@@ -891,35 +987,42 @@ void main() {
       expect(find.textContaining('FRASE 2 DE 2'), findsOneWidget);
       expect(find.text('Frase 1 · respondida'), findsOneWidget);
 
+      // Voltando à frase 1: só leitura travada, sem campo para
+      // editar — enviou, travou.
+      await _tapVisible(tester, find.text('Frase 1 · respondida'));
+      expect(find.textContaining('FRASE 1 DE 2'), findsOneWidget);
+      expect(find.text('ENVIADA · TRAVADA'), findsOneWidget);
+      expect(find.text('resposta um'), findsOneWidget);
+      expect(
+        find.text('Enviou, travou: esta resposta não dá mais para editar.'),
+        findsOneWidget,
+      );
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Enviar resposta'), findsNothing);
+      expect(find.textContaining('Editar'), findsNothing);
+
+      // A outra frase segue livre até enviar.
+      await _tapVisible(tester, find.text('Ir para a outra frase').last);
+      expect(find.textContaining('FRASE 2 DE 2'), findsOneWidget);
       await tester.ensureVisible(find.byType(TextField).first);
       await tester.enterText(find.byType(TextField).first, 'resposta dois');
       await tester.pump(const Duration(milliseconds: 300));
       await _tapVisible(tester, find.text('Enviar resposta').last);
       await tester.pump(const Duration(milliseconds: 800));
-      expect(find.text('Tudo respondido!'), findsOneWidget);
 
-      // Editar a frase 1: campo já vem com o texto enviado.
-      await _tapVisible(tester, find.text('Editar frase 1').last);
-      expect(find.textContaining('FRASE 1 DE 2'), findsOneWidget);
-      final campo = tester.widget<TextField>(find.byType(TextField).first);
-      expect(campo.controller!.text, 'resposta um');
-      await tester.enterText(
-        find.byType(TextField).first,
-        'resposta um melhor',
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-      await _tapVisible(tester, find.text('Enviar troca').last);
-      await tester.pump(const Duration(milliseconds: 800));
+      // Enviadas as duas, a escrita encerra sozinha na espera, com
+      // as duas travadas e nenhuma edição oferecida.
       expect(find.text('Tudo respondido!'), findsOneWidget);
+      expect(find.text('ENVIADA · TRAVADA'), findsNWidgets(2));
+      expect(find.textContaining('Editar frase'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
 
       final respostas = actions.where((a) => a['kind'] == 'responder').toList();
-      expect(respostas, hasLength(3));
+      expect(respostas, hasLength(2));
       expect(respostas[0]['desafioId'], 'd1');
       expect(respostas[0]['texto'], 'resposta um');
       expect(respostas[1]['desafioId'], 'd2');
       expect(respostas[1]['texto'], 'resposta dois');
-      expect(respostas[2]['desafioId'], 'd1');
-      expect(respostas[2]['texto'], 'resposta um melhor');
     });
 
     testWidgets('botão de resposta pronta avisa que vale metade e '
@@ -946,12 +1049,23 @@ void main() {
       expect(find.textContaining('FRASE 2 DE 2'), findsOneWidget);
       expect(find.text('Frase 1 · respondida'), findsOneWidget);
 
-      // Voltando à frase 1: selo de pronta e opção de trocar.
+      // Voltando à frase 1: pronta enviada e travada, sem trocar
+      // por outra nem escrever por cima.
       await _tapVisible(tester, find.text('Frase 1 · respondida'));
-      expect(find.text('Trocar por outra resposta pronta'), findsOneWidget);
+      expect(find.textContaining('FRASE 1 DE 2'), findsOneWidget);
+      expect(find.text('ENVIADA · TRAVADA'), findsOneWidget);
+      expect(find.text('resposta pronta de d1'), findsOneWidget);
       expect(
-        find.textContaining('Você usou a resposta pronta: ela vale metade'),
+        find.text('Enviou, travou: esta resposta não dá mais para editar.'),
         findsOneWidget,
+      );
+      expect(find.text('Trocar por outra resposta pronta'), findsNothing);
+      expect(find.text('Travou? Usar resposta pronta'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(
+        actions.where((a) => a['kind'] == 'resposta_pronta'),
+        hasLength(1),
+        reason: 'nenhuma segunda pronta foi pedida',
       );
     });
 
@@ -1049,70 +1163,37 @@ void main() {
       expect(find.text('um par de meias furadas'), findsNothing);
       expect(find.text('um abraço vencido'), findsNothing);
 
-      // Passo 1: primeira resposta, com o nome da autora.
+      // Passo 1: primeira resposta, anônima (autoria só na revelação).
       await pumpCena(cena(etapa: 'apresentacao', passo: 1));
-      expect(find.text('Ana respondeu:'), findsOneWidget);
+      expect(find.text('RESPOSTA A'), findsOneWidget);
+      expect(find.textContaining('Ana'), findsNothing);
       expect(find.text('um par de meias furadas'), findsOneWidget);
       expect(find.text('um abraço vencido'), findsNothing);
 
       // Passo 2: a segunda também.
       await pumpCena(cena(etapa: 'apresentacao', passo: 2));
-      expect(find.text('Beto respondeu:'), findsOneWidget);
+      expect(find.text('RESPOSTA B'), findsOneWidget);
+      expect(find.textContaining('Beto'), findsNothing);
       expect(find.text('um abraço vencido'), findsOneWidget);
 
-      // Votação: autores visíveis nos cards, sem selo de etapa.
+      // Votação: cards anônimos, sem selo de etapa nem autores.
       await pumpCena(cena(etapa: 'votacao'));
       expect(find.text('VOTAÇÃO'), findsNothing);
-      expect(find.text('Resposta de Ana'), findsOneWidget);
-      expect(find.text('Resposta de Beto'), findsOneWidget);
+      expect(find.text('RESPOSTA A'), findsOneWidget);
+      expect(find.text('RESPOSTA B'), findsOneWidget);
+      expect(find.textContaining('Ana'), findsNothing);
+      expect(find.textContaining('Beto'), findsNothing);
 
-      // Revelação: votos um a um, avatar do votante junto da
-      // resposta, sem selo de etapa nem lista "votou em".
-      await pumpCena(cena(etapa: 'revelacao'));
+      // Revelação sem nenhum voto: recado claro e barra de
+      // confirmação (sem relógio, ninguém é atropelado).
+      await pumpCena(cena(etapa: 'revelacao', pontosRevelados: true));
       expect(find.text('REVELAÇÃO DOS VOTOS'), findsNothing);
-      expect(find.text('E os votos foram…'), findsOneWidget);
-      await pumpCena(
-        cena(
-          etapa: 'revelacao',
-          passo: 1,
-          votosAna: 1,
-          votosRevelados: [
-            {
-              'votanteId': 'cida',
-              'votante': 'Cida',
-              'respostaId': 'r1',
-              'autor': 'Ana',
-            },
-          ],
-        ),
-      );
-      expect(find.text('Cida'), findsOneWidget);
-      expect(find.textContaining('votou em'), findsNothing);
-      await pumpCena(
-        cena(
-          etapa: 'revelacao',
-          passo: 2,
-          votosAna: 2,
-          votosRevelados: [
-            {
-              'votanteId': 'cida',
-              'votante': 'Cida',
-              'respostaId': 'r1',
-              'autor': 'Ana',
-            },
-            {
-              'votanteId': 'davi',
-              'votante': 'Davi',
-              'respostaId': 'r1',
-              'autor': 'Ana',
-            },
-          ],
-        ),
-      );
-      expect(find.text('Davi'), findsOneWidget);
-      expect(find.text('2 votos'), findsOneWidget);
+      expect(find.text('Ninguém votou neste confronto.'), findsOneWidget);
+      expect(find.text('Confirmar e passar'), findsOneWidget);
 
-      // Pontos só depois de todos os votos revelados.
+      // Revelação completa de uma vez: avatar de cada votante junto
+      // da resposta escolhida, pontos e vencedor na mesma cena, sem
+      // selo de etapa nem lista "votou em" embaixo.
       await pumpCena(
         cena(
           etapa: 'revelacao',
@@ -1135,9 +1216,29 @@ void main() {
           ],
         ),
       );
+      expect(find.text('Cida'), findsOneWidget);
+      expect(find.text('Davi'), findsOneWidget);
+      expect(find.textContaining('votou em'), findsNothing);
+      expect(find.text('2 votos'), findsOneWidget);
       expect(find.text('PONTOS'), findsNothing);
       expect(find.text('+250 pts'), findsOneWidget);
       expect(find.text('venceu o confronto'), findsOneWidget);
+      expect(
+        find.text(
+          '0 de 6 confirmaram · avança quando todos '
+          'confirmarem, sem pressa',
+        ),
+        findsOneWidget,
+      );
+
+      // O tempo não tira a revelação da tela; confirmar manda a
+      // ação e o botão vira aguardando a turma.
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.text('+250 pts'), findsOneWidget);
+      expect(actions.where((a) => a['kind'] == 'confirmar'), isEmpty);
+      await _tapVisible(tester, find.text('Confirmar e passar'));
+      expect(actions.where((a) => a['kind'] == 'confirmar'), hasLength(1));
+      expect(find.text('Confirmado · aguardando'), findsOneWidget);
       expect(find.textContaining('Turi'), findsNothing);
     });
   });
@@ -1164,7 +1265,7 @@ void main() {
       expect(find.text('Criar sala e mostrar QR codes'), findsNothing);
       expect(find.textContaining('Jogar sozinho'), findsNothing);
       expect(find.textContaining('Entrar na sala'), findsNothing);
-      expect(find.byTooltip('Como jogar'), findsNWidgets(2)); // um por jogo
+      expect(find.byTooltip('Como jogar'), findsNWidgets(6)); // um por jogo
 
       // Tocar no card abre a tela do jogo, onde as ações moram.
       await tester.tap(find.text('Complete a frase!'));
@@ -1234,6 +1335,8 @@ Map<String, Object?> _desafioFake(String id, String frase) => {
   'limiteCaracteres': 90,
   'minhaResposta': null,
   'respondido': false,
+  'travado': false,
+  'editavel': true,
   'textoOriginal': frase,
   'minhaPronta': false,
   'temRespostaPronta': true,
@@ -1291,6 +1394,12 @@ Map<String, Object?> _fakeView({
   'confrontosTotal': confronto?['total'] ?? 0,
   'quantosVotaram': 0,
   'faltamVotar': 4,
+  'semRelogio': fase != 'escrita',
+  'aguardandoConfirmacao':
+      fase == 'resultados' || confronto?['etapa'] == 'revelacao',
+  'euConfirmei': false,
+  'confirmados': const <String>[],
+  'faltamConfirmar': const ['eu', 'ana', 'beto', 'cida', 'davi', 'elisa'],
 };
 
 Object? _deepCopy(Object? value) {
@@ -1326,6 +1435,8 @@ class _FakeGameState extends State<_FakeGame> {
           for (final desafio in desafios) {
             if (desafio['id'] == action['desafioId']) {
               desafio['respondido'] = true;
+              desafio['travado'] = true;
+              desafio['editavel'] = false;
               desafio['minhaPronta'] = action['kind'] == 'resposta_pronta';
               desafio['minhaResposta'] = action['kind'] == 'resposta_pronta'
                   ? 'resposta pronta de ${action['desafioId']}'

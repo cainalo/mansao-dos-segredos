@@ -15,6 +15,10 @@ import '../multiplayer/protocol.dart';
 import '../multiplayer/room.dart';
 import 'brand.dart';
 import 'complete_frase_screen.dart';
+import 'desenho_screen.dart';
+import 'impostor_screen.dart';
+import 'mimica_screen.dart';
+import 'quem_sou_eu_screen.dart';
 import 'lobby_screen.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
@@ -29,6 +33,38 @@ Widget _gameView({
 }) {
   if (view['gameId'] == 'stop') {
     return StopView(
+      view: view,
+      isHost: isHost,
+      topInset: topInset,
+      onAction: onAction,
+    );
+  }
+  if (view['gameId'] == 'desenho') {
+    return DesenhoView(
+      view: view,
+      isHost: isHost,
+      topInset: topInset,
+      onAction: onAction,
+    );
+  }
+  if (view['gameId'] == 'impostor') {
+    return ImpostorView(
+      view: view,
+      isHost: isHost,
+      topInset: topInset,
+      onAction: onAction,
+    );
+  }
+  if (view['gameId'] == 'mimica') {
+    return MimicaView(
+      view: view,
+      isHost: isHost,
+      topInset: topInset,
+      onAction: onAction,
+    );
+  }
+  if (view['gameId'] == 'quem-sou-eu') {
+    return QuemSouEuView(
       view: view,
       isHost: isHost,
       topInset: topInset,
