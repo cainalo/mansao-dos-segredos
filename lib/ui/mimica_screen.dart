@@ -135,6 +135,7 @@ void _abrirGuiaMimica(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => PartyExplicacao(
+        artStyle: PartyArtStyle.theater,
           titulo: 'Mímica',
           passos: _passosExplicacao,
           cor: _corJogo,
@@ -226,6 +227,7 @@ class _MimicaSetupScreenState extends State<MimicaSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return PartySetupShell(
+      artStyle: PartyArtStyle.theater,
       nome: 'Mímica',
       capa: 'assets/images/mimica/capa.webp',
       cor: _corJogo,
@@ -238,6 +240,7 @@ class _MimicaSetupScreenState extends State<MimicaSetupScreen> {
       },
       onSolo: () => _abrir(
         PartySoloSetup(
+          artStyle: PartyArtStyle.theater,
           nomeJogo: 'Mímica',
           cor: _corJogo,
           minBots: 2,
@@ -686,6 +689,7 @@ class _MimicaSoloScreenState extends State<_MimicaSoloScreen> {
   Widget build(BuildContext context) {
     if (!_explicacaoVista) {
       return PartyExplicacao(
+        artStyle: PartyArtStyle.theater,
         titulo: 'Mímica sozinho',
         passos: _passosExplicacao,
         cor: _corJogo,
@@ -835,6 +839,7 @@ class _MimicaViewState extends State<MimicaView> {
         pvInt(view['volta'], 1) == 1 &&
         view['solo'] != true) {
       return PartyExplicacao(
+        artStyle: PartyArtStyle.theater,
         titulo: 'Mímica',
         passos: _passosExplicacao,
         cor: _corJogo,
@@ -843,7 +848,8 @@ class _MimicaViewState extends State<MimicaView> {
     }
     return Material(
       color: TurmoraColors.background,
-      child: TurmoraBackground(
+      child: PartyIdentityBackground(
+        style: PartyArtStyle.theater,
         child: Stack(
           children: [
             Positioned.fill(
