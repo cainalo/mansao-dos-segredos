@@ -161,6 +161,7 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (soloContext) => PartySoloSetup(
+          artStyle: PartyArtStyle.sketchbook,
           nomeJogo: 'Desenho',
           cor: DesenhoColors.rosa,
           minBots: 2,
@@ -201,6 +202,7 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return PartySetupShell(
+      artStyle: PartyArtStyle.sketchbook,
       nome: 'Desenho',
       capa: 'assets/images/desenho/capa.webp',
       cor: DesenhoColors.rosa,
@@ -797,6 +799,7 @@ class _DesenhoViewState extends State<DesenhoView> {
   Widget build(BuildContext context) {
     if (_mostrandoExplicacao) {
       return PartyExplicacao(
+        artStyle: PartyArtStyle.sketchbook,
         titulo: 'Desenho',
         cor: DesenhoColors.rosa,
         passos: const [
@@ -837,7 +840,8 @@ class _DesenhoViewState extends State<DesenhoView> {
     }
     return Material(
       color: TurmoraColors.background,
-      child: TurmoraBackground(
+      child: PartyIdentityBackground(
+        style: PartyArtStyle.sketchbook,
         child: Stack(
           children: [
             SafeArea(
