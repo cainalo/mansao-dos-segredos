@@ -49,7 +49,8 @@ class TurmoraHomeScreen extends StatefulWidget {
   State<TurmoraHomeScreen> createState() => _TurmoraHomeScreenState();
 }
 
-class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
+class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
+    with WidgetsBindingObserver {
   final _updateService = AppUpdateService();
 
   /// Perfil salvo do jogador (personagem, cor e apelido).
@@ -58,6 +59,7 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
   AppUpdate? _availableUpdate;
   File? _downloadedUpdate;
   bool _checkingUpdate = true;
+  bool _updateCheckInFlight = false;
 
   /// Regra do Cainã (2026-12-17): atualização disponível bloqueia o
   /// app com modal em tela cheia; sem atualização, a primeira abertura
@@ -72,10 +74,25 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkForUpdates();
     _loadProfile();
     // Trilha do app no catálogo (respeita volume/mudo salvos).
     ServicoDeSom.instancia.tocarTrilhaApp();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted &&
+        (ModalRoute.of(context)?.isCurrent ?? true)) {
+      _checkForUpdates();
+    }
   }
 
   Future<void> _loadProfile() async {
@@ -102,6 +119,7 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
       ServicoDeSom.instancia.tocarTrilhaApp();
       // O perfil pode ter mudado ao criar/entrar na sala.
       await _loadProfile();
+      _checkForUpdates();
     }
   }
 
@@ -178,6 +196,8 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
   }
 
   Future<void> _checkForUpdates() async {
+    if (!mounted || _updateCheckInFlight) return;
+    _updateCheckInFlight = true;
     setState(() {
       _checkingUpdate = true;
       _updateError = null;
@@ -215,6 +235,8 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
         _updateError = 'Não foi possível verificar as atualizações agora.';
       });
       await _mostrarTourSePendente();
+    } finally {
+      _updateCheckInFlight = false;
     }
   }
 
