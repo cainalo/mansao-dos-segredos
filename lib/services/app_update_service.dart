@@ -162,7 +162,8 @@ class AppUpdateService {
       final request = await client.getUrl(Uri.parse(_releaseApi));
       request.headers
         ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json')
-        ..set(HttpHeaders.userAgentHeader, 'Turmora-Android-Updater');
+        ..set(HttpHeaders.userAgentHeader, 'Turmora-Android-Updater')
+        ..set(HttpHeaders.cacheControlHeader, 'no-cache');
       final response = await request.close().timeout(
         const Duration(seconds: 25),
       );
