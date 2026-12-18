@@ -43,6 +43,17 @@ void main() {
       expect(AppUpdateService.compareVersions('lixo', '3.6.0'), lessThan(0));
     });
 
+    test('4.0.1+36 é reconhecida como atualização do build 505', () {
+      expect(
+        AppUpdateService.compareVersions('4.0.1+36', '4.0.0+35'),
+        greaterThan(0),
+      );
+      expect(
+        AppUpdateService.compareVersions('4.0.0+35', '4.0.0+35'),
+        0,
+      );
+    });
+
     test('versão mínima da sala (gancho)', () {
       expect(
         AppUpdateService.versaoAtendeMinimo('3.6.0+29', '3.6.0+29'),
