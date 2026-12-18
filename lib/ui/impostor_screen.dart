@@ -185,6 +185,7 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return PartySetupShell(
+      artStyle: PartyArtStyle.caseFile,
       nome: 'Impostor',
       capa: _capa,
       cor: _cor,
@@ -202,6 +203,7 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
       onSolo: () {
         _abrir(
           PartySoloSetup(
+          artStyle: PartyArtStyle.caseFile,
             nomeJogo: 'Impostor',
             cor: _cor,
             minBots: 3,
@@ -709,6 +711,7 @@ class _ImpostorViewState extends State<ImpostorView> {
       final souImpostor = pvBool(view['souImpostor']);
       final categoria = pvStr(view['categoria']);
       return PartyExplicacao(
+        artStyle: PartyArtStyle.caseFile,
         titulo: 'Impostor · Rodada $_rodada de ${pvInt(view['totalRodadas'])}',
         cor: _cor,
         rotuloFinal: souImpostor ? 'Disfarçar!' : 'Dar minha pista!',
@@ -775,7 +778,8 @@ class _ImpostorViewState extends State<ImpostorView> {
 
     return Material(
       color: TurmoraColors.background,
-      child: TurmoraBackground(
+      child: PartyIdentityBackground(
+        style: PartyArtStyle.caseFile,
         child: Stack(
           children: [
             SafeArea(
