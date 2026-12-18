@@ -620,6 +620,19 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.category_rounded,
     ),
   ],
+  '3.6.2': [
+    PaginaTour(
+      titulo: 'Confrontos deitados',
+      texto:
+          'No Complete a frase, a explicação e a escrita continuam '
+          'com o celular em pé, mas os confrontos agora são deitados: '
+          'a frase em cima e uma resposta de cada lado, tudo visível '
+          'de uma vez, sem cortar e sem rolar. O placar da rodada e '
+          'o pódio também ganharam a tela deitada.',
+      imagem: 'assets/images/complete-frase/capa.webp',
+      icone: Icons.stay_current_landscape_rounded,
+    ),
+  ],
 };
 
 /// Chave da última versão cujo tour já foi visto (ou registrada).
