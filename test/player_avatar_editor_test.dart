@@ -1,4 +1,8 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mansao_dos_segredos/ui/player_avatar.dart';
@@ -466,8 +470,11 @@ void main() {
       const initial = PlayerProfile(nome: 'Ana');
       await pumpEditor(tester, initial: initial, onChanged: (p) => chosen = p);
 
-      // Desfazer começa desabilitado.
-      final desfazer = find.widgetWithText(OutlinedButton, 'Desfazer');
+      // Desfazer (ícone com tooltip) começa desabilitado.
+      final desfazer = find.descendant(
+        of: find.byTooltip('Desfazer'),
+        matching: find.byType(OutlinedButton),
+      );
       expect(tester.widget<OutlinedButton>(desfazer).onPressed, isNull);
 
       await tapText(tester, 'Aleatorizar');
@@ -475,7 +482,10 @@ void main() {
       expect(chosen, isNot(initial));
       expect(chosen?.nome, 'Ana');
 
-      await tapText(tester, 'Desfazer');
+      await tester.ensureVisible(desfazer);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(desfazer);
+      await tester.pump(const Duration(milliseconds: 350));
       expect(chosen, initial);
       expect(tester.widget<OutlinedButton>(desfazer).onPressed, isNull);
     });
@@ -516,6 +526,217 @@ void main() {
       await tester.tap(apagar);
       await tester.pump();
       expect(await PlayerProfile.loadSalvos(), isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('contraste personagem × fundo', () {
+    Future<Color> pixel(
+      WidgetTester tester,
+      GlobalKey chave,
+      int x,
+      int y,
+    ) async {
+      final boundary =
+          chave.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      late ByteData bytes;
+      late int largura;
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        largura = image.width;
+        bytes = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+      });
+      final i = (y * largura + x) * 4;
+      return Color.fromARGB(
+        bytes.getUint8(i + 3),
+        bytes.getUint8(i),
+        bytes.getUint8(i + 1),
+        bytes.getUint8(i + 2),
+      );
+    }
+
+    Future<GlobalKey> pumpAvatar(
+      WidgetTester tester, {
+      required String avatarId,
+      required String corId,
+      AvatarStyle estilo = const AvatarStyle(fundoId: 'liso'),
+    }) async {
+      final chave = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: RepaintBoundary(
+                key: chave,
+                child: PlayerAvatar(
+                  avatarId: avatarId,
+                  corId: corId,
+                  size: 100,
+                  estilo: estilo,
+                  animado: false,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      return chave;
+    }
+
+    testWidgets('fundo é profundo em todas as cores; moldura é a cor viva', (
+      tester,
+    ) async {
+      for (final cor in playerColorOptions) {
+        final chave = await pumpAvatar(tester, avatarId: 'sapo', corId: cor.id);
+        // Canto interno do distintivo, fora da placa: só fundo.
+        final fundo = await pixel(tester, chave, 12, 24);
+        expect(
+          fundo.computeLuminance(),
+          lessThan(0.30),
+          reason: 'fundo ${cor.id} claro demais: $fundo',
+        );
+        // Topo do anel da moldura: a cor do jogador, viva.
+        final moldura = await pixel(tester, chave, 50, 2);
+        expect(
+          (moldura.r - cor.color.r).abs() +
+              (moldura.g - cor.color.g).abs() +
+              (moldura.b - cor.color.b).abs(),
+          lessThan(0.35),
+          reason: 'moldura ${cor.id} longe da cor: $moldura',
+        );
+      }
+    });
+
+    testWidgets('acessório na cor do jogador salta do fundo da mesma cor', (
+      tester,
+    ) async {
+      // Boné verde do sapo em fundo verde: antes sumia, agora a copa
+      // (cor viva) fica bem mais clara que o fundo profundo.
+      final chave = await pumpAvatar(
+        tester,
+        avatarId: 'sapo',
+        corId: 'verde',
+        estilo: const AvatarStyle(acessorioId: 'bone', fundoId: 'liso'),
+      );
+      final fundo = await pixel(tester, chave, 12, 24);
+      final bone = await pixel(tester, chave, 50, 21);
+      expect(
+        bone.computeLuminance() - fundo.computeLuminance(),
+        greaterThan(0.15),
+        reason: 'boné $bone vs fundo $fundo',
+      );
+    });
+  });
+
+  group('editor sem rolagem vertical', () {
+    Future<void> abrirFolha(
+      WidgetTester tester,
+      Size tamanho, {
+      PlayerProfile initial = const PlayerProfile(
+        nome: 'Cainã',
+        avatarId: 'sapo',
+        corId: 'verde',
+        estilo: AvatarStyle(acessorioId: 'bone', fundoId: 'raios'),
+      ),
+    }) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = tamanho;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: FilledButton(
+                  onPressed: () =>
+                      showPlayerProfileSheet(context, initial: initial),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('abrir'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    double maiorAvatar(WidgetTester tester) => tester
+        .widgetList<PlayerAvatar>(find.byType(PlayerAvatar))
+        .map((avatar) => avatar.size)
+        .reduce(math.max);
+
+    testWidgets('prévia protagonista, grade paginada, nada rola na vertical', (
+      tester,
+    ) async {
+      await abrirFolha(tester, const Size(390, 844));
+      expect(find.text('Seu personagem'), findsOneWidget);
+      // Bem maior que os 104 de antes.
+      expect(maiorAvatar(tester), greaterThanOrEqualTo(170));
+      // Rolagem só horizontal (abas); grade travada, paginada.
+      for (final scroll in tester.widgetList<SingleChildScrollView>(
+        find.byType(SingleChildScrollView),
+      )) {
+        expect(scroll.scrollDirection, Axis.horizontal);
+      }
+      for (final grade in tester.widgetList<GridView>(find.byType(GridView))) {
+        expect(grade.physics, isA<NeverScrollableScrollPhysics>());
+      }
+      expect(find.text('1 de 3'), findsOneWidget);
+      await tester.tap(find.byTooltip('Próxima página'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('2 de 3'), findsOneWidget);
+      expect(find.text('Cachorro'), findsOneWidget);
+      await tester.tap(find.byTooltip('Página anterior'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('1 de 3'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('deitado e tela pequena cabem sem estourar', (tester) async {
+      await abrirFolha(tester, const Size(844, 390));
+      expect(maiorAvatar(tester), greaterThanOrEqualTo(118));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Pronto'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      await abrirFolha(tester, const Size(360, 640));
+      expect(maiorAvatar(tester), greaterThanOrEqualTo(118));
+      expect(find.text('1 de 3'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Rosto abre uma sub-decisão por vez', (tester) async {
+      await abrirFolha(
+        tester,
+        const Size(390, 844),
+        initial: const PlayerProfile(
+          nome: 'Cainã',
+          avatarId: 'humana',
+          corId: 'rosa',
+          estilo: AvatarStyle(cabeloId: 'rosa', roupaId: 'rosa'),
+        ),
+      );
+      await tester.ensureVisible(find.text('Rosto').first);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Rosto').first, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Feliz'), findsOneWidget);
+
+      await tester.tap(find.text('Pele').first, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Tom 6'), findsOneWidget);
+      expect(find.text('Feliz'), findsNothing);
+
+      await tester.tap(find.text('Cabelo').first, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Grisalho'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

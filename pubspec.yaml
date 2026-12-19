@@ -3,7 +3,7 @@ description: "Turmora — jogos da turma, cada um no seu celular."
 publish_to: 'none'
 # 3.0.0: virada de escopo (2026-12-17) — o catálogo de 25 jogos saiu e
 # o app foca em um jogo de cada vez, começando pelo Complete a frase.
-version: 4.3.0+41
+version: 4.4.0+42
 environment:
   sdk: ^3.14.2
 

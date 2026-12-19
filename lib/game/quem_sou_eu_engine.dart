@@ -259,7 +259,7 @@ class QuemSouEuGame {
        jogadores = List.unmodifiable(jogadores),
        _random = Random(seed) {
     if (jogadores.length < 3 || jogadores.length > 12) {
-      throw ArgumentError('Quem sou eu? precisa de 3 a 12 jogadores.');
+      throw ArgumentError('CODINOME precisa de 3 a 12 jogadores.');
     }
     final ids = <String>{};
     for (final jogador in jogadores) {

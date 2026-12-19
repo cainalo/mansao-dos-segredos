@@ -10,7 +10,8 @@ void main() {
       final guide = turmoraGameGuides.first;
       expect(identical(guide, completeFraseGuide), isTrue);
       expect(guide.slug, 'ultima-palavra');
-      expect(guide.title, 'Complete a frase');
+      expect(guide.title, 'REMATE');
+      expect(guide.subtitle, 'complete a frase');
 
       expect(guide.objective.trim(), isNotEmpty);
       expect(guide.objective, contains('engraçado'));
@@ -62,12 +63,27 @@ void main() {
       expect(guide.tip, contains('curtas'));
     });
 
+    test('nomes criativos com subtítulo, slugs internos intactos', () {
+      // Decisão do Cainã (2026-12-19): só o nome exibido muda.
+      expect(
+        [for (final g in turmoraGameGuides) (g.slug, g.title, g.subtitle)],
+        [
+          ('ultima-palavra', 'REMATE', 'complete a frase'),
+          ('stop', 'STOP', 'categorias com a letra'),
+          ('desenho', 'RABISCO', 'desenho em cadeia'),
+          ('impostor', 'FARSANTE', 'quem está blefando?'),
+          ('mimica', 'CORPO FALA', 'mímica e palpite'),
+          ('quem-sou-eu', 'CODINOME', 'descubra quem você é'),
+        ],
+      );
+    });
+
     test('busca aceita os dois slugs do jogo e rejeita o resto', () {
       // `ultima-palavra` é o slug do guia; `complete-a-frase` é o
       // identificador usado pela sala/tela do jogo.
       expect(gameGuideBySlug('ultima-palavra'), same(completeFraseGuide));
       expect(gameGuideBySlug('complete-a-frase'), same(completeFraseGuide));
-      expect(gameGuideBySlug('complete-a-frase')?.title, 'Complete a frase');
+      expect(gameGuideBySlug('complete-a-frase')?.title, 'REMATE');
       expect(gameGuideBySlug('jogo-inexistente'), isNull);
       // Jogos do catálogo removido não têm mais guia.
       expect(gameGuideBySlug('cidade-dorme'), isNull);
@@ -100,26 +116,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('COMO JOGAR'), findsOneWidget);
       // O título da capa é exibido em caixa alta, como cartaz.
-      expect(find.text('COMPLETE A FRASE'), findsOneWidget);
+      expect(find.text('REMATE'), findsOneWidget);
+      expect(find.text('complete a frase'), findsOneWidget);
       expect(find.text(guide.objective), findsOneWidget);
-      expect(find.text(guide.steps.first), findsOneWidget);
-      expect(find.text(guide.steps.last), findsOneWidget);
-      expect(
-        find.textContaining('Como vence', findRichText: true),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining(guide.win, findRichText: true),
-        findsOneWidget,
-      );
-      // Sem apresentador: a dica é só "Dica", sem dono.
-      expect(find.textContaining('Turi', findRichText: true), findsNothing);
-      expect(find.textContaining('Dica', findRichText: true), findsWidgets);
-      expect(
-        find.textContaining(guide.tip, findRichText: true),
-        findsOneWidget,
-      );
-      expect(find.text('Jogar agora'), findsOneWidget);
+      // Guia paginado (4.4.0): passos, seções, vitória e dica
+      // aparecem página por página, sem rolagem.
+      var viuPrimeiroPasso = false;
+      var viuUltimoPasso = false;
+      var viuVitoria = false;
+      var viuDica = false;
+      for (var pagina = 0; pagina < 20; pagina++) {
+        if (find.text(guide.steps.first).evaluate().isNotEmpty) {
+          viuPrimeiroPasso = true;
+        }
+        if (find.text(guide.steps.last).evaluate().isNotEmpty) {
+          viuUltimoPasso = true;
+        }
+        if (find
+            .textContaining(guide.win, findRichText: true)
+            .evaluate()
+            .isNotEmpty) {
+          viuVitoria = true;
+        }
+        if (find
+            .textContaining(guide.tip, findRichText: true)
+            .evaluate()
+            .isNotEmpty) {
+          viuDica = true;
+        }
+        expect(find.textContaining('Turi', findRichText: true), findsNothing);
+        if (find.text('Próximo').evaluate().isEmpty) break;
+        // Toca no botão (o texto pode estar escalado pelo FittedBox).
+        await tester.tap(
+          find.ancestor(
+            of: find.text('Próximo'),
+            matching: find.byType(InkWell),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(viuPrimeiroPasso, isTrue, reason: 'primeiro passo no guia');
+      expect(viuUltimoPasso, isTrue, reason: 'último passo no guia');
+      expect(viuVitoria, isTrue, reason: 'como vence no guia');
+      expect(viuDica, isTrue, reason: 'dica no guia');
     });
   });
 }

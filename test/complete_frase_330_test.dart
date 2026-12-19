@@ -1244,8 +1244,9 @@ void main() {
   });
 
   group('home catálogo da Turmora', () {
-    testWidgets('home tem perfil e card do jogo; ações ficam dentro '
-        'da tela do jogo', (tester) async {
+    testWidgets('home tem noite em destaque e card abre capa do jogo', (
+      tester,
+    ) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(480, 915);
       tester.view.devicePixelRatio = 1;
@@ -1257,20 +1258,26 @@ void main() {
       // Catálogo: perfil + card do jogo atual.
       expect(find.text('JOGOS DA TURMA'), findsOneWidget);
       expect(find.text('SEU PERSONAGEM'), findsOneWidget);
-      await tester.ensureVisible(find.text('Complete a frase!'));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Complete a frase!'), findsOneWidget);
-
-      // Nada de ações do jogo na home.
+      expect(find.text('REMATE'), findsOneWidget);
+      // Ambiente em destaque + solo + QR (arquitetura 4.4.0).
+      expect(find.text('Criar noite de jogos'), findsOneWidget);
+      expect(find.text('Jogar sozinho'), findsOneWidget);
+      expect(find.text('Entrar com QR'), findsOneWidget);
       expect(find.text('Criar sala e mostrar QR codes'), findsNothing);
-      expect(find.textContaining('Jogar sozinho'), findsNothing);
-      expect(find.textContaining('Entrar na sala'), findsNothing);
       expect(find.byTooltip('Como jogar'), findsNWidgets(6)); // um por jogo
 
-      // Tocar no card abre a tela do jogo, onde as ações moram.
-      await tester.tap(find.text('Complete a frase!'));
+      // Tocar no card abre a capa; toque entra (guia 1ª vez por cima).
+      await tester.tap(find.text('REMATE'));
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('Entrar'), findsOneWidget);
+      await tester.tap(find.text('Entrar'));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+      if (find.text('Pular').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Pular'));
+        await tester.pump(const Duration(milliseconds: 800));
+      }
       expect(find.byType(CompleteFraseSetupScreen), findsOneWidget);
       expect(find.byTooltip('Como jogar'), findsOneWidget);
       // Fluxo invertido: primeiro decide como jogar.

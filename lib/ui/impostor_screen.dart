@@ -38,7 +38,10 @@ import '../game/impostor_engine.dart';
 import '../game/impostor_solo.dart';
 import '../multiplayer/impostor_adapter.dart';
 import '../services/sound_service.dart';
+import 'capa_jogo.dart' show JogoTurmora;
 import 'game_guide.dart';
+import 'integracao_turmora.dart'
+    show RegistradorFimDePartida, carregarPerfilLocal;
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'celebracao.dart';
@@ -1329,7 +1332,11 @@ class _AvisoGirarNoir extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class ImpostorSetupScreen extends StatefulWidget {
-  const ImpostorSetupScreen({super.key});
+  const ImpostorSetupScreen({super.key, this.modoInicial});
+
+  /// Modo já decidido na home (ex.: "Jogar sozinho"): cai direto na
+  /// configuração dele. Sem ele, a primeira decisão é o modo.
+  final ModoDeJogo? modoInicial;
 
   @override
   State<ImpostorSetupScreen> createState() => _ImpostorSetupScreenState();
@@ -1340,7 +1347,7 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
 
   /// Primeiro decide como jogar, depois configura (2026-12-19).
   /// `null` = ainda não escolheu: a tela de escolha aparece.
-  ModoDeJogo? _modoDeJogo;
+  late ModoDeJogo? _modoDeJogo = widget.modoInicial;
 
   /// Voltou para trocar de modo: a escolha reaparece com o modo
   /// anterior marcado e a configuração (e a etapa) preservadas.
@@ -1387,7 +1394,7 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
   }
 
   Future<void> _carregar() async {
-    final perfil = await PlayerProfile.load();
+    final perfil = await carregarPerfilLocal();
     final prefs = await SharedPreferences.getInstance();
     final bruto = prefs.getString(_chavePalavrasTurma);
     var palavras = const <ImpostorPalavraTurma>[];
@@ -1486,6 +1493,7 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
       final identidade = impostorGuide.identidade;
       return EscolhaModoDeJogo(
         nomeJogo: impostorGuide.title,
+        subtituloJogo: impostorGuide.subtitle,
         capa: 'assets/images/impostor/capa.webp',
         fundo: identidade.fundo,
         fundoClaro: identidade.fundoClaro,
@@ -1683,7 +1691,7 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'IMPOSTOR',
+                        'FARSANTE',
                         style: _maquina(34, espacamento: 3.5, altura: 1),
                       ),
                     ],
@@ -2312,7 +2320,7 @@ class _ImpostorSoloSetupState extends State<_ImpostorSoloSetup> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'IMPOSTOR SOZINHO',
+                        'FARSANTE SOZINHO',
                         style: _maquina(19, espacamento: 1.4),
                       ),
                     ),
@@ -2534,6 +2542,10 @@ class ImpostorView extends StatefulWidget {
 }
 
 class _ImpostorViewState extends State<ImpostorView> {
+  /// Ranking/missões/moedas do fim da partida: registra uma vez
+  /// no pódio (solo e sala) e rearma na revanche (integração 4.4.0).
+  final _registradorFim = RegistradorFimDePartida();
+
   final _pistaController = TextEditingController();
   final _chuteController = TextEditingController();
   String? _votoSelecionado;
@@ -2612,11 +2624,12 @@ class _ImpostorViewState extends State<ImpostorView> {
 
   @override
   Widget build(BuildContext context) {
+    _registradorFim.observar(context, jogo: JogoTurmora.farsante, view: view);
     if (_explicacaoAberta) {
       final souImpostor = pvBool(view['souImpostor']);
       final categoria = pvStr(view['categoria']);
       return _ExplicacaoCaso(
-        titulo: 'Impostor · Rodada $_rodada de ${pvInt(view['totalRodadas'])}',
+        titulo: 'Farsante · Rodada $_rodada de ${pvInt(view['totalRodadas'])}',
         rotuloFinal: souImpostor ? 'Disfarçar!' : 'Dar minha pista!',
         onDone: () {
           setState(() => _explicacaoVistaRodada = _rodada);

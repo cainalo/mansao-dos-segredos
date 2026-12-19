@@ -35,6 +35,45 @@ cortinas e fichas em CustomPaint/gradientes/formas sempre que
 possível, imagem gerada só onde realmente necessária (ex.: capa da
 home) e sem a tela depender dela.
 
+## Nomes criativos dos jogos (decisão do Cainã, 2026-12-19)
+
+O Cainã pediu nomes simples de uma ou duas palavras, não literais e
+criativos (como STOP/Turmora), sempre com um **subtítulo descritivo
+pequeno junto** do nome. Mapa nome antigo → nome exibido (subtítulo):
+
+| Antes | Agora | Subtítulo |
+|---|---|---|
+| Complete a frase | **REMATE** | complete a frase |
+| Stop | **STOP** (mantém) | categorias com a letra |
+| Desenho | **RABISCO** | desenho em cadeia |
+| Impostor | **FARSANTE** | quem está blefando? |
+| Mímica | **CORPO FALA** | mímica e palpite |
+| Quem sou eu? | **CODINOME** | descubra quem você é |
+
+Regras para quem mexer daqui em diante:
+
+- **Só o nome exibido muda.** Ids internos, slugs, `gameId`, rotas,
+  protocolo da sala e sincronização continuam os antigos
+  (`complete-a-frase`/`ultima-palavra`, `stop`, `desenho`,
+  `impostor`, `mimica`, `quem-sou-eu`) — não renomear classes,
+  arquivos nem chaves por causa disso.
+- Fonte única do nome+subtítulo: `GameGuide.title`/`subtitle` em
+  `lib/ui/game_guide.dart`. Home, guia "Como jogar" e a tela de
+  escolha de modo (`EscolhaModoDeJogo`, com `subtituloJogo` opcional
+  e busca pelo nome nos guias) leem daí; os adaptadores multiplayer
+  expõem o nome novo em `title` (vai no `gameTitle` da sala).
+- Substantivos comuns/papéis continuam naturais no texto corrido:
+  "o impostor" (papel), "desenho" (o desenho da pessoa), "mímica"
+  no subtítulo, nome do quadro "Complete a Frase" e o passo
+  "DESENHO" da corrente do RABISCO não são o nome do jogo.
+- Tour de novidades da próxima versão (4.4.0) já está em
+  `lib/ui/update_modal.dart` anunciando os nomes; quem publicar
+  sobe a versão no `pubspec.yaml`. Tours de versões passadas ficam
+  como registro da época, com os nomes antigos.
+- Jogo novo na fila já nasce com nome criativo curto + subtítulo
+  descritivo, no mesmo padrão.
+
+
 ## Agora: Complete a frase (3.4.0+27)
 
 - [x] **Feedback visual + frases da turma (3.4.0)**: partida em
@@ -216,3 +255,24 @@ toda entrega: nada cortado, hierarquia legível em 1s, contraste e
 escala de cinza, alvos ≥48dp, tokens consistentes, identidade
 reconhecível tapando o nome do jogo, pior caso de texto e 12
 jogadores, movimento proporcional ao momento.
+
+## Integração 4.4.0 (2026-12-19, local, sem push)
+
+Ligado: home sem rolagem com Criar noite de jogos em destaque +
+Jogar sozinho + Entrar com QR, grade dos 6 jogos, Ranking/Loja/
+Coleção/Missões visíveis; capa por jogo antes da escolha de modo +
+guia de primeira vez; guia paginado; registro de resultado no fim
+dos 6 jogos (ranking + missões, uma vez por partida, folha de
+ganhos); itens equipados no avatar local e título junto do nome;
+missões do dia com resgate e títulos; ambiente da noite solo com
+bots abrindo os jogos reais da fila e resultado real no placar da
+noite; versão 4.4.0+42 com tour.
+
+Próxima etapa imediata: ambiente da noite multiplayer por QR
+(protocolo especificado em `lib/game/ambiente_noite.dart`:
+`ambiente_acao`, `ambiente_estado`, `ambiente_iniciar_jogo`;
+anfitrião autoridade) + tradução da configuração votada para cada
+jogo. Depois: resto da auditoria de rolagem (escrita STOP, pistas
+Impostor, feed Mímica e demais pontos), filtros horizontais do
+ranking/loja paginados, cadeado/preço no editor nas opções de
+loja, limpeza de arquivos antigos do repositório.

@@ -549,7 +549,7 @@ void main() {
         clock: () => _t0,
       );
       expect(adapter.gameId, 'quem-sou-eu');
-      expect(adapter.title, 'Quem sou eu?');
+      expect(adapter.title, 'CODINOME');
       expect(adapter.minPlayers, 3);
       expect(adapter.maxPlayers, 12);
       expect(adapter.viewFor('p1')['fase'], 'aguardando');

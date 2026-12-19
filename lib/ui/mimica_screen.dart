@@ -38,7 +38,10 @@ import '../game/mimica_solo.dart';
 import '../game/stop_solo.dart' show stopCorIndice, stopPersonagemIndice;
 import '../multiplayer/mimica_adapter.dart';
 import '../services/sound_service.dart';
+import 'capa_jogo.dart' show JogoTurmora;
 import 'game_guide.dart';
+import 'integracao_turmora.dart'
+    show RegistradorFimDePartida, carregarPerfilLocal;
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'celebracao.dart';
@@ -2295,7 +2298,7 @@ void _abrirGuiaMimica(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => _ExplicacaoPalco(
-          titulo: 'Mímica',
+          titulo: 'Corpo Fala',
           rotuloFinal: 'Entendi!',
           onDone: () => Navigator.of(context).pop(),
         ),
@@ -2316,7 +2319,11 @@ void _abrirGuiaMimica(BuildContext context) {
 // ---------------------------------------------------------------------------
 
 class MimicaSetupScreen extends StatefulWidget {
-  const MimicaSetupScreen({super.key});
+  const MimicaSetupScreen({super.key, this.modoInicial});
+
+  /// Modo já decidido na home (ex.: "Jogar sozinho"): cai direto na
+  /// configuração dele. Sem ele, a primeira decisão é o modo.
+  final ModoDeJogo? modoInicial;
 
   @override
   State<MimicaSetupScreen> createState() => _MimicaSetupScreenState();
@@ -2332,11 +2339,11 @@ class _MimicaSetupScreenState extends State<MimicaSetupScreen> {
   /// Modo decidido antes de configurar (inversão de fluxo):
   /// `null` mostra a escolha de modo; a configuração fica
   /// preservada no estado ao trocar de modo.
-  ModoDeJogo? _modoDeJogo;
+  late ModoDeJogo? _modoDeJogo = widget.modoInicial;
 
   /// Último modo escolhido, para marcar o card ao voltar à
   /// escolha sem perder a configuração já feita.
-  ModoDeJogo? _modoAnterior;
+  late ModoDeJogo? _modoAnterior = widget.modoInicial;
   final _palavraTurmaController = TextEditingController();
   String _categoriaTurma = 'acoes';
 
@@ -2417,7 +2424,8 @@ class _MimicaSetupScreenState extends State<MimicaSetupScreen> {
     if (_modoDeJogo == null) {
       final identidade = mimicaGuide.identidade;
       return EscolhaModoDeJogo(
-        nomeJogo: 'Mímica',
+        nomeJogo: mimicaGuide.title,
+        subtituloJogo: mimicaGuide.subtitle,
         capa: 'assets/images/mimica/capa.webp',
         fundo: identidade.fundo,
         fundoClaro: identidade.fundoClaro,
@@ -3115,7 +3123,7 @@ class _MimicaSoloSetupState extends State<_MimicaSoloSetup> {
                   const Center(child: _MascarasDuplas(tamanho: 72)),
                   const SizedBox(height: 18),
                   Text(
-                    'Mímica sozinho',
+                    'Corpo Fala sozinho',
                     textAlign: TextAlign.center,
                     style: _cartaz(tamanho: 30),
                   ),
@@ -3189,7 +3197,7 @@ class _MimicaSoloScreenState extends State<_MimicaSoloScreen> {
   }
 
   Future<void> _comecar() async {
-    final profile = await PlayerProfile.load();
+    final profile = await carregarPerfilLocal();
     if (!mounted) return;
     setState(() {
       _explicacaoVista = true;
@@ -3211,7 +3219,7 @@ class _MimicaSoloScreenState extends State<_MimicaSoloScreen> {
   @override
   Widget build(BuildContext context) {
     if (!_explicacaoVista) {
-      return _ExplicacaoPalco(titulo: 'Mímica sozinho', onDone: _comecar);
+      return _ExplicacaoPalco(titulo: 'Corpo Fala sozinho', onDone: _comecar);
     }
     final session = _session;
     return Scaffold(
@@ -3292,6 +3300,10 @@ class MimicaView extends StatefulWidget {
 
 class _MimicaViewState extends State<MimicaView>
     with SingleTickerProviderStateMixin {
+  /// Ranking/missões/moedas do fim da partida: registra uma vez
+  /// no pódio (solo e sala) e rearma na revanche (integração 4.4.0).
+  final _registradorFim = RegistradorFimDePartida();
+
   final _palpiteController = TextEditingController();
   bool _explicacaoVista = false;
   String _faseSom = '';
@@ -3369,6 +3381,7 @@ class _MimicaViewState extends State<MimicaView>
 
   @override
   Widget build(BuildContext context) {
+    _registradorFim.observar(context, jogo: JogoTurmora.corpoFala, view: widget.view);
     final view = widget.view;
     // Explicação em atos antes da primeira vez: só avança no toque
     // (o ator também está lendo a dele, então o relógio não
@@ -3378,7 +3391,7 @@ class _MimicaViewState extends State<MimicaView>
         pvInt(view['volta'], 1) == 1 &&
         view['solo'] != true) {
       return _ExplicacaoPalco(
-        titulo: 'Mímica',
+        titulo: 'Corpo Fala',
         onDone: () => setState(() => _explicacaoVista = true),
       );
     }

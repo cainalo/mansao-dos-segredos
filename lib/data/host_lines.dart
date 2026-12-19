@@ -230,7 +230,7 @@ String _fill(
   int? points,
   String? answerText,
 }) => text
-    .replaceAll('{jogo}', gameTitle ?? 'Complete a frase')
+    .replaceAll('{jogo}', gameTitle ?? 'REMATE')
     .replaceAll('{nome}', playerName ?? 'turma')
     .replaceAll('{rodada}', round?.toString() ?? 'final')
     .replaceAll('{total}', totalRounds?.toString() ?? '')
@@ -465,7 +465,7 @@ abstract final class CompleteFraseLines {
   }) {
     final variants = _lines[phase] ?? const <HostLine>[];
     final raw = variants.isEmpty
-        ? const HostLine(eyebrow: 'COMPLETE A FRASE', title: 'Luz na turma!')
+        ? const HostLine(eyebrow: 'REMATE', title: 'Luz na turma!')
         : variants[seed.abs() % variants.length];
     return _filled(
       raw,
@@ -587,22 +587,22 @@ abstract final class CompleteFraseLines {
     CompleteFrasePhase.abertura: [
       HostLine(
         eyebrow: 'COMEÇA O PROGRAMA',
-        title: 'Complete a frase!',
+        title: 'REMATE!',
         body: 'Uma frase incompleta, várias cabeças perigosas.',
       ),
       HostLine(
         eyebrow: 'LUZ NA TURMA',
-        title: 'Complete a frase!',
+        title: 'REMATE!',
         body: 'O começo é meu. O final… é problema de vocês!',
       ),
       HostLine(
         eyebrow: 'DIRETO DO ESTÚDIO',
-        title: 'Complete a frase!',
+        title: 'REMATE!',
         body: 'Frase na parede, imaginação solta e voto na mão!',
       ),
       HostLine(
         eyebrow: 'NO AR',
-        title: 'Complete a frase!',
+        title: 'REMATE!',
         body: 'Hoje quem escreve o roteiro é a turma. Valendo!',
       ),
     ],
@@ -1186,7 +1186,7 @@ abstract final class HostLines {
       HostLine(
         eyebrow: 'AUDITÓRIO CHEIO',
         title: 'Casa cheia!',
-        body: 'Todo mundo dentro. Que comece o Complete a frase!',
+        body: 'Todo mundo dentro. Que comece o REMATE!',
       ),
     ],
     HostMoment.comecou: [

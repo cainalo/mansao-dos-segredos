@@ -1,47 +1,47 @@
-/// **Complete a frase** — telas do jogo, com direção artística própria.
+/// **REMATE** (complete a frase) — telas do jogo, com direção
+/// artística própria refeita em 2026-12-19, no nível do Stop.
 ///
-/// Arte do jogo: **cartazes tipográficos coloridos**. Letras grandes e
-/// expressivas, paleta vibrante (amarelo, rosa choque, turquesa,
-/// laranja, verde, azul) sobre roxo profundo e cards **coloridos**
-/// (cada fase/lado com a sua cor), borda grossa de tinta e sombra
-/// dura deslocada na cor do cartaz. Simplificar é tirar elementos,
-/// não a cor (feedback do Cainã, 2026-12-17): nada de card branco
-/// apagado, títulos com letras coloridas e tela inteira limpa.
+/// Arte do jogo: **mural de lambe-lambe brasileiro**. Parede clara de
+/// reboco quente com retalhos de cartazes antigos nas bordas, meio-tom
+/// de impressão e faixas de cola — tudo desenhado em código (vetor,
+/// sem imagem de IA). Cada card é um **papel colado torto** no mural:
+/// papel tingido na cor do cartaz, borda grossa de tinta, sombra dura
+/// deslocada, fita adesiva no topo, aspas gigantes e carimbos
+/// rotacionados ("SEU VOTO", "autor secreto", "ENVIADA · TRAVADA").
+/// É a mesma família do Stop (papel claro em tela inteira, card
+/// colorido com borda grossa e sombra dura, título com personalidade,
+/// poucos elementos), mas sem o caderno pautado: aqui o material é
+/// cartaz de rua colado na parede. A abertura (escolha de modo) é o
+/// mural à noite, em tinta roxa profunda; a partida é o mural de dia.
 ///
 /// **Sem apresentador** (decisão do Cainã, 2026-12-17): antes de cada
 /// rodada, UMA tela de explicação (quadro, regra e pontos) que só
 /// avança no toque, com o relógio pausado; a tela da partida fica
 /// limpa, só o jogo, sem balão explicando de novo.
 ///
-/// **Tela inteira e calma** (feedback do Cainã na 3.3.0, estímulo
-/// demais): a partida ocupa a tela toda, sem moldura/card externo,
-/// sem cardzinhos de etapas nem selos de fase; sobra um numerinho
-/// discreto de confronto e um cronômetro simples. Entre confrontos,
-/// uma tela inteira anuncia só "Confronto N" e espera o toque (com o
-/// relógio pausado pela cena), para a troca ser impossível de perder.
-/// Na revelação, o avatar de cada votante aparece junto da resposta
-/// em que votou — nada de lista "fulano votou em ciclano". Antes da
-/// rodada 1, a fase `criacao` deixa cada jogador criar (ou pular)
-/// uma frase para a turma.
+/// **Tela inteira e calma**: a partida ocupa a tela toda, sem
+/// moldura/card externo, sem cardzinhos de etapas nem selos de fase;
+/// sobra um numerinho discreto de confronto e um cronômetro simples.
+/// Entre confrontos, uma tela inteira anuncia só "Confronto N" e
+/// espera o toque (com o relógio pausado pela cena). Na revelação, o
+/// avatar de cada votante aparece junto da resposta em que votou —
+/// nada de lista "fulano votou em ciclano". Antes da rodada 1, a fase
+/// `criacao` deixa cada jogador criar (ou pular) uma frase para a
+/// turma. Tempo só na resposta; nas outras etapas, avança quando
+/// todos confirmam.
 ///
 /// Mecânica **um contra um**: cada jogador recebe **duas frases**
-/// secretas e pode trocar entre elas; outra pessoa (sem ninguém saber
-/// quem) recebeu a mesma frase. Botão de resposta pronta (escrita para
-/// aquela frase, metade dos pontos) para quem travou. A votação é
-/// **cinematográfica, confronto por confronto**: a frase entra com
-/// suspense, depois as duas respostas **anônimas** (cartaz A × cartaz
-/// B, sem nome/avatar/cor do autor), a turma vota, e só na revelação
-/// aparece quem escreveu cada uma, junto com quem votou em quem e os
-/// pontos — só então vem o próximo confronto. (Autoria só depois dos
-/// votos: decisão do Cainã, 2026-12-17.)
-///
-/// **Estilo refeito (2026-12-17)**: mesma família estética do Stop —
-/// papel, card colorido com borda grossa de tinta e sombra dura,
-/// título com personalidade, poucos elementos — mas com identidade
-/// própria de **cartaz de programa de TV de humor**: faixa de
-/// marquise com lâmpadas no topo do card, meio-tom (halftone) de
-/// cartaz impresso, aspas gigantes, picote de ingresso e carimbo
-/// "SEU VOTO". Nada de caderno pautado: aqui é palco e cartolina.
+/// secretas e pode trocar entre elas antes de enviar; outra pessoa
+/// (sem ninguém saber quem) recebeu a mesma frase. Enviou, travou:
+/// sem editar depois e sem confirmação geral extra. Botão de resposta
+/// pronta (escrita para aquela frase, metade dos pontos) para quem
+/// travou. A votação é **confronto por confronto**: a frase entra com
+/// suspense, depois as duas respostas **anônimas** (papel A × papel
+/// B, sem nome/avatar/cor do autor — a cor e a inclinação são da
+/// posição, nunca da pessoa), a turma vota, e só na revelação aparece
+/// quem escreveu cada uma, junto com quem votou em quem e os pontos —
+/// só então vem o próximo confronto. (Autoria só depois dos votos:
+/// decisão do Cainã, 2026-12-17.)
 library;
 
 import 'dart:math' as math;
@@ -55,7 +55,10 @@ import '../data/frases_criadas.dart';
 import '../game/complete_frase_engine.dart';
 import '../multiplayer/complete_frase_adapter.dart';
 import '../services/sound_service.dart';
+import 'capa_jogo.dart' show JogoTurmora;
 import 'game_guide.dart';
+import 'integracao_turmora.dart'
+    show RegistradorFimDePartida;
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'motion.dart';
@@ -70,25 +73,65 @@ import 'player_avatar.dart';
 import 'solo_frase_screen.dart';
 import 'sound_control.dart';
 
-/// Paleta própria do Complete a frase.
+/// Paleta própria do REMATE: tintas de cartaz impresso sobre a
+/// parede clara do mural. [fundo]/[fundoClaro] são o mural à noite
+/// (abertura e folha do guia); a partida usa [parede]/[paredeClara].
 abstract final class FraseColors {
-  static const fundo = Color(0xFF2B1055);
-  static const fundoClaro = Color(0xFF3D1A78);
-  static const papel = Color(0xFFFFF6E5);
-  static const tinta = Color(0xFF1D1440);
-  static const amarelo = Color(0xFFFFC400);
-  static const rosa = Color(0xFFFF2E88);
-  static const turquesa = Color(0xFF00C2C7);
-  static const laranja = Color(0xFFFF7A1A);
-  static const verde = Color(0xFF7ED957);
-  static const azul = Color(0xFF3E7BFA);
+  /// Mural à noite (abertura/guia): tinta roxa profunda.
+  static const fundo = Color(0xFF2A1450);
+  static const fundoClaro = Color(0xFF40206E);
+
+  /// Parede do mural de dia (partida e configuração).
+  static const parede = Color(0xFFF1DFBA);
+  static const paredeClara = Color(0xFFFAF0D7);
+
+  /// Papel do cartaz colado e tinta do contorno/texto.
+  static const papel = Color(0xFFFFFCF0);
+  static const tinta = Color(0xFF21183D);
+
+  /// Texto secundário sobre parede/papel (marrom quente de cola seca).
+  static const suave = Color(0xFF6E5F52);
+
+  static const amarelo = Color(0xFFFFB800);
+  static const rosa = Color(0xFFF5277E);
+  static const turquesa = Color(0xFF00A8B5);
+  static const laranja = Color(0xFFFF6B1A);
+  static const verde = Color(0xFF4CAF2E);
+  static const azul = Color(0xFF2F6BFF);
+  static const roxo = Color(0xFF7C3AED);
+
+  /// Versões escuras para texto sobre parede clara (títulos, pontos).
+  static const turquesaEscuro = Color(0xFF007E8A);
+  static const verdeEscuro = Color(0xFF2E8B1F);
 
   static const acentos = [amarelo, rosa, turquesa, laranja, verde, azul];
 
+  /// Cores das letras dos títulos: saturadas o bastante para lerem
+  /// sobre a parede clara (amarelo puro some no creme).
+  static const acentosTitulo = [
+    rosa,
+    turquesaEscuro,
+    laranja,
+    verdeEscuro,
+    azul,
+    roxo,
+  ];
+
   static Color acento(int index) => acentos[index % acentos.length];
+
+  static Color acentoTitulo(int index) =>
+      acentosTitulo[index % acentosTitulo.length];
 }
 
-const _imagens = 'assets/images/complete-frase';
+/// Cor do texto/ícone sobre uma tinta de cartaz: tinta nas cores
+/// claras (amarelo, verde, turquesa, laranja), branco nas escuras.
+Color _fgSobre(Color cor) =>
+    cor == FraseColors.amarelo ||
+        cor == FraseColors.verde ||
+        cor == FraseColors.turquesa ||
+        cor == FraseColors.laranja
+    ? FraseColors.tinta
+    : Colors.white;
 
 /// A fase pede o celular deitado? Explicação e escrita são em pé
 /// (digitar); confrontos (apresentação, votação e revelação),
@@ -159,14 +202,15 @@ Widget buildRoomGameView({
 // Fundo e componentes de cartaz
 // ---------------------------------------------------------------------------
 
-/// Luz do palco em cada momento do programa: normal durante o jogo,
-/// baixa no suspense da revelação e acesa na celebração do pódio.
+/// Luz do mural em cada momento: dia normal durante o jogo, fim de
+/// tarde no suspense da revelação e parede acesa no pódio.
 enum _StageLight { normal, suspense, celebracao }
 
-/// Palco do programa, calmo de propósito (feedback do Cainã: estímulo
-/// visual demais): gradiente, cenário da cena bem discreto, holofotes
-/// fixos e suaves e vinheta. Nada se mexe atrás do conteúdo e nenhuma
-/// camada decorativa captura toque ou arrasto.
+/// O mural de lambe-lambe em tela inteira: parede clara de reboco
+/// com retalhos de cartazes antigos, meio-tom de impressão e faixas
+/// de cola, tudo em vetor. Calmo de propósito (poucos elementos):
+/// nada se mexe atrás do conteúdo e nenhuma camada decorativa
+/// captura toque ou arrasto.
 class _FraseBackground extends StatelessWidget {
   const _FraseBackground({
     required this.child,
@@ -176,7 +220,7 @@ class _FraseBackground extends StatelessWidget {
 
   final Widget child;
 
-  /// Cor do holofote central (a cor do quadro/fase).
+  /// Cor do retalho principal do mural (a cor do quadro/fase).
   final Color accent;
   final _StageLight light;
 
@@ -196,14 +240,14 @@ class _FraseBackground extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: suspense
-                        ? const [Color(0xFF24104A), Color(0xFF150830)]
-                        : const [FraseColors.fundoClaro, FraseColors.fundo],
+                        ? const [Color(0xFFF0DDB2), Color(0xFFE4CC96)]
+                        : const [FraseColors.paredeClara, FraseColors.parede],
                   ),
                 ),
               ),
               Positioned.fill(
                 child: CustomPaint(
-                  painter: _StagePainter(accent: accent, light: light),
+                  painter: _MuralPainter(accent: accent, light: light),
                 ),
               ),
             ],
@@ -215,10 +259,11 @@ class _FraseBackground extends StatelessWidget {
   }
 }
 
-/// Pintura do palco: holofotes fixos e suaves, chão e vinheta.
-/// Barata de propósito (poucas dezenas de formas, sem blur pesado).
-class _StagePainter extends CustomPainter {
-  const _StagePainter({required this.accent, required this.light});
+/// Pintura do mural: retalhos de cartazes antigos colados nas bordas
+/// (tortos, com meio-tom), faixa rasgada da cor da fase embaixo,
+/// pontinhos de impressão e vinheta suave. Barata de propósito.
+class _MuralPainter extends CustomPainter {
+  const _MuralPainter({required this.accent, required this.light});
 
   final Color accent;
   final _StageLight light;
@@ -227,145 +272,189 @@ class _StagePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final suspense = light == _StageLight.suspense;
     final celebracao = light == _StageLight.celebracao;
-    final beamAlpha = suspense
-        ? 0.03
-        : celebracao
-        ? 0.08
-        : 0.05;
+    final w = size.width;
+    final h = size.height;
 
-    // Holofotes: dois laterais cruzando o palco e um central na cor da
-    // fase, todos balançando devagar em fases diferentes.
-    void beam(Offset source, double targetX, Color color, double alpha) {
-      final floorY = size.height * 0.94;
-      final spread = size.width * 0.20;
-      final path = Path()
-        ..moveTo(source.dx, source.dy)
-        ..lineTo(targetX - spread, floorY)
-        ..lineTo(targetX + spread, floorY)
-        ..close();
-      final paint = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            color.withValues(alpha: alpha),
-            color.withValues(alpha: alpha * 0.25),
-            color.withValues(alpha: 0),
-          ],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-      canvas.drawPath(path, paint);
-      // Poça de luz no chão onde o feixe pousa.
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(targetX, floorY),
-          width: spread * 2,
-          height: 26,
-        ),
-        Paint()..color = color.withValues(alpha: alpha * 0.55),
-      );
-      // Fonte do holofote.
-      canvas.drawCircle(
-        source,
-        7,
-        Paint()..color = Colors.white.withValues(alpha: 0.9),
-      );
-      canvas.drawCircle(
-        source,
-        13,
-        Paint()..color = color.withValues(alpha: 0.35),
-      );
+    // Faixas de cola escorrida: véus verticais bem discretos.
+    final cola = Paint()..color = Colors.white.withValues(alpha: 0.05);
+    for (final (x, largura) in [(0.12, 46.0), (0.55, 30.0), (0.86, 58.0)]) {
+      canvas.drawRect(Rect.fromLTWH(w * x, 0, largura, h), cola);
     }
 
-    beam(
-      Offset(size.width * 0.06, -6),
-      size.width * 0.62,
-      FraseColors.turquesa,
-      beamAlpha,
-    );
-    beam(
-      Offset(size.width * 0.94, -6),
-      size.width * 0.38,
-      FraseColors.rosa,
-      beamAlpha,
-    );
-    beam(
-      Offset(size.width * 0.5, -10),
-      size.width * 0.5,
-      accent,
-      beamAlpha * 1.25,
-    );
-
-    // Confetes de cartaz desenhados em código (vetor, sem imagem):
-    // retângulos e círculos nas cores do programa, determinísticos.
-    final confeteRandom = math.Random(42);
-    for (var i = 0; i < 46; i++) {
-      final x = confeteRandom.nextDouble() * size.width;
-      final y = confeteRandom.nextDouble() * size.height;
-      final cor = FraseColors.acento(i)
-          .withValues(alpha: suspense ? 0.05 : 0.13);
-      if (i.isEven) {
-        canvas.save();
-        canvas.translate(x, y);
-        canvas.rotate(confeteRandom.nextDouble() * math.pi);
-        canvas.drawRect(
-          const Rect.fromLTWH(-5, -2, 10, 4),
-          Paint()..color = cor,
-        );
-        canvas.restore();
-      } else {
-        canvas.drawCircle(Offset(x, y), 2.6, Paint()..color = cor);
+    // Retalhos de cartazes antigos nas bordas: papel tingido torto,
+    // contorno de tinta apagado e meio-tom dentro. Ficam atrás dos
+    // cards do jogo, só espiando pelas bordas da parede.
+    void retalho(Rect rect, double angulo, Color cor, double alpha) {
+      canvas.save();
+      canvas.translate(rect.center.dx, rect.center.dy);
+      canvas.rotate(angulo);
+      final local = Rect.fromCenter(
+        center: Offset.zero,
+        width: rect.width,
+        height: rect.height,
+      );
+      canvas.drawRect(local, Paint()..color = cor.withValues(alpha: alpha));
+      canvas.drawRect(
+        local,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = FraseColors.tinta.withValues(alpha: 0.07),
+      );
+      // Meio-tom do retalho.
+      final ponto = Paint()..color = cor.withValues(alpha: alpha * 0.9);
+      const gap = 13.0;
+      var linha = 0;
+      for (var y = local.top + gap / 2; y < local.bottom; y += gap, linha++) {
+        for (
+          var x = local.left + gap / 2 + (linha.isOdd ? gap / 2 : 0);
+          x < local.right;
+          x += gap
+        ) {
+          canvas.drawCircle(Offset(x, y), 1.7, ponto);
+        }
       }
+      canvas.restore();
     }
 
-    // Meio-tom de cartaz impresso nos cantos: pontinhos que somem
-    // para o centro, sem competir com os cards.
+    final forca = suspense ? 0.55 : 0.8;
+    retalho(
+      Rect.fromLTWH(-w * 0.16, -h * 0.05, w * 0.42, h * 0.20),
+      -0.05,
+      FraseColors.rosa,
+      0.16 * forca,
+    );
+    retalho(
+      Rect.fromLTWH(w * 0.78, -h * 0.04, w * 0.40, h * 0.18),
+      0.04,
+      FraseColors.turquesa,
+      0.16 * forca,
+    );
+    retalho(
+      Rect.fromLTWH(-w * 0.20, h * 0.72, w * 0.44, h * 0.24),
+      0.03,
+      FraseColors.amarelo,
+      0.20 * forca,
+    );
+    retalho(
+      Rect.fromLTWH(w * 0.82, h * 0.66, w * 0.38, h * 0.26),
+      -0.04,
+      accent,
+      0.15 * forca,
+    );
+    retalho(
+      Rect.fromLTWH(w * 0.40, -h * 0.09, w * 0.30, h * 0.13),
+      0.02,
+      FraseColors.laranja,
+      0.13 * forca,
+    );
+
+    // Sol de cartaz espiando no canto superior direito.
+    canvas.drawCircle(
+      Offset(w * 1.02, h * 0.02),
+      w * 0.16,
+      Paint()..color = FraseColors.amarelo.withValues(alpha: 0.28 * forca),
+    );
+    canvas.drawCircle(
+      Offset(w * 1.02, h * 0.02),
+      w * 0.16,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = FraseColors.tinta.withValues(alpha: 0.12),
+    );
+
+    // Meio-tom de impressão na parede inteira, crescendo para os
+    // cantos e sumindo no centro, sem competir com os papéis.
     final dotPaint = Paint()
-      ..color = Colors.white.withValues(alpha: suspense ? 0.05 : 0.09);
+      ..color = FraseColors.tinta.withValues(alpha: suspense ? 0.06 : 0.045);
     const gap = 26.0;
-    for (var x = gap / 2; x < size.width; x += gap) {
-      for (var y = gap / 2; y < size.height; y += gap) {
-        final dx = (x - size.width / 2) / (size.width / 2);
-        final dy = (y - size.height / 2) / (size.height / 2);
+    for (var x = gap / 2; x < w; x += gap) {
+      for (var y = gap / 2; y < h; y += gap) {
+        final dx = (x - w / 2) / (w / 2);
+        final dy = (y - h / 2) / (h / 2);
         final dist = math.sqrt(dx * dx + dy * dy);
         if (dist < 0.55) continue;
-        canvas.drawCircle(Offset(x, y), 2.6 * (dist - 0.45), dotPaint);
+        canvas.drawCircle(Offset(x, y), 2.4 * (dist - 0.45), dotPaint);
       }
     }
 
-    // Marquise do programa: fileira de lâmpadas no topo da tela.
-    final bulbGap = 34.0;
-    var bulb = 0;
-    for (var x = bulbGap / 2; x < size.width; x += bulbGap, bulb++) {
-      final color = FraseColors.acento(bulb);
-      canvas.drawCircle(
-        Offset(x, 7),
-        6.5,
-        Paint()..color = color.withValues(alpha: suspense ? 0.25 : 0.5),
-      );
-      canvas.drawCircle(
-        Offset(x, 7),
-        3.2,
-        Paint()..color = Colors.white.withValues(alpha: suspense ? 0.5 : 0.95),
-      );
+    // Faixa rasgada da cor da fase colada no pé da parede.
+    final faixa = Path()..moveTo(0, h);
+    const passo = 46.0;
+    var sobe = true;
+    for (var x = 0.0; x <= w + passo; x += passo, sobe = !sobe) {
+      faixa.lineTo(x, h - (sobe ? 30 : 20));
+    }
+    faixa
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+      faixa,
+      Paint()..color = accent.withValues(alpha: suspense ? 0.14 : 0.20),
+    );
+
+    // Confetes de papel picado no pódio.
+    if (celebracao) {
+      final random = math.Random(7);
+      for (var i = 0; i < 40; i++) {
+        final x = random.nextDouble() * w;
+        final y = random.nextDouble() * h * 0.55;
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate(random.nextDouble() * math.pi);
+        canvas.drawRect(
+          const Rect.fromLTWH(-5, -2, 10, 4),
+          Paint()..color = FraseColors.acento(i).withValues(alpha: 0.45),
+        );
+        canvas.restore();
+      }
     }
 
-    // Vinheta cinematográfica: bordas escurecem, centro respira.
+    // Vinheta suave: as bordas da parede escurecem um tico.
     final vignette = Paint()
       ..shader = RadialGradient(
         center: Alignment.center,
         radius: 1.05,
         colors: [
           Colors.transparent,
-          Colors.black.withValues(alpha: suspense ? 0.52 : 0.38),
+          FraseColors.tinta.withValues(alpha: suspense ? 0.22 : 0.10),
         ],
-        stops: const [0.55, 1],
+        stops: const [0.6, 1],
       ).createShader(Offset.zero & size);
     canvas.drawRect(Offset.zero & size, vignette);
   }
 
   @override
-  bool shouldRepaint(_StagePainter old) =>
+  bool shouldRepaint(_MuralPainter old) =>
       old.accent != accent || old.light != light;
+}
+
+/// Fita adesiva translúcida segurando o papel no mural.
+class _Fita extends StatelessWidget {
+  const _Fita({this.width = 76, this.angle = -0.05});
+
+  final double width;
+  final double angle;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Transform.rotate(
+        angle: angle,
+        child: Container(
+          width: width,
+          height: 20,
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFD66B).withValues(alpha: 0.62),
+            border: Border.all(
+              color: FraseColors.tinta.withValues(alpha: 0.22),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -457,8 +546,12 @@ class _PlayerBadge extends StatelessWidget {
   }
 }
 
-/// Formas decorativas fixas de cartaz: anéis, triângulos e confetes
-/// translúcidos espalhados pelas bordas, sem competir com o conteúdo.
+/// Papel colado no mural: papel tingido na cor do cartaz (pastel,
+/// como os cards do Stop), borda grossa de tinta, sombra dura
+/// deslocada na mesma cor, meio-tom de impressão no canto, fita
+/// adesiva no topo e uma inclinação leve de quem colou na pressa.
+/// Cantos quase retos (papel, não card de app) — é o material que
+/// separa o REMATE do caderno do Stop.
 class _PosterCard extends StatelessWidget {
   const _PosterCard({
     required this.child,
@@ -467,94 +560,106 @@ class _PosterCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.onTap,
     this.selected = false,
+    this.fita = true,
   });
 
   final Widget child;
 
-  /// Cor do cartaz: tinge o fundo, pinta a sombra dura e, quando
-  /// selecionado, acende o card. Cada fase/lado passa a sua cor.
+  /// Cor do cartaz: tinge o papel, pinta a sombra dura e, quando
+  /// selecionado, acende o papel. Cada fase/lado passa a sua cor.
   final Color accent;
 
+  /// Inclinação do papel colado (radianos, bem leve).
   final double rotation;
   final EdgeInsets padding;
   final VoidCallback? onTap;
   final bool selected;
 
+  /// Fita adesiva no topo do papel.
+  final bool fita;
+
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(18);
-    // Cartolina colorida de verdade (feedback do Cainã: nada de
-    // branco apagado): papel tingido forte na cor do cartaz, com
-    // degradê de papel, meio-tom impresso, borda grossa de tinta e
-    // sombra dura deslocada na mesma cor.
+    final radius = BorderRadius.circular(7);
     final fundoTopo = Color.lerp(
       accent,
       FraseColors.papel,
-      selected ? 0.30 : 0.48,
+      selected ? 0.58 : 0.78,
     )!;
     final fundoBase = Color.lerp(
       accent,
       FraseColors.papel,
-      selected ? 0.52 : 0.68,
+      selected ? 0.74 : 0.88,
     )!;
-    return AnimatedScale(
-      scale: selected ? 1.01 : 1,
-      duration: TurmoraMotion.micro,
-      curve: TurmoraMotion.curveSpring,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: [
-            BoxShadow(color: accent, offset: const Offset(6, 6)),
-            const BoxShadow(
-              color: FraseColors.tinta,
-              offset: Offset(6, 6),
-              blurRadius: 0,
-              spreadRadius: -3,
-            ),
-            if (selected)
-              BoxShadow(
-                color: accent.withValues(alpha: 0.55),
-                blurRadius: 18,
-                spreadRadius: 1,
-              ),
-          ],
-        ),
-        child: Material(
-          color: fundoBase,
-          borderRadius: radius,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: onTap,
-            child: AnimatedContainer(
-              duration: TurmoraMotion.micro,
+    return Transform.rotate(
+      angle: rotation,
+      child: AnimatedScale(
+        scale: selected ? 1.012 : 1,
+        duration: TurmoraMotion.micro,
+        curve: TurmoraMotion.curveSpring,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: radius,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [fundoTopo, fundoBase],
-                ),
-                border: Border.all(
-                  color: FraseColors.tinta,
-                  width: selected ? 4 : 3,
-                ),
+                boxShadow: [
+                  BoxShadow(color: accent, offset: const Offset(6, 6)),
+                  const BoxShadow(
+                    color: FraseColors.tinta,
+                    offset: Offset(6, 6),
+                    blurRadius: 0,
+                    spreadRadius: -3.5,
+                  ),
+                  if (selected)
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.5),
+                      blurRadius: 18,
+                      spreadRadius: 1,
+                    ),
+                ],
               ),
-              child: ClipRRect(
+              child: Material(
+                color: fundoBase,
                 borderRadius: radius,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: CustomPaint(painter: _HalftonePainter(accent)),
+                child: InkWell(
+                  borderRadius: radius,
+                  onTap: onTap,
+                  child: AnimatedContainer(
+                    duration: TurmoraMotion.micro,
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [fundoTopo, fundoBase],
+                      ),
+                      border: Border.all(
+                        color: FraseColors.tinta,
+                        width: selected ? 4 : 3,
                       ),
                     ),
-                    Padding(padding: padding, child: child),
-                  ],
+                    child: ClipRRect(
+                      borderRadius: radius,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: CustomPaint(
+                                painter: _HalftonePainter(accent),
+                              ),
+                            ),
+                          ),
+                          Padding(padding: padding, child: child),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+            if (fita) const Positioned(top: -10, left: 26, child: _Fita()),
+          ],
         ),
       ),
     );
@@ -570,7 +675,7 @@ class _HalftonePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color.withValues(alpha: 0.16);
+    final paint = Paint()..color = color.withValues(alpha: 0.20);
     const gap = 15.0;
     var row = 0;
     for (var y = gap / 2; y < size.height; y += gap, row++) {
@@ -580,8 +685,8 @@ class _HalftonePainter extends CustomPainter {
         x += gap
       ) {
         final t = (x / size.width + y / size.height) / 2;
-        if (t < 0.45) continue;
-        canvas.drawCircle(Offset(x, y), 1 + 2.4 * (t - 0.45), paint);
+        if (t < 0.5) continue;
+        canvas.drawCircle(Offset(x, y), 1 + 2.6 * (t - 0.5), paint);
       }
     }
   }
@@ -590,13 +695,14 @@ class _HalftonePainter extends CustomPainter {
   bool shouldRepaint(_HalftonePainter old) => old.color != color;
 }
 
-/// Card de resposta em cartaz de TV de humor — a peça central do
-/// confronto. Faixa de marquise com lâmpadas no topo (letra A/B ou,
-/// na revelação, o autor), picote de ingresso, aspas gigantes em
-/// meio-tom e o texto grande em papel colorido com borda grossa e
-/// sombra dura. Na apresentação e na votação o cabeçalho é anônimo
-/// ("RESPOSTA A · autor secreto"): nada de nome, avatar ou cor do
-/// autor — a cor é da posição no confronto, não da pessoa.
+/// Resposta como papel grande colado no mural — a peça central do
+/// confronto. Faixa de cartaz listrada no topo (letra A/B ou, na
+/// revelação, o autor), linha de rasgo, aspas gigantes em meio-tom,
+/// fitas nos cantos e o texto grande em papel tingido com borda
+/// grossa e sombra dura. Na apresentação e na votação o cabeçalho é
+/// anônimo ("RESPOSTA A · autor secreto"): nada de nome, avatar ou
+/// cor do autor — cor e inclinação são da posição no confronto,
+/// nunca da pessoa.
 class _RespostaCartaz extends StatelessWidget {
   const _RespostaCartaz({
     required this.accent,
@@ -613,7 +719,7 @@ class _RespostaCartaz extends StatelessWidget {
 
   final Color accent;
 
-  /// Letra da posição no confronto (A/B): identidade do cartaz,
+  /// Letra da posição no confronto (A/B): identidade do papel,
   /// nunca do autor.
   final String letra;
 
@@ -634,205 +740,242 @@ class _RespostaCartaz extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(18);
-    final faixa = compacto ? 30.0 : 42.0;
+    final radius = BorderRadius.circular(8);
+    final faixa = compacto ? 32.0 : 44.0;
     final fundoTopo = Color.lerp(
       accent,
       FraseColors.papel,
-      selected ? 0.22 : 0.40,
+      selected ? 0.52 : 0.72,
     )!;
     final fundoBase = Color.lerp(
       accent,
       FraseColors.papel,
-      selected ? 0.45 : 0.62,
+      selected ? 0.70 : 0.85,
     )!;
-    final tituloClaro =
-        accent != FraseColors.amarelo && accent != FraseColors.verde;
-    return AnimatedScale(
-      scale: selected ? 1.015 : 1,
-      duration: TurmoraMotion.micro,
-      curve: TurmoraMotion.curveSpring,
-      child: Opacity(
-        opacity: dimmed ? 0.6 : 1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            boxShadow: [
-              BoxShadow(color: accent, offset: const Offset(6, 6)),
-              if (selected)
-                BoxShadow(
-                  color: accent.withValues(alpha: 0.6),
-                  blurRadius: 20,
-                  spreadRadius: 1,
-                ),
-            ],
-          ),
-          child: Material(
-            color: fundoBase,
-            borderRadius: radius,
-            child: InkWell(
-              borderRadius: radius,
-              onTap: onTap,
-              child: AnimatedContainer(
-                duration: TurmoraMotion.micro,
+    final fgFaixa = _fgSobre(accent);
+    return Transform.rotate(
+      // Inclinação da posição (A para um lado, B para o outro):
+      // papel colado na pressa, sem denunciar autor nenhum.
+      angle: letra == 'A' ? -0.007 : 0.007,
+      child: AnimatedScale(
+        scale: selected ? 1.015 : 1,
+        duration: TurmoraMotion.micro,
+        curve: TurmoraMotion.curveSpring,
+        child: Opacity(
+          opacity: dimmed ? 0.55 : 1,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: radius,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [fundoTopo, fundoBase],
-                  ),
-                  border: Border.all(
-                    color: FraseColors.tinta,
-                    width: selected ? 4.5 : 3.5,
-                  ),
+                  boxShadow: [
+                    BoxShadow(color: accent, offset: const Offset(6, 6)),
+                    const BoxShadow(
+                      color: FraseColors.tinta,
+                      offset: Offset(6, 6),
+                      blurRadius: 0,
+                      spreadRadius: -3.5,
+                    ),
+                    if (selected)
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.55),
+                        blurRadius: 20,
+                        spreadRadius: 1,
+                      ),
+                  ],
                 ),
-                child: ClipRRect(
+                child: Material(
+                  color: fundoBase,
                   borderRadius: radius,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(painter: _HalftonePainter(accent)),
+                  child: InkWell(
+                    borderRadius: radius,
+                    onTap: onTap,
+                    child: AnimatedContainer(
+                      duration: TurmoraMotion.micro,
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [fundoTopo, fundoBase],
+                        ),
+                        border: Border.all(
+                          color: FraseColors.tinta,
+                          width: selected ? 4.5 : 3.5,
                         ),
                       ),
-                      // Aspas gigantes de cartaz, atrás do texto.
-                      Positioned(
-                        right: compacto ? 2 : 8,
-                        top: faixa - (compacto ? 14 : 18),
-                        child: IgnorePointer(
-                          child: Text(
-                            '”',
-                            style: TextStyle(
-                              fontSize: compacto ? 74 : 104,
-                              height: 1,
-                              fontWeight: FontWeight.w900,
-                              color: accent.withValues(alpha: 0.28),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Column(
-                        mainAxisSize: compacto
-                            ? MainAxisSize.max
-                            : MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Faixa de marquise: lâmpadas + título.
-                          Container(
-                            height: faixa,
-                            decoration: BoxDecoration(
-                              color: accent,
-                              border: const Border(
-                                bottom: BorderSide(
-                                  color: FraseColors.tinta,
-                                  width: 3,
+                      child: ClipRRect(
+                        borderRadius: radius,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: CustomPaint(
+                                  painter: _HalftonePainter(accent),
                                 ),
                               ),
                             ),
-                            child: Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: IgnorePointer(
-                                    child: CustomPaint(
-                                      painter: _MarquisePainter(),
-                                    ),
+                            // Aspas gigantes de cartaz, atrás do texto.
+                            Positioned(
+                              right: compacto ? 2 : 8,
+                              top: faixa - (compacto ? 16 : 20),
+                              child: IgnorePointer(
+                                child: Text(
+                                  '”',
+                                  style: TextStyle(
+                                    fontSize: compacto ? 80 : 112,
+                                    height: 1,
+                                    fontWeight: FontWeight.w900,
+                                    color: accent.withValues(alpha: 0.30),
                                   ),
                                 ),
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: compacto ? 9 : 13,
+                              ),
+                            ),
+                            Column(
+                              mainAxisSize: compacto
+                                  ? MainAxisSize.max
+                                  : MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                // Faixa de cartaz listrada: letra + título.
+                                Container(
+                                  height: faixa,
+                                  decoration: BoxDecoration(
+                                    color: accent,
+                                    border: const Border(
+                                      bottom: BorderSide(
+                                        color: FraseColors.tinta,
+                                        width: 3,
+                                      ),
+                                    ),
                                   ),
-                                  child: Row(
+                                  child: Stack(
                                     children: [
-                                      Container(
-                                        width: compacto ? 24 : 30,
-                                        height: compacto ? 24 : 30,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: FraseColors.tinta,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: Colors.white,
-                                            width: 2,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          letra,
-                                          style: TextStyle(
-                                            fontSize: compacto ? 13 : 16,
-                                            fontWeight: FontWeight.w900,
-                                            color: Colors.white,
+                                      Positioned.fill(
+                                        child: IgnorePointer(
+                                          child: CustomPaint(
+                                            painter: _FaixaPainter(),
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 8),
-                                      if (leading != null) ...[
-                                        leading!,
-                                        const SizedBox(width: 8),
-                                      ],
-                                      Expanded(
-                                        child: Text(
-                                          titulo,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: compacto ? 14.5 : 17,
-                                            fontWeight: FontWeight.w900,
-                                            letterSpacing: 0.6,
-                                            color: tituloClaro
-                                                ? Colors.white
-                                                : FraseColors.tinta,
-                                            shadows: tituloClaro
-                                                ? const [
-                                                    Shadow(
-                                                      color: FraseColors.tinta,
-                                                      offset: Offset(1.5, 1.5),
-                                                    ),
-                                                  ]
-                                                : null,
-                                          ),
+                                      Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: compacto ? 9 : 13,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: compacto ? 24 : 30,
+                                              height: compacto ? 24 : 30,
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: FraseColors.tinta,
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                  color: FraseColors.papel,
+                                                  width: 2,
+                                                ),
+                                              ),
+                                              child: Text(
+                                                letra,
+                                                style: TextStyle(
+                                                  fontSize: compacto ? 13 : 16,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: FraseColors.papel,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            if (leading != null) ...[
+                                              leading!,
+                                              const SizedBox(width: 8),
+                                            ],
+                                            Expanded(
+                                              child: Text(
+                                                titulo,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: compacto
+                                                      ? 14.5
+                                                      : 17,
+                                                  fontWeight: FontWeight.w900,
+                                                  letterSpacing: 0.6,
+                                                  color: fgFaixa,
+                                                  shadows:
+                                                      fgFaixa == Colors.white
+                                                      ? const [
+                                                          Shadow(
+                                                            color: FraseColors
+                                                                .tinta,
+                                                            offset: Offset(
+                                                              1.5,
+                                                              1.5,
+                                                            ),
+                                                          ),
+                                                        ]
+                                                      : null,
+                                                ),
+                                              ),
+                                            ),
+                                            ?trailing,
+                                          ],
                                         ),
                                       ),
-                                      ?trailing,
                                     ],
                                   ),
                                 ),
+                                // Linha de rasgo entre faixa e texto.
+                                SizedBox(
+                                  height: compacto ? 6 : 10,
+                                  child: CustomPaint(painter: _RasgoPainter()),
+                                ),
+                                // Deitado: o corpo ocupa a altura que
+                                // sobra (texto encolhe, nunca corta nem
+                                // rola). Em pé: altura natural.
+                                if (compacto)
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        12,
+                                        0,
+                                        12,
+                                        8,
+                                      ),
+                                      child: child,
+                                    ),
+                                  )
+                                else
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      18,
+                                      2,
+                                      18,
+                                      16,
+                                    ),
+                                    child: child,
+                                  ),
                               ],
                             ),
-                          ),
-                          // Picote de ingresso entre faixa e texto.
-                          SizedBox(
-                            height: compacto ? 5 : 9,
-                            child: CustomPaint(painter: _PicotePainter()),
-                          ),
-                          // Deitado: o corpo ocupa a altura que sobra
-                          // (texto encolhe, nunca corta nem rola).
-                          // Em pé: altura natural do conteúdo.
-                          if (compacto)
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  11,
-                                  0,
-                                  11,
-                                  7,
-                                ),
-                                child: child,
-                              ),
-                            )
-                          else
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(17, 2, 17, 15),
-                              child: child,
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+              Positioned(
+                top: -10,
+                left: compacto ? 14 : 22,
+                child: _Fita(width: compacto ? 56 : 72, angle: -0.08),
+              ),
+              Positioned(
+                top: -10,
+                right: compacto ? 14 : 22,
+                child: _Fita(width: compacto ? 56 : 72, angle: 0.07),
+              ),
+            ],
           ),
         ),
       ),
@@ -840,28 +983,32 @@ class _RespostaCartaz extends StatelessWidget {
   }
 }
 
-/// Lâmpadas da marquise: pontinhos brancos alternados na faixa.
-class _MarquisePainter extends CustomPainter {
+/// Listras diagonais da faixa do cartaz, em véu branco de impressão.
+class _FaixaPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withValues(alpha: 0.55);
-    const gap = 22.0;
-    for (var x = gap / 2; x < size.width; x += gap) {
-      canvas.drawCircle(Offset(x, 4.5), 2.2, paint);
-      canvas.drawCircle(Offset(x + gap / 2, size.height - 4.5), 2.2, paint);
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.16)
+      ..strokeWidth = 7;
+    for (var x = -size.height; x < size.width; x += 26) {
+      canvas.drawLine(
+        Offset(x, size.height),
+        Offset(x + size.height, 0),
+        paint,
+      );
     }
   }
 
   @override
-  bool shouldRepaint(_MarquisePainter old) => false;
+  bool shouldRepaint(_FaixaPainter old) => false;
 }
 
-/// Picote de ingresso: tracinhos de tinta sobre o papel.
-class _PicotePainter extends CustomPainter {
+/// Linha de rasgo do papel: tracinhos de tinta sobre o papel.
+class _RasgoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = FraseColors.tinta.withValues(alpha: 0.45)
+      ..color = FraseColors.tinta.withValues(alpha: 0.40)
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
     const dash = 7.0;
@@ -876,10 +1023,11 @@ class _PicotePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PicotePainter old) => false;
+  bool shouldRepaint(_RasgoPainter old) => false;
 }
 
-/// Etiqueta adesiva: pílula colorida com borda de tinta e texto forte.
+/// Etiqueta de papel colada: retângulo colorido tortinho, borda de
+/// tinta, sombra dura curta e texto forte de cartaz.
 class _Sticker extends StatelessWidget {
   const _Sticker(this.label, {this.color = FraseColors.rosa, this.icon});
 
@@ -889,42 +1037,47 @@ class _Sticker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = color == FraseColors.amarelo || color == FraseColors.verde;
-    final fg = dark ? FraseColors.tinta : Colors.white;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: FraseColors.tinta, width: 2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 13, color: fg),
-            const SizedBox(width: 5),
+    final fg = _fgSobre(color);
+    return Transform.rotate(
+      angle: -0.02,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: FraseColors.tinta, width: 2),
+          boxShadow: const [
+            BoxShadow(color: FraseColors.tinta, offset: Offset(2.5, 2.5)),
           ],
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.1,
-                color: fg,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 13, color: fg),
+              const SizedBox(width: 5),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.1,
+                  color: fg,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Botão grande estilo cartaz, com compressão de toque e efeito sonoro.
+/// Botão grande de papel colado, com compressão de toque e efeito sonoro.
 class _FraseButton extends StatelessWidget {
   const _FraseButton({
     required this.label,
@@ -947,9 +1100,8 @@ class _FraseButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    final radius = BorderRadius.circular(999);
-    final dark = color == FraseColors.amarelo || color == FraseColors.verde;
-    final fg = dark ? FraseColors.tinta : Colors.white;
+    final radius = BorderRadius.circular(12);
+    final fg = _fgSobre(color);
     return TurmoraPressable(
       enabled: enabled,
       scale: 0.965,
@@ -978,32 +1130,33 @@ class _FraseButton extends StatelessWidget {
               child: Container(
                 height: compacto ? 44 : 58,
                 alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 22),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
                   borderRadius: radius,
                   border: Border.all(color: FraseColors.tinta, width: 3),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 21, color: fg),
-                      const SizedBox(width: 9),
-                    ],
-                    Flexible(
-                      child: Text(
+                // Rótulo nunca trunca: encolhe um tico se apertar.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(icon, size: 21, color: fg),
+                        const SizedBox(width: 9),
+                      ],
+                      Text(
                         label,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: compacto ? 14.5 : 16.5,
+                          fontSize: compacto ? 14.5 : 16,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.3,
                           color: fg,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1030,11 +1183,11 @@ class _FraseChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(999);
+    final radius = BorderRadius.circular(10);
     return TurmoraPressable(
       scale: 0.94,
       child: Material(
-        color: selected ? color : Color.lerp(color, FraseColors.papel, 0.55),
+        color: selected ? color : Color.lerp(color, FraseColors.papel, 0.72),
         borderRadius: radius,
         child: InkWell(
           borderRadius: radius,
@@ -1044,8 +1197,11 @@ class _FraseChip extends StatelessWidget {
           },
           child: AnimatedContainer(
             duration: TurmoraMotion.micro,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             decoration: BoxDecoration(
+              color: selected
+                  ? color
+                  : Color.lerp(color, FraseColors.papel, 0.72),
               borderRadius: radius,
               border: Border.all(color: FraseColors.tinta, width: 2.5),
               boxShadow: [
@@ -1058,9 +1214,9 @@ class _FraseChip extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: 15.5,
+                fontSize: 15,
                 fontWeight: FontWeight.w900,
-                color: selected ? Colors.white : FraseColors.tinta,
+                color: selected ? _fgSobre(color) : FraseColors.tinta,
               ),
             ),
           ),
@@ -1070,21 +1226,23 @@ class _FraseChip extends StatelessWidget {
   }
 }
 
-/// Título de cartaz: caixa alta, peso máximo e sombra dura de tinta.
-TextStyle _posterTitle(double size, {Color color = FraseColors.amarelo}) {
+/// Título de cartaz sobre a parede: caixa alta, peso máximo e
+/// sombra dura amarela deslocada, como tinta sobre tinta no lambe.
+TextStyle _posterTitle(double size, {Color color = FraseColors.tinta}) {
   return TextStyle(
     fontSize: size,
     height: 1.04,
     fontWeight: FontWeight.w900,
     letterSpacing: 0.5,
     color: color,
-    shadows: const [Shadow(color: FraseColors.tinta, offset: Offset(3, 3))],
+    shadows: const [Shadow(color: FraseColors.amarelo, offset: Offset(3, 3))],
   );
 }
 
-/// Título com personalidade: cada letra numa cor do cartaz, peso
-/// máximo e sombra dura de tinta. É um [Text.rich], então o texto
-/// continua legível para leitores de tela e buscas.
+/// Título com personalidade: cada letra numa tinta de cartaz que lê
+/// sobre a parede clara, peso máximo e sombra dura de tinta. É um
+/// [Text.rich], então o texto continua legível para leitores de tela
+/// e buscas.
 class _TituloCartaz extends StatelessWidget {
   const _TituloCartaz(
     this.texto, {
@@ -1109,8 +1267,8 @@ class _TituloCartaz extends StatelessWidget {
               text: letra,
               style: TextStyle(
                 color: letra.trim().isEmpty
-                    ? FraseColors.amarelo
-                    : FraseColors.acento(cor++),
+                    ? FraseColors.rosa
+                    : FraseColors.acentoTitulo(cor++),
               ),
             ),
         ],
@@ -1123,8 +1281,11 @@ class _TituloCartaz extends StatelessWidget {
         height: 1.08,
         fontWeight: FontWeight.w900,
         letterSpacing: 0.4,
-        shadows: const [
-          Shadow(color: FraseColors.tinta, offset: Offset(2.5, 2.5)),
+        shadows: [
+          Shadow(
+            color: FraseColors.tinta,
+            offset: Offset(size * 0.07, size * 0.07),
+          ),
         ],
       ),
     );
@@ -1144,7 +1305,7 @@ class _SimpleCountdown extends StatelessWidget {
     final fraction = total <= 0 ? 0.0 : (seconds / total).clamp(0.0, 1.0);
     final color = seconds <= 10
         ? FraseColors.rosa
-        : Colors.white.withValues(alpha: 0.75);
+        : FraseColors.tinta.withValues(alpha: 0.75);
     return Semantics(
       label: 'Faltam $seconds segundos',
       child: Column(
@@ -1167,10 +1328,11 @@ class _SimpleCountdown extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Container(
-            height: 4,
+            height: 7,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
+              color: FraseColors.papel.withValues(alpha: 0.75),
               borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: FraseColors.tinta, width: 1.5),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(999),
@@ -1184,7 +1346,7 @@ class _SimpleCountdown extends StatelessWidget {
                   child: ColoredBox(
                     color: seconds <= 10
                         ? FraseColors.rosa
-                        : FraseColors.turquesa.withValues(alpha: 0.8),
+                        : FraseColors.turquesa,
                   ),
                 ),
               ),
@@ -1211,7 +1373,7 @@ class _ProgressLine extends StatelessWidget {
       style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w700,
-        color: Colors.white.withValues(alpha: 0.75),
+        color: FraseColors.tinta.withValues(alpha: 0.75),
       ),
     );
   }
@@ -1299,6 +1461,37 @@ class _ConfettiPainter extends CustomPainter {
   bool shouldRepaint(_ConfettiPainter old) => old.t != t;
 }
 
+/// Botão de som sobre a parede clara: círculo de papel com borda de
+/// tinta atrás do ícone compartilhado (que é claro, pensado para
+/// fundo escuro).
+class _SomNoMural extends StatelessWidget {
+  const _SomNoMural({required this.tamanho});
+
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: FraseColors.papel.withValues(alpha: 0.85),
+        shape: BoxShape.circle,
+        border: Border.all(color: FraseColors.tinta, width: 2),
+      ),
+      child: BotaoDeSom(tamanho: tamanho),
+    );
+  }
+}
+
+/// Peças do mural reaproveitadas pela tela solo (mesmo material,
+/// sem duplicar o desenho).
+typedef RemateBackground = _FraseBackground;
+typedef RematePosterCard = _PosterCard;
+typedef RemateButton = _FraseButton;
+typedef RemateChip = _FraseChip;
+typedef RemateSticker = _Sticker;
+typedef RemateTitle = _TituloCartaz;
+typedef RemateSom = _SomNoMural;
+
 /// Tela de espera calma, ocupando a tela inteira (sala ainda não
 /// começou / visão inesperada): só título, uma linha e os pontinhos.
 class _WaitingPoster extends StatelessWidget {
@@ -1328,7 +1521,7 @@ class _WaitingPoster extends StatelessWidget {
                     fontSize: 15,
                     height: 1.45,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white.withValues(alpha: 0.88),
+                    color: FraseColors.tinta.withValues(alpha: 0.85),
                   ),
                 ),
                 const SizedBox(height: 22),
@@ -1366,12 +1559,12 @@ enum _ModoPartida {
   classico(
     id: 'classico',
     label: 'Clássico',
-    icon: Icons.live_tv_rounded,
+    icon: Icons.campaign_rounded,
     color: FraseColors.turquesa,
     clima: FraseConfig.climaMisto,
     climaLabel: 'clima misto',
     descricao:
-        'O programa completo: um pouco de tudo, quadros variados e '
+        'A partida completa: um pouco de tudo, quadros variados e '
         'final valendo o dobro. Para a maioria das noites.',
     rounds: 5,
     writeSeconds: 60,
@@ -1431,7 +1624,7 @@ enum _ModoPartida {
     clima: FraseConfig.climaMisto,
     climaLabel: 'clima misto',
     descricao:
-        'A noite inteira de programa: 12 rodadas passando por todos '
+        'A noite inteira de mural: 12 rodadas passando por todos '
         'os quadros, para a turma que não quer parar de rir.',
     rounds: 12,
     writeSeconds: 60,
@@ -1490,13 +1683,197 @@ const List<String> _todasCategorias = [
   'Polêmicas leves',
 ];
 
-/// Entrada do Complete a frase: primeiro a pessoa decide como quer
+/// Capa do REMATE desenhada em código: um pedaço do mural com a
+/// frase colada em papel torto, a continuação destacada de marca-
+/// texto, aspas de cartaz, fita adesiva e o carimbo do nome.
+/// Substitui a antiga capa em imagem: vetor sobre imagem de IA.
+class _CapaRemate extends StatelessWidget {
+  const _CapaRemate();
+
+  @override
+  Widget build(BuildContext context) {
+    return _PosterCard(
+      accent: FraseColors.rosa,
+      rotation: -0.01,
+      padding: EdgeInsets.zero,
+      fita: false,
+      child: SizedBox(
+        height: 196,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Positioned.fill(child: CustomPaint(painter: _CapaPainter())),
+            Positioned(
+              left: 18,
+              right: 64,
+              top: 30,
+              child: Transform.rotate(
+                angle: -0.025,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                  decoration: BoxDecoration(
+                    color: FraseColors.papel,
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: FraseColors.tinta, width: 3),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: FraseColors.turquesa,
+                        offset: Offset(5, 5),
+                      ),
+                    ],
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Ninguém deveria confiar em quem…',
+                        style: TextStyle(
+                          fontSize: 20,
+                          height: 1.18,
+                          fontWeight: FontWeight.w900,
+                          color: FraseColors.tinta,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'usa meia com sandália no churrasco',
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 1.25,
+                          fontWeight: FontWeight.w800,
+                          color: FraseColors.tinta,
+                          backgroundColor: FraseColors.amarelo,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const Positioned(top: 16, left: 64, child: _Fita(width: 84)),
+            Positioned(
+              right: 12,
+              bottom: 34,
+              child: Transform.rotate(
+                angle: 0.14,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: FraseColors.papel.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: FraseColors.rosa, width: 3),
+                  ),
+                  child: const Text(
+                    'REMATE!',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                      color: FraseColors.rosa,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const Positioned(
+              right: 12,
+              top: 12,
+              child: _Sticker('3 A 12 JOGADORES', color: FraseColors.amarelo),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Fundo da capa: retalhos e meio-tom do mural em miniatura.
+class _CapaPainter extends CustomPainter {
+  const _CapaPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [FraseColors.paredeClara, FraseColors.parede],
+        ).createShader(Offset.zero & size),
+    );
+    void retalho(Rect rect, double angulo, Color cor, double alpha) {
+      canvas.save();
+      canvas.translate(rect.center.dx, rect.center.dy);
+      canvas.rotate(angulo);
+      final local = Rect.fromCenter(
+        center: Offset.zero,
+        width: rect.width,
+        height: rect.height,
+      );
+      canvas.drawRect(local, Paint()..color = cor.withValues(alpha: alpha));
+      final ponto = Paint()..color = cor.withValues(alpha: alpha * 1.4);
+      for (var y = local.top + 7; y < local.bottom; y += 13) {
+        for (var x = local.left + 7; x < local.right; x += 13) {
+          canvas.drawCircle(Offset(x, y), 1.8, ponto);
+        }
+      }
+      canvas.restore();
+    }
+
+    retalho(Rect.fromLTWH(-30, -24, 190, 110), -0.06, FraseColors.rosa, 0.20);
+    retalho(
+      Rect.fromLTWH(size.width - 130, -30, 170, 120),
+      0.05,
+      FraseColors.turquesa,
+      0.20,
+    );
+    retalho(
+      Rect.fromLTWH(size.width - 190, size.height - 70, 220, 100),
+      -0.03,
+      FraseColors.amarelo,
+      0.26,
+    );
+    retalho(
+      Rect.fromLTWH(-40, size.height - 64, 170, 90),
+      0.04,
+      FraseColors.verde,
+      0.18,
+    );
+    // Aspas gigantes de cartaz no canto.
+    final aspas = TextPainter(
+      text: TextSpan(
+        text: '”',
+        style: TextStyle(
+          fontSize: 150,
+          height: 1,
+          fontWeight: FontWeight.w900,
+          color: FraseColors.rosa.withValues(alpha: 0.30),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    aspas.paint(canvas, Offset(size.width - 92, size.height - 128));
+  }
+
+  @override
+  bool shouldRepaint(_CapaPainter old) => false;
+}
+
+/// Entrada do REMATE: primeiro a pessoa decide como quer
 /// jogar (sozinho simulado, criar sala ou entrar numa sala) e só
 /// depois configura a partida **por etapas**
 /// (1 modo → 2 ritmo → 3 regras → 4 resumo), já adaptada ao modo
 /// escolhido. Entrar numa sala não configura nada: vai direto ao QR.
 class CompleteFraseSetupScreen extends StatefulWidget {
-  const CompleteFraseSetupScreen({super.key});
+  const CompleteFraseSetupScreen({super.key, this.modoInicial});
+
+  /// Modo já decidido na home (ex.: "Jogar sozinho"): cai direto na
+  /// configuração dele. Sem ele, a primeira decisão é o modo.
+  final ModoDeJogo? modoInicial;
 
   @override
   State<CompleteFraseSetupScreen> createState() =>
@@ -1509,11 +1886,11 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
   /// Como a pessoa quer jogar, decidido antes de configurar.
   /// `null` mostra a tela de escolha; trocar de modo volta para ela
   /// sem perder a configuração já feita.
-  ModoDeJogo? _modoDeJogo;
+  late ModoDeJogo? _modoDeJogo = widget.modoInicial;
 
   /// Último modo escolhido, para o card dele aparecer marcado ao
   /// voltar para a tela de escolha.
-  ModoDeJogo? _ultimoModoDeJogo;
+  late ModoDeJogo? _ultimoModoDeJogo = widget.modoInicial;
 
   int _etapa = 0;
   _ModoPartida _modo = _ModoPartida.classico;
@@ -1600,7 +1977,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
     ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: FraseColors.fundo,
+      backgroundColor: FraseColors.papel,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -1680,7 +2057,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                 shape: BoxShape.circle,
                 border: Border.all(color: FraseColors.tinta, width: 2.5),
               ),
-              child: Icon(icon, size: 16, color: Colors.white),
+              child: Icon(icon, size: 16, color: _fgSobre(color)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1733,7 +2110,11 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
             shape: BoxShape.circle,
             border: Border.all(color: FraseColors.tinta, width: 2.5),
           ),
-          child: Icon(icon, size: 19, color: Colors.white),
+          child: Icon(
+            icon,
+            size: 19,
+            color: value ? _fgSobre(color) : Colors.white,
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -1755,7 +2136,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                   fontSize: 12.5,
                   height: 1.35,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF5A4E7A),
+                  color: FraseColors.suave,
                 ),
               ),
             ],
@@ -1795,7 +2176,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                   shape: BoxShape.circle,
                   border: Border.all(color: FraseColors.tinta, width: 2.5),
                 ),
-                child: Icon(icon, size: 20, color: Colors.white),
+                child: Icon(icon, size: 20, color: _fgSobre(color)),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1815,7 +2196,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                   fontSize: 11.5,
                   height: 1.3,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF5A4E7A),
+                  color: FraseColors.suave,
                 ),
               ),
             ],
@@ -1854,7 +2235,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                       ]
                     : null,
               ),
-              child: Icon(modo.icon, size: 23, color: Colors.white),
+              child: Icon(modo.icon, size: 23, color: _fgSobre(modo.color)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1887,7 +2268,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                       fontSize: 12.5,
                       height: 1.35,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF5A4E7A),
+                      color: FraseColors.suave,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -1908,7 +2289,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
             Icon(
               selected ? Icons.check_circle_rounded : Icons.circle_outlined,
               size: 26,
-              color: selected ? modo.color : const Color(0xFFB9AED6),
+              color: selected ? modo.color : FraseColors.suave,
             ),
           ],
         ),
@@ -1961,7 +2342,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                               fontSize: 14,
                               fontWeight: FontWeight.w900,
                               color: i == _etapa
-                                  ? Colors.white
+                                  ? _fgSobre(_modo.color)
                                   : FraseColors.tinta.withValues(alpha: 0.6),
                             ),
                           ),
@@ -1974,7 +2355,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                       fontWeight: FontWeight.w900,
                       color: i == _etapa
                           ? FraseColors.tinta
-                          : const Color(0xFF8A7FA8),
+                          : FraseColors.suave,
                     ),
                   ),
                 ],
@@ -2013,7 +2394,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
               shape: BoxShape.circle,
               border: Border.all(color: FraseColors.tinta, width: 2.5),
             ),
-            child: Icon(icon, size: 16, color: Colors.white),
+            child: Icon(icon, size: 16, color: _fgSobre(color)),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -2022,7 +2403,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
               style: const TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF5A4E7A),
+                color: FraseColors.suave,
               ),
             ),
           ),
@@ -2061,7 +2442,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
             fontSize: 13,
             height: 1.4,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF5A4E7A),
+            color: FraseColors.suave,
           ),
         ),
         const SizedBox(height: 14),
@@ -2078,7 +2459,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'O RITMO DO PROGRAMA',
+          'O RITMO DA PARTIDA',
           style: _posterTitle(19, color: FraseColors.tinta),
         ),
         const SizedBox(height: 6),
@@ -2089,7 +2470,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
             fontSize: 13,
             height: 1.4,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF5A4E7A),
+            color: FraseColors.suave,
           ),
         ),
         const SizedBox(height: 18),
@@ -2141,7 +2522,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
               const SizedBox(width: 7),
               Flexible(
                 child: Text(
-                  '$_rounds rodadas · cerca de $_estimatedMinutes min de programa',
+                  '$_rounds rodadas · cerca de $_estimatedMinutes min de partida',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 13.5,
@@ -2174,7 +2555,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
             fontSize: 13,
             height: 1.4,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF5A4E7A),
+            color: FraseColors.suave,
           ),
         ),
         const SizedBox(height: 18),
@@ -2259,7 +2640,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
           style: const TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF5A4E7A),
+            color: FraseColors.suave,
           ),
         ),
         const SizedBox(height: 20),
@@ -2315,21 +2696,21 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'PRONTO PARA O SHOW?',
+          'PRONTO PARA JOGAR?',
           style: _posterTitle(19, color: FraseColors.tinta),
         ),
         const SizedBox(height: 6),
         Text(
           _modoDeJogo == ModoDeJogo.solo
-              ? 'Confira o programa da noite. Depois é só chamar a '
+              ? 'Confira a partida da noite. Depois é só chamar a '
                     'turma de bots e começar.'
-              : 'Confira o programa da noite. Depois é só mostrar os QR '
+              : 'Confira a partida da noite. Depois é só mostrar os QR '
                     'codes e a turma entra pelo próprio celular.',
           style: const TextStyle(
             fontSize: 13,
             height: 1.4,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF5A4E7A),
+            color: FraseColors.suave,
           ),
         ),
         const SizedBox(height: 14),
@@ -2426,16 +2807,16 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
   @override
   Widget build(BuildContext context) {
     if (_modoDeJogo == null) {
-      final identidade = completeFraseGuide.identidade;
       return EscolhaModoDeJogo(
-        nomeJogo: completeFraseGuide.title,
+        nomeJogo: 'REMATE',
+        subtituloJogo: 'complete a frase',
         capa: completeFraseGuide.capa,
-        fundo: identidade.fundo,
-        fundoClaro: identidade.fundoClaro,
-        destaque: identidade.destaque,
-        destaqueSecundario: identidade.destaqueSecundario,
-        papel: identidade.papel,
-        tinta: identidade.tinta,
+        fundo: FraseColors.fundo,
+        fundoClaro: FraseColors.fundoClaro,
+        destaque: FraseColors.amarelo,
+        destaqueSecundario: FraseColors.rosa,
+        papel: FraseColors.papel,
+        tinta: FraseColors.tinta,
         onEscolher: _escolherModoDeJogo,
         onComoJogar: _abrirGuia,
         selecionado: _modoDeJogo ?? _ultimoModoDeJogo,
@@ -2452,20 +2833,22 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                 padding: const EdgeInsets.fromLTRB(18, 10, 12, 6),
                 child: Row(
                   children: [
-                    const Flexible(
-                      child: _Sticker(
-                        'CADA UM NO SEU',
-                        color: FraseColors.turquesa,
-                        icon: Icons.people_rounded,
+                    const Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _Sticker(
+                          'CADA UM NO SEU CELULAR',
+                          color: FraseColors.turquesa,
+                          icon: Icons.people_rounded,
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    const BotaoDeSom(tamanho: 36),
+                    const _SomNoMural(tamanho: 36),
                     IconButton(
                       tooltip: 'Como jogar',
                       icon: const Icon(
                         Icons.menu_book_rounded,
-                        color: FraseColors.papel,
+                        color: FraseColors.tinta,
                       ),
                       onPressed: _abrirGuia,
                     ),
@@ -2473,7 +2856,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                       tooltip: 'Fechar',
                       icon: const Icon(
                         Icons.close_rounded,
-                        color: FraseColors.papel,
+                        color: FraseColors.tinta,
                       ),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
@@ -2488,45 +2871,52 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (_etapa == 0) ...[
-                      TurmoraEntrance(
-                        child: _PosterCard(
-                          accent: FraseColors.rosa,
-                          rotation: -0.012,
-                          padding: EdgeInsets.zero,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(15),
-                            child: Stack(
-                              children: [
-                                Image.asset(
-                                  '$_imagens/capa.webp',
-                                  height: 196,
-                                  width: double.infinity,
-                                  fit: BoxFit.cover,
-                                  cacheWidth: 900,
-                                ),
-                                const Positioned(
-                                  right: 12,
-                                  top: 12,
-                                  child: _Sticker(
-                                    '3 A 12 JOGADORES',
-                                    color: FraseColors.amarelo,
-                                  ),
+                      TurmoraEntrance(child: const _CapaRemate()),
+                      const SizedBox(height: 22),
+                      Transform.rotate(
+                        angle: -0.015,
+                        child: _TituloCartaz(
+                          'REMATE',
+                          size: 56,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: Transform.rotate(
+                          angle: -0.01,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: FraseColors.rosa,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: FraseColors.tinta,
+                                width: 2.5,
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: FraseColors.tinta,
+                                  offset: Offset(3, 3),
                                 ),
                               ],
+                            ),
+                            child: const Text(
+                              'complete a frase',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.6,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      Transform.rotate(
-                        angle: -0.015,
-                        child: Text(
-                          'COMPLETE\nA FRASE!',
-                          textAlign: TextAlign.center,
-                          style: _posterTitle(42),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 14),
                       Text(
                         'Você recebe duas frases secretas. Outra pessoa '
                         'recebeu a mesma frase — e na votação é um contra um!',
@@ -2535,7 +2925,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                           fontSize: 15,
                           height: 1.4,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: 0.9),
+                          color: FraseColors.tinta.withValues(alpha: 0.88),
                         ),
                       ),
                       const SizedBox(height: 18),
@@ -2544,7 +2934,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                         children: [
                           _howStep(
                             0,
-                            Icons.live_tv_rounded,
+                            Icons.campaign_rounded,
                             '1 · Duas frases',
                             'Secretas: outra pessoa recebeu a mesma que você.',
                           ),
@@ -2570,14 +2960,14 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                         icon: const Icon(
                           Icons.lightbulb_outline_rounded,
                           size: 18,
-                          color: FraseColors.amarelo,
+                          color: FraseColors.rosa,
                         ),
                         label: const Text(
                           'Frases criadas pela turma',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
-                            color: FraseColors.amarelo,
+                            color: FraseColors.rosa,
                           ),
                         ),
                       ),
@@ -2591,7 +2981,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: 0.8),
+                          color: FraseColors.tinta.withValues(alpha: 0.75),
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -2603,7 +2993,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                         fontSize: 13.5,
                         height: 1.4,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: 0.9),
+                        color: FraseColors.tinta.withValues(alpha: 0.85),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -2650,6 +3040,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                             Row(
                               children: [
                                 Expanded(
+                                  flex: 2,
                                   child: _FraseButton(
                                     label: 'Voltar',
                                     icon: Icons.arrow_back_rounded,
@@ -2663,7 +3054,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                                   const SizedBox(width: 12),
                                 if (_etapa < _etapas.length - 1)
                                   Expanded(
-                                    flex: 2,
+                                    flex: 3,
                                     child: _FraseButton(
                                       label:
                                           'Continuar: ${_etapas[_etapa + 1]}',
@@ -2690,7 +3081,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                         fontSize: 12.5,
                         height: 1.4,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white.withValues(alpha: 0.75),
+                        color: FraseColors.tinta.withValues(alpha: 0.72),
                       ),
                     ),
                   ],
@@ -2745,7 +3136,7 @@ class _FrasesCriadasSheetState extends State<_FrasesCriadasSheet> {
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w900,
-                color: Colors.white,
+                color: FraseColors.tinta,
               ),
             ),
             const SizedBox(height: 6),
@@ -2756,7 +3147,7 @@ class _FrasesCriadasSheetState extends State<_FrasesCriadasSheet> {
                 fontSize: 13.5,
                 height: 1.4,
                 fontWeight: FontWeight.w600,
-                color: Colors.white.withValues(alpha: 0.8),
+                color: FraseColors.suave,
               ),
             ),
             const SizedBox(height: 16),
@@ -2764,7 +3155,7 @@ class _FrasesCriadasSheetState extends State<_FrasesCriadasSheet> {
               const Center(
                 child: Padding(
                   padding: EdgeInsets.all(18),
-                  child: CircularProgressIndicator(color: FraseColors.amarelo),
+                  child: CircularProgressIndicator(color: FraseColors.rosa),
                 ),
               )
             else if (frases.isEmpty)
@@ -2775,7 +3166,7 @@ class _FrasesCriadasSheetState extends State<_FrasesCriadasSheet> {
                   fontSize: 14.5,
                   height: 1.45,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white.withValues(alpha: 0.85),
+                  color: FraseColors.tinta.withValues(alpha: 0.85),
                 ),
               )
             else
@@ -2789,8 +3180,19 @@ class _FrasesCriadasSheetState extends State<_FrasesCriadasSheet> {
                     return Container(
                       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(14),
+                        color: Color.lerp(
+                          FraseColors.turquesa,
+                          FraseColors.papel,
+                          0.82,
+                        ),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: FraseColors.tinta, width: 2),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: FraseColors.turquesa,
+                            offset: Offset(3, 3),
+                          ),
+                        ],
                       ),
                       child: Row(
                         children: [
@@ -2801,7 +3203,7 @@ class _FrasesCriadasSheetState extends State<_FrasesCriadasSheet> {
                                 fontSize: 15,
                                 height: 1.35,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                                color: FraseColors.tinta,
                               ),
                             ),
                           ),
@@ -3119,111 +3521,120 @@ class _QuadroAnnouncement extends StatelessWidget {
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(26, 36, 26, 36),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    quadro.isFinal
-                        ? 'Rodada final · vale ${quadro.multiplicador}x'
-                        : 'Rodada $rodada de $totalRodadas',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.4,
-                      color: Colors.white.withValues(alpha: 0.75),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  TurmoraEntrance(
-                    child: Container(
-                      width: 72,
-                      height: 72,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: quadro.color,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: FraseColors.tinta, width: 3),
-                      ),
-                      child: Icon(
-                        quadro.icon,
-                        size: 36,
-                        color: quadro.isFinal
-                            ? FraseColors.tinta
-                            : Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  _TituloCartaz(
-                    quadro.nome.toUpperCase(),
-                    size: 34,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 14),
-                  _PosterCard(
-                    accent: quadro.color,
-                    rotation: 0.01,
-                    child: Text(
-                      quadro.regra,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        height: 1.35,
-                        fontWeight: FontWeight.w800,
-                        color: FraseColors.tinta,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    quadro.tripla
-                        ? 'Rodada tripla! Você recebe duas frases e '
-                              'cada uma pede 3 itens. Outra pessoa '
-                              'recebeu a mesma frase que você, mas '
-                              'ninguém sabe quem. Depois, os trios se '
-                              'enfrentam um contra um.'
-                        : rodada == 1
-                        ? 'Você recebe duas frases e pode trocar entre '
-                              'elas quando quiser. Outra pessoa recebeu '
-                              'a mesma frase que você, mas ninguém sabe '
-                              'quem. Na votação, as duas respostas se '
-                              'enfrentam um contra um: $pontosPorVoto '
-                              'pontos por voto'
-                              '${bonusMaisVotada > 0 ? ' e bônus de $bonusMaisVotada para quem vencer' : ''}. '
-                              'Travou? Use a resposta pronta (vale metade).'
-                        : 'Duas frases secretas para você, como '
-                              'sempre. Depois: confrontos um contra um, '
-                              'um de cada vez, com $pontosPorVoto pontos '
-                              'por voto.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.4,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white.withValues(alpha: 0.85),
-                    ),
-                  ),
-                  if (quadro.categoria.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: MediaQuery.sizeOf(context).height * 0.82,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
                     Text(
-                      quadro.categoria,
+                      quadro.isFinal
+                          ? 'Rodada final · vale ${quadro.multiplicador}x'
+                          : 'Rodada $rodada de $totalRodadas',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
-                        color: Colors.white.withValues(alpha: 0.75),
+                        letterSpacing: 0.4,
+                        color: FraseColors.tinta.withValues(alpha: 0.68),
                       ),
                     ),
+                    const SizedBox(height: 18),
+                    TurmoraEntrance(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: quadro.color,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: FraseColors.tinta,
+                            width: 3,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: FraseColors.tinta,
+                              offset: Offset(4, 4),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          quadro.icon,
+                          size: 36,
+                          color: _fgSobre(quadro.color),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    _TituloCartaz(
+                      quadro.nome.toUpperCase(),
+                      size: 34,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 14),
+                    _PosterCard(
+                      accent: quadro.color,
+                      rotation: -0.01,
+                      child: Text(
+                        quadro.regra,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          height: 1.35,
+                          fontWeight: FontWeight.w800,
+                          color: FraseColors.tinta,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      quadro.tripla
+                          ? 'Rodada tripla! Você recebe duas frases e '
+                                'cada uma pede 3 itens. Outra pessoa '
+                                'recebeu a mesma frase que você, mas '
+                                'ninguém sabe quem. Depois, os trios se '
+                                'enfrentam um contra um.'
+                          : rodada == 1
+                          ? 'Você recebe duas frases e pode trocar entre '
+                                'elas quando quiser. Outra pessoa recebeu '
+                                'a mesma frase que você, mas ninguém sabe '
+                                'quem. Na votação, as duas respostas se '
+                                'enfrentam um contra um: $pontosPorVoto '
+                                'pontos por voto'
+                                '${bonusMaisVotada > 0 ? ' e bônus de $bonusMaisVotada para quem vencer' : ''}. '
+                                'Travou? Use a resposta pronta (vale metade).'
+                          : 'Duas frases secretas para você, como '
+                                'sempre. Depois: confrontos um contra um, '
+                                'um de cada vez, com $pontosPorVoto pontos '
+                                'por voto.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.4,
+                        fontWeight: FontWeight.w700,
+                        color: FraseColors.tinta.withValues(alpha: 0.85),
+                      ),
+                    ),
+                    if (quadro.categoria.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Center(
+                        child: _Sticker(
+                          quadro.categoria.toUpperCase(),
+                          color: quadro.color,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    _FraseButton(
+                      label: 'Entendi, vamos lá',
+                      icon: Icons.play_arrow_rounded,
+                      color: quadro.color,
+                      onPressed: onDone,
+                    ),
                   ],
-                  const SizedBox(height: 22),
-                  _FraseButton(
-                    label: 'Entendi, vamos lá',
-                    icon: Icons.play_arrow_rounded,
-                    color: quadro.color,
-                    onPressed: onDone,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -3272,7 +3683,7 @@ class _ConfrontoTransition extends StatelessWidget {
                     TurmoraEntrance(
                       child: _TituloCartaz(
                         'Confronto $numero',
-                        size: 44,
+                        size: 48,
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -3284,18 +3695,41 @@ class _ConfrontoTransition extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white.withValues(alpha: 0.65),
+                          color: FraseColors.tinta.withValues(alpha: 0.62),
                         ),
                       ),
                     ],
-                    const SizedBox(height: 28),
-                    Text(
-                      'Toque para continuar',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: FraseColors.amarelo.withValues(alpha: 0.95),
+                    const SizedBox(height: 30),
+                    Transform.rotate(
+                      angle: -0.02,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: FraseColors.papel,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: FraseColors.tinta,
+                            width: 2.5,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: FraseColors.rosa,
+                              offset: Offset(4, 4),
+                            ),
+                          ],
+                        ),
+                        child: const Text(
+                          'Toque para continuar',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: FraseColors.tinta,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -3334,6 +3768,10 @@ class CompleteFraseView extends StatefulWidget {
 }
 
 class _CompleteFraseViewState extends State<CompleteFraseView> {
+  /// Ranking/missões/moedas do fim da partida: registra uma vez
+  /// no pódio (solo e sala) e rearma na revanche (integração 4.4.0).
+  final _registradorFim = RegistradorFimDePartida();
+
   /// Um campo por item de cada frase minha (1 na rodada normal, 3 na
   /// tripla), guardados por partida/rodada/desafio para a digitação
   /// sobreviver às atualizações da visão (o relógio redesenha a tela).
@@ -3659,7 +4097,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w900,
-                      color: FraseColors.amarelo,
+                      color: FraseColors.rosa,
                     ),
                   ),
                 Row(
@@ -3671,7 +4109,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
-                        color: Colors.white.withValues(alpha: 0.85),
+                        color: FraseColors.tinta.withValues(alpha: 0.82),
                       ),
                     ),
                   ],
@@ -3695,7 +4133,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
-            color: Colors.white.withValues(alpha: 0.85),
+            color: FraseColors.tinta.withValues(alpha: 0.82),
           ),
         ),
         const SizedBox(height: 12),
@@ -3734,7 +4172,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w900,
-                      color: FraseColors.amarelo,
+                      color: FraseColors.rosa,
                     ),
                   ),
                 avatares,
@@ -3754,7 +4192,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
-            color: Colors.white.withValues(alpha: 0.85),
+            color: FraseColors.tinta.withValues(alpha: 0.82),
           ),
         ),
       ],
@@ -3771,7 +4209,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,
-          color: Colors.white.withValues(alpha: 0.6),
+          color: FraseColors.tinta.withValues(alpha: 0.55),
         ),
       ),
     );
@@ -4094,6 +4532,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   @override
   @override
   Widget build(BuildContext context) {
+    _registradorFim.observar(context, jogo: JogoTurmora.remate, view: view);
     if (_fase == 'aguardando') {
       return const _WaitingPoster(
         title: 'A partida já vai começar!',
@@ -4280,8 +4719,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white.withValues(alpha: 0.65),
+                  fontWeight: FontWeight.w800,
+                  color: FraseColors.tinta.withValues(alpha: 0.68),
                 ),
               ),
             ),
@@ -4293,14 +4732,14 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     : 'Rodada final',
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: FraseColors.amarelo,
+                  fontWeight: FontWeight.w900,
+                  color: FraseColors.rosa,
                 ),
               ),
             const SizedBox(width: 8),
             // Mudo acessível sem poluir a partida: um botãozinho
             // translúcido no canto do cabeçalho mínimo.
-            const BotaoDeSom(tamanho: 32),
+            const _SomNoMural(tamanho: 32),
           ],
         ),
         if (mostrarRelogio) ...[
@@ -4316,8 +4755,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Colors.white.withValues(alpha: 0.7),
+                fontWeight: FontWeight.w700,
+                color: FraseColors.tinta.withValues(alpha: 0.72),
               ),
             ),
           ],
@@ -4390,8 +4829,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Colors.white.withValues(alpha: 0.65),
+              fontWeight: FontWeight.w800,
+              color: FraseColors.tinta.withValues(alpha: 0.68),
             ),
           ),
         ),
@@ -4403,11 +4842,11 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             style: const TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w900,
-              color: FraseColors.amarelo,
+              color: FraseColors.rosa,
             ),
           ),
         const SizedBox(width: 8),
-        const BotaoDeSom(tamanho: 28),
+        const _SomNoMural(tamanho: 28),
       ],
     );
   }
@@ -4429,6 +4868,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     final rotulo = [?sticker, if (tema.isNotEmpty) tema].join(' · ');
     return _PosterCard(
       accent: quadro.color,
+      rotation: -0.008,
       padding: EdgeInsets.all(padding ?? (compact ? 16 : 22)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4490,10 +4930,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   ),
                   child: Text(
                     '${i + 1}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w900,
-                      color: Colors.white,
+                      color: _fgSobre(FraseColors.acento(i + 1)),
                     ),
                   ),
                 ),
@@ -4616,7 +5056,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             fontSize: 14.5,
             height: 1.4,
             fontWeight: FontWeight.w600,
-            color: Colors.white.withValues(alpha: 0.85),
+            color: FraseColors.tinta.withValues(alpha: 0.82),
           ),
         ),
         const SizedBox(height: 20),
@@ -4641,12 +5081,42 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     fontWeight: FontWeight.w700,
                     color: FraseColors.tinta,
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText:
                         'Ex.: O pior conselho para um primeiro '
                         'encontro é…',
-                    hintStyle: TextStyle(color: Color(0xFF8A7FA8)),
-                    border: InputBorder.none,
+                    hintStyle: const TextStyle(color: FraseColors.suave),
+                    counterStyle: const TextStyle(
+                      color: FraseColors.suave,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    filled: true,
+                    fillColor: FraseColors.papel,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(
+                        color: FraseColors.tinta,
+                        width: 2,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(
+                        color: FraseColors.tinta,
+                        width: 2,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(
+                        color: FraseColors.rosa,
+                        width: 2.5,
+                      ),
+                    ),
                   ),
                 ),
                 if (_criacaoErro != null) ...[
@@ -4669,8 +5139,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               'Em qual quadro ela entra?',
               style: TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: Colors.white.withValues(alpha: 0.9),
+                fontWeight: FontWeight.w900,
+                color: FraseColors.tinta,
               ),
             ),
             const SizedBox(height: 10),
@@ -4774,21 +5244,23 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     final nome = _strOf(quadro['nome'], 'Quadro');
     final regra = _strOf(quadro['regra']);
     return Material(
-      color: selected
-          ? FraseColors.amarelo
-          : Color.lerp(FraseColors.turquesa, FraseColors.fundo, 0.55),
-      borderRadius: BorderRadius.circular(14),
+      color: selected ? FraseColors.amarelo : FraseColors.papel,
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(8),
         onTap: () => setState(() => _criacaoQuadroId = _strOf(quadro['id'])),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            color: selected ? FraseColors.amarelo : FraseColors.papel,
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: FraseColors.tinta,
               width: selected ? 3 : 2,
             ),
+            boxShadow: const [
+              BoxShadow(color: FraseColors.turquesa, offset: Offset(3, 3)),
+            ],
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -4798,7 +5270,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 size: 20,
                 color: selected
                     ? FraseColors.rosa
-                    : Colors.white.withValues(alpha: 0.7),
+                    : FraseColors.tinta.withValues(alpha: 0.45),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -4810,7 +5282,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                       style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w900,
-                        color: selected ? FraseColors.tinta : Colors.white,
+                        color: FraseColors.tinta,
                       ),
                     ),
                     if (regra.isNotEmpty) ...[
@@ -4821,9 +5293,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                           fontSize: 12.5,
                           height: 1.35,
                           fontWeight: FontWeight.w600,
-                          color: selected
-                              ? const Color(0xFF5A4E7A)
-                              : Colors.white.withValues(alpha: 0.75),
+                          color: FraseColors.suave,
                         ),
                       ),
                     ],
@@ -4903,8 +5373,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: Colors.white.withValues(alpha: 0.8),
+                fontWeight: FontWeight.w700,
+                color: FraseColors.tinta.withValues(alpha: 0.75),
               ),
             ),
           ],
@@ -4923,14 +5393,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           if (i > 0) const SizedBox(width: 10),
           Expanded(
             child: Material(
-              color: current == i
-                  ? FraseColors.amarelo
-                  : _respondido(desafios[i])
-                  ? FraseColors.verde
-                  : FraseColors.acento(i + 2),
-              borderRadius: BorderRadius.circular(999),
+              color: _corIndicador(desafios, i, current),
+              borderRadius: BorderRadius.circular(10),
               child: InkWell(
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(10),
                 onTap: () => setState(() => _writingFocus = i),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -4938,11 +5404,15 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
+                    color: _corIndicador(desafios, i, current),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: FraseColors.tinta,
                       width: current == i ? 3 : 2.5,
                     ),
+                    boxShadow: const [
+                      BoxShadow(color: FraseColors.tinta, offset: Offset(3, 3)),
+                    ],
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -4952,9 +5422,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                             ? Icons.lock_rounded
                             : Icons.edit_rounded,
                         size: 16,
-                        color: current == i || _respondido(desafios[i])
-                            ? FraseColors.tinta
-                            : Colors.white,
+                        color: FraseColors.tinta,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
@@ -4966,9 +5434,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w900,
-                            color: current == i || _respondido(desafios[i])
-                                ? FraseColors.tinta
-                                : Colors.white,
+                            color: FraseColors.tinta,
                           ),
                         ),
                       ),
@@ -4983,7 +5449,19 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     );
   }
 
-  /// Uma frase por vez: cartaz grande, campo(s) de resposta e enviar.
+  /// Cor do indicador de frase: amarelo na atual, verde na travada,
+  /// papel tingido na pendente.
+  Color _corIndicador(
+    List<Map<String, Object?>> desafios,
+    int i,
+    int? current,
+  ) => current == i
+      ? FraseColors.amarelo
+      : _respondido(desafios[i])
+      ? FraseColors.verde
+      : Color.lerp(FraseColors.acento(i + 2), FraseColors.papel, 0.55)!;
+
+  /// Uma frase por vez: papel grande, campo(s) de resposta e enviar.
   /// Na tripla são 3 campos numerados, enviados juntos separados por
   /// quebra de linha.
   Widget _desafioEditor(List<Map<String, Object?>> desafios, int index) {
@@ -5027,7 +5505,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               fontSize: 13.5,
               height: 1.35,
               fontWeight: FontWeight.w700,
-              color: Colors.white.withValues(alpha: 0.9),
+              color: FraseColors.tinta.withValues(alpha: 0.88),
             ),
           ),
         ],
@@ -5064,10 +5542,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                             ),
                             child: Text(
                               '${i + 1}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w900,
-                                color: Colors.white,
+                                color: _fgSobre(FraseColors.acento(i + 1)),
                               ),
                             ),
                           ),
@@ -5086,7 +5564,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF8A7FA8),
+                              color: FraseColors.suave,
                             ),
                           ),
                         ],
@@ -5111,10 +5589,34 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                             : umaPalavra
                             ? 'Uma palavra só…'
                             : 'Sua continuação engraçada…',
-                        hintStyle: const TextStyle(color: Color(0xFF8A7FA8)),
-                        border: tripla
-                            ? const UnderlineInputBorder()
-                            : InputBorder.none,
+                        hintStyle: const TextStyle(color: FraseColors.suave),
+                        filled: true,
+                        fillColor: FraseColors.papel,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: FraseColors.tinta,
+                            width: 2,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: FraseColors.tinta,
+                            width: 2,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: FraseColors.rosa,
+                            width: 2.5,
+                          ),
+                        ),
                         counterText: '',
                       ),
                     ),
@@ -5129,7 +5631,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF8A7FA8),
+                            color: FraseColors.suave,
                           ),
                         ),
                       ],
@@ -5142,8 +5644,12 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                           vertical: 9,
                         ),
                         decoration: BoxDecoration(
-                          color: FraseColors.amarelo.withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(12),
+                          color: FraseColors.amarelo.withValues(alpha: 0.38),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: FraseColors.tinta,
+                            width: 1.5,
+                          ),
                         ),
                         child: Text(
                           '$fraseLimpa ${textos.first}',
@@ -5204,7 +5710,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF8A7FA8),
+                        color: FraseColors.suave,
                       ),
                     ),
                   ] else if (desafio['prontaDisponivel'] == true ||
@@ -5243,7 +5749,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF5A4E7A),
+                        color: FraseColors.suave,
                       ),
                     ),
                   ],
@@ -5307,7 +5813,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF5A4E7A),
+                  color: FraseColors.suave,
                 ),
               ),
             ],
@@ -5391,7 +5897,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               fontSize: 14,
               height: 1.35,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF5A4E7A),
+              color: FraseColors.suave,
             ),
           ),
           for (var i = 0; i < desafios.length; i++) ...[
@@ -5402,7 +5908,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 fontSize: 13.5,
                 height: 1.3,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF5A4E7A),
+                color: FraseColors.suave,
               ),
             ),
             const SizedBox(height: 4),
@@ -5428,7 +5934,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF8A7FA8),
+              color: FraseColors.suave,
             ),
           ),
         ],
@@ -5510,8 +6016,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   'rodada tripla',
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white.withValues(alpha: 0.65),
+                    fontWeight: FontWeight.w800,
+                    color: FraseColors.tinta.withValues(alpha: 0.62),
                   ),
                 ),
               const Spacer(),
@@ -5520,8 +6026,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   '$numero/$total',
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white.withValues(alpha: 0.55),
+                    fontWeight: FontWeight.w800,
+                    color: FraseColors.tinta.withValues(alpha: 0.58),
                   ),
                 ),
             ],
@@ -5567,13 +6073,13 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     : 'Abrir a votação',
               )
             else
-              const Text(
+              Text(
                 'A cena avança sozinha em instantes…',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  color: FraseColors.tinta.withValues(alpha: 0.85),
                 ),
               ),
           ] else if (etapa == 'votacao') ...[
@@ -5603,8 +6109,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white.withValues(alpha: 0.9),
+                  fontWeight: FontWeight.w800,
+                  color: FraseColors.tinta.withValues(alpha: 0.85),
                 ),
               ),
             ],
@@ -5656,8 +6162,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  color: FraseColors.tinta,
                 ),
               ),
             if (pontosRevelados) ...[
@@ -5724,7 +6230,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w900,
-            color: Colors.white,
+            color: FraseColors.tinta,
           ),
         ),
       );
@@ -5804,6 +6310,9 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       );
     }
 
+    // Tela deitada baixinha (800x360): frase menor para sobrar
+    // altura para as respostas, sem corte nem rolagem.
+    final apertado = MediaQuery.sizeOf(context).height < 380;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -5814,8 +6323,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 frase: _strOf(confronto['frase']),
                 categoria: '',
                 compact: true,
-                fontSize: 15.5,
-                padding: 8,
+                fontSize: apertado ? 14 : 15.5,
+                padding: apertado ? 6 : 8,
                 nomeCitado: _strOf(confronto['nomeCitado']),
               ),
             ),
@@ -5825,8 +6334,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 '$numero/$total',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white.withValues(alpha: 0.55),
+                  fontWeight: FontWeight.w800,
+                  color: FraseColors.tinta.withValues(alpha: 0.58),
                 ),
               ),
             ],
@@ -5879,8 +6388,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    color: FraseColors.tinta,
                   ),
                 ),
               ),
@@ -5890,8 +6399,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   '$votaram de $totalVotos votos',
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white.withValues(alpha: 0.75),
+                    fontWeight: FontWeight.w800,
+                    color: FraseColors.tinta.withValues(alpha: 0.72),
                   ),
                 ),
               ],
@@ -5933,8 +6442,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       ),
       decoration: BoxDecoration(
         color: FraseColors.tinta,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white, width: 1.5),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: FraseColors.papel, width: 1.5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -5950,7 +6459,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             style: TextStyle(
               fontSize: compacto ? 10.5 : 12,
               fontWeight: FontWeight.w900,
-              color: Colors.white,
+              color: FraseColors.papel,
             ),
           ),
         ],
@@ -6038,7 +6547,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 Icons.how_to_vote_rounded,
                 votos == 1 ? '1 voto' : '$votos votos',
                 FraseColors.turquesa,
-                Colors.white,
+                FraseColors.tinta,
                 compacto: compacto,
               ),
               if (pontosRevelados)
@@ -6062,7 +6571,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   Icons.handshake_rounded,
                   'empate',
                   FraseColors.turquesa,
-                  Colors.white,
+                  FraseColors.tinta,
                   compacto: compacto,
                 ),
               if (resposta['pronta'] == true)
@@ -6070,7 +6579,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   Icons.auto_awesome_rounded,
                   'resposta pronta · metade',
                   FraseColors.laranja,
-                  Colors.white,
+                  FraseColors.tinta,
                   compacto: compacto,
                 ),
             ],
@@ -6100,8 +6609,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       child: Container(
         padding: EdgeInsets.fromLTRB(3, 3, compacto ? 7 : 11, 3),
         decoration: BoxDecoration(
-          color: Color.lerp(FraseColors.turquesa, FraseColors.papel, 0.45),
-          borderRadius: BorderRadius.circular(999),
+          color: Color.lerp(FraseColors.turquesa, FraseColors.papel, 0.62),
+          borderRadius: BorderRadius.circular(7),
           border: Border.all(color: FraseColors.tinta, width: 2),
         ),
         child: Row(
@@ -6128,10 +6637,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 ),
                 child: Text(
                   nome.isEmpty ? '?' : nome[0].toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w900,
-                    color: Colors.white,
+                    color: _fgSobre(FraseColors.acento(nome.hashCode)),
                   ),
                 ),
               ),
@@ -6220,8 +6729,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                     vertical: compacto ? 3 : 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(6),
+                    color: FraseColors.papel,
+                    borderRadius: BorderRadius.circular(5),
                     border: Border.all(color: FraseColors.rosa, width: 2.5),
                   ),
                   child: Row(
@@ -6329,8 +6838,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
         decoration: BoxDecoration(
           color: entry['souEu'] == true
               ? FraseColors.amarelo
-              : Color.lerp(FraseColors.acento(i), FraseColors.fundo, 0.45),
-          borderRadius: BorderRadius.circular(10),
+              : Color.lerp(FraseColors.acento(i), FraseColors.papel, 0.72),
+          borderRadius: BorderRadius.circular(7),
           border: Border.all(color: FraseColors.tinta, width: 2),
           boxShadow: const [
             BoxShadow(color: FraseColors.tinta, offset: Offset(2.5, 2.5)),
@@ -6342,12 +6851,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               width: 22,
               child: Text(
                 '${i + 1}º',
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w900,
-                  color: entry['souEu'] == true
-                      ? FraseColors.tinta
-                      : FraseColors.amarelo,
+                  color: FraseColors.tinta,
                 ),
               ),
             ),
@@ -6358,12 +6865,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 '${entry['nome']}${entry['souEu'] == true ? ' (você)' : ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: entry['souEu'] == true
-                      ? FraseColors.tinta
-                      : Colors.white,
+                  color: FraseColors.tinta,
                 ),
               ),
             ),
@@ -6375,18 +6880,16 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   style: const TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w900,
-                    color: FraseColors.verde,
+                    color: FraseColors.verdeEscuro,
                   ),
                 ),
               ),
             Text(
               '${_intOf(entry['pontos'])} pts',
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w900,
-                color: entry['souEu'] == true
-                    ? FraseColors.tinta
-                    : Colors.white,
+                color: FraseColors.tinta,
               ),
             ),
           ],
@@ -6437,14 +6940,14 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       children: [
         _TituloCartaz(
           ultima ? 'PLACAR FINAL DA RODADA' : 'PLACAR DA RODADA $_rodada',
-          size: 16,
+          size: 19,
         ),
         const SizedBox(height: 10),
         // Sem rolagem: se apertar, o placar encolhe inteiro.
         Expanded(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.topCenter,
+            alignment: Alignment.center,
             child: SizedBox(
               width: 760,
               child: _scoreboardCompacto(deltas: deltas),
@@ -6510,7 +7013,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
               Expanded(
                 flex: 5,
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     for (final entry in visual)
                       Expanded(
@@ -6541,7 +7044,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 flex: 6,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.topCenter,
+                  alignment: Alignment.center,
                   child: SizedBox(width: 460, child: _scoreboardCompacto()),
                 ),
               ),
@@ -6560,12 +7063,12 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 onPressed: () => widget.onAction({'kind': 'jogar_de_novo'}),
               )
             else
-              const Text(
+              Text(
                 'Esperando o anfitrião decidir se joga de novo…',
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  color: FraseColors.tinta.withValues(alpha: 0.85),
                 ),
               ),
           ],
@@ -6588,7 +7091,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       ),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(5),
         border: Border.all(color: FraseColors.tinta, width: 2),
       ),
       child: Row(
@@ -6646,9 +7149,9 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   color: Color.lerp(
                     FraseColors.acento(i),
                     FraseColors.papel,
-                    placar[i]['souEu'] == true ? 0.25 : 0.55,
+                    placar[i]['souEu'] == true ? 0.35 : 0.68,
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(7),
                   border: Border.all(
                     color: FraseColors.tinta,
                     width: placar[i]['souEu'] == true ? 2.5 : 1.5,
@@ -6667,10 +7170,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                       ),
                       child: Text(
                         '${i + 1}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w900,
-                          color: Colors.white,
+                          color: _fgSobre(FraseColors.acento(i)),
                         ),
                       ),
                     ),
@@ -6787,8 +7290,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    color: FraseColors.tinta,
                   ),
                 ),
               ],
@@ -6827,10 +7330,10 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             onPressed: () => widget.onAction({'kind': 'jogar_de_novo'}),
           )
         else
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              TurmoraPulseDot(color: FraseColors.amarelo, size: 8),
+              const TurmoraPulseDot(color: FraseColors.amarelo, size: 8),
               SizedBox(width: 9),
               Flexible(
                 child: Text(
@@ -6838,8 +7341,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    color: FraseColors.tinta.withValues(alpha: 0.85),
                   ),
                 ),
               ),
@@ -6902,7 +7405,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           style: TextStyle(
             fontSize: compacto ? 13 : (champion ? 17 : 15),
             fontWeight: FontWeight.w900,
-            color: Colors.white,
+            color: FraseColors.tinta,
           ),
         ),
         TurmoraAnimatedNumber(
@@ -6910,8 +7413,8 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           suffix: ' pts',
           style: const TextStyle(
             fontSize: 13.5,
-            fontWeight: FontWeight.w800,
-            color: FraseColors.amarelo,
+            fontWeight: FontWeight.w900,
+            color: FraseColors.rosa,
           ),
         ),
         const SizedBox(height: 8),
@@ -6922,11 +7425,11 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
           builder: (context, value, _) => Container(
             height: value.clamp(0, altura),
             alignment: Alignment.topCenter,
-            padding: const EdgeInsets.only(top: 10),
+            padding: EdgeInsets.only(top: compacto ? 3 : 10),
             decoration: BoxDecoration(
               color: cor,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(14),
+                top: Radius.circular(8),
               ),
               border: Border.all(color: FraseColors.tinta, width: 3),
               boxShadow: const [
@@ -6936,9 +7439,11 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
             child: Text(
               '$posicaoº',
               style: TextStyle(
-                fontSize: champion ? 27 : 23,
+                fontSize: compacto
+                    ? (champion ? 24 : 20)
+                    : (champion ? 27 : 23),
                 fontWeight: FontWeight.w900,
-                color: champion ? FraseColors.tinta : Colors.white,
+                color: FraseColors.tinta,
               ),
             ),
           ),

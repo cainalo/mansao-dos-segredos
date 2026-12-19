@@ -43,7 +43,7 @@ class MimicaAdapter extends GameAdapter {
   String get gameId => 'mimica';
 
   @override
-  String get title => 'Mímica';
+  String get title => 'CORPO FALA';
 
   @override
   int get minPlayers => 3;

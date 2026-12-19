@@ -563,7 +563,7 @@ void main() {
       var agora = DateTime(2026, 12, 17, 20);
       final adaptador = DesenhoAdapter(seed: 21, clock: () => agora);
       expect(adaptador.gameId, 'desenho');
-      expect(adaptador.title, 'Desenho');
+      expect(adaptador.title, 'RABISCO');
       expect(adaptador.minPlayers, 3);
       expect(adaptador.maxPlayers, 12);
       expect(adaptador.viewFor('p1')['fase'], 'aguardando');

@@ -1,4 +1,4 @@
-/// **Jogar sozinho** no Complete a frase: partida completa contra
+/// **Jogar sozinho** no REMATE (complete a frase): partida completa contra
 /// jogadores simulados, sem Wi-Fi nem turma, para testar o jogo a
 /// qualquer hora.
 ///
@@ -7,7 +7,7 @@
 /// a confronto contra os bots (nos confrontos em que é autor, só
 /// acompanha a revelação). A tela de configuração é curta (modo,
 /// quantidade de bots e ritmo) e a partida usa a mesma tela de
-/// programa de TV da sala ([CompleteFraseView]), alimentada pela
+/// mural da sala ([CompleteFraseView]), alimentada pela
 /// [SoloSession] local — a visão e as ações são exatamente as do
 /// contrato da sala (`meusDesafios`, `confrontoAtual`, `responder`,
 /// `votar`). Os
@@ -26,10 +26,9 @@ import '../data/complete_frase_phrases.dart' show FrasePrompt;
 import '../game/complete_frase_engine.dart';
 import '../game/solo_session.dart';
 import '../services/sound_service.dart';
-import 'brand.dart';
 import 'complete_frase_screen.dart';
+import 'integracao_turmora.dart' show carregarPerfilLocal;
 import 'player_avatar.dart';
-import 'sound_control.dart';
 
 const String _recentPromptsKey = 'turmora_solo_prompts_recentes';
 const int _recentPromptsLimit = 60;
@@ -70,7 +69,7 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
     // Já dentro do jogo: a trilha base é a da escrita até a partida
     // começar e os momentos assumirem (criação, votação...).
     ServicoDeSom.instancia.tocarMomento(MomentoSonoro.escrita);
-    PlayerProfile.load().then((profile) {
+    carregarPerfilLocal().then((profile) {
       if (mounted) setState(() => _profile = profile);
     });
   }
@@ -101,21 +100,33 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
     }
   }
 
-  Widget _chip(String label, bool selected, VoidCallback onTap) {
-    return ChoiceChip(
-      label: Text(label),
+  Widget _chip(
+    String label,
+    bool selected,
+    VoidCallback onTap, {
+    Color color = FraseColors.turquesa,
+  }) {
+    return RemateChip(
+      label: label,
       selected: selected,
-      onSelected: (_) {
-        ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
-        setState(onTap);
-      },
+      color: color,
+      onTap: () => setState(onTap),
     );
   }
+
+  Color _corDoModo(String id) => switch (id) {
+    FraseConfig.modoPolemica => FraseColors.rosa,
+    FraseConfig.modoFamilia => FraseColors.verde,
+    FraseConfig.modoRelampago => FraseColors.laranja,
+    FraseConfig.modoMaratona => FraseColors.azul,
+    _ => FraseColors.turquesa,
+  };
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: TurmoraBackground(
+      body: RemateBackground(
+        accent: FraseColors.rosa,
         child: SafeArea(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -124,64 +135,78 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.arrow_back_rounded),
-                    color: TurmoraColors.paper,
+                    color: FraseColors.tinta,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   const SizedBox(width: 4),
                   const Text(
                     'JOGAR SOZINHO',
                     style: TextStyle(
-                      color: TurmoraColors.yellow,
+                      color: FraseColors.rosa,
                       fontSize: 12,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 1.8,
                     ),
                   ),
                   const Spacer(),
-                  const BotaoDeSom(tamanho: 36),
+                  const RemateSom(tamanho: 36),
                 ],
               ),
               const SizedBox(height: 10),
+              const RemateTitle('REMATE', size: 40),
+              const SizedBox(height: 4),
               const Text(
-                'Você contra a turma\nsimulada!',
+                'complete a frase · você contra a turma simulada!',
                 style: TextStyle(
-                  color: TurmoraColors.paper,
-                  fontSize: 34,
+                  color: FraseColors.rosa,
+                  fontSize: 15,
                   fontWeight: FontWeight.w900,
-                  height: 1.05,
+                  letterSpacing: 0.4,
                 ),
               ),
               const SizedBox(height: 10),
               const Text(
-                'Partida completa do Complete a frase com jogadores '
+                'Partida completa do REMATE com jogadores '
                 'simulados: você recebe duas frases secretas por '
                 'rodada e enfrenta um bot em cada confronto, um '
                 'contra um. Sem Wi-Fi, sem esperar ninguém — e nunca '
                 'a mesma partida duas vezes.',
                 style: TextStyle(
-                  color: TurmoraColors.muted,
+                  color: FraseColors.suave,
                   fontSize: 14.5,
                   height: 1.45,
                 ),
               ),
               const SizedBox(height: 18),
-              PlayerProfileCard(
-                profile: _profile,
-                onTap: () async {
-                  final profile = await showPlayerProfileSheet(
-                    context,
-                    initial: _profile,
-                  );
-                  if (profile != null && mounted) {
-                    setState(() => _profile = profile);
-                  }
-                },
+              // O card de perfil compartilhado é claro sobre escuro:
+              // no mural ele vira um papel de tinta colado na parede.
+              Container(
+                decoration: BoxDecoration(
+                  color: FraseColors.fundo,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: FraseColors.tinta, width: 3),
+                  boxShadow: const [
+                    BoxShadow(color: FraseColors.rosa, offset: Offset(5, 5)),
+                  ],
+                ),
+                child: PlayerProfileCard(
+                  profile: _profile,
+                  onTap: () async {
+                    final profile = await showPlayerProfileSheet(
+                      context,
+                      initial: _profile,
+                    );
+                    if (profile != null && mounted) {
+                      setState(() => _profile = profile);
+                    }
+                  },
+                ),
               ),
               const SizedBox(height: 22),
               const Text(
                 'Modo da partida',
                 style: TextStyle(
-                  color: TurmoraColors.paper,
+                  color: FraseColors.tinta,
                   fontSize: 16,
                   fontWeight: FontWeight.w900,
                 ),
@@ -192,14 +217,19 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
                 runSpacing: 8,
                 children: [
                   for (final modo in FraseConfig.modos)
-                    _chip(modo.nome, _modo == modo.id, () => _modo = modo.id),
+                    _chip(
+                      modo.nome,
+                      _modo == modo.id,
+                      () => _modo = modo.id,
+                      color: _corDoModo(modo.id),
+                    ),
                 ],
               ),
               const SizedBox(height: 22),
               const Text(
                 'Jogadores simulados',
                 style: TextStyle(
-                  color: TurmoraColors.paper,
+                  color: FraseColors.tinta,
                   fontSize: 16,
                   fontWeight: FontWeight.w900,
                 ),
@@ -221,20 +251,25 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
                 title: const Text(
                   'Ritmo rápido para testar',
                   style: TextStyle(
-                    color: TurmoraColors.paper,
+                    color: FraseColors.tinta,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 subtitle: const Text(
                   'Tempos menores para escrever as duas frases e votar '
                   'nos confrontos.',
-                  style: TextStyle(color: TurmoraColors.muted),
+                  style: TextStyle(color: FraseColors.suave),
                 ),
                 value: _fastPace,
-                onChanged: (value) => setState(() => _fastPace = value),
+                activeThumbColor: Colors.white,
+                activeTrackColor: FraseColors.rosa,
+                onChanged: (value) {
+                  ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+                  setState(() => _fastPace = value);
+                },
               ),
               const SizedBox(height: 26),
-              TurmoraActionButton(
+              RemateButton(
                 label: 'Começar partida solo',
                 icon: Icons.play_arrow_rounded,
                 onPressed: _start,
@@ -247,7 +282,7 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
   }
 }
 
-/// Partida solo em andamento, na mesma tela de TV da sala.
+/// Partida solo em andamento, na mesma tela de mural da sala.
 class SoloFraseGameScreen extends StatefulWidget {
   const SoloFraseGameScreen({
     super.key,
@@ -342,7 +377,7 @@ class _SoloFraseGameScreenState extends State<SoloFraseGameScreen> {
                 padding: const EdgeInsets.only(left: 8, top: 4),
                 child: IconButton(
                   icon: const Icon(Icons.close_rounded, size: 22),
-                  color: Colors.white.withValues(alpha: 0.75),
+                  color: FraseColors.tinta.withValues(alpha: 0.75),
                   tooltip: 'Sair da partida solo',
                   onPressed: () => Navigator.of(context).pop(),
                 ),

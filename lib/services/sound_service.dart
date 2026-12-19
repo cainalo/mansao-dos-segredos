@@ -106,10 +106,10 @@ enum ClimaSonoro {
   tema('Tema do Turmora', 'audio/turmora_home.ogg'),
 
   /// Trilha de escrita do Complete a frase (cartaz/auditório).
-  cartaz('Complete a frase', 'audio/complete_frase_escrita.ogg'),
+  cartaz('REMATE', 'audio/complete_frase_escrita.ogg'),
 
   /// Trilha de escrita do Stop (corrida de caderno, papel e lápis).
-  stop('Stop', 'audio/stop_escrita.ogg'),
+  stop('STOP', 'audio/stop_escrita.ogg'),
 
   /// Legado (jogos removidos); sem arquivo, toca em silêncio.
   misterio('Noite de mistério', 'audio/ambiente_misterio.ogg'),
@@ -364,7 +364,8 @@ ClimaSonoro climaParaJogo(String titulo) {
       .replaceAll(RegExp(r'[óôõ]'), 'o')
       .replaceAll(RegExp(r'[ú]'), 'u')
       .replaceAll('ç', 'c');
-  if (nome.contains('complete a frase') ||
+  if (nome == 'remate' ||
+      nome.contains('complete a frase') ||
       nome.contains('ultima palavra') ||
       nome.contains('complete-a-frase') ||
       nome.contains('ultima-palavra')) {

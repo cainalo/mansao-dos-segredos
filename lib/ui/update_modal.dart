@@ -882,6 +882,75 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.swap_horiz_rounded,
     ),
   ],
+  // 4.4.0: nomes criativos, capa de cada jogo, home nova sem
+  // rolagem, ranking/loja/coleção, missões do dia e a noite de
+  // jogos (ambiente) em destaque.
+  '4.4.0': [
+    PaginaTour(
+      titulo: 'Criar noite de jogos',
+      texto:
+          'A Turmora agora começa pela noite: toque em Criar noite '
+          'de jogos, monte seu personagem, navegue pelos jogos '
+          'vendo capa, explicação e regras, vote nos que você quer '
+          'jogar e o app monta a fila da noite com os mais votados. '
+          'Antes de cada jogo, a turma vota até nas categorias!',
+      imagem: 'assets/images/desenho/capa.webp',
+      icone: Icons.groups_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Capa de cada jogo',
+      texto:
+          'Tocar num jogo abre a capa dele, em tela cheia, no mundo '
+          'daquele jogo. Toque de novo e entra. Na primeira vez de '
+          'cada jogo, um guia rapidinho de três cartões ensina no '
+          'fluxo — e dá para pular.',
+      imagem: 'assets/images/impostor/capa.webp',
+      icone: Icons.auto_stories_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Moedas, ranking e loja',
+      texto:
+          'Terminar uma partida agora rende moedas e pontos no '
+          'ranking geral. Gaste as moedas na loja em acessórios, '
+          'molduras, fundos e animações para o seu personagem — '
+          'item equipado aparece em todo lugar.',
+      imagem: 'assets/images/stop/capa.webp',
+      icone: Icons.monetization_on_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Missões do dia e títulos',
+      texto:
+          'Todo dia tem três missões novas valendo moedas, uma '
+          'sequência de dias jogando para manter e títulos '
+          'engraçados para desbloquear e equipar junto do seu '
+          'nome. Tudo visível na tela inicial, sem rolar.',
+      imagem: 'assets/images/mimica/capa.webp',
+      icone: Icons.flag_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Os jogos ganharam nomes novos!',
+      texto:
+          'Complete a frase agora é REMATE, Desenho virou RABISCO, '
+          'Impostor virou FARSANTE, Mímica virou CORPO FALA e Quem '
+          'sou eu? virou CODINOME. O STOP continua STOP — nome '
+          'curto e criativo ele já tinha. Os jogos são os mesmos, '
+          'com as mesmas regras e capas.',
+      imagem: 'assets/images/complete-frase/capa.webp',
+      icone: Icons.badge_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Nome novo, subtítulo junto',
+      texto:
+          'Embaixo de cada nome, no card da tela inicial, no guia '
+          'Como jogar e na abertura de cada jogo, um subtítulo '
+          'pequenininho explica o jogo: REMATE é o de complete a '
+          'frase, RABISCO é desenho em cadeia, FARSANTE pergunta '
+          'quem está blefando, CORPO FALA é mímica e palpite e '
+          'CODINOME manda descobrir quem você é.',
+      imagem: 'assets/images/desenho/capa.webp',
+      icone: Icons.subtitles_rounded,
+    ),
+  ],
 };
 
 /// Chave da última versão cujo tour já foi visto (ou registrada).

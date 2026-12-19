@@ -25,6 +25,7 @@ library;
 
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -910,10 +911,13 @@ class PlayerProfileCard extends StatelessWidget {
   }
 }
 
-/// Editor de perfil: prévia grande animada ao vivo, apelido e abas de uma
-/// decisão por vez (Personagem, Cor, Acessório, Rosto, Fundo, Moldura,
-/// Animação, Perfis). Salva a cada escolha e avisa [onChanged]; tem
-/// Aleatorizar, Desfazer (histórico) e perfis nomeados reutilizáveis.
+/// Editor de perfil: prévia protagonista animada ao vivo, apelido e abas
+/// de uma decisão por vez (Personagem, Cor, Acessório, Rosto, Fundo,
+/// Moldura, Animação, Perfis). Sem rolagem vertical: as grades paginam
+/// (setas/pontinhos/arrastar) e a aba Rosto abre uma sub-decisão por vez.
+/// Salva a cada escolha e avisa [onChanged]; tem Aleatorizar, Desfazer
+/// (histórico) e perfis nomeados reutilizáveis. Precisa de altura
+/// limitada (a folha de [showPlayerProfileSheet] dá isso).
 class PlayerProfilePicker extends StatefulWidget {
   const PlayerProfilePicker({super.key, required this.initial, this.onChanged});
 
@@ -950,6 +954,16 @@ class _PlayerProfilePickerState extends State<PlayerProfilePicker> {
   List<PlayerProfile> _salvos = const [];
   String? _mensagemPerfis;
   int _tab = 0;
+
+  /// Página atual da grade paginada da decisão aberta.
+  int _page = 0;
+
+  /// Sub-decisão aberta na aba Rosto (Expressão, Pose, Pele...).
+  int _rostoSecao = 0;
+
+  /// Itens por página da última grade montada (para abrir a aba já
+  /// na página da opção selecionada).
+  int _pageSize = 12;
 
   @override
   void initState() {
@@ -1039,201 +1053,323 @@ class _PlayerProfilePickerState extends State<PlayerProfilePicker> {
     setState(() => _mensagemPerfis = 'Perfil "${salvo.nome}" aplicado.');
   }
 
+  /// Página (na grade paginada) onde está a opção selecionada da aba.
+  int _paginaDoSelecionado(int aba) {
+    if (_pageSize <= 0) return 0;
+    final estilo = _profile.estilo;
+    final (ids, selecionado) = switch (aba) {
+      0 => ([for (final o in playerAvatarOptions) o.id], _profile.avatarId),
+      1 => ([for (final o in playerColorOptions) o.id], _profile.corId),
+      2 => ([for (final o in acessorioOptions) o.id], estilo.acessorioId),
+      4 => ([for (final o in fundoOptions) o.id], estilo.fundoId),
+      5 => ([for (final o in molduraOptions) o.id], estilo.molduraId),
+      6 => ([for (final o in animacaoOptions) o.id], estilo.animacaoId),
+      _ => (const <String>[], ''),
+    };
+    final indice = ids.indexOf(selecionado);
+    return indice < 0 ? 0 : indice ~/ _pageSize;
+  }
+
+  void _irParaAba(int aba) {
+    setState(() {
+      _tab = aba;
+      _page = _paginaDoSelecionado(aba);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final largura = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 390.0;
+        // Sem altura limitada (uso dentro de rolagem/teste), o editor
+        // assume uma altura fixa em vez de estourar com Expanded.
+        if (!constraints.maxHeight.isFinite) {
+          return SizedBox(height: 700, child: _editor(largura, 700));
+        }
+        return _editor(largura, constraints.maxHeight);
+      },
+    );
+  }
+
+  Widget _editor(double largura, double altura) {
     final cor = corDoJogador(_profile.corId);
-    final acessorio = acessorioOption(_profile.estilo.acessorioId);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Prévia grande animada: é assim que a turma vai ver o jogador.
-        Center(
-          child: Column(
-            children: [
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                transitionBuilder: (child, animation) => ScaleTransition(
-                  scale: Tween<double>(begin: 0.82, end: 1).animate(
-                    CurvedAnimation(
-                      parent: animation,
-                      curve: Curves.easeOutBack,
-                    ),
-                  ),
-                  child: FadeTransition(opacity: animation, child: child),
-                ),
-                child: PlayerAvatar(
-                  key: ValueKey<String>(
-                    '${_profile.avatarId}-${_profile.corId}-'
-                    '${_profile.estilo.encode()}',
-                  ),
-                  avatarId: _profile.avatarId,
-                  corId: _profile.corId,
-                  size: 104,
-                  estilo: _profile.estilo,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _profile.nome.trim().isEmpty
-                    ? avatarOption(_profile.avatarId).name
-                    : _profile.nome.trim(),
-                style: const TextStyle(
-                  color: TurmoraColors.paper,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              Text(
-                '${avatarOption(_profile.avatarId).name} · '
-                '${colorOption(_profile.corId).name}'
-                '${acessorio.id == 'nenhum' ? '' : ' · ${acessorio.name}'}',
-                style: const TextStyle(
-                  color: TurmoraColors.muted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _nomeController,
-          maxLength: 24,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            hintText: 'Seu apelido: como a turma vai te ver',
-            counterText: '',
-          ),
-          onChanged: (value) =>
-              _update(_profile.copyWith(nome: value), registrar: false),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 48,
-                child: FilledButton.icon(
-                  onPressed: _aleatorizar,
-                  icon: const Icon(Icons.casino_rounded, size: 19),
-                  label: const Text(
-                    'Aleatorizar',
-                    style: TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: cor,
-                    foregroundColor: TurmoraColors.ink,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: SizedBox(
-                height: 48,
-                child: OutlinedButton.icon(
-                  onPressed: _historico.isEmpty ? null : _desfazer,
-                  icon: const Icon(Icons.undo_rounded, size: 19),
-                  label: const Text(
-                    'Desfazer',
-                    style: TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: TurmoraColors.paper,
-                    side: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.3),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        // Abas: uma decisão por vez.
-        SizedBox(
-          height: 52,
-          // Row rolável (não ListView): as 8 abas nascem construídas,
-          // para semântica e testes acharem também as de fora da tela.
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+    final deitado = largura > altura && altura < 560;
+    if (deitado) {
+      // Deitado: prévia protagonista à esquerda, decisão à direita.
+      // Nada rola na vertical; as grades paginam.
+      final preview = (altura - 124).clamp(118.0, 180.0);
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: (largura * 0.36).clamp(250.0, 330.0),
+            child: Column(
               children: [
-                for (var index = 0; index < _editorTabs.length; index++) ...[
-                  if (index > 0) const SizedBox(width: 8),
-                  Builder(
-                    builder: (context) {
-                      final tab = _editorTabs[index];
-                      final selected = index == _tab;
-                      return Semantics(
-                        button: true,
-                        selected: selected,
-                        label: 'Editar ${tab.label}',
-                        child: Material(
-                          color: selected
-                              ? cor.withValues(alpha: 0.2)
-                              : Colors.white.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(999),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(999),
-                            onTap: () => setState(() => _tab = index),
-                            child: Container(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: selected
-                                      ? cor
-                                      : Colors.white.withValues(alpha: 0.1),
-                                  width: selected ? 2 : 1,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    tab.icon,
-                                    size: 17,
-                                    color: selected ? cor : TurmoraColors.muted,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    tab.label,
-                                    style: TextStyle(
-                                      color: selected
-                                          ? TurmoraColors.paper
-                                          : TurmoraColors.muted,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                Expanded(child: _previewPanel(cor, preview)),
+                const SizedBox(height: 10),
+                _nomeEAcoes(cor, compacto: true),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        // Área da decisão atual, rolável dentro da folha.
-        SizedBox(height: 320, child: _tabContent(cor)),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _abas(cor),
+                const SizedBox(height: 8),
+                Expanded(child: _tabContent(cor)),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    // Em pé: a prévia é a protagonista (bem maior que os 104 de
+    // antes), uma decisão por vez embaixo, sem rolagem vertical.
+    final preview = ((altura - 330) * 0.62)
+        .clamp(118.0, 205.0)
+        .clamp(0.0, largura * 0.62);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _previewPanel(cor, preview),
+        const SizedBox(height: 10),
+        _nomeEAcoes(cor),
+        const SizedBox(height: 10),
+        _abas(cor),
+        const SizedBox(height: 8),
+        Expanded(child: _tabContent(cor)),
       ],
+    );
+  }
+
+  /// Palco da prévia: avatar grande sobre placa na cor do jogador,
+  /// nome e resumo numa linha só.
+  Widget _previewPanel(Color cor, double preview) {
+    final acessorio = acessorioOption(_profile.estilo.acessorioId);
+    final nome = _profile.nome.trim().isEmpty
+        ? avatarOption(_profile.avatarId).name
+        : _profile.nome.trim();
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [cor.withValues(alpha: 0.18), cor.withValues(alpha: 0.05)],
+        ),
+        border: Border.all(color: cor.withValues(alpha: 0.40)),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            transitionBuilder: (child, animation) => ScaleTransition(
+              scale: Tween<double>(begin: 0.82, end: 1).animate(
+                CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
+              ),
+              child: FadeTransition(opacity: animation, child: child),
+            ),
+            child: PlayerAvatar(
+              key: ValueKey<String>(
+                '${_profile.avatarId}-${_profile.corId}-'
+                '${_profile.estilo.encode()}',
+              ),
+              avatarId: _profile.avatarId,
+              corId: _profile.corId,
+              size: preview,
+              estilo: _profile.estilo,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: nome,
+                  style: const TextStyle(
+                    color: TurmoraColors.paper,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                TextSpan(
+                  text:
+                      '  ·  ${avatarOption(_profile.avatarId).name} · '
+                      '${colorOption(_profile.corId).name}'
+                      '${acessorio.id == 'nenhum' ? '' : ' · ${acessorio.name}'}',
+                  style: const TextStyle(
+                    color: TurmoraColors.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Apelido + Aleatorizar + Desfazer numa linha só. [compacto]
+  /// (deitado, coluna estreita): Aleatorizar vira só ícone.
+  Widget _nomeEAcoes(Color cor, {bool compacto = false}) {
+    return Row(
+      children: [
+        Expanded(
+          child: SizedBox(
+            height: 52,
+            child: TextField(
+              controller: _nomeController,
+              maxLength: 24,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                hintText: 'Seu apelido',
+                counterText: '',
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+              ),
+              onChanged: (value) =>
+                  _update(_profile.copyWith(nome: value), registrar: false),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Tooltip(
+          message: 'Aleatorizar',
+          child: SizedBox(
+            width: compacto ? 52 : null,
+            height: 52,
+            child: FilledButton.icon(
+              onPressed: _aleatorizar,
+              icon: const Icon(Icons.casino_rounded, size: 19),
+              label: compacto
+                  ? const SizedBox.shrink()
+                  : const Text(
+                      'Aleatorizar',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+              style: FilledButton.styleFrom(
+                backgroundColor: cor,
+                foregroundColor: TurmoraColors.ink,
+                padding: EdgeInsets.symmetric(horizontal: compacto ? 0 : 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Tooltip(
+          message: 'Desfazer',
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: OutlinedButton(
+              onPressed: _historico.isEmpty ? null : _desfazer,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: TurmoraColors.paper,
+                padding: EdgeInsets.zero,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: const Icon(Icons.undo_rounded, size: 20),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Abas: uma decisão por vez (rolagem só na horizontal).
+  Widget _abas(Color cor) {
+    return SizedBox(
+      height: 48,
+      // Row rolável (não ListView): as 8 abas nascem construídas,
+      // para semântica e testes acharem também as de fora da tela.
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var index = 0; index < _editorTabs.length; index++) ...[
+              if (index > 0) const SizedBox(width: 8),
+              Builder(
+                builder: (context) {
+                  final tab = _editorTabs[index];
+                  final selected = index == _tab;
+                  return Semantics(
+                    button: true,
+                    selected: selected,
+                    label: 'Editar ${tab.label}',
+                    child: Material(
+                      color: selected
+                          ? cor.withValues(alpha: 0.2)
+                          : Colors.white.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(999),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => _irParaAba(index),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 13),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: selected
+                                  ? cor
+                                  : Colors.white.withValues(alpha: 0.1),
+                              width: selected ? 2 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                tab.icon,
+                                size: 16,
+                                color: selected ? cor : TurmoraColors.muted,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                tab.label,
+                                style: TextStyle(
+                                  color: selected
+                                      ? TurmoraColors.paper
+                                      : TurmoraColors.muted,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -1244,10 +1380,10 @@ class _PlayerProfilePickerState extends State<PlayerProfilePicker> {
         selectedId: _profile.avatarId,
         semanticsPrefix: 'Personagem',
         cor: cor,
-        preview: (option) => PlayerAvatar(
+        preview: (option, size) => PlayerAvatar(
           avatarId: option.id,
           corId: _profile.corId,
-          size: 52,
+          size: size,
           // Sem acessório na grade: o personagem aparece limpo.
           estilo: _profile.estilo.copyWith(acessorioId: 'nenhum'),
           animado: false,
@@ -1266,8 +1402,10 @@ class _PlayerProfilePickerState extends State<PlayerProfilePicker> {
         selectedId: _profile.estilo.acessorioId,
         semanticsPrefix: 'Acessório',
         cor: cor,
-        preview: (option) =>
-            _previewEstilo(_profile.estilo.copyWith(acessorioId: option.id)),
+        preview: (option, size) => _previewEstilo(
+          _profile.estilo.copyWith(acessorioId: option.id),
+          size,
+        ),
         onTap: (option) =>
             _updateEstilo(_profile.estilo.copyWith(acessorioId: option.id)),
       ),
@@ -1277,8 +1415,8 @@ class _PlayerProfilePickerState extends State<PlayerProfilePicker> {
         selectedId: _profile.estilo.fundoId,
         semanticsPrefix: 'Fundo',
         cor: cor,
-        preview: (option) =>
-            _previewEstilo(_profile.estilo.copyWith(fundoId: option.id)),
+        preview: (option, size) =>
+            _previewEstilo(_profile.estilo.copyWith(fundoId: option.id), size),
         onTap: (option) =>
             _updateEstilo(_profile.estilo.copyWith(fundoId: option.id)),
       ),
@@ -1287,8 +1425,10 @@ class _PlayerProfilePickerState extends State<PlayerProfilePicker> {
         selectedId: _profile.estilo.molduraId,
         semanticsPrefix: 'Moldura',
         cor: cor,
-        preview: (option) =>
-            _previewEstilo(_profile.estilo.copyWith(molduraId: option.id)),
+        preview: (option, size) => _previewEstilo(
+          _profile.estilo.copyWith(molduraId: option.id),
+          size,
+        ),
         onTap: (option) =>
             _updateEstilo(_profile.estilo.copyWith(molduraId: option.id)),
       ),
@@ -1298,10 +1438,10 @@ class _PlayerProfilePickerState extends State<PlayerProfilePicker> {
         semanticsPrefix: 'Animação',
         cor: cor,
         // Prévia animada de verdade: cada opção se mexe do seu jeito.
-        preview: (option) => PlayerAvatar(
+        preview: (option, size) => PlayerAvatar(
           avatarId: _profile.avatarId,
           corId: _profile.corId,
-          size: 52,
+          size: size,
           estilo: _profile.estilo.copyWith(animacaoId: option.id),
           animado: true,
         ),
@@ -1312,13 +1452,142 @@ class _PlayerProfilePickerState extends State<PlayerProfilePicker> {
     };
   }
 
-  Widget _previewEstilo(AvatarStyle estilo) => PlayerAvatar(
+  Widget _previewEstilo(AvatarStyle estilo, double size) => PlayerAvatar(
     avatarId: _profile.avatarId,
     corId: _profile.corId,
-    size: 52,
+    size: size,
     estilo: estilo,
     animado: false,
   );
+
+  /// Grade paginada sem rolagem vertical: cabe inteira na área da
+  /// decisão; o que não cabe vai para a página seguinte (setas,
+  /// pontinhos ou arrastar para o lado).
+  Widget _gradePaginada<T>({
+    required List<T> options,
+    required Widget Function(T option, double previewSize, bool compact) tile,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final largura = constraints.maxWidth;
+        final altura = constraints.maxHeight;
+        final cols = ((largura + 10) / 80).floor().clamp(3, 6);
+        // Primeira passada reservando a barra de páginas; se couber
+        // tudo numa página, a barra some e a grade ganha a altura.
+        var gridAltura = altura - 44;
+        var rows = _linhasDaGrade(gridAltura, options.length, cols);
+        var pageSize = cols * rows;
+        final paginas = (options.length / pageSize).ceil();
+        if (paginas <= 1) {
+          gridAltura = altura;
+          rows = _linhasDaGrade(gridAltura, options.length, cols);
+          pageSize = cols * rows;
+        }
+        _pageSize = pageSize;
+        final pagina = _page.clamp(0, paginas - 1);
+        final tileLargura = (largura - (cols - 1) * 10) / cols;
+        final tileAltura = (gridAltura - (rows - 1) * 10) / rows;
+        final compact = tileAltura < 88;
+        // A prévia do cartão encolhe com o cartão: nunca estoura.
+        final previewSize = (tileAltura - (compact ? 32 : 52)).clamp(
+          26.0,
+          72.0,
+        );
+        final inicio = pagina * pageSize;
+        final fim = math.min(inicio + pageSize, options.length);
+        return Column(
+          children: [
+            Expanded(
+              child: GestureDetector(
+                onHorizontalDragEnd: (details) {
+                  final velocidade = details.primaryVelocity ?? 0;
+                  if (velocidade < -240 && pagina < paginas - 1) {
+                    setState(() => _page = pagina + 1);
+                  } else if (velocidade > 240 && pagina > 0) {
+                    setState(() => _page = pagina - 1);
+                  }
+                },
+                child: GridView.count(
+                  crossAxisCount: cols,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: tileLargura / tileAltura,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  children: [
+                    for (var i = inicio; i < fim; i++)
+                      tile(options[i], previewSize, compact),
+                  ],
+                ),
+              ),
+            ),
+            if (paginas > 1) _paginacao(paginas, pagina),
+          ],
+        );
+      },
+    );
+  }
+
+  int _linhasDaGrade(double gridAltura, int total, int cols) {
+    final desejadas = gridAltura >= 252
+        ? 3
+        : gridAltura >= 118
+        ? 2
+        : 1;
+    final necessarias = (total / cols).ceil();
+    return math.min(desejadas, math.max(1, necessarias));
+  }
+
+  /// Barra de páginas: setas, pontinhos e "página X de Y".
+  Widget _paginacao(int paginas, int pagina) {
+    return SizedBox(
+      height: 44,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            tooltip: 'Página anterior',
+            onPressed: pagina > 0
+                ? () => setState(() => _page = pagina - 1)
+                : null,
+            icon: const Icon(Icons.chevron_left_rounded),
+            color: TurmoraColors.paper,
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          ),
+          for (var i = 0; i < paginas; i++)
+            Container(
+              width: i == pagina ? 18 : 7,
+              height: 7,
+              margin: const EdgeInsets.symmetric(horizontal: 2.5),
+              decoration: BoxDecoration(
+                color: i == pagina
+                    ? TurmoraColors.yellow
+                    : Colors.white.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          const SizedBox(width: 8),
+          Text(
+            '${pagina + 1} de $paginas',
+            style: const TextStyle(
+              color: TurmoraColors.muted,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Próxima página',
+            onPressed: pagina < paginas - 1
+                ? () => setState(() => _page = pagina + 1)
+                : null,
+            icon: const Icon(Icons.chevron_right_rounded),
+            color: TurmoraColors.paper,
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          ),
+        ],
+      ),
+    );
+  }
 
   /// Grade de opções com prévia do avatar + nome (significado não é só cor).
   Widget _optionGrid({
@@ -1326,28 +1595,20 @@ class _PlayerProfilePickerState extends State<PlayerProfilePicker> {
     required String selectedId,
     required String semanticsPrefix,
     required Color cor,
-    required Widget Function(PlayerAvatarOption option) preview,
+    required Widget Function(PlayerAvatarOption option, double size) preview,
     required ValueChanged<PlayerAvatarOption> onTap,
   }) {
-    return GridView.builder(
-      itemCount: options.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 0.78,
+    return _gradePaginada<PlayerAvatarOption>(
+      options: options,
+      tile: (option, previewSize, compact) => _OptionTile(
+        label: option.name,
+        semanticsLabel: '$semanticsPrefix ${option.name}',
+        selected: option.id == selectedId,
+        cor: cor,
+        compact: compact,
+        onTap: () => onTap(option),
+        child: preview(option, previewSize),
       ),
-      itemBuilder: (context, index) {
-        final option = options[index];
-        return _OptionTile(
-          label: option.name,
-          semanticsLabel: '$semanticsPrefix ${option.name}',
-          selected: option.id == selectedId,
-          cor: cor,
-          onTap: () => onTap(option),
-          child: preview(option),
-        );
-      },
     );
   }
 
@@ -1359,26 +1620,21 @@ class _PlayerProfilePickerState extends State<PlayerProfilePicker> {
     required Color cor,
     required ValueChanged<PlayerColorOption> onTap,
   }) {
-    return GridView.builder(
-      itemCount: options.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 0.78,
-      ),
-      itemBuilder: (context, index) {
-        final option = options[index];
+    return _gradePaginada<PlayerColorOption>(
+      options: options,
+      tile: (option, previewSize, compact) {
         final selected = option.id == selectedId;
+        final amostra = previewSize - 6;
         return _OptionTile(
           label: option.name,
           semanticsLabel: '$semanticsPrefix ${option.name}',
           selected: selected,
           cor: cor,
+          compact: compact,
           onTap: () => onTap(option),
           child: Container(
-            width: 46,
-            height: 46,
+            width: amostra,
+            height: amostra,
             decoration: BoxDecoration(
               color: option.color,
               shape: BoxShape.circle,
@@ -1409,282 +1665,296 @@ class _PlayerProfilePickerState extends State<PlayerProfilePicker> {
     );
   }
 
-  /// Aba Rosto: expressão, pose e (para humanos) pele, cabelo e roupa.
+  /// Aba Rosto: uma sub-decisão por vez (Expressão, Pose, Pele,
+  /// Cabelo, Roupa), cada uma na sua grade paginada.
   Widget _rostoTab(Color cor) {
     final estilo = _profile.estilo;
-    return ListView(
-      children: [
-        const _PickerLabel(text: 'Expressão'),
-        const SizedBox(height: 8),
-        _optionWrap(
-          options: expressaoOptions,
-          selectedId: estilo.expressaoId,
-          semanticsPrefix: 'Expressão',
-          cor: cor,
-          preview: (option) =>
-              _previewEstilo(estilo.copyWith(expressaoId: option.id)),
-          onTap: (option) =>
-              _updateEstilo(estilo.copyWith(expressaoId: option.id)),
-        ),
-        const SizedBox(height: 16),
-        const _PickerLabel(text: 'Pose'),
-        const SizedBox(height: 8),
-        _optionWrap(
-          options: poseOptions,
-          selectedId: estilo.poseId,
-          semanticsPrefix: 'Pose',
-          cor: cor,
-          preview: (option) =>
-              _previewEstilo(estilo.copyWith(poseId: option.id)),
-          onTap: (option) => _updateEstilo(estilo.copyWith(poseId: option.id)),
-        ),
-        const SizedBox(height: 16),
-        const _PickerLabel(text: 'Tom de pele (humanos)'),
-        const SizedBox(height: 8),
-        _colorWrap(
-          options: peleOptions,
-          selectedId: estilo.peleId,
-          semanticsPrefix: 'Tom de pele',
-          cor: cor,
-          onTap: (option) => _updateEstilo(estilo.copyWith(peleId: option.id)),
-        ),
-        const SizedBox(height: 16),
-        const _PickerLabel(text: 'Cabelo (humanos)'),
-        const SizedBox(height: 8),
-        _colorWrap(
-          options: cabeloOptions,
-          selectedId: estilo.cabeloId,
-          semanticsPrefix: 'Cabelo',
-          cor: cor,
-          onTap: (option) =>
-              _updateEstilo(estilo.copyWith(cabeloId: option.id)),
-        ),
-        const SizedBox(height: 16),
-        const _PickerLabel(text: 'Roupa (humanos)'),
-        const SizedBox(height: 8),
-        _colorWrap(
-          options: roupaOptions,
-          selectedId: estilo.roupaId,
-          semanticsPrefix: 'Roupa',
-          cor: cor,
-          onTap: (option) => _updateEstilo(estilo.copyWith(roupaId: option.id)),
-        ),
-      ],
-    );
-  }
-
-  Widget _optionWrap({
-    required List<PlayerAvatarOption> options,
-    required String selectedId,
-    required String semanticsPrefix,
-    required Color cor,
-    required Widget Function(PlayerAvatarOption option) preview,
-    required ValueChanged<PlayerAvatarOption> onTap,
-  }) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (final option in options)
-          SizedBox(
-            width: 78,
-            height: 100,
-            child: _OptionTile(
-              label: option.name,
-              semanticsLabel: '$semanticsPrefix ${option.name}',
-              selected: option.id == selectedId,
-              cor: cor,
-              onTap: () => onTap(option),
-              child: preview(option),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _colorWrap({
-    required List<PlayerColorOption> options,
-    required String selectedId,
-    required String semanticsPrefix,
-    required Color cor,
-    required ValueChanged<PlayerColorOption> onTap,
-  }) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (final option in options)
-          SizedBox(
-            width: 78,
-            height: 100,
-            child: _OptionTile(
-              label: option.name,
-              semanticsLabel: '$semanticsPrefix ${option.name}',
-              selected: option.id == selectedId,
-              cor: cor,
-              onTap: () => onTap(option),
-              child: Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: option.color,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: option.id == selectedId
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.25),
-                    width: option.id == selectedId ? 3 : 1,
-                  ),
-                ),
-                child: option.id == selectedId
-                    ? const Icon(
-                        Icons.check_rounded,
-                        color: TurmoraColors.ink,
-                        size: 22,
-                      )
-                    : null,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  /// Aba Perfis: salvar o atual e aplicar/apagar os guardados.
-  Widget _perfisTab(Color cor) {
-    return ListView(
+    const secoes = ['Expressão', 'Pose', 'Pele', 'Cabelo', 'Roupa'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: 52,
-          child: FilledButton.icon(
-            onPressed: _salvarPerfil,
-            icon: const Icon(Icons.bookmark_add_rounded, size: 19),
-            label: Text(
-              _profile.nome.trim().isEmpty
-                  ? 'Salvar perfil atual'
-                  : 'Salvar como "${_profile.nome.trim()}"',
-              style: const TextStyle(fontWeight: FontWeight.w900),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: TurmoraColors.yellow,
-              foregroundColor: TurmoraColors.ink,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          _mensagemPerfis ??
-              'Guarde até ${PlayerProfile.maxPerfisSalvos} perfis e troque '
-                  'com um toque. Salvar com o mesmo nome substitui.',
-          style: const TextStyle(color: TurmoraColors.muted, fontSize: 12),
-        ),
-        const SizedBox(height: 12),
-        if (_salvos.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Text(
-              'Nenhum perfil salvo ainda.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: TurmoraColors.muted,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        for (final salvo in _salvos)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Material(
-              color: Colors.white.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => _aplicarPerfil(salvo),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 64),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: corDoJogador(salvo.corId).withValues(alpha: 0.45),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      PlayerAvatar(
-                        avatarId: salvo.avatarId,
-                        corId: salvo.corId,
-                        size: 48,
-                        estilo: salvo.estilo,
-                        animado: false,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              salvo.nome,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: TurmoraColors.paper,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            Text(
-                              '${avatarOption(salvo.avatarId).name} · '
-                              '${colorOption(salvo.corId).name} · '
-                              '${fundoOption(salvo.estilo.fundoId).name}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: TurmoraColors.muted,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Semantics(
+          height: 44,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var i = 0; i < secoes.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Builder(
+                    builder: (context) {
+                      final selected = i == _rostoSecao;
+                      return Semantics(
                         button: true,
-                        label: 'Aplicar perfil ${salvo.nome}',
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 6),
-                          child: Icon(
-                            Icons.check_circle_rounded,
-                            color: TurmoraColors.mint,
-                            size: 24,
+                        selected: selected,
+                        label: 'Editar ${secoes[i]}',
+                        child: Material(
+                          color: selected
+                              ? TurmoraColors.yellow.withValues(alpha: 0.18)
+                              : Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(999),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () => setState(() {
+                              _rostoSecao = i;
+                              _page = 0;
+                            }),
+                            child: Container(
+                              constraints: const BoxConstraints(minHeight: 44),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: selected
+                                      ? TurmoraColors.yellow
+                                      : Colors.white.withValues(alpha: 0.1),
+                                  width: selected ? 2 : 1,
+                                ),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  secoes[i],
+                                  style: TextStyle(
+                                    color: selected
+                                        ? TurmoraColors.paper
+                                        : TurmoraColors.muted,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Apagar perfil ${salvo.nome}',
-                        onPressed: () => _apagarPerfil(salvo),
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          color: TurmoraColors.coral,
-                        ),
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                      ),
-                    ],
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: switch (_rostoSecao) {
+            0 => _optionGrid(
+              options: expressaoOptions,
+              selectedId: estilo.expressaoId,
+              semanticsPrefix: 'Expressão',
+              cor: cor,
+              preview: (option, size) =>
+                  _previewEstilo(estilo.copyWith(expressaoId: option.id), size),
+              onTap: (option) =>
+                  _updateEstilo(estilo.copyWith(expressaoId: option.id)),
+            ),
+            1 => _optionGrid(
+              options: poseOptions,
+              selectedId: estilo.poseId,
+              semanticsPrefix: 'Pose',
+              cor: cor,
+              preview: (option, size) =>
+                  _previewEstilo(estilo.copyWith(poseId: option.id), size),
+              onTap: (option) =>
+                  _updateEstilo(estilo.copyWith(poseId: option.id)),
+            ),
+            2 => _colorGrid(
+              options: peleOptions,
+              selectedId: estilo.peleId,
+              semanticsPrefix: 'Tom de pele',
+              cor: cor,
+              onTap: (option) =>
+                  _updateEstilo(estilo.copyWith(peleId: option.id)),
+            ),
+            3 => _colorGrid(
+              options: cabeloOptions,
+              selectedId: estilo.cabeloId,
+              semanticsPrefix: 'Cabelo',
+              cor: cor,
+              onTap: (option) =>
+                  _updateEstilo(estilo.copyWith(cabeloId: option.id)),
+            ),
+            _ => _colorGrid(
+              options: roupaOptions,
+              selectedId: estilo.roupaId,
+              semanticsPrefix: 'Roupa',
+              cor: cor,
+              onTap: (option) =>
+                  _updateEstilo(estilo.copyWith(roupaId: option.id)),
+            ),
+          },
+        ),
+      ],
+    );
+  }
+
+  /// Aba Perfis: salvar o atual e aplicar/apagar os guardados,
+  /// paginados sem rolagem vertical.
+  Widget _perfisTab(Color cor) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Salvar (48) + recado (18) + respiros; o resto é a lista
+        // (linhas de 56 + 8 de respiro).
+        final listaAltura = constraints.maxHeight - 84;
+        var porPagina = ((listaAltura + 8) / 64).floor().clamp(1, 8);
+        var paginas = _salvos.isEmpty ? 1 : (_salvos.length / porPagina).ceil();
+        if (paginas > 1) {
+          porPagina = ((listaAltura - 44 + 8) / 64).floor().clamp(1, 8);
+          paginas = (_salvos.length / porPagina).ceil();
+        }
+        final pagina = _page.clamp(0, paginas - 1);
+        final inicio = pagina * porPagina;
+        final fim = math.min(inicio + porPagina, _salvos.length);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                onPressed: _salvarPerfil,
+                icon: const Icon(Icons.bookmark_add_rounded, size: 19),
+                label: Text(
+                  _profile.nome.trim().isEmpty
+                      ? 'Salvar perfil atual'
+                      : 'Salvar como "${_profile.nome.trim()}"',
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: TurmoraColors.yellow,
+                  foregroundColor: TurmoraColors.ink,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
               ),
             ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 18,
+              child: Text(
+                _mensagemPerfis ??
+                    'Até ${PlayerProfile.maxPerfisSalvos} perfis; toque '
+                        'para aplicar. Mesmo nome substitui.',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: TurmoraColors.muted,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Expanded(
+              child: _salvos.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Nenhum perfil salvo ainda.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: TurmoraColors.muted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        for (var i = inicio; i < fim; i++)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _perfilSalvoTile(_salvos[i]),
+                          ),
+                      ],
+                    ),
+            ),
+            if (paginas > 1) _paginacao(paginas, pagina),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _perfilSalvoTile(PlayerProfile salvo) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.05),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _aplicarPerfil(salvo),
+        child: Container(
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: corDoJogador(salvo.corId).withValues(alpha: 0.45),
+            ),
           ),
-      ],
+          child: Row(
+            children: [
+              PlayerAvatar(
+                avatarId: salvo.avatarId,
+                corId: salvo.corId,
+                size: 40,
+                estilo: salvo.estilo,
+                animado: false,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      salvo.nome,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: TurmoraColors.paper,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      '${avatarOption(salvo.avatarId).name} · '
+                      '${colorOption(salvo.corId).name} · '
+                      '${fundoOption(salvo.estilo.fundoId).name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: TurmoraColors.muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: 'Aplicar perfil ${salvo.nome}',
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(
+                    Icons.check_circle_rounded,
+                    color: TurmoraColors.mint,
+                    size: 24,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Apagar perfil ${salvo.nome}',
+                onPressed: () => _apagarPerfil(salvo),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: TurmoraColors.coral,
+                ),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1698,6 +1968,7 @@ class _OptionTile extends StatelessWidget {
     required this.cor,
     required this.onTap,
     required this.child,
+    this.compact = false,
   });
 
   final String label;
@@ -1706,6 +1977,9 @@ class _OptionTile extends StatelessWidget {
   final Color cor;
   final VoidCallback onTap;
   final Widget child;
+
+  /// Grade apertada (tela baixa/deitada): nome numa linha só.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -1724,7 +1998,10 @@ class _OptionTile extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+            padding: EdgeInsets.symmetric(
+              vertical: compact ? 4 : 7,
+              horizontal: 4,
+            ),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
@@ -1745,15 +2022,15 @@ class _OptionTile extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 child,
-                const SizedBox(height: 4),
+                SizedBox(height: compact ? 2 : 4),
                 Text(
                   label,
-                  maxLines: 2,
+                  maxLines: compact ? 1 : 2,
                   textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: selected ? TurmoraColors.paper : TurmoraColors.muted,
-                    fontSize: 10,
+                    fontSize: compact ? 10 : 11,
                     height: 1.1,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1767,27 +2044,10 @@ class _OptionTile extends StatelessWidget {
   }
 }
 
-class _PickerLabel extends StatelessWidget {
-  const _PickerLabel({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        color: TurmoraColors.yellow,
-        fontSize: 12,
-        fontWeight: FontWeight.w900,
-        letterSpacing: 0.4,
-      ),
-    );
-  }
-}
-
 /// Abre o editor de perfil em folha inferior e devolve o perfil escolhido
-/// (já salvo a cada toque).
+/// (já salvo a cada toque). A folha ocupa quase a tela inteira e nada
+/// rola na vertical: prévia grande, uma decisão por vez, grades
+/// paginadas (ver [PlayerProfilePicker]).
 Future<PlayerProfile?> showPlayerProfileSheet(
   BuildContext context, {
   required PlayerProfile initial,
@@ -1801,71 +2061,84 @@ Future<PlayerProfile?> showPlayerProfileSheet(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     builder: (sheetContext) {
+      final tela = MediaQuery.sizeOf(sheetContext);
+      final deitado = tela.width > tela.height;
       return SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.92,
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(99),
+        top: false,
+        child: SizedBox(
+          height: tela.height * (deitado ? 0.98 : 0.96),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 660),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.25),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Seu personagem',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: TurmoraColors.paper,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Personagem, cor, acessório, fundo, moldura e animação. '
-                  'Vale para todas as partidas, no lobby e no pódio.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: TurmoraColors.muted, fontSize: 12),
-                ),
-                const SizedBox(height: 18),
-                PlayerProfilePicker(
-                  initial: initial,
-                  onChanged: (profile) => current = profile,
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  height: 52,
-                  child: FilledButton.icon(
-                    onPressed: () => Navigator.of(sheetContext).pop(current),
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text(
-                      'Pronto',
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Seu personagem',
                       style: TextStyle(
-                        fontSize: 15,
+                        color: TurmoraColors.paper,
+                        fontSize: 20,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: TurmoraColors.yellow,
-                      foregroundColor: TurmoraColors.ink,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                    if (tela.height >= 700) ...[
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Vale para todas as partidas, no lobby e no pódio.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: TurmoraColors.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: PlayerProfilePicker(
+                        initial: initial,
+                        onChanged: (profile) => current = profile,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton.icon(
+                        onPressed: () =>
+                            Navigator.of(sheetContext).pop(current),
+                        icon: const Icon(Icons.check_rounded),
+                        label: const Text(
+                          'Pronto',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: TurmoraColors.yellow,
+                          foregroundColor: TurmoraColors.ink,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1896,6 +2169,71 @@ class _PlayerAvatarPainter extends CustomPainter {
   static const Color _gold = Color(0xFFFFC83D);
   static const Color _goldDark = Color(0xFFD9930D);
 
+  /// Creme do contorno adesivo (separa personagem/acessório do fundo e
+  /// um do outro sem depender das cores escolhidas).
+  static const Color _creamClaro = Color(0xFFFFF6E8);
+
+  /// Tinta translúcida do anel externo do contorno: define o creme
+  /// também sobre fundos claros do padrão.
+  static final Color _inkAlpha = _ink.withValues(alpha: 0.55);
+
+  /// Base profunda para onde a cor do jogador é puxada no fundo.
+  static const Color _fundoBase = Color(0xFF17112E);
+
+  void _personagemCompleto(Canvas c) {
+    _character(c);
+    _accessory(c);
+  }
+
+  bool get _acessorioComContorno => switch (estilo.acessorioId) {
+    'nenhum' || 'oculos' || 'oculos-sol' || 'aureola' => false,
+    _ => true,
+  };
+
+  /// Desenha [desenho] como silhueta sólida de [cor], dilatada de
+  /// [raio] (unidades do espaço 100×100): o contorno adesivo.
+  void _silhueta(
+    Canvas c,
+    void Function(Canvas) desenho, {
+    required double raio,
+    required Color cor,
+  }) {
+    c.saveLayer(
+      const Rect.fromLTRB(-14, -14, 114, 120),
+      Paint()
+        ..colorFilter = ColorFilter.mode(cor, BlendMode.srcIn)
+        ..imageFilter = ImageFilter.dilate(radiusX: raio, radiusY: raio),
+    );
+    desenho(c);
+    c.restore();
+  }
+
+  /// Placa/halo atrás do personagem: disco levemente claro com anel na
+  /// cor do jogador, para o personagem "sentar" separado do padrão.
+  void _placa(Canvas c) {
+    final centro = const Offset(50, 53);
+    final rect = Rect.fromCircle(center: centro, radius: 42);
+    c.drawCircle(
+      centro,
+      42,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0.13),
+            Colors.white.withValues(alpha: 0.04),
+          ],
+        ).createShader(rect),
+    );
+    c.drawCircle(
+      centro,
+      42,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = cor.withValues(alpha: 0.38),
+    );
+  }
+
   Color get _pele => peleOption(estilo.peleId).color;
   Color get _cabelo => cabeloOption(estilo.cabeloId).color;
   Color get _roupa => roupaOption(estilo.roupaId).color;
@@ -1914,9 +2252,10 @@ class _PlayerAvatarPainter extends CustomPainter {
     canvas.save();
     canvas.clipPath(frame);
     _background(canvas);
+    _placa(canvas);
     // Sombra de chão da pose pulando, atrás do personagem.
     if (estilo.poseId == 'pulando') {
-      _ellipse(canvas, 50, 93, 46, 9, Colors.black.withValues(alpha: 0.22));
+      _ellipse(canvas, 50, 93, 46, 9, Colors.black.withValues(alpha: 0.30));
     }
     canvas.save();
     _applyPose(canvas);
@@ -1926,13 +2265,25 @@ class _PlayerAvatarPainter extends CustomPainter {
       canvas.scale(0.88);
       canvas.translate(-50, -54);
     }
-    _ellipse(canvas, 50, 92, 58, 13, Colors.black.withValues(alpha: 0.13));
+    _ellipse(canvas, 50, 92, 58, 13, Colors.black.withValues(alpha: 0.20));
+    // Contorno adesivo consistente: anel tinta por fora e creme por
+    // dentro, seguindo a silhueta inteira (personagem + acessório).
+    // É o que separa o desenho do fundo em qualquer combinação de cor
+    // (sapo verde em fundo verde, estrela em fundo amarelo...).
+    _silhueta(canvas, _personagemCompleto, raio: 2.9, cor: _inkAlpha);
+    _silhueta(canvas, _personagemCompleto, raio: 1.9, cor: _creamClaro);
     _character(canvas);
+    // Acessório com contorno próprio contra o personagem (coroa dourada
+    // na estrela amarela, boné verde na cabeça do sapo...). Óculos e
+    // auréola são traço fino e ganham sublinhado no próprio desenho.
+    if (_acessorioComContorno) {
+      _silhueta(canvas, _accessory, raio: 1.5, cor: _creamClaro);
+    }
     _accessory(canvas);
     if (estilo.expressaoId == 'dormindo') _zzz(canvas);
     canvas.restore();
     // Brilho de acabamento no topo, sobre tudo.
-    _ellipse(canvas, 34, 16, 52, 26, Colors.white.withValues(alpha: 0.10));
+    _ellipse(canvas, 34, 16, 52, 26, Colors.white.withValues(alpha: 0.08));
     canvas.restore();
 
     _frameBorder(canvas, frame);
@@ -1994,18 +2345,22 @@ class _PlayerAvatarPainter extends CustomPainter {
       case 'escudo':
       case 'hexagono':
       case 'quadrado':
+        // Moldura na cor viva do jogador: é ela que carrega a cor
+        // escolhida agora que o fundo é profundo.
         c.drawPath(
           frame,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
-            ..color = _darken(cor, 0.22),
+            ..strokeWidth = 4.4
+            ..strokeJoin = StrokeJoin.round
+            ..color = cor,
         );
         c.drawPath(
           frame,
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.4
+            ..strokeJoin = StrokeJoin.round
             ..color = Colors.white.withValues(alpha: 0.65),
         );
       case 'estrela':
@@ -2013,18 +2368,36 @@ class _PlayerAvatarPainter extends CustomPainter {
           frame,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 3.4
+            ..strokeWidth = 3.6
             ..strokeJoin = StrokeJoin.round
             ..color = _goldDark,
         );
-      default:
-        // Anel fino para o distintivo não sumir em fundos da mesma cor.
         c.drawPath(
           frame,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = Colors.white.withValues(alpha: 0.35),
+            ..strokeWidth = 1.2
+            ..strokeJoin = StrokeJoin.round
+            ..color = Colors.white.withValues(alpha: 0.55),
+        );
+      default:
+        // Anel na cor viva + fio claro por dentro: o distintivo não
+        // some nem em superfícies da mesma cor do jogador.
+        c.drawCircle(
+          const Offset(50, 50),
+          48,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.4
+            ..color = cor,
+        );
+        c.drawCircle(
+          const Offset(50, 50),
+          46.1,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.1
+            ..color = Colors.white.withValues(alpha: 0.45),
         );
     }
   }
@@ -2081,23 +2454,32 @@ class _PlayerAvatarPainter extends CustomPainter {
         Offset(62, 0),
         Offset(92, 100),
         Offset(8, 100),
-      ], cor.withValues(alpha: 0.30));
-      _ellipse(c, 50, 96, 92, 22, cor.withValues(alpha: 0.35));
+      ], cor.withValues(alpha: 0.24));
+      _ellipse(c, 50, 96, 92, 22, cor.withValues(alpha: 0.30));
       _ellipse(c, 50, 94, 64, 15, Colors.white.withValues(alpha: 0.14));
       return;
     }
 
+    // Fundo profundo derivado da cor do jogador: a cor viva fica no
+    // padrão, na placa e na moldura; atrás do personagem ela vira um
+    // tom escuro da mesma família, que não colide com a cor do
+    // personagem nem com acessórios na cor do jogador (boné, laço,
+    // cachecol...), que passam a saltar do fundo.
     c.drawRect(
       bounds,
       Paint()
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [_lighten(cor, 0.22), cor, _darken(cor, 0.18)],
+          colors: [
+            Color.lerp(cor, _fundoBase, 0.50)!,
+            Color.lerp(cor, _fundoBase, 0.66)!,
+            Color.lerp(cor, _fundoBase, 0.80)!,
+          ],
         ).createShader(bounds),
     );
-    final white = Colors.white.withValues(alpha: 0.20);
-    final dark = Colors.black.withValues(alpha: 0.10);
+    final white = cor.withValues(alpha: 0.50);
+    final dark = Colors.black.withValues(alpha: 0.22);
     switch (estilo.fundoId) {
       case 'confete':
         for (final dot in const [
@@ -2133,14 +2515,14 @@ class _PlayerAvatarPainter extends CustomPainter {
             const Offset(50, 52),
             Offset(50 + 78 * math.cos(a1), 52 + 78 * math.sin(a1)),
             Offset(50 + 78 * math.cos(a2), 52 + 78 * math.sin(a2)),
-          ], white.withValues(alpha: 0.16));
+          ], cor.withValues(alpha: 0.30));
         }
       case 'bolinhas':
         for (var row = 0; row < 6; row++) {
           for (var col = 0; col < 6; col++) {
             final x = 8 + col * 17.0 + (row.isOdd ? 8.5 : 0);
             final y = 8 + row * 17.0;
-            c.drawCircle(Offset(x, y), 3.4, _fill(white));
+            c.drawCircle(Offset(x, y), 3.4, _fill(cor.withValues(alpha: 0.42)));
           }
         }
       case 'listras':
@@ -2148,7 +2530,10 @@ class _PlayerAvatarPainter extends CustomPainter {
         c.translate(50, 50);
         c.rotate(-0.6);
         for (var x = -80.0; x < 80; x += 18) {
-          c.drawRect(Rect.fromLTWH(x, -80, 8, 160), _fill(white));
+          c.drawRect(
+            Rect.fromLTWH(x, -80, 8, 160),
+            _fill(cor.withValues(alpha: 0.32)),
+          );
         }
         c.restore();
       case 'estrelas':
@@ -2208,7 +2593,7 @@ class _PlayerAvatarPainter extends CustomPainter {
   void _accessory(Canvas c) {
     switch (estilo.acessorioId) {
       case 'coroa':
-        _poly(c, const [
+        _polyO(c, const [
           Offset(33, 26),
           Offset(33, 11),
           Offset(42, 19),
@@ -2224,7 +2609,7 @@ class _PlayerAvatarPainter extends CustomPainter {
       case 'chapeu':
         _ellipse(c, 50, 30, 58, 11, _ink);
         _rrect(c, 50, 17, 34, 27, 4, const Color(0xFF3A315E));
-        _rrect(c, 50, 27, 34, 7, 3, cor);
+        _rrectO(c, 50, 27, 34, 7, 3, cor);
         _ellipse(c, 42, 10, 18, 7, Colors.white.withValues(alpha: 0.16));
       case 'bone':
         c.drawArc(
@@ -2234,7 +2619,17 @@ class _PlayerAvatarPainter extends CustomPainter {
           true,
           _fill(cor),
         );
-        _ellipse(c, 50, 34, 62, 10, _darken(cor, 0.22));
+        c.drawArc(
+          Rect.fromCenter(center: const Offset(50, 34), width: 52, height: 40),
+          math.pi,
+          math.pi,
+          true,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.9
+            ..color = _ink.withValues(alpha: 0.28),
+        );
+        _ellipseO(c, 50, 34, 62, 10, _darken(cor, 0.22));
         _circle(c, 50, 15, 3.4, _darken(cor, 0.3));
         c.drawArc(
           Rect.fromCenter(center: const Offset(50, 34), width: 34, height: 38),
@@ -2264,38 +2659,44 @@ class _PlayerAvatarPainter extends CustomPainter {
             ..strokeCap = StrokeCap.round
             ..color = _ink,
         );
-        _rrect(c, 16, 58, 13, 24, 6, cor);
-        _rrect(c, 84, 58, 13, 24, 6, cor);
+        _rrectO(c, 16, 58, 13, 24, 6, cor);
+        _rrectO(c, 84, 58, 13, 24, 6, cor);
         _rrect(c, 16, 58, 6, 15, 3, _darken(cor, 0.3));
         _rrect(c, 84, 58, 6, 15, 3, _darken(cor, 0.3));
         _circle(c, 16, 58, 2.4, Colors.white.withValues(alpha: 0.8));
         _circle(c, 84, 58, 2.4, Colors.white.withValues(alpha: 0.8));
       case 'bigode':
-        _ellipse(c, 40, 71, 22, 9, const Color(0xFF4A3226));
-        _ellipse(c, 60, 71, 22, 9, const Color(0xFF4A3226));
+        _ellipseO(c, 40, 71, 22, 9, const Color(0xFF4A3226));
+        _ellipseO(c, 60, 71, 22, 9, const Color(0xFF4A3226));
         _ellipse(c, 50, 69, 10, 6, const Color(0xFF4A3226));
       case 'gravata-borboleta':
         _bow(c, 50, 90, 15, cor);
       case 'flor':
         for (var i = 0; i < 5; i++) {
           final angle = -math.pi / 2 + i * 2 * math.pi / 5;
-          _circle(
-            c,
+          final petala = Offset(
             72 + 6.5 * math.cos(angle),
             24 + 6.5 * math.sin(angle),
+          );
+          c.drawCircle(petala, 5.2, _fill(const Color(0xFFFF7AC6)));
+          c.drawCircle(
+            petala,
             5.2,
-            const Color(0xFFFF7AC6),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5
+              ..color = _ink.withValues(alpha: 0.25),
           );
         }
         _circle(c, 72, 24, 4.2, _gold);
         _circle(c, 70.6, 22.6, 1.4, Colors.white);
       case 'chifres':
-        _poly(c, const [
+        _polyO(c, const [
           Offset(30, 30),
           Offset(20, 10),
           Offset(38, 20),
         ], const Color(0xFFE63B4E));
-        _poly(c, const [
+        _polyO(c, const [
           Offset(70, 30),
           Offset(80, 10),
           Offset(62, 20),
@@ -2304,6 +2705,13 @@ class _PlayerAvatarPainter extends CustomPainter {
         c.save();
         c.translate(50, 12);
         c.rotate(-0.08);
+        c.drawOval(
+          Rect.fromCenter(center: Offset.zero, width: 36, height: 11),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 7.6
+            ..color = _ink.withValues(alpha: 0.35),
+        );
         c.drawOval(
           Rect.fromCenter(center: Offset.zero, width: 36, height: 11),
           Paint()
@@ -2320,9 +2728,9 @@ class _PlayerAvatarPainter extends CustomPainter {
         );
         c.restore();
       case 'cachecol':
-        _ellipse(c, 50, 92, 62, 20, cor);
-        _rrect(c, 50, 86, 46, 11, 5.5, _darken(cor, 0.14));
-        _rrect(c, 68, 96, 13, 20, 4, _darken(cor, 0.08));
+        _ellipseO(c, 50, 92, 62, 20, cor);
+        _rrectO(c, 50, 86, 46, 11, 5.5, _darken(cor, 0.14));
+        _rrectO(c, 68, 96, 13, 20, 4, _darken(cor, 0.08));
         for (final x in const [63.0, 68.0, 73.0]) {
           c.drawLine(
             Offset(x, 104),
@@ -2348,12 +2756,12 @@ class _PlayerAvatarPainter extends CustomPainter {
   }
 
   void _bow(Canvas c, double x, double y, double w, Color color) {
-    _poly(c, [
+    _polyO(c, [
       Offset(x, y),
       Offset(x - w, y - w * 0.55),
       Offset(x - w, y + w * 0.55),
     ], color);
-    _poly(c, [
+    _polyO(c, [
       Offset(x, y),
       Offset(x + w, y - w * 0.55),
       Offset(x + w, y + w * 0.55),
@@ -2389,12 +2797,32 @@ class _PlayerAvatarPainter extends CustomPainter {
     if (dark) {
       _rrect(c, 38, y, 24, 16, 6, lens);
       _rrect(c, 62, y, 24, 16, 6, lens);
+      for (final x in const [38.0, 62.0]) {
+        c.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset(x, y), width: 24, height: 16),
+            const Radius.circular(6),
+          ),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = _creamClaro.withValues(alpha: 0.85),
+        );
+      }
       _rrect(c, 34, y - 4, 12, 4.5, 2.2, Colors.white.withValues(alpha: 0.35));
       _rrect(c, 58, y - 4, 12, 4.5, 2.2, Colors.white.withValues(alpha: 0.35));
     } else {
       _circle(c, 38, y, 10.5, lens);
       _circle(c, 62, y, 10.5, lens);
       for (final x in const [38.0, 62.0]) {
+        c.drawCircle(
+          Offset(x, y),
+          11,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 5.4
+            ..color = _creamClaro.withValues(alpha: 0.85),
+        );
         c.drawCircle(
           Offset(x, y),
           11,
@@ -2450,7 +2878,8 @@ class _PlayerAvatarPainter extends CustomPainter {
     _fill(color),
   );
 
-  /// Elipse com contorno suave (acabamento dos corpos/cabeças).
+  /// Elipse com contorno (acabamento dos corpos/cabeças: separa a
+  /// peça do fundo e das peças vizinhas de cor parecida).
   void _ellipseO(
     Canvas c,
     double x,
@@ -2465,8 +2894,46 @@ class _PlayerAvatarPainter extends CustomPainter {
       rect,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = Colors.black.withValues(alpha: 0.10),
+        ..strokeWidth = 1.9
+        ..color = _ink.withValues(alpha: 0.22),
+    );
+  }
+
+  /// Polígono preenchido com contorno tinta translúcido.
+  void _polyO(Canvas c, List<Offset> points, Color color) {
+    final path = _polyPath(points);
+    c.drawPath(path, _fill(color));
+    c.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..strokeJoin = StrokeJoin.round
+        ..color = _ink.withValues(alpha: 0.25),
+    );
+  }
+
+  /// Retângulo arredondado preenchido com contorno tinta translúcido.
+  void _rrectO(
+    Canvas c,
+    double x,
+    double y,
+    double w,
+    double h,
+    double radius,
+    Color color,
+  ) {
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(x, y), width: w, height: h),
+      Radius.circular(radius),
+    );
+    c.drawRRect(rrect, _fill(color));
+    c.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..color = _ink.withValues(alpha: 0.25),
     );
   }
 
@@ -2561,11 +3028,12 @@ class _PlayerAvatarPainter extends CustomPainter {
     );
   }
 
-  /// Cachecol/roupa na cor do jogador, na base do distintivo.
+  /// Cachecol/roupa na cor do jogador, na base do distintivo, com
+  /// contorno para não fundir com corpo de cor parecida.
   void _scarf(Canvas c) {
-    _ellipse(c, 50, 108, 78, 36, _darken(cor, 0.10));
-    _ellipse(c, 50, 102, 66, 28, cor);
-    _rrect(c, 63, 94, 11, 17, 4, _darken(cor, 0.16));
+    _ellipseO(c, 50, 108, 78, 36, _darken(cor, 0.10));
+    _ellipseO(c, 50, 102, 66, 28, cor);
+    _rrectO(c, 63, 94, 11, 17, 4, _darken(cor, 0.16));
   }
 
   void _zzz(Canvas c) {
@@ -3676,7 +4144,7 @@ class _PlayerAvatarPainter extends CustomPainter {
       _ellipseO(c, 50, 60, 66, 78, cabelo);
     }
     // Roupa/ombros na base.
-    _ellipse(c, 50, 108, 72, 40, roupa);
+    _ellipseO(c, 50, 108, 72, 40, roupa);
     _poly(c, const [
       Offset(40, 90),
       Offset(60, 90),
@@ -3715,10 +4183,19 @@ class _PlayerAvatarPainter extends CustomPainter {
         _fill(cabelo),
       );
       _ellipse(c, 50, 34, 44, 16, cabelo);
-      _ellipse(c, 27, 66, 13, 34, cabelo);
-      _ellipse(c, 73, 66, 13, 34, cabelo);
-      // Presilha na cor do jogador.
+      _ellipseO(c, 27, 66, 13, 34, cabelo);
+      _ellipseO(c, 73, 66, 13, 34, cabelo);
+      // Presilha na cor do jogador, com fio tinta para não sumir em
+      // cabelo da mesma cor.
       _star(c, 68, 38, 5, cor);
+      c.drawPath(
+        _starPath(68, 38, 5, 2.6),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..strokeJoin = StrokeJoin.round
+          ..color = _ink.withValues(alpha: 0.35),
+      );
     } else {
       c.drawArc(
         Rect.fromCenter(center: const Offset(50, 52), width: 52, height: 52),

@@ -199,7 +199,7 @@ class StopAdapter extends GameAdapter {
   String get gameId => 'stop';
 
   @override
-  String get title => 'Stop';
+  String get title => 'STOP';
 
   /// Na sala são 3 a 12 (o motor aceita 2 para o solo com 1 bot).
   @override

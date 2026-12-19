@@ -44,7 +44,7 @@ class ImpostorAdapter extends GameAdapter {
   String get gameId => 'impostor';
 
   @override
-  String get title => 'Impostor';
+  String get title => 'FARSANTE';
 
   @override
   int get minPlayers => 4;

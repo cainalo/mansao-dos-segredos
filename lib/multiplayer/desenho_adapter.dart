@@ -48,7 +48,7 @@ class DesenhoAdapter extends GameAdapter {
   String get gameId => 'desenho';
 
   @override
-  String get title => 'Desenho';
+  String get title => 'RABISCO';
 
   @override
   int get minPlayers => 3;

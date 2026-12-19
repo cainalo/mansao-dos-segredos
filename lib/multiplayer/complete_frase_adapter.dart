@@ -120,7 +120,7 @@ class CompleteFraseAdapter extends GameAdapter {
   String get gameId => 'complete-a-frase';
 
   @override
-  String get title => 'Última palavra da frase';
+  String get title => 'REMATE';
 
   @override
   int get minPlayers => CompleteFraseGame.minPlayers;

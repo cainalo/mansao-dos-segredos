@@ -75,7 +75,7 @@ void main() {
       await tester.tap(find.text('abrir'));
       await tester.pumpAndSettle();
       expect(find.text('COMO JOGAR'), findsOneWidget);
-      expect(find.text('IMPOSTOR'), findsOneWidget);
+      expect(find.text('FARSANTE'), findsOneWidget);
       expect(find.text(impostorGuide.objective), findsOneWidget);
     });
 
@@ -90,9 +90,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
 
-      for (final nome in ['Desenho', 'Impostor', 'Mímica', 'Quem sou eu?']) {
-        await tester.ensureVisible(find.text(nome));
-        await tester.pump(const Duration(milliseconds: 300));
+      for (final nome in ['RABISCO', 'FARSANTE', 'CORPO FALA', 'CODINOME']) {
         expect(find.text(nome), findsOneWidget, reason: nome);
       }
       expect(find.text('1 a 12 jogadores'), findsNWidgets(6));
@@ -185,9 +183,9 @@ void main() {
       );
     });
 
-    test('versão do pubspec é 4.3.0+41, maior que 4.2.2+40', () {
+    test('versão do pubspec é 4.4.0+42, maior que 4.3.0+41', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
-      expect(pubspec, contains('version: 4.3.0+41'));
+      expect(pubspec, contains('version: 4.4.0+42'));
     });
   });
 }

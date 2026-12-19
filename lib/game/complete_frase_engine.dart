@@ -834,7 +834,7 @@ class CompleteFraseGame {
     registrarFrasesGuardadas(frasesGuardadas);
     if (players.length < minPlayers || players.length > maxPlayers) {
       throw ArgumentError(
-        'Complete a frase precisa de $minPlayers a $maxPlayers jogadores.',
+        'REMATE precisa de $minPlayers a $maxPlayers jogadores.',
       );
     }
     final ids = <String>{};
@@ -899,6 +899,14 @@ class CompleteFraseGame {
   int robotScore = 0;
   int robotSeriesWins = 0;
   int robotSeriesScore = 0;
+
+  /// Estatística da partida para as missões do dia (integração
+  /// 4.4.0): quantas respostas próprias cada jogador enviou e quem
+  /// usou o botão de resposta pronta. É dado do próprio jogador —
+  /// a visão só expõe o dele (`minhaEstatistica`), nunca o dos
+  /// outros, então o anonimato dos confrontos não muda.
+  final Map<String, int> _respostasProprias = {};
+  final Set<String> _usaramPronta = {};
 
   String? _roundFormatId;
 
@@ -1260,6 +1268,8 @@ class CompleteFraseGame {
     _criadasAgendadas.clear();
     _guardadasUsadas.clear();
     _confirmacoes.clear();
+    _respostasProprias.clear();
+    _usaramPronta.clear();
     _desafios = [];
     _confrontoOrder = [];
     _confrontoCursor = 0;
@@ -2499,8 +2509,11 @@ class CompleteFraseGame {
     desafio.submitted[playerId] = items.join('\n');
     if (pronta) {
       desafio.submittedPronta.add(playerId);
+      _usaramPronta.add(playerId);
     } else {
       desafio.submittedPronta.remove(playerId);
+      _respostasProprias[playerId] =
+          (_respostasProprias[playerId] ?? 0) + 1;
     }
     tick(now);
     return null;
@@ -3258,6 +3271,12 @@ class CompleteFraseGame {
               },
         ],
       'placar': _scoreboard(playerId),
+      // Só a minha estatística (missões "sem pronta"); a dos outros
+      // nunca viaja, para não entregar quem usou resposta pronta.
+      'minhaEstatistica': {
+        'usouPronta': _usaramPronta.contains(playerId),
+        'respostasProprias': _respostasProprias[playerId] ?? 0,
+      },
       'serie': _seriesBoard(playerId),
       'regras': rulesJson,
       if (phase == FrasePhase.fim) 'vencedores': winnerNames,

@@ -284,7 +284,7 @@ void main() {
       );
       addTearDown(adapter.dispose);
       expect(adapter.gameId, 'mimica');
-      expect(adapter.title, 'Mímica');
+      expect(adapter.title, 'CORPO FALA');
       expect(adapter.minPlayers, 3);
       expect(adapter.maxPlayers, 12);
       adapter.start([

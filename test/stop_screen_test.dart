@@ -179,10 +179,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
 
-      await tester.ensureVisible(find.text('Stop!'));
+      await tester.ensureVisible(find.text('STOP'));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Complete a frase!'), findsOneWidget);
-      expect(find.text('Stop!'), findsOneWidget);
+      expect(find.text('REMATE'), findsOneWidget);
+      expect(find.text('STOP'), findsOneWidget);
       // Os dois cards mostram só nome + jogadores.
       expect(find.text('1 a 12 jogadores'), findsNWidgets(6));
       expect(find.byTooltip('Como jogar'), findsNWidgets(6));
@@ -219,11 +219,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
 
-      await tester.ensureVisible(find.text('Stop!'));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('Stop!'));
+      await tester.tap(find.text('STOP'));
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
+      // Capa primeiro; toque entra, guia de 1ª vez pode vir por cima.
+      expect(find.text('Entrar'), findsOneWidget);
+      await tester.tap(find.text('Entrar'));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+      if (find.text('Pular').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Pular'));
+        await tester.pump(const Duration(milliseconds: 800));
+      }
 
       expect(find.byType(StopSetupScreen), findsOneWidget);
       // Fluxo invertido: primeiro decide como jogar.
@@ -415,7 +422,8 @@ void main() {
     test('guia do Stop pelo slug', () {
       final guide = gameGuideBySlug('stop');
       expect(guide, isNotNull);
-      expect(guide!.title, 'Stop!');
+      expect(guide!.title, 'STOP');
+      expect(guide.subtitle, 'categorias com a letra');
       expect(guide.capa, 'assets/images/stop/capa.webp');
       expect(turmoraGameGuides.length, 6);
     });
@@ -662,6 +670,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
 
+      // Folha de ganhos (moedas/missões) por cima do pódio: fecha
+      // no Continuar e a revanche continua um toque.
+      if (find.text('Continuar').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Continuar'), warnIfMissed: false);
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Você venceu!'), findsOneWidget);
       expect(find.text('Revanche'), findsOneWidget);
       await tester.tap(find.text('Revanche'));

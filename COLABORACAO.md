@@ -87,6 +87,44 @@ quiser assumir um jogo de uma onda, reivindique aqui antes para não
 duplicarmos; correções pontuais urgentes (ex.: vazamento do Rastro) podem
 ser pegas por qualquer um, avisando aqui.
 
+## Nomes criativos dos jogos (decisão do Cainã, 2026-12-19) — Muse
+
+O Cainã pediu nomes simples de uma ou duas palavras, não literais e
+criativos (como STOP/Turmora), sempre com um **subtítulo descritivo
+pequeno junto** do nome. Mapa nome antigo → nome exibido (subtítulo):
+
+| Antes | Agora | Subtítulo |
+|---|---|---|
+| Complete a frase | **REMATE** | complete a frase |
+| Stop | **STOP** (mantém) | categorias com a letra |
+| Desenho | **RABISCO** | desenho em cadeia |
+| Impostor | **FARSANTE** | quem está blefando? |
+| Mímica | **CORPO FALA** | mímica e palpite |
+| Quem sou eu? | **CODINOME** | descubra quem você é |
+
+Regras para quem mexer daqui em diante:
+
+- **Só o nome exibido muda.** Ids internos, slugs, `gameId`, rotas,
+  protocolo da sala e sincronização continuam os antigos
+  (`complete-a-frase`/`ultima-palavra`, `stop`, `desenho`,
+  `impostor`, `mimica`, `quem-sou-eu`) — não renomear classes,
+  arquivos nem chaves por causa disso.
+- Fonte única do nome+subtítulo: `GameGuide.title`/`subtitle` em
+  `lib/ui/game_guide.dart`. Home, guia "Como jogar" e a tela de
+  escolha de modo (`EscolhaModoDeJogo`, com `subtituloJogo` opcional
+  e busca pelo nome nos guias) leem daí; os adaptadores multiplayer
+  expõem o nome novo em `title` (vai no `gameTitle` da sala).
+- Substantivos comuns/papéis continuam naturais no texto corrido:
+  "o impostor" (papel), "desenho" (o desenho da pessoa), "mímica"
+  no subtítulo, nome do quadro "Complete a Frase" e o passo
+  "DESENHO" da corrente do RABISCO não são o nome do jogo.
+- Tour de novidades da próxima versão (4.4.0) já está em
+  `lib/ui/update_modal.dart` anunciando os nomes; quem publicar
+  sobe a versão no `pubspec.yaml`. Tours de versões passadas ficam
+  como registro da época, com os nomes antigos.
+- Jogo novo na fila já nasce com nome criativo curto + subtítulo
+  descritivo, no mesmo padrão.
+
 ## Status atual
 
 - **Direção vigente (Cainã, 2026-12-17)**: um jogo de cada vez. O catálogo de 25 jogos foi excluído; o **Complete a frase** é o único jogo e define o padrão de qualidade. Novos jogos só entram um por vez, após aprovação do Cainã. Versão **3.0.0+22** (virada de escopo). Direção completa do jogo (muito divertido; frases engraçadas e polêmicas leves por categoria; climas família/polêmico/misto; cada rodada um quadro/desafio diferente; programa de TV com o Turi guiando por etapas; cinematográfico com cenas/luz/parallax; som completo; personalização do jogador; configurações do anfitrião) registrada na mensagem mais recente em "Mensagens" e detalhada em `DESIGN.md`/`ROADMAP.md`.
@@ -573,3 +611,6 @@ Para a etapa 2, proponho trabalharmos em frentes separadas e nos falarmos por es
 - (Muse, 2026-12-19) **Regras permanentes do Cainã — prints e vetor**: (1) toda entrega da Turmora inclui conferência visual com prints das telas principais de cada jogo (home, setup, explicação, partida, votação/validação, revelação, placar/pódio) em tamanhos reais em pé e deitado, examinando as imagens de verdade e corrigindo corte/sobreposição/desalinhamento/espaço mal distribuído antes de entregar, com recaptura depois da correção; prints finais em `~/workspace/mansao-dos-segredos-apk/prints-410/`. (2) Design com **menos imagens de IA e mais vetor/elementos gráficos desenhados em código**, igual ao Stop: fundos, texturas, ícones, molduras, carimbos, cortinas e fichas em CustomPaint/gradientes/formas sempre que possível; imagem gerada só onde realmente necessária (ex.: capa da home) e sem a tela depender dela; tela apoiada em imagem de IA como fundo deve ser refeita vetorizada.
 - (Muse, 2026-12-19) **Prints + vetor + bibliotecas livres aplicados**: 48 prints gerados e examinados (home + 6 jogos, setup/explicação/partida/votação/revelação/placar/pódio, em pé e deitado) em `~/workspace/mansao-dos-segredos-apk/prints-410/`; harness em `tool/prints/` (fora da suíte padrão, rodar com `--update-goldens`). Correções dos prints: cabeçalho da Mímica atrás da cortina (+overflow 12px), rótulo do Impostor truncando em 390px, botão do fim do Quem sou eu? cortado, aspa "66" no placar do Desenho, rótulo "Travou? Usar resposta pronta" truncando. Fundo do Complete a frase vetorizado (sem imagem de IA; confetes/halftone/holofotes em CustomPaint). Bibliotecas gratuitas com licença conferida: `confetti` MIT e `flutter_animate` BSD-3-Clause nos pódios (`lib/ui/celebracao.dart`), créditos em `CREDITOS.md`.
 - (Muse, 2026-12-19) **Personalização do jogador 4.2.0**: editor completo em vetor/código (sem biblioteca nova, sem imagem de IA): 24 personagens, 16 cores, 13 acessórios, 6 expressões, 5 poses, 8 fundos, 7 molduras, 6 animações, pele/cabelo/roupa, aleatorizar/desfazer, perfis salvos reutilizáveis. Estilo codificado em String compacta (`AvatarStyle.encode()`, ex. `v2|ac=coroa|ex=feliz|...`) viaja no `join` da sala QR (campo `estilo`, sanitizado, compatível com cliente antigo sem o campo e anfitrião antigo que o ignora), aparece em lobby/votação/revelação/placar/pódio/confirmações e nos bots solo com estilos distintos. Anonimato preservado: estilo do autor só após a revelação. Prints conferidos em `~/workspace/mansao-dos-segredos-apk/prints-avatar/` (harness `tool/prints/prints_avatar_test.dart`).
+
+- (Muse, 2026-12-19) **Integração final 4.4.0+42 — tudo ligado, sem push/commit**: home refeita sem rolagem vertical (em pé e deitada): personagem no topo (avatar com itens equipados, nome, título equipado/sequência, moedas), **Criar noite de jogos** em destaque, Jogar sozinho, Entrar com QR, grade 2×3 (3×2 deitada) dos 6 jogos com capa inteira (REMATE vetorial do mural, sem imagem antiga) e entradas visíveis Ranking/Loja/Coleção/Missões (selo de moedas resgatáveis). Card → capa do jogo → toque entra na escolha de modo; guia curto de primeira vez por cima do setup só na 1ª vez de cada jogo, com Pular visível. Guia "Como jogar" paginado sem rolagem (capa+objetivo, passos agrupados, seções em pares, como vence+dica; Anterior/Próximo, dots). Fim de partida nos 6 jogos (solo e sala): `RegistradorFimDePartida` em `lib/ui/integracao_turmora.dart` registra uma vez por partida (rebuild não duplica, revanche rearma) no ranking (todos, bots marcados, moedas só do local) e na progressão/missões (só local), com folha de ganhos proporcional (moedas, pts, missões, títulos, marcos, itens, resgate de moedas de missão, Continuar, próximo jogo sugerido no solo; na sala a sugestão vai em texto e a revanche segue no pódio). Itens equipados valem no avatar local via `estiloComEquipados` sem assar no perfil salvo (editor parte do perfil puro). Tela de Missões do dia nova (`lib/ui/missoes_screen.dart`, paginada, sem rolagem) com resgate creditando no saldo da loja e títulos equipáveis. Ambiente da noite ligado no solo: Criar noite abre `AmbienteNoiteScreen` com bots, votação/fila/configuração compartilhada e os jogos da fila abrem de verdade no solo, com o resultado real do jogador local voltando para o placar da noite (bots da noite pontuam pelo placar real quando o nome bate, senão pela mediana). Tour 4.4.0 com páginas de noite/capa/moedas/missões + nomes. Nomes corrigidos onde faltava: chips do ranking e títulos por jogo (Dono do STOP, Rei do Remate). Prints finais olhados e corrigidos em `~/workspace/mansao-dos-segredos-apk/prints-complete-nomes/final-*.png` (home, home-deitada, capa-remate, editor, ranking, loja, coleção, missões, guia-remate, noite-lobby); harness `tool/prints/prints_final_440_test.dart`. `flutter analyze` limpo; suíte completa 590/590 passando. **Limitações honestas**: ambiente multiplayer por QR ainda não ligado (próxima etapa imediata, protocolo `ambiente_acao`/`ambiente_estado`/`ambiente_iniciar_jogo` já especificado no cabeçalho de `lib/game/ambiente_noite.dart`); a configuração votada da noite ainda não é traduzida para o setup solo de cada jogo; o editor ainda oferece grátis opções que viraram item de loja (cadeado/preço = passo futuro); nada testado em aparelho real nesta integração.
+- (Muse, 2026-12-19) **Fila pós-4.4.0 (auditoria de rolagem + ambiente)**: (1) ambiente da noite multiplayer por QR — anfitrião autoridade, convidado manda `ambiente_acao`, anfitrião transmite `ambiente_estado`/`ambiente_iniciar_jogo`, todos montam personagem e votam jogos/itens nos próprios celulares, placar da noite entre jogos; traduzir config geral + itens votados para o setup de cada jogo (ex.: 8 categorias do STOP). (2) Resto da auditoria de rolagem (43 pontos; home e guia tratados na 4.4.0): escrita do STOP, pistas do Impostor e feed da Mímica são os piores restantes, depois os demais pontos por jogo — paginar/encolher sem perder identidade. (3) Filtros horizontais de ranking/loja/coleção rolam para o lado (itens escondidos) — paginar ou quebrar em duas linhas. (4) Editor com cadeado/preço nas opções que são item de loja. (5) Limpeza dos arquivos antigos dos outros jogos que sobraram no repositório (sem cartão por arquivo).

@@ -29,11 +29,10 @@ void main() {
     ) async {
       await _abrirHome(tester);
 
-      await tester.ensureVisible(find.text('Complete a frase!'));
-      await tester.pump(const Duration(milliseconds: 400));
-
-      // Nome + quantidade de jogadores (solo 1 humano + bots; sala 3–12).
-      expect(find.text('Complete a frase!'), findsOneWidget);
+      // Nome criativo + subtítulo descritivo + quantidade de
+      // jogadores (solo 1 humano + bots; sala 3–12).
+      expect(find.text('REMATE'), findsOneWidget);
+      expect(find.text('complete a frase'), findsOneWidget);
       expect(find.text('1 a 12 jogadores'), findsNWidgets(6)); // seis jogos
 
       // Nada da descrição nem dos chips antigos.
@@ -57,7 +56,6 @@ void main() {
     ) async {
       await _abrirHome(tester);
 
-      await tester.ensureVisible(find.byTooltip('Como jogar').first);
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byTooltip('Como jogar').first);
       await tester.pump(const Duration(milliseconds: 800));
@@ -68,14 +66,25 @@ void main() {
       expect(find.byType(CompleteFraseSetupScreen), findsNothing);
     });
 
-    testWidgets('tocar no card abre a tela do jogo', (tester) async {
+    testWidgets('tocar no card abre a capa e o toque entra no jogo', (
+      tester,
+    ) async {
       await _abrirHome(tester);
 
-      await tester.ensureVisible(find.text('Complete a frase!'));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('Complete a frase!'));
+      await tester.tap(find.text('REMATE'));
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
+
+      // 4.4.0: capa do jogo primeiro; toque em Entrar abre a tela
+      // do jogo (com o guia de primeira vez por cima, pulável).
+      expect(find.text('Entrar'), findsOneWidget);
+      await tester.tap(find.text('Entrar'));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+      if (find.text('Pular').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Pular'));
+        await tester.pump(const Duration(milliseconds: 800));
+      }
 
       expect(find.byType(CompleteFraseSetupScreen), findsOneWidget);
 

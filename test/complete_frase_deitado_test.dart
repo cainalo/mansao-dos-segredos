@@ -273,6 +273,12 @@ void main() {
       tester,
     ) async {
       await _pumpDeitado(tester, _view(fase: 'fim'), tamanho: tamanho);
+      // Folha de ganhos do fim de partida: fecha para ver o pódio.
+      await tester.pump(const Duration(milliseconds: 600));
+      if (find.text('Continuar').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Continuar'), warnIfMissed: false);
+        await tester.pumpAndSettle();
+      }
       expect(tester.takeException(), isNull);
       expect(find.textContaining('VENCEU'), findsOneWidget);
       expect(find.textContaining('Jogador 11'), findsOneWidget);

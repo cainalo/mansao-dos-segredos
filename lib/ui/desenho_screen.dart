@@ -42,7 +42,10 @@ import '../game/desenho_engine.dart';
 import '../game/desenho_solo.dart';
 import '../multiplayer/desenho_adapter.dart';
 import '../services/sound_service.dart';
+import 'capa_jogo.dart' show JogoTurmora;
 import 'game_guide.dart';
+import 'integracao_turmora.dart'
+    show RegistradorFimDePartida, carregarPerfilLocal;
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'motion.dart';
@@ -1926,7 +1929,11 @@ class _BotaoRedondoFolha extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class DesenhoSetupScreen extends StatefulWidget {
-  const DesenhoSetupScreen({super.key});
+  const DesenhoSetupScreen({super.key, this.modoInicial});
+
+  /// Modo já decidido na home (ex.: "Jogar sozinho"): cai direto na
+  /// configuração dele. Sem ele, a primeira decisão é o modo.
+  final ModoDeJogo? modoInicial;
 
   @override
   State<DesenhoSetupScreen> createState() => _DesenhoSetupScreenState();
@@ -1938,7 +1945,7 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
 
   /// Primeiro decide como jogar, depois configura (2026-12-19).
   /// `null` = ainda não escolheu: a tela de escolha aparece.
-  ModoDeJogo? _modoDeJogo;
+  late ModoDeJogo? _modoDeJogo = widget.modoInicial;
 
   /// Voltou para trocar de modo: a escolha reaparece com o modo
   /// anterior marcado e a configuração (e a etapa) preservadas.
@@ -1975,7 +1982,7 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
 
   Future<void> _carregar() async {
     final prefs = await SharedPreferences.getInstance();
-    final perfil = await PlayerProfile.load();
+    final perfil = await carregarPerfilLocal();
     if (!mounted) return;
     final salvos = prefs.getString(_chaveTemasTurma);
     setState(() {
@@ -2077,6 +2084,7 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
       final identidade = desenhoGuide.identidade;
       return EscolhaModoDeJogo(
         nomeJogo: desenhoGuide.title,
+        subtituloJogo: desenhoGuide.subtitle,
         capa: 'assets/images/desenho/capa.webp',
         fundo: identidade.fundo,
         fundoClaro: identidade.fundoClaro,
@@ -2221,7 +2229,7 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
                     ],
                   ),
                   child: Text(
-                    'Desenho',
+                    'RABISCO',
                     style: _estiloPincel(cor: DesenhoColors.tinta, tamanho: 27),
                   ),
                 ),
@@ -2802,7 +2810,7 @@ class _SoloSetupAtelieState extends State<_SoloSetupAtelie> {
                     const SizedBox(width: 12),
                     const Expanded(
                       child: _TituloPincel(
-                        'Desenho sozinho',
+                        'Rabisco sozinho',
                         tamanho: 24,
                         destaque: DesenhoColors.rosa,
                       ),
@@ -3056,7 +3064,7 @@ class _ExplicacaoAtelieState extends State<_ExplicacaoAtelie> {
               children: [
                 Row(
                   children: [
-                    const _Plaquinha('DESENHO · COMO JOGA'),
+                    const _Plaquinha('RABISCO · COMO JOGA'),
                     const Spacer(),
                     const BotaoDeSom(tamanho: 34),
                   ],
@@ -3183,6 +3191,10 @@ class DesenhoView extends StatefulWidget {
 }
 
 class _DesenhoViewState extends State<DesenhoView> {
+  /// Ranking/missões/moedas do fim da partida: registra uma vez
+  /// no pódio (solo e sala) e rearma na revanche (integração 4.4.0).
+  final _registradorFim = RegistradorFimDePartida();
+
   late bool _mostrandoExplicacao;
   final _temaController = TextEditingController();
   final _palpiteController = TextEditingController();
@@ -3264,6 +3276,7 @@ class _DesenhoViewState extends State<DesenhoView> {
 
   @override
   Widget build(BuildContext context) {
+    _registradorFim.observar(context, jogo: JogoTurmora.rabisco, view: view);
     if (_mostrandoExplicacao) {
       return _ExplicacaoAtelie(
         onDone: () {

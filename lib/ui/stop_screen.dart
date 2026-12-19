@@ -118,7 +118,10 @@ import '../game/stop_solo.dart'
 import '../multiplayer/stop_adapter.dart' show StopAdapter;
 import '../services/sound_service.dart';
 import 'brand.dart';
+import 'capa_jogo.dart' show JogoTurmora;
 import 'game_guide.dart';
+import 'integracao_turmora.dart'
+    show RegistradorFimDePartida, carregarPerfilLocal;
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'motion.dart';
@@ -897,7 +900,11 @@ Widget _chipCategoria({
 /// adaptada ao modo escolhido. Entrar numa sala não configura
 /// nada: vai direto para a leitura do QR code.
 class StopSetupScreen extends StatefulWidget {
-  const StopSetupScreen({super.key});
+  const StopSetupScreen({super.key, this.modoInicial});
+
+  /// Modo já decidido na home (ex.: "Jogar sozinho"): cai direto na
+  /// configuração dele. Sem ele, a primeira decisão é o modo.
+  final ModoDeJogo? modoInicial;
 
   @override
   State<StopSetupScreen> createState() => _StopSetupScreenState();
@@ -909,11 +916,11 @@ class _StopSetupScreenState extends State<StopSetupScreen> {
   /// Como a pessoa quer jogar, decidido antes de configurar.
   /// `null` mostra a tela de escolha; trocar de modo volta para ela
   /// sem perder a configuração já feita.
-  ModoDeJogo? _modoDeJogo;
+  late ModoDeJogo? _modoDeJogo = widget.modoInicial;
 
   /// Último modo escolhido, para o card dele aparecer marcado ao
   /// voltar para a tela de escolha.
-  ModoDeJogo? _ultimoModoDeJogo;
+  late ModoDeJogo? _ultimoModoDeJogo = widget.modoInicial;
 
   int _etapa = 0;
   _ModoStop _modo = _modosStop.first;
@@ -1902,6 +1909,7 @@ class _StopSetupScreenState extends State<StopSetupScreen> {
       final identidade = stopGuide.identidade;
       return EscolhaModoDeJogo(
         nomeJogo: stopGuide.title,
+        subtituloJogo: stopGuide.subtitle,
         capa: stopGuide.capa,
         fundo: identidade.fundo,
         fundoClaro: identidade.fundoClaro,
@@ -2604,7 +2612,7 @@ class _StopSoloSetupScreenState extends State<StopSoloSetupScreen> {
       MomentoSonoro.escrita,
       jogo: stopGameId,
     );
-    PlayerProfile.load().then((profile) {
+    carregarPerfilLocal().then((profile) {
       if (mounted) setState(() => _profile = profile);
     });
   }
@@ -3113,6 +3121,10 @@ class StopView extends StatefulWidget {
 }
 
 class _StopViewState extends State<StopView> {
+  /// Ranking/missões/moedas do fim da partida: registra uma vez
+  /// no pódio (solo e sala) e rearma na revanche (integração 4.4.0).
+  final _registradorFim = RegistradorFimDePartida();
+
   /// Um campo por categoria da rodada, guardado por
   /// rodada+categoria para a digitação sobreviver às atualizações da
   /// visão (o cronômetro redesenha a tela a cada segundo).
@@ -3410,6 +3422,7 @@ class _StopViewState extends State<StopView> {
 
   @override
   Widget build(BuildContext context) {
+    _registradorFim.observar(context, jogo: JogoTurmora.stop, view: view);
     _sincronizarCena();
     return _PapelPautado(
       child: Stack(
@@ -5037,7 +5050,7 @@ class _StopViewState extends State<StopView> {
       style: _tituloCartaz(cor: StopColors.vermelho, tamanho: 30),
     );
     const subtitulo = Text(
-      'Pódio do Stop!',
+      'Pódio do STOP!',
       textAlign: TextAlign.center,
       style: TextStyle(
         color: StopColors.tintaSuave,

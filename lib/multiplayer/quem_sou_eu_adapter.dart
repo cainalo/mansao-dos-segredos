@@ -53,7 +53,7 @@ class QuemSouEuAdapter extends GameAdapter {
   String get gameId => 'quem-sou-eu';
 
   @override
-  String get title => 'Quem sou eu?';
+  String get title => 'CODINOME';
 
   @override
   int get minPlayers => 3;

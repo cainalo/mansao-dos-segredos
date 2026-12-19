@@ -34,7 +34,10 @@ import '../game/quem_sou_eu_engine.dart';
 import '../game/quem_sou_eu_solo.dart';
 import '../multiplayer/quem_sou_eu_adapter.dart';
 import '../services/sound_service.dart';
+import 'capa_jogo.dart' show JogoTurmora;
 import 'game_guide.dart';
+import 'integracao_turmora.dart'
+    show RegistradorFimDePartida, carregarPerfilLocal;
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'motion.dart';
@@ -1825,7 +1828,7 @@ class _CascaArquivo extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  'Quem sou eu?',
+                                  'Codinome',
                                   style: TextStyle(
                                     color: _Arquivo.tinta,
                                     fontSize: baixo ? 22 : 29,
@@ -1836,7 +1839,7 @@ class _CascaArquivo extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 3),
                                 const _Rotulo(
-                                  'Identidade secreta · sim ou não',
+                                  'descubra quem você é',
                                   cor: _Arquivo.carimboVermelho,
                                 ),
                               ],
@@ -2018,7 +2021,7 @@ class _SoloArquivoScreenState extends State<_SoloArquivoScreen> {
                     const SizedBox(width: 12),
                     const Expanded(
                       child: _TituloTimbre(
-                        'Quem sou eu? sozinho',
+                        'Codinome sozinho',
                         tamanho: 22,
                         cor: _Arquivo.papel,
                       ),
@@ -2134,7 +2137,11 @@ Future<void> _guardarIdentidadesTurma(
 /// criar sala ou entrar numa sala), depois configurar por etapas
 /// (abas do fichário); o resumo mostra só a ação do modo escolhido.
 class QuemSouEuSetupScreen extends StatefulWidget {
-  const QuemSouEuSetupScreen({super.key});
+  const QuemSouEuSetupScreen({super.key, this.modoInicial});
+
+  /// Modo já decidido na home (ex.: "Jogar sozinho"): cai direto na
+  /// configuração dele. Sem ele, a primeira decisão é o modo.
+  final ModoDeJogo? modoInicial;
 
   @override
   State<QuemSouEuSetupScreen> createState() => _QuemSouEuSetupScreenState();
@@ -2154,11 +2161,11 @@ class _QuemSouEuSetupScreenState extends State<QuemSouEuSetupScreen> {
   /// Modo decidido antes de configurar (inversão de fluxo):
   /// `null` mostra a escolha de modo; a configuração fica
   /// preservada no estado ao trocar de modo.
-  ModoDeJogo? _modoDeJogo;
+  late ModoDeJogo? _modoDeJogo = widget.modoInicial;
 
   /// Último modo escolhido, para marcar o card ao voltar à
   /// escolha sem perder a configuração já feita.
-  ModoDeJogo? _modoAnterior;
+  late ModoDeJogo? _modoAnterior = widget.modoInicial;
 
   int _rodadas = 2;
   final Set<String> _categoriasLigadas = {
@@ -2207,7 +2214,7 @@ class _QuemSouEuSetupScreenState extends State<QuemSouEuSetupScreen> {
     _carregarIdentidadesTurma().then((guardadas) {
       if (mounted) setState(() => _turmaGuardadas = guardadas);
     });
-    PlayerProfile.load().then((perfil) {
+    carregarPerfilLocal().then((perfil) {
       if (mounted) setState(() => _perfil = perfil);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2313,7 +2320,8 @@ class _QuemSouEuSetupScreenState extends State<QuemSouEuSetupScreen> {
     if (_modoDeJogo == null) {
       final identidade = quemSouEuGuide.identidade;
       return EscolhaModoDeJogo(
-        nomeJogo: 'Quem sou eu?',
+        nomeJogo: quemSouEuGuide.title,
+        subtituloJogo: quemSouEuGuide.subtitle,
         capa: quemSouEuCapa,
         fundo: identidade.fundo,
         fundoClaro: identidade.fundoClaro,
@@ -2987,6 +2995,10 @@ class QuemSouEuView extends StatefulWidget {
 }
 
 class _QuemSouEuViewState extends State<QuemSouEuView> {
+  /// Ranking/missões/moedas do fim da partida: registra uma vez
+  /// no pódio (solo e sala) e rearma na revanche (integração 4.4.0).
+  final _registradorFim = RegistradorFimDePartida();
+
   final TextEditingController _palpite = TextEditingController();
   final TextEditingController _perguntaLivre = TextEditingController();
 
@@ -3134,6 +3146,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
 
   @override
   Widget build(BuildContext context) {
+    _registradorFim.observar(context, jogo: JogoTurmora.codinome, view: view);
     return Material(
       color: _Arquivo.fundo,
       child: _FundoArquivo(
@@ -3150,7 +3163,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
             if (_explicacaoAberta)
               Positioned.fill(
                 child: _ExplicacaoArquivo(
-                  titulo: 'Quem sou eu? · Rodada $_rodada de $_totalRodadas',
+                  titulo: 'Codinome · Rodada $_rodada de $_totalRodadas',
                   onDone: _fecharExplicacao,
                   passos: const [
                     _PassoInstrucao(
@@ -4205,7 +4218,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
                   ),
                   const SizedBox(height: 20),
                   const _TituloTimbre(
-                    'Fim do Quem sou eu?',
+                    'Fim do Codinome',
                     tamanho: 28,
                     centro: true,
                     filete: true,

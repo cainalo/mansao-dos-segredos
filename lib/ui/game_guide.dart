@@ -1,5 +1,7 @@
-/// Guia visual "Como jogar" dos jogos da Turmora (Complete a frase,
-/// Stop!, Desenho, Impostor, Mímica e Quem sou eu?).
+/// Guia visual "Como jogar" dos jogos da Turmora (REMATE, STOP,
+/// RABISCO, FARSANTE, CORPO FALA e CODINOME — nomes criativos
+/// decididos pelo Cainã em 2026-12-19, sempre com subtítulo
+/// descritivo pequeno junto; ids/slugs internos não mudam).
 ///
 /// Direção do Cainã: profundidade por dentro, fácil entendimento por
 /// fora — e apresentação cinematográfica, como o resto do programa.
@@ -25,14 +27,18 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'motion.dart';
-
 /// Identidade visual de um jogo para a folha do guia e o card da home.
 ///
 /// Os valores espelham as paletas das telas de cada jogo (ateliê do
 /// Desenho, noir do Impostor, teatro da Mímica, arquivo do Quem sou
 /// eu?) sem importar as telas — assim home, guia e jogo falam a mesma
 /// cor e nenhum dos três volta ao molde genérico.
+///
+/// Nomes exibidos (2026-12-19): Complete a frase → REMATE, Stop →
+/// STOP, Desenho → RABISCO, Impostor → FARSANTE, Mímica → CORPO
+/// FALA, Quem sou eu? → CODINOME. [GameGuide.title] é o nome
+/// criativo e [GameGuide.subtitle] o descritivo pequeno; slug,
+/// gameId, rotas e protocolo continuam os antigos.
 class GuiaIdentidade {
   const GuiaIdentidade({
     required this.fundo,
@@ -73,6 +79,7 @@ class GameGuide {
   const GameGuide({
     required this.slug,
     required this.title,
+    this.subtitle = '',
     required this.objective,
     required this.steps,
     required this.win,
@@ -99,7 +106,13 @@ class GameGuide {
 
   /// Identificador estável, usado também nos testes de cobertura.
   final String slug;
+
+  /// Nome criativo exibido (ex.: REMATE, RABISCO).
   final String title;
+
+  /// Subtítulo descritivo pequeno exibido junto do nome
+  /// (ex.: "complete a frase", "desenho em cadeia").
+  final String subtitle;
 
   /// Objetivo em uma frase.
   final String objective;
@@ -134,7 +147,8 @@ class GameGuide {
 /// opcional substituindo quem não responde a tempo.
 const GameGuide completeFraseGuide = GameGuide(
   slug: 'ultima-palavra',
-  title: 'Complete a frase',
+  title: 'REMATE',
+  subtitle: 'complete a frase',
   objective: 'Vencer confrontos um contra um com o final mais engraçado e conquistar os votos da turma.',
   steps: [
     'De 3 a 12 pessoas, cada uma no seu celular, na mesma rede Wi-Fi. '
@@ -248,7 +262,8 @@ const GameGuide completeFraseGuide = GameGuide(
 /// do anfitrião por etapas e solo simulado com bots.
 const GameGuide stopGuide = GameGuide(
   slug: 'stop',
-  title: 'Stop!',
+  title: 'STOP',
+  subtitle: 'categorias com a letra',
   capa: 'assets/images/stop/capa.webp',
   identidade: GuiaIdentidade(
     fundo: Color(0xFF120D2B),
@@ -367,7 +382,8 @@ const GameGuide stopGuide = GameGuide(
 /// Guia do Desenho (telefone desenhado), noite de 2026-12-17.
 const GameGuide desenhoGuide = GameGuide(
   slug: 'desenho',
-  title: 'Desenho',
+  title: 'RABISCO',
+  subtitle: 'desenho em cadeia',
   capa: 'assets/images/desenho/capa.webp',
   // Ateliê/galeria: parede verde-petróleo e guaches.
   identidade: GuiaIdentidade(
@@ -440,7 +456,8 @@ const GameGuide desenhoGuide = GameGuide(
 /// Guia do Impostor, noite de 2026-12-17.
 const GameGuide impostorGuide = GameGuide(
   slug: 'impostor',
-  title: 'Impostor',
+  title: 'FARSANTE',
+  subtitle: 'quem está blefando?',
   capa: 'assets/images/impostor/capa.webp',
   // Suspense noir: preto quente, vermelho de carimbo, dourado.
   identidade: GuiaIdentidade(
@@ -510,7 +527,8 @@ const GameGuide impostorGuide = GameGuide(
 /// Guia da Mímica, noite de 2026-12-17.
 const GameGuide mimicaGuide = GameGuide(
   slug: 'mimica',
-  title: 'Mímica',
+  title: 'CORPO FALA',
+  subtitle: 'mímica e palpite',
   capa: 'assets/images/mimica/capa.webp',
   // Palco de teatro: veludo bordô, dourado da marquise, marfim.
   identidade: GuiaIdentidade(
@@ -581,7 +599,8 @@ const GameGuide mimicaGuide = GameGuide(
 /// Guia do Quem sou eu?, noite de 2026-12-17.
 const GameGuide quemSouEuGuide = GameGuide(
   slug: 'quem-sou-eu',
-  title: 'Quem sou eu?',
+  title: 'CODINOME',
+  subtitle: 'descubra quem você é',
   capa: 'assets/images/quem-sou-eu/capa.webp',
   // Arquivo de identidades: verde-gaveta, papel manila, carimbos.
   identidade: GuiaIdentidade(
@@ -677,7 +696,7 @@ Color _textoSobre(Color fundo, Color tinta) =>
     fundo.computeLuminance() > 0.32 ? tinta : Colors.white;
 
 /// Abre a folha visual "Como jogar" na identidade do próprio jogo,
-/// com a capa, passos em cascata e, se houver, o botão de jogar agora.
+/// paginada sem rolagem vertical, com o botão de jogar agora no fim.
 ///
 /// Sem [colors]/[accent], a folha usa a [GuiaIdentidade] do guia
 /// (fundo, destaque, papel e acentos do jogo). Quem chama de dentro
@@ -709,7 +728,12 @@ Future<void> showGameGuide(
   );
 }
 
-class _GameGuideSheet extends StatelessWidget {
+/// Folha do guia **paginada** (integração 4.4.0): nada rola na
+/// vertical — capa+objetivo, passos agrupados por tamanho, seções
+/// e como vence/dica viram páginas com Anterior/Próximo e dots.
+/// O REMATE usa a arte vetorial do mural no topo, na paleta do
+/// jogo, no lugar da imagem antiga.
+class _GameGuideSheet extends StatefulWidget {
   const _GameGuideSheet({
     required this.guide,
     required this.colors,
@@ -723,16 +747,283 @@ class _GameGuideSheet extends StatelessWidget {
   final VoidCallback? onPlay;
 
   @override
-  Widget build(BuildContext context) {
-    final bottom = MediaQuery.viewPaddingOf(context).bottom;
+  State<_GameGuideSheet> createState() => _GameGuideSheetState();
+}
+
+class _GameGuideSheetState extends State<_GameGuideSheet> {
+  final _pageController = PageController();
+  int _pagina = 0;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _irPara(int pagina, int total) {
+    final destino = pagina.clamp(0, total - 1);
+    _pageController.animateToPage(
+      destino,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// Páginas do guia: capa+objetivo, passos (agrupados até ~430
+  /// caracteres por página, para caber sem encolher a fonte),
+  /// seções uma a uma e o fechamento (como vence + dica).
+  List<Widget> _paginas() {
+    final guide = widget.guide;
     final identidade = guide.identidade;
-    final background = colors.length >= 2
-        ? colors
-        : [identidade.fundoClaro, identidade.fundo];
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+    final paginas = <Widget>[_paginaCapa()];
+
+    var grupo = <int>[];
+    var tamanho = 0;
+    void fecharGrupo() {
+      if (grupo.isEmpty) return;
+      final indices = grupo;
+      paginas.add(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var j = 0; j < indices.length; j++) ...[
+              _StepPoster(
+                number: indices[j] + 1,
+                text: guide.steps[indices[j]],
+                color: identidade.acento(indices[j]),
+                rotation: indices[j].isEven ? -0.01 : 0.01,
+                identidade: identidade,
+              ),
+              if (j < indices.length - 1) const SizedBox(height: 14),
+            ],
+          ],
+        ),
+      );
+      grupo = [];
+      tamanho = 0;
+    }
+
+    for (var i = 0; i < guide.steps.length; i++) {
+      if (grupo.isNotEmpty && tamanho + guide.steps[i].length > 430) {
+        fecharGrupo();
+      }
+      grupo.add(i);
+      tamanho += guide.steps[i].length;
+    }
+    fecharGrupo();
+
+    // Seções em pares por página: menos páginas, sem rolagem.
+    for (var i = 0; i < guide.sections.length; i += 2) {
+      paginas.add(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var j = i; j < i + 2 && j < guide.sections.length; j++) ...[
+              _GuideNote(
+                icon: guide.sections[j].icon,
+                label: guide.sections[j].title,
+                text: guide.sections[j].body,
+                color: identidade.acento(j + 2),
+                identidade: identidade,
+              ),
+              if (j == i && i + 1 < guide.sections.length)
+                const SizedBox(height: 14),
+            ],
+          ],
+        ),
+      );
+    }
+
+    paginas.add(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _GuideNote(
+            icon: Icons.emoji_events_rounded,
+            label: 'Como vence',
+            text: guide.win,
+            color: identidade.destaqueSecundario,
+            identidade: identidade,
+          ),
+          const SizedBox(height: 14),
+          _GuideNote(
+            icon: Icons.lightbulb_rounded,
+            label: 'Dica',
+            text: guide.tip,
+            color: identidade.destaque,
+            identidade: identidade,
+          ),
+        ],
       ),
+    );
+    return paginas;
+  }
+
+  Widget _paginaCapa() {
+    final guide = widget.guide;
+    final identidade = guide.identidade;
+    final accent = widget.accent;
+    final ehRemate = guide.slug == 'ultima-palavra';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Transform.rotate(
+          angle: -0.012,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(
+                  color: identidade.destaque,
+                  offset: const Offset(6, 6),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: identidade.tinta, width: 3),
+                ),
+                child: Stack(
+                  children: [
+                    if (ehRemate)
+                      SizedBox(
+                        height: 240,
+                        width: double.infinity,
+                        child: CustomPaint(
+                          painter: _MuralRematePainter(identidade),
+                        ),
+                      )
+                    else
+                      Image.asset(
+                        guide.capa,
+                        height: 240,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              identidade.fundo.withValues(alpha: 0.88),
+                            ],
+                            stops: const [0.35, 1],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 12,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accent,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: identidade.tinta,
+                                width: 2,
+                              ),
+                            ),
+                            child: Text(
+                              'COMO JOGAR',
+                              style: TextStyle(
+                                color: _textoSobre(accent, identidade.tinta),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.6,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            guide.title.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: identidade.destaqueSecundario,
+                              fontSize: 32,
+                              fontWeight: FontWeight.w900,
+                              height: 1.02,
+                              letterSpacing: 0.4,
+                              shadows: [
+                                Shadow(
+                                  color: identidade.tinta,
+                                  offset: const Offset(3, 3),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (guide.subtitle.isNotEmpty)
+                            Text(
+                              guide.subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: identidade.papel.withValues(alpha: 0.92),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          guide.objective,
+          style: TextStyle(
+            color: identidade.papel,
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 18),
+        _GuideNote(
+          icon: Icons.map_rounded,
+          label: 'Neste guia',
+          text:
+              'Passo a passo da partida, os detalhes que importam e '
+              'como vence — página por página, sem rolagem. '
+              'Toque em Próximo para começar.',
+          color: identidade.destaque,
+          identidade: identidade,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final guide = widget.guide;
+    final identidade = guide.identidade;
+    final bottom = MediaQuery.viewPaddingOf(context).bottom;
+    final background = widget.colors.length >= 2
+        ? widget.colors
+        : [identidade.fundoClaro, identidade.fundo];
+    final paginas = _paginas();
+    final ultima = _pagina >= paginas.length - 1;
+    return Container(
+      height: MediaQuery.sizeOf(context).height * 0.80,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -742,269 +1033,288 @@ class _GameGuideSheet extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         border: Border(top: BorderSide(color: identidade.destaque, width: 3)),
       ),
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(20, 12, 20, 22 + bottom),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Center(
-              child: Container(
-                width: 46,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(99),
-                ),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + bottom),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 46,
+              height: 5,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(99),
               ),
             ),
-            const SizedBox(height: 14),
-            // Filete de acentos na paleta do jogo (guache, carimbo,
-            // marquise ou abas do fichário, conforme o guia).
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (var i = 0; i < 12; i++)
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: identidade.acento(i),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: identidade.acento(i).withValues(alpha: 0.7),
+                        blurRadius: 8,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: PageView(
+              controller: _pageController,
+              onPageChanged: (pagina) => setState(() => _pagina = pagina),
               children: [
-                for (var i = 0; i < 12; i++)
-                  Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: identidade.acento(i),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: identidade.acento(i).withValues(alpha: 0.7),
-                          blurRadius: 8,
-                        ),
-                      ],
+                for (final pagina in paginas)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: SingleChildScrollView(
+                        // Rede de segurança para fonte gigante do
+                        // sistema: no tamanho normal nada rola, a
+                        // página já foi dimensionada para caber.
+                        physics: const ClampingScrollPhysics(),
+                        child: pagina,
+                      ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 16),
-            // Capa do jogo como cartaz colado, com o título por cima.
-            Transform.rotate(
-              angle: -0.012,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: identidade.destaque,
-                      offset: const Offset(6, 6),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: identidade.tinta, width: 3),
-                    ),
-                    child: Stack(
-                      children: [
-                        Image.asset(
-                          guide.capa,
-                          height: 148,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                        ),
-                        Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.transparent,
-                                  identidade.fundo.withValues(alpha: 0.88),
-                                ],
-                                stops: const [0.35, 1],
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          left: 16,
-                          right: 16,
-                          bottom: 12,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: accent,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: identidade.tinta,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: Text(
-                                  'COMO JOGAR',
-                                  style: TextStyle(
-                                    color: _textoSobre(
-                                      accent,
-                                      identidade.tinta,
-                                    ),
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 1.6,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 7),
-                              Text(
-                                guide.title.toUpperCase(),
-                                style: TextStyle(
-                                  color: identidade.destaqueSecundario,
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w900,
-                                  height: 1.02,
-                                  letterSpacing: 0.4,
-                                  shadows: [
-                                    Shadow(
-                                      color: identidade.tinta,
-                                      offset: const Offset(3, 3),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              guide.objective,
-              style: TextStyle(
-                color: identidade.papel,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 18),
-            for (var i = 0; i < guide.steps.length; i++) ...[
-              TurmoraEntrance(
-                index: i,
-                child: _StepPoster(
-                  number: i + 1,
-                  text: guide.steps[i],
-                  color: identidade.acento(i),
-                  rotation: i.isEven ? -0.01 : 0.01,
-                  identidade: identidade,
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            for (var i = 0; i < guide.sections.length; i++) ...[
-              TurmoraEntrance(
-                index: guide.steps.length + i,
-                child: _GuideNote(
-                  icon: guide.sections[i].icon,
-                  label: guide.sections[i].title,
-                  text: guide.sections[i].body,
-                  color: identidade.acento(i + 2),
-                  identidade: identidade,
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            TurmoraEntrance(
-              index: guide.steps.length + guide.sections.length,
-              child: _GuideNote(
-                icon: Icons.emoji_events_rounded,
-                label: 'Como vence',
-                text: guide.win,
-                color: identidade.destaqueSecundario,
-                identidade: identidade,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TurmoraEntrance(
-              index: guide.steps.length + guide.sections.length + 1,
-              child: _GuideNote(
-                icon: Icons.lightbulb_rounded,
-                label: 'Dica',
-                text: guide.tip,
-                color: identidade.destaque,
-                identidade: identidade,
-              ),
-            ),
-            if (onPlay != null) ...[
-              const SizedBox(height: 20),
-              TurmoraPressable(
-                scale: 0.965,
-                child: DecoratedBox(
+          ),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < paginas.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  width: i == _pagina ? 22 : 8,
+                  height: 8,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: [
-                      BoxShadow(
-                        color: identidade.tinta,
-                        offset: const Offset(4, 4),
-                      ),
-                    ],
+                    color: i == _pagina
+                        ? identidade.destaque
+                        : Colors.white.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(99),
                   ),
-                  child: Material(
-                    color: identidade.destaque,
-                    borderRadius: BorderRadius.circular(999),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: onPlay,
-                      child: Container(
-                        height: 56,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: identidade.tinta, width: 3),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.play_arrow_rounded,
-                              size: 22,
-                              color: _textoSobre(
-                                identidade.destaque,
-                                identidade.tinta,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Jogar agora',
-                              style: TextStyle(
-                                color: _textoSobre(
-                                  identidade.destaque,
-                                  identidade.tinta,
-                                ),
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _BotaoGuia(
+                icone: Icons.arrow_back_rounded,
+                rotulo: 'Anterior',
+                identidade: identidade,
+                preenchido: false,
+                onTap: _pagina > 0
+                    ? () => _irPara(_pagina - 1, paginas.length)
+                    : null,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _BotaoGuia(
+                  icone: ultima
+                      ? (widget.onPlay != null
+                            ? Icons.play_arrow_rounded
+                            : Icons.check_rounded)
+                      : Icons.arrow_forward_rounded,
+                  rotulo: ultima
+                      ? (widget.onPlay != null ? 'Jogar agora' : 'Entendi!')
+                      : 'Próximo',
+                  identidade: identidade,
+                  preenchido: true,
+                  onTap: ultima
+                      ? (widget.onPlay ?? () => Navigator.of(context).pop())
+                      : () => _irPara(_pagina + 1, paginas.length),
                 ),
               ),
             ],
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BotaoGuia extends StatelessWidget {
+  const _BotaoGuia({
+    required this.icone,
+    required this.rotulo,
+    required this.identidade,
+    required this.preenchido,
+    required this.onTap,
+  });
+
+  final IconData icone;
+  final String rotulo;
+  final GuiaIdentidade identidade;
+  final bool preenchido;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final corFundo = preenchido
+        ? identidade.destaque
+        : identidade.papel.withValues(alpha: 0.12);
+    final corTexto = preenchido
+        ? _textoSobre(identidade.destaque, identidade.tinta)
+        : identidade.papel;
+    return Opacity(
+      opacity: onTap == null ? 0.35 : 1,
+      child: Material(
+        color: corFundo,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Container(
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: identidade.tinta, width: 2.5),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icone, size: 21, color: corTexto),
+                  const SizedBox(width: 8),
+                  Text(
+                    rotulo,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: corTexto,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// Mural de cartazes lambe-lambe do REMATE, desenhado em código na
+/// paleta do jogo (cartazes coloridos tortinhos, balão de fala com
+/// reticências) — a identidade do guia/home sem imagem antiga.
+class _MuralRematePainter extends CustomPainter {
+  const _MuralRematePainter(this.identidade);
+
+  final GuiaIdentidade identidade;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = identidade.fundo);
+    final cores = identidade.acentos;
+    // Cartazes colados, cada um torto para um lado.
+    final cartazes = <(double, double, double, double, double, int)>[
+      (0.04, 0.08, 0.34, 0.52, -0.06, 0),
+      (0.36, 0.02, 0.3, 0.46, 0.05, 1),
+      (0.64, 0.1, 0.32, 0.5, -0.04, 2),
+      (0.12, 0.52, 0.3, 0.44, 0.07, 3),
+      (0.58, 0.54, 0.36, 0.42, 0.03, 4),
+    ];
+    for (final (x, y, w, h, giro, cor) in cartazes) {
+      canvas.save();
+      final centro = Offset(
+        (x + w / 2) * size.width,
+        (y + h / 2) * size.height,
+      );
+      canvas.translate(centro.dx, centro.dy);
+      canvas.rotate(giro);
+      final caixa = Rect.fromCenter(
+        center: Offset.zero,
+        width: w * size.width,
+        height: h * size.height,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(caixa, const Radius.circular(6)),
+        Paint()..color = cores[cor % cores.length],
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(caixa, const Radius.circular(6)),
+        Paint()
+          ..color = identidade.tinta
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5,
+      );
+      // Linhas de texto do cartaz.
+      final tinta = Paint()
+        ..color = identidade.tinta.withValues(alpha: 0.55)
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round;
+      for (var i = 0; i < 3; i++) {
+        final ly = caixa.top + caixa.height * (0.3 + i * 0.22);
+        canvas.drawLine(
+          Offset(caixa.left + caixa.width * 0.16, ly),
+          Offset(caixa.left + caixa.width * (0.84 - i * 0.14), ly),
+          tinta,
+        );
+      }
+      canvas.restore();
+    }
+    // Balão de fala com reticências, no meio do mural.
+    final balao = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(size.width * 0.5, size.height * 0.42),
+        width: size.width * 0.44,
+        height: size.height * 0.4,
+      ),
+      const Radius.circular(26),
+    );
+    canvas.drawRRect(balao, Paint()..color = identidade.papel);
+    canvas.drawRRect(
+      balao,
+      Paint()
+        ..color = identidade.tinta
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.5,
+    );
+    final rabo = Path()
+      ..moveTo(size.width * 0.44, size.height * 0.6)
+      ..lineTo(size.width * 0.4, size.height * 0.76)
+      ..lineTo(size.width * 0.54, size.height * 0.61)
+      ..close();
+    canvas.drawPath(rabo, Paint()..color = identidade.papel);
+    canvas.drawPath(
+      rabo,
+      Paint()
+        ..color = identidade.tinta
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+    for (var i = 0; i < 3; i++) {
+      canvas.drawCircle(
+        Offset(size.width * (0.42 + i * 0.08), size.height * 0.42),
+        size.height * 0.045,
+        Paint()..color = cores[i % cores.length],
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MuralRematePainter oldDelegate) =>
+      oldDelegate.identidade != identidade;
 }
 
 /// Passo numerado como cartaz no papel do jogo.
@@ -1119,8 +1429,8 @@ class _GuideNote extends StatelessWidget {
             Icon(icon, color: color, size: 21),
             const SizedBox(width: 11),
             Expanded(
-              child: RichText(
-                text: TextSpan(
+              child: Text.rich(
+                TextSpan(
                   style: TextStyle(
                     color: identidade.papel,
                     fontSize: 13.5,

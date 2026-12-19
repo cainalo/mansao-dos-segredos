@@ -8,12 +8,12 @@
 /// Telas deitadas cabem inteiras sem rolagem nem corte.
 library;
 
-import 'package:flutter/services.dart'
-    show DeviceOrientation, SystemChrome;
+import 'package:flutter/services.dart' show DeviceOrientation, SystemChrome;
 import 'package:material_ui/material_ui.dart';
 
 import '../services/sound_service.dart';
 import 'brand.dart';
+import 'game_guide.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
 import 'sound_control.dart';
@@ -41,7 +41,10 @@ List<Map<String, Object?>> pvMapList(Object? value) => value is List
     : const [];
 
 List<String> pvStrList(Object? value) => value is List
-    ? [for (final item in value) if (item is String) item]
+    ? [
+        for (final item in value)
+          if (item is String) item,
+      ]
     : const [];
 
 /// Avatar id a partir do índice de personagem da visão (ou do id).
@@ -133,7 +136,9 @@ class PartyAvisoGirar extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    querDeitada ? 'Vire o celular deitado' : 'Vire o celular em pé',
+                    querDeitada
+                        ? 'Vire o celular deitado'
+                        : 'Vire o celular em pé',
                     style: const TextStyle(
                       color: TurmoraColors.paper,
                       fontSize: 13.5,
@@ -267,7 +272,12 @@ class PartyButton extends StatelessWidget {
 
 /// Título de etapa com personalidade (letra grande, cor do jogo).
 class PartyTitulo extends StatelessWidget {
-  const PartyTitulo(this.texto, {super.key, this.cor = TurmoraColors.paper, this.tamanho = 27});
+  const PartyTitulo(
+    this.texto, {
+    super.key,
+    this.cor = TurmoraColors.paper,
+    this.tamanho = 27,
+  });
 
   final String texto;
   final Color cor;
@@ -319,12 +329,17 @@ class PartyEscolha extends StatelessWidget {
                 onEscolher(id);
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: id == selecionada ? cor : TurmoraColors.surface,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: id == selecionada ? TurmoraColors.ink : TurmoraColors.border,
+                    color: id == selecionada
+                        ? TurmoraColors.ink
+                        : TurmoraColors.border,
                     width: 2.5,
                   ),
                   boxShadow: id == selecionada
@@ -334,7 +349,9 @@ class PartyEscolha extends StatelessWidget {
                 child: Text(
                   rotulo,
                   style: TextStyle(
-                    color: id == selecionada ? TurmoraColors.ink : TurmoraColors.paper,
+                    color: id == selecionada
+                        ? TurmoraColors.ink
+                        : TurmoraColors.paper,
                     fontSize: 15,
                     fontWeight: FontWeight.w900,
                   ),
@@ -535,7 +552,10 @@ class PartyConfirmBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final faltam = jogadores
-        .where((j) => j['conectado'] != false && !confirmados.contains(pvStr(j['id'])))
+        .where(
+          (j) =>
+              j['conectado'] != false && !confirmados.contains(pvStr(j['id'])),
+        )
         .length;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -762,7 +782,11 @@ class PartyPodio extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Icon(Icons.emoji_events_rounded, size: 54, color: TurmoraColors.yellow),
+        const Icon(
+          Icons.emoji_events_rounded,
+          size: 54,
+          color: TurmoraColors.yellow,
+        ),
         const SizedBox(height: 10),
         PartyTitulo(titulo, tamanho: 30),
         const SizedBox(height: 6),
@@ -817,7 +841,11 @@ class PartyPodio extends StatelessWidget {
 
 /// Uma etapa da explicação da rodada.
 class PartyPasso {
-  const PartyPasso({required this.icone, required this.titulo, required this.texto});
+  const PartyPasso({
+    required this.icone,
+    required this.titulo,
+    required this.texto,
+  });
 
   final IconData icone;
   final String titulo;
@@ -898,10 +926,17 @@ class _PartyExplicacaoState extends State<PartyExplicacao> {
                         decoration: BoxDecoration(
                           color: widget.cor,
                           shape: BoxShape.circle,
-                          border: Border.all(color: TurmoraColors.ink, width: 3),
+                          border: Border.all(
+                            color: TurmoraColors.ink,
+                            width: 3,
+                          ),
                           boxShadow: [partySombraDura(TurmoraColors.ink, 5)],
                         ),
-                        child: Icon(passo.icone, size: 48, color: TurmoraColors.ink),
+                        child: Icon(
+                          passo.icone,
+                          size: 48,
+                          color: TurmoraColors.ink,
+                        ),
                       ),
                       const SizedBox(height: 26),
                       PartyTitulo(passo.titulo, tamanho: 29),
@@ -1026,7 +1061,10 @@ class PartySetupShell extends StatelessWidget {
                         shape: const CircleBorder(),
                         child: IconButton(
                           tooltip: 'Voltar',
-                          icon: const Icon(Icons.arrow_back_rounded, color: TurmoraColors.paper),
+                          icon: const Icon(
+                            Icons.arrow_back_rounded,
+                            color: TurmoraColors.paper,
+                          ),
                           onPressed: () => Navigator.of(context).maybePop(),
                         ),
                       ),
@@ -1043,7 +1081,10 @@ class PartySetupShell extends StatelessWidget {
                             shape: const CircleBorder(),
                             child: IconButton(
                               tooltip: 'Como jogar',
-                              icon: const Icon(Icons.menu_book_rounded, color: TurmoraColors.paper),
+                              icon: const Icon(
+                                Icons.menu_book_rounded,
+                                color: TurmoraColors.paper,
+                              ),
                               onPressed: onComoJogar,
                             ),
                           ),
@@ -1082,7 +1123,9 @@ class PartySetupShell extends StatelessWidget {
                               Container(
                                 height: 5,
                                 decoration: BoxDecoration(
-                                  color: i <= etapaAtual ? cor : TurmoraColors.surface,
+                                  color: i <= etapaAtual
+                                      ? cor
+                                      : TurmoraColors.surface,
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                               ),
@@ -1112,7 +1155,10 @@ class PartySetupShell extends StatelessWidget {
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
                   child: TurmoraAnimatedSwap(
-                    child: KeyedSubtree(key: ValueKey(etapaAtual), child: child),
+                    child: KeyedSubtree(
+                      key: ValueKey(etapaAtual),
+                      child: child,
+                    ),
                   ),
                 ),
               ),
@@ -1222,19 +1268,26 @@ class _PartySoloSetupState extends State<PartySoloSetup> {
                       shape: const CircleBorder(),
                       child: IconButton(
                         tooltip: 'Voltar',
-                        icon: const Icon(Icons.arrow_back_rounded, color: TurmoraColors.paper),
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: TurmoraColors.paper,
+                        ),
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: PartyTitulo('${widget.nomeJogo} sozinho', tamanho: 23)),
+                    Expanded(
+                      child: PartyTitulo(
+                        '${widget.nomeJogo} sozinho',
+                        tamanho: 23,
+                      ),
+                    ),
                     const BotaoDeSom(tamanho: 34),
                   ],
                 ),
                 const SizedBox(height: 22),
                 Text(
-                  widget.texto ??
-                      'A turma simulada entra com você: bots com personalidade, ritmo e habilidade próprios. Dá para testar o jogo inteiro sozinho.',
+                  widget.texto ?? 'A turma simulada entra com você: bots com personalidade, ritmo e habilidade próprios. Dá para testar o jogo inteiro sozinho.',
                   style: const TextStyle(
                     color: TurmoraColors.muted,
                     fontSize: 15,
@@ -1280,7 +1333,8 @@ class _PartySoloSetupState extends State<PartySoloSetup> {
 /// a leitura do QR code.
 enum ModoDeJogo { solo, sala, entrar }
 
-/// Tela de abertura de cada jogo: capa, nome e três cards grandes
+/// Tela de abertura de cada jogo: capa, nome criativo com o
+/// subtítulo descritivo pequeno junto (2026-12-19) e três cards grandes
 /// (jogar sozinho, criar sala, entrar numa sala) nas cores da
 /// identidade do jogo. Só depois da escolha a configuração da
 /// partida aparece, já adaptada ao modo.
@@ -1288,6 +1342,7 @@ class EscolhaModoDeJogo extends StatelessWidget {
   const EscolhaModoDeJogo({
     super.key,
     required this.nomeJogo,
+    this.subtituloJogo,
     required this.capa,
     required this.fundo,
     required this.fundoClaro,
@@ -1301,6 +1356,11 @@ class EscolhaModoDeJogo extends StatelessWidget {
   });
 
   final String nomeJogo;
+
+  /// Subtítulo descritivo pequeno junto do nome (ex.: "complete a
+  /// frase"). Sem ele, é buscado pelo nome nos guias dos jogos —
+  /// assim toda tela de abertura mostra nome + subtítulo.
+  final String? subtituloJogo;
   final String capa;
   final Color fundo;
   final Color fundoClaro;
@@ -1314,6 +1374,15 @@ class EscolhaModoDeJogo extends StatelessWidget {
   /// Modo já escolhido antes (ao voltar para trocar): o card dele
   /// aparece marcado, sem perder a configuração já feita.
   final ModoDeJogo? selecionado;
+
+  String get _subtitulo {
+    final informado = subtituloJogo?.trim() ?? '';
+    if (informado.isNotEmpty) return informado;
+    for (final guide in turmoraGameGuides) {
+      if (guide.title == nomeJogo) return guide.subtitle;
+    }
+    return '';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1407,6 +1476,20 @@ class EscolhaModoDeJogo extends StatelessWidget {
                     height: 1.05,
                   ),
                 ),
+                if (_subtitulo.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    _subtitulo,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: papel.withValues(alpha: 0.88),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Text(
                   'Como você quer jogar?',

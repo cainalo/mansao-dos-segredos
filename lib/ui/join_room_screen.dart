@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../multiplayer/guest_client.dart';
 import '../multiplayer/protocol.dart';
 import 'brand.dart';
+import 'integracao_turmora.dart'
+    show aplicarEquipados, carregarPerfilLocal;
 import 'complete_frase_screen.dart';
 import 'desenho_screen.dart';
 import 'impostor_screen.dart';
@@ -107,7 +109,7 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   }
 
   Future<void> _loadProfile() async {
-    final profile = await PlayerProfile.load();
+    final profile = await carregarPerfilLocal();
     if (!mounted) return;
     setState(() {
       _profile = profile;
@@ -116,18 +118,24 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   }
 
   Future<void> _personalizar() async {
+    // O editor edita o perfil puro; os equipados da loja entram
+    // por cima na hora de jogar, sem assar na personalização.
+    final puro = await PlayerProfile.load();
+    if (!mounted) return;
     final profile = await showPlayerProfileSheet(
       context,
-      initial: _profile.copyWith(nome: _nameController.text.trim()),
+      initial: puro.copyWith(nome: _nameController.text.trim()),
     );
     if (!mounted) return;
     if (profile != null) {
+      final comEquipados = await aplicarEquipados(profile);
+      if (!mounted) return;
       setState(() {
-        _profile = profile;
+        _profile = comEquipados;
         _nameController.text = profile.nome;
       });
     } else {
-      final saved = await PlayerProfile.load();
+      final saved = await carregarPerfilLocal();
       if (mounted) {
         setState(() {
           _profile = saved;
