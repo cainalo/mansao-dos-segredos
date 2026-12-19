@@ -164,16 +164,12 @@ enum _StageLight { normal, suspense, celebracao }
 class _FraseBackground extends StatelessWidget {
   const _FraseBackground({
     required this.child,
-    this.cena,
     this.accent = FraseColors.rosa,
     this.light = _StageLight.normal,
   });
 
   final Widget child;
 
-  /// Cena do momento (escrita/votação/resultados/pódio); sem cena vale
-  /// a arte de fundo do jogo.
-  final String? cena;
 
   /// Cor do holofote central (a cor do quadro/fase).
   final Color accent;
@@ -182,7 +178,6 @@ class _FraseBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final suspense = light == _StageLight.suspense;
-    final celebracao = light == _StageLight.celebracao;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -200,20 +195,6 @@ class _FraseBackground extends StatelessWidget {
                         : const [FraseColors.fundoClaro, FraseColors.fundo],
                   ),
                 ),
-              ),
-              Image.asset(
-                cena ?? '$_imagens/fundo.webp',
-                fit: BoxFit.cover,
-                cacheWidth: 900,
-                opacity: AlwaysStoppedAnimation(
-                  suspense
-                      ? 0.08
-                      : celebracao
-                      ? 0.16
-                      : 0.10,
-                ),
-                errorBuilder: (context, error, stack) =>
-                    const SizedBox.shrink(),
               ),
               Positioned.fill(
                 child: CustomPaint(
@@ -308,6 +289,28 @@ class _StagePainter extends CustomPainter {
       accent,
       beamAlpha * 1.25,
     );
+
+    // Confetes de cartaz desenhados em código (vetor, sem imagem):
+    // retângulos e círculos nas cores do programa, determinísticos.
+    final confeteRandom = math.Random(42);
+    for (var i = 0; i < 46; i++) {
+      final x = confeteRandom.nextDouble() * size.width;
+      final y = confeteRandom.nextDouble() * size.height;
+      final cor = FraseColors.acento(i)
+          .withValues(alpha: suspense ? 0.05 : 0.13);
+      if (i.isEven) {
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate(confeteRandom.nextDouble() * math.pi);
+        canvas.drawRect(
+          const Rect.fromLTWH(-5, -2, 10, 4),
+          Paint()..color = cor,
+        );
+        canvas.restore();
+      } else {
+        canvas.drawCircle(Offset(x, y), 2.6, Paint()..color = cor);
+      }
+    }
 
     // Meio-tom de cartaz impresso nos cantos: pontinhos que somem
     // para o centro, sem competir com os cards.
@@ -1295,7 +1298,6 @@ class _WaitingPoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _FraseBackground(
-      cena: '$_imagens/cena-escrita.webp',
       accent: FraseColors.rosa,
       child: SafeArea(
         child: Center(
@@ -2350,7 +2352,6 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: _FraseBackground(
-        cena: '$_imagens/cena-escrita.webp',
         accent: _modo.color,
         child: Column(
           children: [
@@ -2362,7 +2363,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                   children: [
                     const Flexible(
                       child: _Sticker(
-                        'CADA UM NO SEU CELULAR',
+                        'CADA UM NO SEU',
                         color: FraseColors.turquesa,
                         icon: Icons.people_rounded,
                       ),
@@ -3042,7 +3043,6 @@ class _QuadroAnnouncement extends StatelessWidget {
         children: [
           Positioned.fill(
             child: _FraseBackground(
-              cena: '$_imagens/cena-escrita.webp',
               accent: quadro.color,
               light: quadro.isFinal
                   ? _StageLight.celebracao
@@ -3194,7 +3194,6 @@ class _ConfrontoTransition extends StatelessWidget {
           onDone();
         },
         child: _FraseBackground(
-          cena: '$_imagens/cena-votacao.webp',
           accent: FraseColors.turquesa,
           light: _StageLight.suspense,
           child: SafeArea(
@@ -4094,12 +4093,6 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
   /// calmo e o conteúdo rolando dentro quando não cabe.
   Widget _panel() {
     return _FraseBackground(
-      cena: switch (_fase) {
-        'votacao' => '$_imagens/cena-votacao.webp',
-        'resultados' => '$_imagens/cena-resultados.webp',
-        'fim' => '$_imagens/cena-podio.webp',
-        _ => '$_imagens/cena-escrita.webp',
-      },
       accent: _quadro.color,
       // Luz baixa no suspense da revelação, palco aceso no pódio.
       light: switch (_fase) {
@@ -5152,7 +5145,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                       desafio['temRespostaPronta'] == true) ...[
                     const SizedBox(height: 10),
                     _FraseButton(
-                      label: 'Travou? Usar resposta pronta',
+                      label: 'Travou? Resposta pronta',
                       icon: Icons.auto_awesome_rounded,
                       color: FraseColors.laranja,
                       onPressed: () {

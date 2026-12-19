@@ -1032,12 +1032,12 @@ void main() {
       await tester.tap(find.text('Entendi, vamos lá'));
       await tester.pump(const Duration(milliseconds: 600));
 
-      expect(find.text('Travou? Usar resposta pronta'), findsOneWidget);
+      expect(find.text('Travou? Resposta pronta'), findsOneWidget);
       expect(
         find.textContaining('escrita para esta frase e vale metade'),
         findsOneWidget,
       );
-      await _tapVisible(tester, find.text('Travou? Usar resposta pronta'));
+      await _tapVisible(tester, find.text('Travou? Resposta pronta'));
       await tester.pump(const Duration(milliseconds: 800));
 
       final prontas = actions
@@ -1060,7 +1060,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Trocar por outra resposta pronta'), findsNothing);
-      expect(find.text('Travou? Usar resposta pronta'), findsNothing);
+      expect(find.text('Travou? Resposta pronta'), findsNothing);
       expect(find.byType(TextField), findsNothing);
       expect(
         actions.where((a) => a['kind'] == 'resposta_pronta'),

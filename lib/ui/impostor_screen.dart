@@ -41,6 +41,7 @@ import '../services/sound_service.dart';
 import 'game_guide.dart';
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
+import 'celebracao.dart';
 import 'party_common.dart'
     show
         partyAplicarOrientacao,
@@ -824,7 +825,7 @@ class _RotuloCaso extends StatelessWidget {
             texto.toUpperCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: _maquina(11.5, cor: _Noir.dourado, espacamento: 1.8),
+            style: _maquina(11, cor: _Noir.dourado, espacamento: 0.9),
           ),
         ),
         const SizedBox(width: 10),
@@ -838,7 +839,7 @@ class _RotuloCaso extends StatelessWidget {
           const SizedBox(width: 10),
           Text(
             direita!.toUpperCase(),
-            style: _maquina(11.5, cor: _Noir.apagado, espacamento: 1.4),
+            style: _maquina(11, cor: _Noir.apagado, espacamento: 0.9),
           ),
         ],
       ],
@@ -2641,7 +2642,7 @@ class _ImpostorViewState extends State<ImpostorView> {
                   ImpostorFase.revelacao => _telaRevelacao(),
                   ImpostorFase.chute => _telaChute(),
                   ImpostorFase.placar => _telaPlacar(),
-                  ImpostorFase.fim => _telaFim(),
+                  ImpostorFase.fim => ConfeteTurmora(child: _telaFim()),
                   _ => _telaPistas(),
                 },
               ),

@@ -3,7 +3,7 @@ description: "Turmora — jogos da turma, cada um no seu celular."
 publish_to: 'none'
 # 3.0.0: virada de escopo (2026-12-17) — o catálogo de 25 jogos saiu e
 # o app foca em um jogo de cada vez, começando pelo Complete a frase.
-version: 4.1.0+36
+version: 4.1.1+37
 environment:
   sdk: ^3.14.2
 
@@ -11,6 +11,8 @@ dependencies:
   flutter:
     sdk: flutter
   audioplayers: ^6.8.1
+  confetti: ^0.8.0
+  flutter_animate: ^4.5.2
   material_ui: ^1.1.0
   package_info_plus: ^10.2.2
   mobile_scanner: ^7.5.1

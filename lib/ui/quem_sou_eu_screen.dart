@@ -38,6 +38,7 @@ import 'game_guide.dart';
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'motion.dart';
+import 'celebracao.dart';
 import 'party_common.dart'
     show
         partyAplicarOrientacao,
@@ -3077,7 +3078,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
             Positioned.fill(
               child: switch (_fase) {
                 'revelacao' => _telaRevelacao(),
-                'fim' => _telaFim(),
+                'fim' => ConfeteTurmora(child: _telaFim()),
                 _ => _telaMesa(),
               },
             ),
@@ -4079,7 +4080,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
     return SafeArea(
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(20, widget.topInset, 20, 28),
+        padding: EdgeInsets.fromLTRB(20, widget.topInset, 20, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -4097,7 +4098,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
               aba: 'Pódio',
               corAba: _Arquivo.mostarda,
               clipe: true,
-              padding: const EdgeInsets.fromLTRB(36, 26, 22, 26),
+              padding: const EdgeInsets.fromLTRB(36, 18, 22, 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

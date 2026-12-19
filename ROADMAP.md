@@ -23,6 +23,18 @@ demais entram por QR/código na mesma rede Wi-Fi. O aparelho anfitrião
 mantém o estado autoritativo e cada celular recebe apenas a informação
 autorizada para aquele participante.
 
+Regras permanentes (Cainã, 2026-12-19): (1) toda entrega inclui
+conferência visual com prints das telas principais de cada jogo
+(home, setup, explicação, partida, votação/validação, revelação,
+placar/pódio) em tamanhos reais em pé e deitado, examinando as
+imagens e corrigindo corte/sobreposição/desalinhamento/espaço mal
+distribuído, com recaptura após a correção; (2) design com menos
+imagens de IA e mais vetor/elementos gráficos desenhados em código,
+igual ao Stop — fundos, texturas, ícones, molduras, carimbos,
+cortinas e fichas em CustomPaint/gradientes/formas sempre que
+possível, imagem gerada só onde realmente necessária (ex.: capa da
+home) e sem a tela depender dela.
+
 ## Agora: Complete a frase (3.4.0+27)
 
 - [x] **Feedback visual + frases da turma (3.4.0)**: partida em
@@ -186,3 +198,21 @@ após o anterior estar redondo e aprovado):
    votada pela turma, 223 identidades, bots deduzindo por eliminação.
 7. **Quiz da turma** — perguntas rápidas, pontos por velocidade.
 8. **Cidade Dorme** — papéis secretos, noite/dia, votação.
+
+## Frente de design — neo-brutalismo refinado (plano, 2026-12-19)
+
+Sistematizar o neo-brutalismo já presente (borda grossa, sombra dura
+sem blur, cores saturadas, tipografia pesada) com tokens por jogo,
+contraste ≥4,5:1, alvos de toque ≥48dp, tipografia display por jogo
++ corpo comum (fontes livres OFL/Apache a avaliar: Fredoka, Titan
+One, Luckiest Guy, Bungee, Caveat pontual, datilografada no
+Impostor), profundidade gráfica vetorial em 3 planos, movimento com
+física e juice hierárquico, feedback visual + sonoro + háptico.
+Complete a frase: fundo-imagem trocado por vetor em 2026-12-19
+(lâmpadas/confetes/meio-tom em CustomPaint). Evitar: fundo de IA,
+gradiente roxo-azul genérico, glassmorphism, sombra borrada, emoji
+como ícone, mesmo molde mudando só a cor. Checklist de prints de
+toda entrega: nada cortado, hierarquia legível em 1s, contraste e
+escala de cinza, alvos ≥48dp, tokens consistentes, identidade
+reconhecível tapando o nome do jogo, pior caso de texto e 12
+jogadores, movimento proporcional ao momento.

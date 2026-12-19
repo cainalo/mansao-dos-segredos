@@ -43,6 +43,22 @@ void main() {
       expect(AppUpdateService.compareVersions('lixo', '3.6.0'), lessThan(0));
     });
 
+    test('4.1.1+37 é atualização do build 505 e da 4.1.0+36', () {
+      // Teste do ChatGPT restaurado e atualizado (2026-12-19): a
+      // reconciliação Muse × ChatGPT subiu para 4.1.1+37 para o app
+      // instalado (4.0.1+36 do build 505, ou 4.1.0+36) detectar a
+      // atualização e o CI não rejeitar versão duplicada.
+      expect(
+        AppUpdateService.compareVersions('4.1.1+37', '4.0.1+36'),
+        greaterThan(0),
+      );
+      expect(
+        AppUpdateService.compareVersions('4.1.1+37', '4.1.0+36'),
+        greaterThan(0),
+      );
+      expect(AppUpdateService.compareVersions('4.0.0+35', '4.0.0+35'), 0);
+    });
+
     test('versão mínima da sala (gancho)', () {
       expect(
         AppUpdateService.versaoAtendeMinimo('3.6.0+29', '3.6.0+29'),

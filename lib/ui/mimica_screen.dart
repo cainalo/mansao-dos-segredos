@@ -41,6 +41,7 @@ import '../services/sound_service.dart';
 import 'game_guide.dart';
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
+import 'celebracao.dart';
 import 'party_common.dart';
 import 'player_avatar.dart';
 import 'sound_control.dart';
@@ -2028,7 +2029,11 @@ class _TopoPalco extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    // Abaixo da sanefa da cortina: o rótulo não pode ficar atrás dela
+    // (print mimica-03: cabeçalho cortado + overflow de 12px).
+    return Padding(
+      padding: EdgeInsets.only(top: compacto ? 0 : 30),
+      child: Row(
       children: [
         const _Mascara(tamanho: 17),
         const SizedBox(width: 8),
@@ -2042,6 +2047,7 @@ class _TopoPalco extends StatelessWidget {
         ),
         BotaoDeSom(tamanho: compacto ? 28 : 32),
       ],
+      ),
     );
   }
 }
@@ -3347,7 +3353,7 @@ class _MimicaViewState extends State<MimicaView>
               'preparo' => _preparo(view),
               'atuando' => _atuando(view),
               'revelacao' => _revelacao(view),
-              'fim' => _fim(view),
+              'fim' => ConfeteTurmora(child: _fim(view)),
               _ => const Center(
                 child: CircularProgressIndicator(color: _dourado),
               ),

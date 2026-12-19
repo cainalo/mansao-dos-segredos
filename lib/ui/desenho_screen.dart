@@ -46,6 +46,7 @@ import 'game_guide.dart';
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'motion.dart';
+import 'celebracao.dart';
 import 'party_common.dart'
     show
         partyAplicarOrientacao,
@@ -3231,7 +3232,7 @@ class _DesenhoViewState extends State<DesenhoView> {
                     'revelacao' => _faseRevelacao(),
                     'votacao' => _faseVotacao(),
                     'placar' => _fasePlacar(),
-                    'fim' => _faseFim(),
+                    'fim' => ConfeteTurmora(child: _faseFim()),
                     _ => Center(
                       child: _FolhaPapel(
                         rotacao: -0.01,
@@ -4187,10 +4188,10 @@ class _DesenhoViewState extends State<DesenhoView> {
                 ),
               )
             else
-              const _IconeMao(
-                _IconeMaoTipo.sombras,
-                cor: DesenhoColors.rosa,
-                tamanho: 48,
+              const Icon(
+                Icons.format_quote_rounded,
+                color: DesenhoColors.rosa,
+                size: 44,
               ),
             const SizedBox(width: 14),
             Expanded(
