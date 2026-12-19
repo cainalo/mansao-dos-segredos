@@ -116,7 +116,7 @@ jobs:
       # O APK final carrega essa cópia como asset; o arquivo interno é o build
       # de bootstrap equivalente, com o mesmo applicationId e assinatura.
       - name: Build bootstrap APK
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64
 
       - name: Bundle APK for local Wi-Fi installation
         run: |
@@ -129,7 +129,7 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --target-platform android-arm64
 
       - name: Verify applicationId, signature and embedded installer
         run: |
