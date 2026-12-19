@@ -1,5 +1,5 @@
-/// Guia visual "Como jogar" dos jogos do Turmora (**Complete a
-/// frase** e **Stop!**).
+/// Guia visual "Como jogar" dos jogos da Turmora (Complete a frase,
+/// Stop!, Desenho, Impostor, Mímica e Quem sou eu?).
 ///
 /// Direção do Cainã: profundidade por dentro, fácil entendimento por
 /// fora — e apresentação cinematográfica, como o resto do programa.
@@ -11,15 +11,62 @@
 /// creme, borda grossa de tinta, sombra dura e leve rotação.
 ///
 /// A API pública é a mesma de antes ([GameGuide], [turmoraGameGuides],
-/// [gameGuideBySlug] e [showGameGuide]); a lista tem os guias do
-/// Complete a frase e do Stop, e a busca aceita os dois slugs do
-/// Complete a frase (`ultima-palavra`, usado pelo catálogo, e
-/// `complete-a-frase`, o identificador da sala) e o slug `stop`.
+/// [gameGuideBySlug] e [showGameGuide]); a busca aceita os dois slugs
+/// do Complete a frase (`ultima-palavra`, usado pelo catálogo, e
+/// `complete-a-frase`, o identificador da sala).
+///
+/// Cada guia carrega a [GuiaIdentidade] do próprio jogo (fundo,
+/// destaque, papel, tinta e acentos) — a mesma paleta da tela do jogo
+/// e do card na home. É essa identidade que pinta a folha do guia:
+/// Desenho em verde-petróleo/guache de ateliê, Impostor em noir
+/// preto/vermelho/dourado, Mímica em bordô/dourado de teatro e Quem
+/// sou eu? no verde-gaveta do arquivo de identidades.
 library;
 
 import 'package:material_ui/material_ui.dart';
 
 import 'motion.dart';
+
+/// Identidade visual de um jogo para a folha do guia e o card da home.
+///
+/// Os valores espelham as paletas das telas de cada jogo (ateliê do
+/// Desenho, noir do Impostor, teatro da Mímica, arquivo do Quem sou
+/// eu?) sem importar as telas — assim home, guia e jogo falam a mesma
+/// cor e nenhum dos três volta ao molde genérico.
+class GuiaIdentidade {
+  const GuiaIdentidade({
+    required this.fundo,
+    required this.fundoClaro,
+    required this.destaque,
+    required this.destaqueSecundario,
+    required this.papel,
+    required this.tinta,
+    required this.acentos,
+  });
+
+  /// Fundo escuro da folha/card (véu da base do card na home).
+  final Color fundo;
+
+  /// Fundo claro do gradiente da folha.
+  final Color fundoClaro;
+
+  /// Cor-assinatura: borda/sombra do card, chip, botão e filetes.
+  final Color destaque;
+
+  /// Segunda cor-assinatura (título do guia, detalhes do card).
+  final Color destaqueSecundario;
+
+  /// Papel dos passos/cartazes do guia.
+  final Color papel;
+
+  /// Tinta do texto sobre [papel] e dos contornos.
+  final Color tinta;
+
+  /// Acentos que giram pelos passos e notas, na paleta do jogo.
+  final List<Color> acentos;
+
+  Color acento(int index) => acentos[index % acentos.length];
+}
 
 /// Guia curto de um jogo.
 class GameGuide {
@@ -32,6 +79,22 @@ class GameGuide {
     required this.tip,
     this.sections = const [],
     this.capa = 'assets/images/complete-frase/capa.webp',
+    this.identidade = const GuiaIdentidade(
+      fundo: Color(0xFF2B1055),
+      fundoClaro: Color(0xFF3D1A78),
+      destaque: Color(0xFFFFC400),
+      destaqueSecundario: Color(0xFFFF2E88),
+      papel: Color(0xFFFFF6E5),
+      tinta: Color(0xFF1D1440),
+      acentos: [
+        Color(0xFFFF2E88),
+        Color(0xFF00C2C7),
+        Color(0xFFFF7A1A),
+        Color(0xFF7ED957),
+        Color(0xFF3E7BFA),
+        Color(0xFFFFC400),
+      ],
+    ),
   });
 
   /// Identificador estável, usado também nos testes de cobertura.
@@ -56,6 +119,9 @@ class GameGuide {
 
   /// Capa do jogo exibida no topo da folha do guia.
   final String capa;
+
+  /// Paleta própria do jogo (folha do guia + card da home).
+  final GuiaIdentidade identidade;
 }
 
 /// Guia do Complete a frase, coerente com as regras atuais do motor e
@@ -184,6 +250,22 @@ const GameGuide stopGuide = GameGuide(
   slug: 'stop',
   title: 'Stop!',
   capa: 'assets/images/stop/capa.webp',
+  identidade: GuiaIdentidade(
+    fundo: Color(0xFF120D2B),
+    fundoClaro: Color(0xFF211744),
+    destaque: Color(0xFFD62839),
+    destaqueSecundario: Color(0xFFFFC83D),
+    papel: Color(0xFFFFF8EB),
+    tinta: Color(0xFF1B2A5C),
+    acentos: [
+      Color(0xFFD62839),
+      Color(0xFF1976D2),
+      Color(0xFF2EA471),
+      Color(0xFFFFC83D),
+      Color(0xFF7B2FF7),
+      Color(0xFF0097A7),
+    ],
+  ),
   objective:
       'Preencher todas as categorias com a letra sorteada antes da '
       'turma, apertar STOP e somar mais pontos que todo mundo.',
@@ -282,12 +364,28 @@ const GameGuide stopGuide = GameGuide(
       'alguém pode dar STOP antes de você!',
 );
 
-
 /// Guia do Desenho (telefone desenhado), noite de 2026-12-17.
 const GameGuide desenhoGuide = GameGuide(
   slug: 'desenho',
   title: 'Desenho',
   capa: 'assets/images/desenho/capa.webp',
+  // Ateliê/galeria: parede verde-petróleo e guaches.
+  identidade: GuiaIdentidade(
+    fundo: Color(0xFF14332E),
+    fundoClaro: Color(0xFF2A6157),
+    destaque: Color(0xFF2AA198),
+    destaqueSecundario: Color(0xFFE9B44C),
+    papel: Color(0xFFF7ECD2),
+    tinta: Color(0xFF2B2620),
+    acentos: [
+      Color(0xFFD64541),
+      Color(0xFFE9B44C),
+      Color(0xFF2AA198),
+      Color(0xFF2E5EAA),
+      Color(0xFFE85D8A),
+      Color(0xFF3E9B6B),
+    ],
+  ),
   objective:
       'Desenhar, palpitar e ver a corrente virar outra coisa: o '
       'telefone desenhado da turma, cada um no seu celular.',
@@ -344,6 +442,22 @@ const GameGuide impostorGuide = GameGuide(
   slug: 'impostor',
   title: 'Impostor',
   capa: 'assets/images/impostor/capa.webp',
+  // Suspense noir: preto quente, vermelho de carimbo, dourado.
+  identidade: GuiaIdentidade(
+    fundo: Color(0xFF0C0906),
+    fundoClaro: Color(0xFF1D150D),
+    destaque: Color(0xFFC1272D),
+    destaqueSecundario: Color(0xFFD9A441),
+    papel: Color(0xFFEADFC2),
+    tinta: Color(0xFF241A10),
+    acentos: [
+      Color(0xFFC1272D),
+      Color(0xFFD9A441),
+      Color(0xFF7E161C),
+      Color(0xFF6B4A2F),
+      Color(0xFFB3A184),
+    ],
+  ),
   objective:
       'Todo mundo sabe a palavra secreta, menos o impostor. Dê '
       'pistas sem entregar o jogo e descubra quem está blefando.',
@@ -398,6 +512,23 @@ const GameGuide mimicaGuide = GameGuide(
   slug: 'mimica',
   title: 'Mímica',
   capa: 'assets/images/mimica/capa.webp',
+  // Palco de teatro: veludo bordô, dourado da marquise, marfim.
+  identidade: GuiaIdentidade(
+    fundo: Color(0xFF42060F),
+    fundoClaro: Color(0xFF7A0E22),
+    destaque: Color(0xFFA81C34),
+    destaqueSecundario: Color(0xFFE3B341),
+    papel: Color(0xFFF7EBD2),
+    tinta: Color(0xFF33200F),
+    acentos: [
+      Color(0xFFA81C34),
+      Color(0xFFE3B341),
+      Color(0xFF7B3FA0),
+      Color(0xFF1F7A6D),
+      Color(0xFFC25E2E),
+      Color(0xFF37579E),
+    ],
+  ),
   objective:
       'Um atua sem falar, a turma adivinha digitando: acerte '
       'rápido e faça sua vez valer pontos para você e para o ator.',
@@ -452,6 +583,23 @@ const GameGuide quemSouEuGuide = GameGuide(
   slug: 'quem-sou-eu',
   title: 'Quem sou eu?',
   capa: 'assets/images/quem-sou-eu/capa.webp',
+  // Arquivo de identidades: verde-gaveta, papel manila, carimbos.
+  identidade: GuiaIdentidade(
+    fundo: Color(0xFF0C2B27),
+    fundoClaro: Color(0xFF14453C),
+    destaque: Color(0xFF177E70),
+    destaqueSecundario: Color(0xFFE9B44C),
+    papel: Color(0xFFF6E7C8),
+    tinta: Color(0xFF20304A),
+    acentos: [
+      Color(0xFFE9B44C),
+      Color(0xFF5FA88F),
+      Color(0xFFE07856),
+      Color(0xFF6C9BC5),
+      Color(0xFFD96C85),
+      Color(0xFF9B8BD4),
+    ],
+  ),
   objective:
       'Todo mundo vê a identidade na sua testa, menos você. '
       'Pergunte sim ou não, deduza e adivinhe quem você é.',
@@ -523,44 +671,34 @@ GameGuide? gameGuideBySlug(String slug) {
   return null;
 }
 
-/// Paleta do cartaz do guia (a mesma do jogo, sem depender da tela dele).
-abstract final class _GuideColors {
-  static const fundo = Color(0xFF2B1055);
-  static const fundoClaro = Color(0xFF3D1A78);
-  static const papel = Color(0xFFFFF6E5);
-  static const tinta = Color(0xFF1D1440);
-  static const amarelo = Color(0xFFFFC400);
-  static const rosa = Color(0xFFFF2E88);
-  static const turquesa = Color(0xFF00C2C7);
-  static const laranja = Color(0xFFFF7A1A);
-  static const verde = Color(0xFF7ED957);
-  static const azul = Color(0xFF3E7BFA);
+/// Texto legível sobre [fundo]: tinta do jogo nos acentos claros
+/// (dourado, mostarda, guache claro), branco nos escuros.
+Color _textoSobre(Color fundo, Color tinta) =>
+    fundo.computeLuminance() > 0.32 ? tinta : Colors.white;
 
-  static const acentos = [rosa, turquesa, laranja, verde, azul, amarelo];
-
-  static Color acento(int index) => acentos[index % acentos.length];
-}
-
-/// Abre a folha visual "Como jogar" em estilo cartaz, com a capa do
-/// jogo, passos em cascata e, se houver, o botão de jogar agora.
+/// Abre a folha visual "Como jogar" na identidade do próprio jogo,
+/// com a capa, passos em cascata e, se houver, o botão de jogar agora.
 ///
-/// [colors] pinta o fundo da folha (gradiente) e [accent] destaca o
-/// rótulo e o botão; os passos usam a paleta colorida do jogo.
+/// Sem [colors]/[accent], a folha usa a [GuiaIdentidade] do guia
+/// (fundo, destaque, papel e acentos do jogo). Quem chama de dentro
+/// do jogo pode passar o fundo/destaque da tela; o interior da folha
+/// continua na paleta do guia, nunca no molde genérico.
 Future<void> showGameGuide(
   BuildContext context,
   GameGuide guide, {
-  required List<Color> colors,
-  required Color accent,
+  List<Color>? colors,
+  Color? accent,
   VoidCallback? onPlay,
 }) {
+  final identidade = guide.identidade;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (sheetContext) => _GameGuideSheet(
       guide: guide,
-      colors: colors,
-      accent: accent,
+      colors: colors ?? [identidade.fundoClaro, identidade.fundo],
+      accent: accent ?? identidade.destaque,
       onPlay: onPlay == null
           ? null
           : () {
@@ -587,9 +725,10 @@ class _GameGuideSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.viewPaddingOf(context).bottom;
+    final identidade = guide.identidade;
     final background = colors.length >= 2
         ? colors
-        : const [_GuideColors.fundoClaro, _GuideColors.fundo];
+        : [identidade.fundoClaro, identidade.fundo];
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.9,
@@ -601,9 +740,7 @@ class _GameGuideSheet extends StatelessWidget {
           colors: background,
         ),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-        border: const Border(
-          top: BorderSide(color: _GuideColors.tinta, width: 3),
-        ),
+        border: Border(top: BorderSide(color: identidade.destaque, width: 3)),
       ),
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(20, 12, 20, 22 + bottom),
@@ -622,7 +759,8 @@ class _GameGuideSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            // Lâmpadas de marquise do palco, como na tela do jogo.
+            // Filete de acentos na paleta do jogo (guache, carimbo,
+            // marquise ou abas do fichário, conforme o guia).
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
@@ -631,11 +769,11 @@ class _GameGuideSheet extends StatelessWidget {
                     width: 9,
                     height: 9,
                     decoration: BoxDecoration(
-                      color: _GuideColors.acento(i),
+                      color: identidade.acento(i),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: _GuideColors.acento(i).withValues(alpha: 0.7),
+                          color: identidade.acento(i).withValues(alpha: 0.7),
                           blurRadius: 8,
                         ),
                       ],
@@ -650,8 +788,11 @@ class _GameGuideSheet extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: const [
-                    BoxShadow(color: _GuideColors.rosa, offset: Offset(6, 6)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: identidade.destaque,
+                      offset: const Offset(6, 6),
+                    ),
                   ],
                 ),
                 child: ClipRRect(
@@ -659,7 +800,7 @@ class _GameGuideSheet extends StatelessWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _GuideColors.tinta, width: 3),
+                      border: Border.all(color: identidade.tinta, width: 3),
                     ),
                     child: Stack(
                       children: [
@@ -677,7 +818,7 @@ class _GameGuideSheet extends StatelessWidget {
                                 end: Alignment.bottomCenter,
                                 colors: [
                                   Colors.transparent,
-                                  _GuideColors.fundo.withValues(alpha: 0.88),
+                                  identidade.fundo.withValues(alpha: 0.88),
                                 ],
                                 stops: const [0.35, 1],
                               ),
@@ -700,14 +841,17 @@ class _GameGuideSheet extends StatelessWidget {
                                   color: accent,
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                    color: _GuideColors.tinta,
+                                    color: identidade.tinta,
                                     width: 2,
                                   ),
                                 ),
-                                child: const Text(
+                                child: Text(
                                   'COMO JOGAR',
                                   style: TextStyle(
-                                    color: _GuideColors.tinta,
+                                    color: _textoSobre(
+                                      accent,
+                                      identidade.tinta,
+                                    ),
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: 1.6,
@@ -717,16 +861,16 @@ class _GameGuideSheet extends StatelessWidget {
                               const SizedBox(height: 7),
                               Text(
                                 guide.title.toUpperCase(),
-                                style: const TextStyle(
-                                  color: _GuideColors.amarelo,
+                                style: TextStyle(
+                                  color: identidade.destaqueSecundario,
                                   fontSize: 30,
                                   fontWeight: FontWeight.w900,
                                   height: 1.02,
                                   letterSpacing: 0.4,
                                   shadows: [
                                     Shadow(
-                                      color: _GuideColors.tinta,
-                                      offset: Offset(3, 3),
+                                      color: identidade.tinta,
+                                      offset: const Offset(3, 3),
                                     ),
                                   ],
                                 ),
@@ -743,8 +887,8 @@ class _GameGuideSheet extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               guide.objective,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: identidade.papel,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 height: 1.4,
@@ -757,8 +901,9 @@ class _GameGuideSheet extends StatelessWidget {
                 child: _StepPoster(
                   number: i + 1,
                   text: guide.steps[i],
-                  color: _GuideColors.acento(i),
+                  color: identidade.acento(i),
                   rotation: i.isEven ? -0.01 : 0.01,
+                  identidade: identidade,
                 ),
               ),
               const SizedBox(height: 12),
@@ -770,7 +915,8 @@ class _GameGuideSheet extends StatelessWidget {
                   icon: guide.sections[i].icon,
                   label: guide.sections[i].title,
                   text: guide.sections[i].body,
-                  color: _GuideColors.acento(i + 2),
+                  color: identidade.acento(i + 2),
+                  identidade: identidade,
                 ),
               ),
               const SizedBox(height: 12),
@@ -781,7 +927,8 @@ class _GameGuideSheet extends StatelessWidget {
                 icon: Icons.emoji_events_rounded,
                 label: 'Como vence',
                 text: guide.win,
-                color: _GuideColors.amarelo,
+                color: identidade.destaqueSecundario,
+                identidade: identidade,
               ),
             ),
             const SizedBox(height: 12),
@@ -791,7 +938,8 @@ class _GameGuideSheet extends StatelessWidget {
                 icon: Icons.lightbulb_rounded,
                 label: 'Dica',
                 text: guide.tip,
-                color: _GuideColors.turquesa,
+                color: identidade.destaque,
+                identidade: identidade,
               ),
             ),
             if (onPlay != null) ...[
@@ -801,15 +949,15 @@ class _GameGuideSheet extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(999),
-                    boxShadow: const [
+                    boxShadow: [
                       BoxShadow(
-                        color: _GuideColors.tinta,
-                        offset: Offset(4, 4),
+                        color: identidade.tinta,
+                        offset: const Offset(4, 4),
                       ),
                     ],
                   ),
                   child: Material(
-                    color: _GuideColors.rosa,
+                    color: identidade.destaque,
                     borderRadius: BorderRadius.circular(999),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(999),
@@ -819,24 +967,27 @@ class _GameGuideSheet extends StatelessWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: _GuideColors.tinta,
-                            width: 3,
-                          ),
+                          border: Border.all(color: identidade.tinta, width: 3),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.play_arrow_rounded,
                               size: 22,
-                              color: Colors.white,
+                              color: _textoSobre(
+                                identidade.destaque,
+                                identidade.tinta,
+                              ),
                             ),
-                            SizedBox(width: 8),
+                            const SizedBox(width: 8),
                             Text(
                               'Jogar agora',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: _textoSobre(
+                                  identidade.destaque,
+                                  identidade.tinta,
+                                ),
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -856,19 +1007,21 @@ class _GameGuideSheet extends StatelessWidget {
   }
 }
 
-/// Passo numerado como cartaz de papel creme.
+/// Passo numerado como cartaz no papel do jogo.
 class _StepPoster extends StatelessWidget {
   const _StepPoster({
     required this.number,
     required this.text,
     required this.color,
     required this.rotation,
+    required this.identidade,
   });
 
   final int number;
   final String text;
   final Color color;
   final double rotation;
+  final GuiaIdentidade identidade;
 
   @override
   Widget build(BuildContext context) {
@@ -882,9 +1035,9 @@ class _StepPoster extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 13, 16, 13),
           decoration: BoxDecoration(
-            color: _GuideColors.papel,
+            color: identidade.papel,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _GuideColors.tinta, width: 3),
+            border: Border.all(color: identidade.tinta, width: 3),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -896,12 +1049,12 @@ class _StepPoster extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
-                  border: Border.all(color: _GuideColors.tinta, width: 2.5),
+                  border: Border.all(color: identidade.tinta, width: 2.5),
                 ),
                 child: Text(
                   '$number',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: _textoSobre(color, identidade.tinta),
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
                   ),
@@ -913,8 +1066,8 @@ class _StepPoster extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     text,
-                    style: const TextStyle(
-                      color: _GuideColors.tinta,
+                    style: TextStyle(
+                      color: identidade.tinta,
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       height: 1.4,
@@ -937,12 +1090,14 @@ class _GuideNote extends StatelessWidget {
     required this.label,
     required this.text,
     required this.color,
+    required this.identidade,
   });
 
   final IconData icon;
   final String label;
   final String text;
   final Color color;
+  final GuiaIdentidade identidade;
 
   @override
   Widget build(BuildContext context) {
@@ -954,7 +1109,7 @@ class _GuideNote extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
         decoration: BoxDecoration(
-          color: _GuideColors.fundoClaro.withValues(alpha: 0.92),
+          color: identidade.fundoClaro.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: color, width: 2.5),
         ),
@@ -966,8 +1121,8 @@ class _GuideNote extends StatelessWidget {
             Expanded(
               child: RichText(
                 text: TextSpan(
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: identidade.papel,
                     fontSize: 13.5,
                     height: 1.42,
                   ),

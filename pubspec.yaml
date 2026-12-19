@@ -1,9 +1,9 @@
 name: mansao_dos_segredos
-description: "Turmora — Complete a frase, para jogar junto, cada um no seu celular."
+description: "Turmora — jogos da turma, cada um no seu celular."
 publish_to: 'none'
 # 3.0.0: virada de escopo (2026-12-17) — o catálogo de 25 jogos saiu e
 # o app foca em um jogo de cada vez, começando pelo Complete a frase.
-version: 4.0.1+36
+version: 4.1.0+36
 environment:
   sdk: ^3.14.2
 

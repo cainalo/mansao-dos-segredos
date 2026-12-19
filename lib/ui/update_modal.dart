@@ -770,6 +770,59 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.celebration_rounded,
     ),
   ],
+  '4.1.0': [
+    PaginaTour(
+      titulo: 'Cada jogo com a sua cara!',
+      texto:
+          'Desenho, Impostor, Mímica e Quem sou eu? ganharam visual '
+          'próprio de verdade — capa nova, cores próprias no card da '
+          'tela inicial e no guia Como jogar, e trilha com a '
+          'identidade de cada jogo. É só tocar num card para entrar '
+          'no clima dele.',
+      imagem: 'assets/images/desenho/capa.webp',
+      icone: Icons.palette_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Desenho: ateliê de guache',
+      texto:
+          'Parede verde-petróleo, folhas de papel com fita adesiva, '
+          'molduras de galeria e potes de tinta guache. A trilha '
+          'acompanha com rabiscos de lápis e papel enquanto a '
+          'corrente de desenho e palpite gira.',
+      imagem: 'assets/images/desenho/capa.webp',
+      icone: Icons.brush_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Impostor: suspense noir',
+      texto:
+          'Preto, vermelho de carimbo e dourado de abajur: fichas '
+          'confidenciais, quadro de cortiça com polaroids e fios '
+          'vermelhos. A trilha é de detetive — pizzicato suspeito, '
+          'piano grave e tensão até a votação.',
+      imagem: 'assets/images/impostor/capa.webp',
+      icone: Icons.visibility_off_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Mímica: palco de teatro',
+      texto:
+          'Cortina de veludo bordô, marquise dourada, máscaras de '
+          'comédia e tragédia e holofote no ator da vez. A trilha '
+          'vira orquestra de teatro, com cordas, metais e aplausos '
+          'na revelação.',
+      imagem: 'assets/images/mimica/capa.webp',
+      icone: Icons.theater_comedy_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Quem sou eu?: arquivo de identidades',
+      texto:
+          'Gavetas verde-petróleo, fichas de papel manila com abas '
+          'coloridas e carimbos de SIM, NÃO e SIGILOSO. A trilha '
+          'traz carimbos, gavetas e papel de fichário enquanto você '
+          'deduze quem você é.',
+      imagem: 'assets/images/quem-sou-eu/capa.webp',
+      icone: Icons.folder_rounded,
+    ),
+  ],
 };
 
 /// Chave da última versão cujo tour já foi visto (ou registrada).

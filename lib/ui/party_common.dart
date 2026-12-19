@@ -17,9 +17,6 @@ import 'brand.dart';
 import 'motion.dart';
 import 'player_avatar.dart';
 import 'sound_control.dart';
-import 'party_identity.dart';
-
-export 'party_identity.dart';
 
 // ---------------------------------------------------------------------------
 // Leitura tolerante da visão (a rede pode entregar num/String/Map)
@@ -99,9 +96,6 @@ class PartyAvisoGirar extends StatelessWidget {
     final tamanho = MediaQuery.sizeOf(context);
     final deitada = tamanho.width > tamanho.height;
     final visivel = querDeitada != deitada;
-    final skin = partyArtTokens(
-      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
-    );
     return Positioned(
       left: 0,
       right: 0,
@@ -114,9 +108,9 @@ class PartyAvisoGirar extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               decoration: BoxDecoration(
-                color: skin.surface,
-                borderRadius: BorderRadius.circular(skin.buttonRadius),
-                border: Border.all(color: skin.accent, width: 2.5),
+                color: TurmoraColors.ink,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: TurmoraColors.yellow, width: 2.5),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -126,7 +120,7 @@ class PartyAvisoGirar extends StatelessWidget {
                         ? Icons.stay_current_landscape_rounded
                         : Icons.stay_current_portrait_rounded,
                     size: 18,
-                    color: skin.accent,
+                    color: TurmoraColors.yellow,
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -173,19 +167,13 @@ class PartyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = partyArtTokens(
-      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
-    );
     final card = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: cor == TurmoraColors.paper ? skin.card : cor,
-        borderRadius: BorderRadius.circular(skin.cardRadius),
-        border: Border.all(
-          color: borda == TurmoraColors.ink ? skin.outline : borda,
-          width: 2.5,
-        ),
-        boxShadow: [partySombraDura(skin.shadow)],
+        color: cor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borda, width: 2.5),
+        boxShadow: [partySombraDura(borda)],
       ),
       child: child,
     );
@@ -218,9 +206,6 @@ class PartyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = partyArtTokens(
-      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
-    );
     final habilitado = onPressed != null;
     return TurmoraPressable(
       scale: 0.97,
@@ -239,9 +224,9 @@ class PartyButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 18),
             decoration: BoxDecoration(
               color: cor,
-              borderRadius: BorderRadius.circular(skin.buttonRadius),
-              border: Border.all(color: skin.outline, width: 2.5),
-              boxShadow: [partySombraDura(skin.shadow, 3)],
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: TurmoraColors.ink, width: 2.5),
+              boxShadow: [partySombraDura(TurmoraColors.ink, 3)],
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -281,9 +266,6 @@ class PartyTitulo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = partyArtTokens(
-      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
-    );
     return Text(
       texto,
       style: TextStyle(
@@ -292,7 +274,6 @@ class PartyTitulo extends StatelessWidget {
         height: 1.12,
         fontWeight: FontWeight.w900,
         letterSpacing: -0.5,
-        shadows: [Shadow(color: skin.headingGlow, offset: const Offset(2, 2))],
       ),
     );
   }
@@ -316,9 +297,6 @@ class PartyEscolha extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = partyArtTokens(
-      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
-    );
     return Wrap(
       spacing: 10,
       runSpacing: 10,
@@ -335,13 +313,13 @@ class PartyEscolha extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
                   color: id == selecionada ? cor : TurmoraColors.surface,
-                  borderRadius: BorderRadius.circular(skin.buttonRadius),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: id == selecionada ? skin.outline : TurmoraColors.border,
+                    color: id == selecionada ? TurmoraColors.ink : TurmoraColors.border,
                     width: 2.5,
                   ),
                   boxShadow: id == selecionada
-                      ? [partySombraDura(skin.shadow, 3)]
+                      ? [partySombraDura(TurmoraColors.ink, 3)]
                       : const [],
                 ),
                 child: Text(
@@ -379,9 +357,6 @@ class PartyInterruptor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = partyArtTokens(
-      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
-    );
     return GestureDetector(
       onTap: () {
         ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
@@ -390,9 +365,9 @@ class PartyInterruptor extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 13, 12, 13),
         decoration: BoxDecoration(
-          color: skin.surface,
-          borderRadius: BorderRadius.circular(skin.cardRadius),
-          border: Border.all(color: skin.outline.withValues(alpha: 0.55), width: 1.5),
+          color: TurmoraColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: TurmoraColors.border, width: 1.5),
         ),
         child: Row(
           children: [
@@ -610,18 +585,14 @@ class PartyCronometro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = partyArtTokens(
-      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
-    );
     final fracao = total <= 0 ? 0.0 : (segundos / total).clamp(0.0, 1.0);
     final urgente = segundos <= 10;
-    final corAtiva = cor == TurmoraColors.yellow ? skin.accent : cor;
     return Row(
       children: [
         Icon(
           Icons.timer_rounded,
           size: 18,
-          color: urgente ? TurmoraColors.coral : corAtiva,
+          color: urgente ? TurmoraColors.coral : cor,
         ),
         const SizedBox(width: 7),
         Expanded(
@@ -630,7 +601,7 @@ class PartyCronometro extends StatelessWidget {
             child: LinearProgressIndicator(
               value: fracao,
               minHeight: 8,
-              color: urgente ? TurmoraColors.coral : corAtiva,
+              color: urgente ? TurmoraColors.coral : cor,
               backgroundColor: Colors.white.withValues(alpha: 0.14),
             ),
           ),
@@ -666,9 +637,6 @@ class PartyPlacar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = partyArtTokens(
-      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
-    );
     return Column(
       children: [
         for (var i = 0; i < placar.length; i++)
@@ -681,12 +649,12 @@ class PartyPlacar extends StatelessWidget {
               ),
               decoration: BoxDecoration(
                 color: pvStr(placar[i]['id']) == meuId
-                    ? skin.accent
-                    : skin.surface,
+                    ? TurmoraColors.yellow
+                    : TurmoraColors.surface,
                 borderRadius: BorderRadius.circular(15),
                 border: Border.all(
                   color: pvStr(placar[i]['id']) == meuId
-                      ? skin.outline
+                      ? TurmoraColors.ink
                       : TurmoraColors.border,
                   width: 2,
                 ),
@@ -699,7 +667,7 @@ class PartyPlacar extends StatelessWidget {
                       '${pvInt(placar[i]['posicao'], i + 1)}º',
                       style: TextStyle(
                         color: pvStr(placar[i]['id']) == meuId
-                            ? skin.outline
+                            ? TurmoraColors.ink
                             : TurmoraColors.muted,
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
@@ -719,7 +687,7 @@ class PartyPlacar extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: pvStr(placar[i]['id']) == meuId
-                            ? skin.outline
+                            ? TurmoraColors.ink
                             : TurmoraColors.paper,
                         fontSize: 15.5,
                         fontWeight: FontWeight.w900,
@@ -742,7 +710,7 @@ class PartyPlacar extends StatelessWidget {
                     '${pvInt(placar[i]['pontos'])} pts',
                     style: TextStyle(
                       color: pvStr(placar[i]['id']) == meuId
-                          ? skin.outline
+                          ? TurmoraColors.ink
                           : TurmoraColors.paper,
                       fontSize: 15.5,
                       fontWeight: FontWeight.w900,
@@ -778,15 +746,12 @@ class PartyPodio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = partyArtTokens(
-      PartyIdentityScope.maybeOf(context) ?? PartyArtStyle.standard,
-    );
     final vencedor = placar.isEmpty ? const <String, Object?>{} : placar.first;
     final euVenci = pvStr(vencedor['id']) == meuId;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(Icons.emoji_events_rounded, size: 54, color: skin.accent),
+        const Icon(Icons.emoji_events_rounded, size: 54, color: TurmoraColors.yellow),
         const SizedBox(height: 10),
         PartyTitulo(titulo, tamanho: 30),
         const SizedBox(height: 6),
@@ -858,7 +823,6 @@ class PartyExplicacao extends StatefulWidget {
     required this.cor,
     required this.onDone,
     this.rotuloFinal = 'Entendi, vamos jogar!',
-    this.artStyle,
   });
 
   final String titulo;
@@ -866,7 +830,6 @@ class PartyExplicacao extends StatefulWidget {
   final Color cor;
   final VoidCallback onDone;
   final String rotuloFinal;
-  final PartyArtStyle? artStyle;
 
   @override
   State<PartyExplicacao> createState() => _PartyExplicacaoState();
@@ -888,15 +851,9 @@ class _PartyExplicacaoState extends State<PartyExplicacao> {
   Widget build(BuildContext context) {
     final passo = widget.passos[_passo];
     final ultimo = _passo == widget.passos.length - 1;
-    final style = widget.artStyle ??
-        PartyIdentityScope.maybeOf(context) ??
-        PartyArtStyle.standard;
-    final skin = partyArtTokens(style);
-    return PartyIdentityBackground(
-      style: style,
-      child: Material(
-        color: Colors.transparent,
-        child: SafeArea(
+    return Material(
+      color: TurmoraColors.background,
+      child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 18, 24, 26),
           child: Column(
@@ -930,10 +887,10 @@ class _PartyExplicacaoState extends State<PartyExplicacao> {
                         decoration: BoxDecoration(
                           color: widget.cor,
                           shape: BoxShape.circle,
-                          border: Border.all(color: skin.outline, width: 3),
-                          boxShadow: [partySombraDura(skin.shadow, 5)],
+                          border: Border.all(color: TurmoraColors.ink, width: 3),
+                          boxShadow: [partySombraDura(TurmoraColors.ink, 5)],
                         ),
-                        child: Icon(passo.icone, size: 48, color: skin.outline),
+                        child: Icon(passo.icone, size: 48, color: TurmoraColors.ink),
                       ),
                       const SizedBox(height: 26),
                       PartyTitulo(passo.titulo, tamanho: 29),
@@ -962,7 +919,7 @@ class _PartyExplicacaoState extends State<PartyExplicacao> {
                       height: 8,
                       margin: const EdgeInsets.symmetric(horizontal: 3),
                       decoration: BoxDecoration(
-                        color: i == _passo ? widget.cor : skin.track,
+                        color: i == _passo ? widget.cor : TurmoraColors.surface,
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),
@@ -977,7 +934,6 @@ class _PartyExplicacaoState extends State<PartyExplicacao> {
               ),
             ],
           ),
-        ),
         ),
       ),
     );
@@ -1007,7 +963,6 @@ class PartySetupShell extends StatelessWidget {
     required this.onComoJogar,
     this.criarSalaHabilitado = true,
     this.aviso,
-    this.artStyle = PartyArtStyle.standard,
   });
 
   final String nome;
@@ -1023,112 +978,82 @@ class PartySetupShell extends StatelessWidget {
   final VoidCallback onComoJogar;
   final bool criarSalaHabilitado;
   final String? aviso;
-  final PartyArtStyle artStyle;
 
   bool get _ultima => etapaAtual >= etapas.length - 1;
 
   @override
   Widget build(BuildContext context) {
-    final skin = partyArtTokens(artStyle);
     return Scaffold(
-      backgroundColor: skin.backgroundBottom,
-      body: PartyIdentityBackground(
-        style: artStyle,
+      backgroundColor: TurmoraColors.background,
+      body: TurmoraBackground(
         child: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Capa de cartaz com símbolo e acabamento próprios do jogo.
-              Container(
-                height: 176,
-                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(skin.heroRadius),
-                  border: Border.all(color: skin.accent, width: 2.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: skin.shadow.withValues(alpha: 0.48),
-                      offset: const Offset(4, 5),
+              // Capa do jogo com nome e voltar.
+              SizedBox(
+                height: 168,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(capa, fit: BoxFit.cover),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x66120D2B), Color(0xE6120D2B)],
+                          stops: [0.3, 1],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 10,
+                      left: 14,
+                      child: Material(
+                        color: Colors.black.withValues(alpha: 0.4),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: 'Voltar',
+                          icon: const Icon(Icons.arrow_back_rounded, color: TurmoraColors.paper),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 10,
+                      right: 14,
+                      child: Row(
+                        children: [
+                          const BotaoDeSom(tamanho: 36),
+                          const SizedBox(width: 8),
+                          Material(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              tooltip: 'Como jogar',
+                              icon: const Icon(Icons.menu_book_rounded, color: TurmoraColors.paper),
+                              onPressed: onComoJogar,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      left: 20,
+                      right: 20,
+                      bottom: 14,
+                      child: Text(
+                        nome,
+                        style: const TextStyle(
+                          color: TurmoraColors.paper,
+                          fontSize: 31,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.6,
+                        ),
+                      ),
                     ),
                   ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(skin.heroRadius - 2),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.asset(capa, fit: BoxFit.cover),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [skin.heroTop, skin.heroBottom],
-                            stops: const [0.2, 1],
-                          ),
-                        ),
-                      ),
-                      PartyIdentityHeroDecoration(style: artStyle),
-                      Positioned(
-                        top: 8,
-                        left: 10,
-                        child: Material(
-                          color: Colors.black.withValues(alpha: 0.42),
-                          shape: const CircleBorder(),
-                          child: IconButton(
-                            tooltip: 'Voltar',
-                            icon: const Icon(Icons.arrow_back_rounded, color: TurmoraColors.paper),
-                            onPressed: () => Navigator.of(context).maybePop(),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 8,
-                        right: 10,
-                        child: Row(
-                          children: [
-                            const BotaoDeSom(tamanho: 36),
-                            const SizedBox(width: 8),
-                            Material(
-                              color: Colors.black.withValues(alpha: 0.42),
-                              shape: const CircleBorder(),
-                              child: IconButton(
-                                tooltip: 'Como jogar',
-                                icon: const Icon(Icons.menu_book_rounded, color: TurmoraColors.paper),
-                                onPressed: onComoJogar,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Positioned(
-                        left: 18,
-                        right: 82,
-                        bottom: 13,
-                        child: Text(
-                          nome,
-                          style: TextStyle(
-                            color: TurmoraColors.paper,
-                            fontSize: artStyle == PartyArtStyle.caseFile ? 29 : 31,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: artStyle == PartyArtStyle.caseFile ? 1.1 : -0.5,
-                            shadows: [
-                              Shadow(color: skin.headingGlow, offset: const Offset(2.5, 2.5)),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        right: 17,
-                        bottom: 12,
-                        child: Icon(
-                          partyIdentityIcon(artStyle),
-                          size: 62,
-                          color: skin.accent.withValues(alpha: 0.55),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
               // Etapas da configuração.
@@ -1146,15 +1071,8 @@ class PartySetupShell extends StatelessWidget {
                               Container(
                                 height: 5,
                                 decoration: BoxDecoration(
-                                  color: i <= etapaAtual ? skin.accent : skin.track,
-                                  borderRadius: BorderRadius.circular(
-                                    artStyle == PartyArtStyle.caseFile
-                                        ? 2
-                                        : artStyle == PartyArtStyle.sketchbook ? 4 : 99,
-                                  ),
-                                  boxShadow: i == etapaAtual
-                                      ? [BoxShadow(color: skin.accent.withValues(alpha: 0.38), blurRadius: 8)]
-                                      : const [],
+                                  color: i <= etapaAtual ? cor : TurmoraColors.surface,
+                                  borderRadius: BorderRadius.circular(99),
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -1163,7 +1081,9 @@ class PartySetupShell extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: i == etapaAtual ? skin.accent : TurmoraColors.muted,
+                                  color: i == etapaAtual
+                                      ? TurmoraColors.paper
+                                      : TurmoraColors.muted,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -1194,8 +1114,8 @@ class PartySetupShell extends StatelessWidget {
                       Text(
                         aviso!,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: skin.accent,
+                        style: const TextStyle(
+                          color: TurmoraColors.coral,
                           fontSize: 13,
                           height: 1.35,
                           fontWeight: FontWeight.w800,
@@ -1221,7 +1141,7 @@ class PartySetupShell extends StatelessWidget {
                       PartyButton(
                         label: 'Jogar sozinho (simulado)',
                         icone: Icons.smart_toy_rounded,
-                        cor: skin.surfaceRaised,
+                        cor: TurmoraColors.surface,
                         corTexto: TurmoraColors.paper,
                         onPressed: onSolo,
                       ),
@@ -1229,7 +1149,7 @@ class PartySetupShell extends StatelessWidget {
                       PartyButton(
                         label: 'Entrar na sala pelo QR code',
                         icone: Icons.login_rounded,
-                        cor: skin.surfaceRaised,
+                        cor: TurmoraColors.surface,
                         corTexto: TurmoraColors.paper,
                         onPressed: onEntrar,
                       ),
@@ -1256,7 +1176,6 @@ class PartySoloSetup extends StatefulWidget {
     required this.botsInicial,
     required this.onComecar,
     this.texto,
-    this.artStyle = PartyArtStyle.standard,
   });
 
   final String nomeJogo;
@@ -1266,7 +1185,6 @@ class PartySoloSetup extends StatefulWidget {
   final int botsInicial;
   final void Function(int bots) onComecar;
   final String? texto;
-  final PartyArtStyle artStyle;
 
   @override
   State<PartySoloSetup> createState() => _PartySoloSetupState();
@@ -1277,11 +1195,9 @@ class _PartySoloSetupState extends State<PartySoloSetup> {
 
   @override
   Widget build(BuildContext context) {
-    final skin = partyArtTokens(widget.artStyle);
     return Scaffold(
-      backgroundColor: skin.backgroundBottom,
-      body: PartyIdentityBackground(
-        style: widget.artStyle,
+      backgroundColor: TurmoraColors.background,
+      body: TurmoraBackground(
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),

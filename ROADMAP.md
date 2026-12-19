@@ -6,7 +6,14 @@ excluído; a fila aprovada por ele (Complete a frase → Stop → Desenho →
 Impostor → Mímica → Quem sou eu? → Quiz da turma → Cidade Dorme) foi
 executada até o Quem sou eu? na **noite de jogos de 2026-12-17→18**
 (versões 3.6.2 a 4.0.0), a pedido dele, para acordar com pelo menos
-6 jogos completos. Próximos da fila: Quiz da turma e Cidade Dorme,
+6 jogos completos. Na **4.1.0+36** os 4 jogos novos ganharam o
+redesign com estilo próprio integrado: telas e capas refeitas
+(Desenho ateliê verde-petróleo/guache, Impostor noir
+preto/vermelho/dourado, Mímica teatro bordô/dourado, Quem sou eu?
+arquivo verde-gaveta #177E70), cards limpos da home e guia "Como
+jogar" nas cores de cada jogo, trilhas regeneradas com identidade
+sonora própria (lápis/papel, coração/vinil, orquestra/aplausos,
+carimbos/gaveta) em canal de mídia, e tour de atualização da 4.1.0. Próximos da fila: Quiz da turma e Cidade Dorme,
 um de cada vez, após ele testar e aprovar os atuais. O histórico do
 git preserva o removido; a auditoria dos 25 jogos fica registrada em
 `AUDITORIA_JOGOS.md`, `BALANCEAMENTO.md` e `GUIAS_REVISAO.md`.
@@ -164,17 +171,17 @@ após o anterior estar redondo e aprovado):
    respostas travadas, validação pela turma com confirmação de
    todos, personalização ampla, solo simulado, sala via QR,
    visual colorido, orientação por fase, trilha/sons próprios.
-3. **Desenho estilo Gartic Phone** — pronto na 3.7.0 (noite de
+3. **Desenho estilo Gartic Phone** — pronto na 3.7.0, redesign ateliê na 4.1.0 (noite de
    2026-12-17): correntes tema→desenho→palpite, canvas com cores/
    borracha/desfazer, 252 temas, revelação deitada passo a passo,
    votação no mais engraçado, solo com bots que desenham procedural.
-4. **Impostor** — pronto na 3.8.0: palavra secreta, pistas de uma
+4. **Impostor** — pronto na 3.8.0, redesign noir na 4.1.0: palavra secreta, pistas de uma
    palavra, discussão, votação, chute do impostor pego, 252 palavras
    em 14 categorias, solo com bots que julgam suspeita.
-5. **Mímica e adivinhar a palavra** — pronto na 3.9.0: ator secreto,
+5. **Mímica e adivinhar a palavra** — pronto na 3.9.0, redesign teatro na 4.1.0: ator secreto,
    palpites digitados no feed, 320 palavras com pistas visuais para
    o solo, passar/desistir, bônus de velocidade.
-6. **Quem sou eu?** — pronto na 4.0.0: identidade na testa virtual,
+6. **Quem sou eu?** — pronto na 4.0.0, redesign arquivo na 4.1.0: identidade na testa virtual,
    perguntas prontas respondidas pelos atributos + pergunta livre
    votada pela turma, 223 identidades, bots deduzindo por eliminação.
 7. **Quiz da turma** — perguntas rápidas, pontos por velocidade.

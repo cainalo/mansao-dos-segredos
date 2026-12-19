@@ -2,10 +2,12 @@
 ///
 /// Decisão do Cainã (2026-12-17): o catálogo de 25 jogos saiu e o app
 /// foca em um jogo por vez, na fila decidida por ele: **Complete a
-/// frase** e agora o **Stop!**, cada um no padrão de qualidade do
-/// anterior. Esta tela é o **catálogo** da Turmora: perfil do
-/// jogador e um card por jogo; criar partida, jogar sozinho, entrar
-/// na sala e como jogar ficam dentro de cada jogo.
+/// frase**, **Stop!**, **Desenho**, **Impostor**, **Mímica** e
+/// **Quem sou eu?**, cada um com estilo próprio. Esta tela é o
+/// **catálogo** da Turmora: perfil do jogador e um card limpo por
+/// jogo (capa inteira, só nome + jogadores + botãozinho de como
+/// jogar, na cor de destaque do jogo); criar partida, jogar
+/// sozinho, entrar na sala e como jogar ficam dentro de cada jogo.
 library;
 
 import 'dart:io';
@@ -49,8 +51,7 @@ class TurmoraHomeScreen extends StatefulWidget {
   State<TurmoraHomeScreen> createState() => _TurmoraHomeScreenState();
 }
 
-class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
-    with WidgetsBindingObserver {
+class _TurmoraHomeScreenState extends State<TurmoraHomeScreen> {
   final _updateService = AppUpdateService();
 
   /// Perfil salvo do jogador (personagem, cor e apelido).
@@ -59,7 +60,6 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
   AppUpdate? _availableUpdate;
   File? _downloadedUpdate;
   bool _checkingUpdate = true;
-  bool _updateCheckInFlight = false;
 
   /// Regra do Cainã (2026-12-17): atualização disponível bloqueia o
   /// app com modal em tela cheia; sem atualização, a primeira abertura
@@ -74,25 +74,10 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _checkForUpdates();
     _loadProfile();
     // Trilha do app no catálogo (respeita volume/mudo salvos).
     ServicoDeSom.instancia.tocarTrilhaApp();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted &&
-        (ModalRoute.of(context)?.isCurrent ?? true)) {
-      _checkForUpdates();
-    }
   }
 
   Future<void> _loadProfile() async {
@@ -119,8 +104,13 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
       ServicoDeSom.instancia.tocarTrilhaApp();
       // O perfil pode ter mudado ao criar/entrar na sala.
       await _loadProfile();
-      _checkForUpdates();
     }
+  }
+
+  void _mostrarGuia(String slug) {
+    final guide = gameGuideBySlug(slug);
+    if (guide == null) return;
+    showGameGuide(context, guide);
   }
 
   static const String _downloadPageUrl =
@@ -196,8 +186,6 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
   }
 
   Future<void> _checkForUpdates() async {
-    if (!mounted || _updateCheckInFlight) return;
-    _updateCheckInFlight = true;
     setState(() {
       _checkingUpdate = true;
       _updateError = null;
@@ -235,8 +223,6 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
         _updateError = 'Não foi possível verificar as atualizações agora.';
       });
       await _mostrarTourSePendente();
-    } finally {
-      _updateCheckInFlight = false;
     }
   }
 
@@ -617,19 +603,8 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
                     jogadores: '1 a 12 jogadores',
                     capa: 'assets/images/complete-frase/capa.webp',
                     onTap: () => _open(const CompleteFraseSetupScreen()),
-                    onComoJogar: () {
-                      final guide = gameGuideBySlug('complete-a-frase');
-                      if (guide == null) return;
-                      showGameGuide(
-                        context,
-                        guide,
-                        colors: const [
-                          TurmoraColors.backgroundLight,
-                          TurmoraColors.background,
-                        ],
-                        accent: TurmoraColors.yellow,
-                      );
-                    },
+                    identidade: completeFraseGuide.identidade,
+                    onComoJogar: () => _mostrarGuia('complete-a-frase'),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -640,19 +615,8 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
                     jogadores: '1 a 12 jogadores',
                     capa: 'assets/images/stop/capa.webp',
                     onTap: () => _open(const StopSetupScreen()),
-                    onComoJogar: () {
-                      final guide = gameGuideBySlug('stop');
-                      if (guide == null) return;
-                      showGameGuide(
-                        context,
-                        guide,
-                        colors: const [
-                          TurmoraColors.backgroundLight,
-                          TurmoraColors.background,
-                        ],
-                        accent: TurmoraColors.coral,
-                      );
-                    },
+                    identidade: stopGuide.identidade,
+                    onComoJogar: () => _mostrarGuia('stop'),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -663,19 +627,8 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
                     jogadores: '1 a 12 jogadores',
                     capa: 'assets/images/desenho/capa.webp',
                     onTap: () => _open(const DesenhoSetupScreen()),
-                    onComoJogar: () {
-                      final guide = gameGuideBySlug('desenho');
-                      if (guide == null) return;
-                      showGameGuide(
-                        context,
-                        guide,
-                        colors: const [
-                          TurmoraColors.backgroundLight,
-                          TurmoraColors.background,
-                        ],
-                        accent: TurmoraColors.mint,
-                      );
-                    },
+                    identidade: desenhoGuide.identidade,
+                    onComoJogar: () => _mostrarGuia('desenho'),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -686,19 +639,8 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
                     jogadores: '1 a 12 jogadores',
                     capa: 'assets/images/impostor/capa.webp',
                     onTap: () => _open(const ImpostorSetupScreen()),
-                    onComoJogar: () {
-                      final guide = gameGuideBySlug('impostor');
-                      if (guide == null) return;
-                      showGameGuide(
-                        context,
-                        guide,
-                        colors: const [
-                          TurmoraColors.backgroundLight,
-                          TurmoraColors.background,
-                        ],
-                        accent: TurmoraColors.coral,
-                      );
-                    },
+                    identidade: impostorGuide.identidade,
+                    onComoJogar: () => _mostrarGuia('impostor'),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -709,19 +651,8 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
                     jogadores: '1 a 12 jogadores',
                     capa: 'assets/images/mimica/capa.webp',
                     onTap: () => _open(const MimicaSetupScreen()),
-                    onComoJogar: () {
-                      final guide = gameGuideBySlug('mimica');
-                      if (guide == null) return;
-                      showGameGuide(
-                        context,
-                        guide,
-                        colors: const [
-                          TurmoraColors.backgroundLight,
-                          TurmoraColors.background,
-                        ],
-                        accent: TurmoraColors.yellow,
-                      );
-                    },
+                    identidade: mimicaGuide.identidade,
+                    onComoJogar: () => _mostrarGuia('mimica'),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -732,19 +663,8 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
                     jogadores: '1 a 12 jogadores',
                     capa: 'assets/images/quem-sou-eu/capa.webp',
                     onTap: () => _open(const QuemSouEuSetupScreen()),
-                    onComoJogar: () {
-                      final guide = gameGuideBySlug('quem-sou-eu');
-                      if (guide == null) return;
-                      showGameGuide(
-                        context,
-                        guide,
-                        colors: const [
-                          TurmoraColors.backgroundLight,
-                          TurmoraColors.background,
-                        ],
-                        accent: TurmoraColors.blue,
-                      );
-                    },
+                    identidade: quemSouEuGuide.identidade,
+                    onComoJogar: () => _mostrarGuia('quem-sou-eu'),
                   ),
                 ),
               ],
@@ -788,7 +708,8 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// Card de um jogo no catálogo: a capa ocupa o card inteiro e só
+/// Card de um jogo no catálogo: a capa nova, no estilo do jogo,
+/// ocupa o card inteiro e só
 /// aparecem o nome do jogo e a quantidade de jogadores. Sem
 /// descrição nem chips — quem quiser entender o jogo toca no
 /// botãozinho de "como jogar" no canto; tocar no card abre a tela
@@ -798,6 +719,7 @@ class _GameCard extends StatelessWidget {
     required this.nome,
     required this.jogadores,
     required this.capa,
+    required this.identidade,
     required this.onTap,
     required this.onComoJogar,
   });
@@ -805,6 +727,7 @@ class _GameCard extends StatelessWidget {
   final String nome;
   final String jogadores;
   final String capa;
+  final GuiaIdentidade identidade;
   final VoidCallback onTap;
   final VoidCallback onComoJogar;
 
@@ -819,10 +742,15 @@ class _GameCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: TurmoraColors.coral.withValues(alpha: 0.45),
-              width: 1.2,
+              color: identidade.destaque.withValues(alpha: 0.85),
+              width: 1.6,
             ),
             boxShadow: [
+              BoxShadow(
+                color: identidade.destaque.withValues(alpha: 0.32),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.28),
                 blurRadius: 20,
@@ -837,13 +765,16 @@ class _GameCard extends StatelessWidget {
               children: [
                 Image.asset(capa, fit: BoxFit.cover),
                 // Véu só na base, para o nome ficar legível sobre a capa.
-                const DecoratedBox(
+                DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Color(0xCC120D2B)],
-                      stops: [0.45, 1],
+                      colors: [
+                        Colors.transparent,
+                        identidade.fundo.withValues(alpha: 0.88),
+                      ],
+                      stops: const [0.45, 1],
                     ),
                   ),
                 ),
@@ -857,6 +788,15 @@ class _GameCard extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.end,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Container(
+                            width: 30,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: identidade.destaqueSecundario,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           Text(
                             nome,
                             maxLines: 1,
@@ -872,10 +812,10 @@ class _GameCard extends StatelessWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.groups_rounded,
                                 size: 15,
-                                color: TurmoraColors.paper,
+                                color: identidade.destaqueSecundario,
                               ),
                               const SizedBox(width: 6),
                               Text(
@@ -897,15 +837,20 @@ class _GameCard extends StatelessWidget {
                   top: 8,
                   right: 8,
                   child: Material(
-                    color: Colors.black.withValues(alpha: 0.38),
-                    shape: const CircleBorder(),
+                    color: identidade.fundo.withValues(alpha: 0.62),
+                    shape: CircleBorder(
+                      side: BorderSide(
+                        color: identidade.destaque.withValues(alpha: 0.9),
+                        width: 1.4,
+                      ),
+                    ),
                     child: IconButton(
                       tooltip: 'Como jogar',
                       visualDensity: VisualDensity.compact,
                       iconSize: 20,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.menu_book_rounded,
-                        color: TurmoraColors.paper,
+                        color: identidade.destaqueSecundario,
                       ),
                       onPressed: onComoJogar,
                     ),

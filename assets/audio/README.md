@@ -1,12 +1,15 @@
 # Áudios do Turmora — síntese própria
 
 Todos os sons desta pasta foram **sintetizados matematicamente pelo próprio
-projeto**, sem nenhuma amostra, gravação ou material de terceiros. Há dois
+projeto**, sem nenhuma amostra, gravação ou material de terceiros. Há três
 scripts geradores (Python + numpy + ffmpeg):
 
 - [`tool/gerar_sons.py`](../../tool/gerar_sons.py) — primeira geração:
   climas `ambiente_*` e a base dos efeitos (senoides com harmônicos, ruído
   branco filtrado por FFT, percussão sintetizada e reverb por convolução).
+- [`tool/gerar_trilhas_jogos.py`](../../tool/gerar_trilhas_jogos.py) —
+  trilhas do Desenho, Impostor, Mímica e Quem sou eu? (4 momentos
+  cada), com identidade própria por jogo (ver seção abaixo).
 - [`tool/gerar_trilhas_turmora.py`](../../tool/gerar_trilhas_turmora.py) —
   segunda geração: a trilha própria da Turmora, uma trilha por fase do
   Complete a frase e os efeitos novos, com arranjo completo (progressão de
@@ -22,6 +25,7 @@ regravados com a versão mais rica):
 ```sh
 python3 tool/gerar_sons.py
 python3 tool/gerar_trilhas_turmora.py
+python3 tool/gerar_trilhas_jogos.py
 ```
 
 Os loops são compostos em compassos fechados e a cauda (notas, eco e
@@ -59,6 +63,34 @@ loop com cauda dobrada e masterização com pico ≤ −1 dB nos efeitos).
 | `stop_escrita.ogg` | 20,6 s | 331 KB | Mi bemol maior, 140 bpm, 12 compassos | Escrita: corrida divertida de caderno — xilofone saltitante, walking bass, piano pontuando, dedilhado em colcheias, relógio de bloco de madeira, rabiscos de lápis alternando os lados e viradas de papel; energia sobe nos últimos compassos (relógio subdivide, palmas) sem estressar (Eb–Cm–Ab–Bb…) |
 | `stop_validacao.ogg` | 20,9 s | 292 KB | Sol menor, 92 bpm, 8 compassos | Validação: tribunal brincalhão — martelo de juiz pontuando as frases, pizzicato em pontas de pé, órgão grave em stabs de pergunta, clarinete sintetizado terminando na dominante, relógio espaçado e tímpano suave (Gm–Eb–D7 / Cm–Gm–Aø7–D7) |
 | `stop_podio.ogg` | 18,2 s | 288 KB | Lá maior, 132 bpm, 10 compassos | Pódio: vitória festiva curta — fanfarra de metais com o motivo do Stop sobre groove sincopado com palmas e pandeirola, baixo em tumbao, piano gospel, xilofone correndo e assobio comemorando (A–E–F#m–D…) |
+
+## Trilhas dos jogos novos (4.1.0, `gerar_trilhas_jogos.py`)
+
+Cada jogo tem 4 loops (escrita / votação / revelação / pódio) com
+identidade sonora própria, alinhada ao redesign visual — não é o
+mesmo molde com andamento trocado:
+
+- **Desenho — ateliê/lápis:** vibrafone e marimba suaves, rabiscos de
+  lápis nos contratempos e viradas de papel, bateria bem leve.
+  Arquivos `desenho_escrita/votacao/revelacao/podio.ogg`
+  (17,1 s / 16,0 s / 19,2 s / 15,5 s).
+- **Impostor — suspense noir:** pizzicato, clarinete, piano grave,
+  batimento cardíaco (acelera na votação/revelação) e chiado de
+  vinil; sem bateria genérica. Arquivos
+  `impostor_escrita/votacao/revelacao/podio.ogg`
+  (20,0 s / 18,5 s / 20,9 s / 16,6 s).
+- **Mímica — teatro/orquestra:** cordas em arco e pizzicato, metais
+  de fanfarra no pódio, tímpano, whoosh de cortina e aplausos na
+  revelação/pódio. Arquivos `mimica_escrita/votacao/revelacao/podio.ogg`
+  (15,2 s / 16,0 s / 18,5 s / 15,0 s).
+- **Quem sou eu? — arquivo/carimbos:** carimbos graves, gaveta de
+  fichário deslizando, papel manila, cliques de máquina de escrever
+  na escrita e tique-taque na votação. Arquivos
+  `quem_sou_eu_escrita/votacao/revelacao/podio.ogg`
+  (17,8 s / 17,1 s / 19,2 s / 15,7 s).
+
+Tudo OGG Vorbis estéreo 44,1 kHz, loop com cauda dobrada, tocando no
+app em canal de mídia (`usageType: media`), nunca toque/notificação.
 
 ## Climas antigos (loops, `gerar_sons.py`)
 

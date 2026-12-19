@@ -1,17 +1,25 @@
 /// **Impostor** — telas do jogo, com direção artística própria.
 ///
-/// Arte: **dossiê de detetive neon** — roxo profundo da Turmora com
-/// coral de alerta, mint de pista boa e amarelo de destaque; cards
-/// coloridos com borda grossa e sombra dura, tela inteira, poucos
-/// elementos por vez. A palavra secreta mora num card grande; o
-/// impostor vê um card coral de alerta no lugar dela.
+/// Arte: **suspense noir investigativo** — arquivo confidencial sobre
+/// a mesa do detetive: fundo quase preto com cone de luz de abajur e
+/// sombras de persiana, fichas de papel envelhecido com clipe e linha
+/// de margem vermelha, carimbos (CONFIDENCIAL, SUSPEITO, CULPADO),
+/// títulos datilografados (monoespaçada), fita de interdição,
+/// impressões digitais e lupa desenhadas em [CustomPaint]. A votação
+/// e a revelação acontecem no **quadro de cortiça**: fotos polaroid
+/// dos suspeitos presas com alfinete e fios vermelhos; apontar o
+/// suspeito risca a foto com um círculo de caneta vermelha e carimba
+/// SUSPEITO. Paleta fechada: preto quente, vermelho de carimbo,
+/// dourado de abajur e papel creme — nada do molde genérico dos
+/// outros jogos; do `party_common` só vem a lógica (leitura da visão
+/// e orientação), nenhum visual.
 ///
 /// Fluxo: explicação da rodada em tela inteira só avançando no
 /// toque (relógio pausado via `cena_aberta`/`cena_fechada`), pistas
 /// uma por vez em pé, discussão com falas da turma, votação em pé,
 /// revelação e placar **deitados cabendo inteiros sem rolagem**
-/// (título pequeno, avatares/botões menores embaixo), chute do
-/// impostor pego em pé e pódio com revanche.
+/// (quadro de cortiça e relatório em duas colunas), chute do
+/// impostor pego em pé e pódio "caso encerrado" com revanche.
 ///
 /// Tempo só na hora de responder (pista e chute); discussão,
 /// revelação e placar esperam todo mundo confirmar. Som por momento
@@ -20,6 +28,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,17 +38,86 @@ import '../game/impostor_engine.dart';
 import '../game/impostor_solo.dart';
 import '../multiplayer/impostor_adapter.dart';
 import '../services/sound_service.dart';
-import 'brand.dart';
 import 'game_guide.dart';
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
-import 'party_common.dart';
+import 'party_common.dart'
+    show
+        partyAplicarOrientacao,
+        pvAvatarId,
+        pvBool,
+        pvCorId,
+        pvInt,
+        pvMapList,
+        pvStr,
+        pvStrList;
 import 'player_avatar.dart';
+import 'sound_control.dart';
 
 const String impostorGameId = 'impostor';
 const String _capa = 'assets/images/impostor/capa.webp';
-const Color _cor = TurmoraColors.coral;
 const String _chavePalavrasTurma = 'impostor_palavras_turma_v1';
+
+// ---------------------------------------------------------------------------
+// Paleta e tipografia do caso
+// ---------------------------------------------------------------------------
+
+abstract final class _Noir {
+  /// Preto quente da sala de interrogatório.
+  static const fundo = Color(0xFF0C0906);
+  static const fundoClaro = Color(0xFF1D150D);
+
+  /// Papel envelhecido das fichas e polaroids.
+  static const papel = Color(0xFFEADFC2);
+  static const papelClaro = Color(0xFFF4EAD2);
+  static const papelSombra = Color(0xFFCDBb96);
+
+  /// Tinta datilografada sobre o papel.
+  static const tinta = Color(0xFF241A10);
+  static const tintaSuave = Color(0xFF5C4B33);
+
+  /// Vermelho de carimbo / fio do quadro.
+  static const vermelho = Color(0xFFC1272D);
+  static const vermelhoEscuro = Color(0xFF7E161C);
+
+  /// Dourado da luz do abajur.
+  static const dourado = Color(0xFFD9A441);
+  static const luz = Color(0xFFF2C66D);
+
+  /// Texto claro sobre o fundo escuro.
+  static const claro = Color(0xFFF1E6CE);
+  static const apagado = Color(0xFFB3A184);
+
+  /// Cortiça do quadro de suspeitos.
+  static const cortica = Color(0xFF4A3220);
+  static const corticaClara = Color(0xFF6B4A2F);
+}
+
+/// Título datilografado: monoespaçada, caixa alta, espaçada.
+TextStyle _maquina(
+  double tamanho, {
+  Color cor = _Noir.claro,
+  double espacamento = 0.6,
+  FontWeight peso = FontWeight.w900,
+  double altura = 1.15,
+}) => TextStyle(
+  fontFamily: 'monospace',
+  fontFamilyFallback: const ['Courier New', 'Courier'],
+  color: cor,
+  fontSize: tamanho,
+  fontWeight: peso,
+  letterSpacing: espacamento,
+  height: altura,
+);
+
+/// Texto de leitura (sem serifa, para legibilidade no escuro).
+TextStyle _leitura(
+  double tamanho, {
+  Color cor = _Noir.apagado,
+  FontWeight peso = FontWeight.w700,
+  double altura = 1.4,
+}) =>
+    TextStyle(color: cor, fontSize: tamanho, fontWeight: peso, height: altura);
 
 void _abrirGuiaImpostor(BuildContext context) {
   final guide = gameGuideBySlug(impostorGameId);
@@ -47,13 +125,1200 @@ void _abrirGuiaImpostor(BuildContext context) {
   showGameGuide(
     context,
     guide,
-    colors: const [TurmoraColors.backgroundLight, TurmoraColors.background],
-    accent: _cor,
+    colors: const [_Noir.fundoClaro, _Noir.fundo],
+    accent: _Noir.vermelho,
   );
 }
 
 // ---------------------------------------------------------------------------
-// Configuração do anfitrião por etapas
+// Ícones próprios em CustomPaint (lupa, digital, olho, chave…)
+// ---------------------------------------------------------------------------
+
+enum _Icone {
+  lupa,
+  digital,
+  olho,
+  chave,
+  alvo,
+  mascara,
+  distintivo,
+  documento,
+  pegada,
+}
+
+class _IconeNoir extends StatelessWidget {
+  const _IconeNoir(this.icone, {this.tamanho = 26, this.cor = _Noir.dourado});
+
+  final _Icone icone;
+  final double tamanho;
+  final Color cor;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: tamanho,
+    height: tamanho,
+    child: CustomPaint(painter: _IconePainter(icone, cor)),
+  );
+}
+
+class _IconePainter extends CustomPainter {
+  const _IconePainter(this.icone, this.cor);
+
+  final _Icone icone;
+  final Color cor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 100;
+    canvas.scale(s);
+    final traco = Paint()
+      ..color = cor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final cheio = Paint()..color = cor;
+
+    switch (icone) {
+      case _Icone.lupa:
+        canvas.drawCircle(const Offset(42, 42), 30, traco);
+        canvas.drawLine(const Offset(64, 64), const Offset(90, 90), traco);
+        // Brilho da lente.
+        canvas.drawArc(
+          Rect.fromCircle(center: const Offset(42, 42), radius: 20),
+          math.pi * 0.9,
+          math.pi * 0.55,
+          false,
+          Paint()
+            ..color = cor.withValues(alpha: 0.55)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 5
+            ..strokeCap = StrokeCap.round,
+        );
+      case _Icone.digital:
+        // Arcos concêntricos da impressão digital, abertos embaixo.
+        for (var i = 0; i < 4; i++) {
+          final r = 12.0 + i * 11;
+          canvas.drawArc(
+            Rect.fromCenter(
+              center: const Offset(50, 52),
+              width: r * 1.7,
+              height: r * 2.1,
+            ),
+            math.pi * (0.95 - i * 0.06),
+            math.pi * (1.25 + i * 0.1),
+            false,
+            traco..strokeWidth = 6,
+          );
+        }
+        canvas.drawLine(const Offset(50, 44), const Offset(50, 66), traco);
+      case _Icone.olho:
+        final olho = Path()
+          ..moveTo(6, 50)
+          ..quadraticBezierTo(50, 8, 94, 50)
+          ..quadraticBezierTo(50, 92, 6, 50)
+          ..close();
+        canvas.drawPath(olho, traco);
+        canvas.drawCircle(const Offset(50, 50), 13, cheio);
+        // Risco diagonal: ninguém viu a palavra.
+        canvas.drawLine(
+          const Offset(14, 88),
+          const Offset(86, 12),
+          Paint()
+            ..color = _Noir.vermelho
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 9
+            ..strokeCap = StrokeCap.round,
+        );
+      case _Icone.chave:
+        canvas.drawCircle(const Offset(34, 34), 22, traco);
+        canvas.drawLine(const Offset(50, 50), const Offset(88, 88), traco);
+        canvas.drawLine(const Offset(72, 72), const Offset(88, 58), traco);
+        canvas.drawLine(const Offset(84, 84), const Offset(98, 70), traco);
+      case _Icone.alvo:
+        canvas.drawCircle(const Offset(50, 50), 40, traco);
+        canvas.drawCircle(const Offset(50, 50), 24, traco);
+        canvas.drawCircle(const Offset(50, 50), 8, cheio);
+        for (final (x, y) in [
+          (50.0, 2.0),
+          (50.0, 98.0),
+          (2.0, 50.0),
+          (98.0, 50.0),
+        ]) {
+          canvas.drawLine(
+            Offset(
+              x == 50 ? 50 : (x < 50 ? 2 : 84),
+              y == 50 ? 50 : (y < 50 ? 2 : 84),
+            ),
+            Offset(
+              x == 50 ? 50 : (x < 50 ? 16 : 98),
+              y == 50 ? 50 : (y < 50 ? 16 : 98),
+            ),
+            traco,
+          );
+        }
+      case _Icone.mascara:
+        // Máscara de disfarce com fendas para os olhos.
+        final mascara = Path()
+          ..moveTo(8, 30)
+          ..quadraticBezierTo(50, 14, 92, 30)
+          ..quadraticBezierTo(90, 68, 50, 84)
+          ..quadraticBezierTo(10, 68, 8, 30)
+          ..close();
+        canvas.drawPath(mascara, traco);
+        canvas.drawLine(const Offset(24, 46), const Offset(40, 46), traco);
+        canvas.drawLine(const Offset(60, 46), const Offset(76, 46), traco);
+        canvas.drawArc(
+          Rect.fromCenter(center: const Offset(50, 58), width: 36, height: 22),
+          math.pi * 0.15,
+          math.pi * 0.7,
+          false,
+          traco,
+        );
+      case _Icone.distintivo:
+        // Distintivo de detetive: estrela dentro do escudo.
+        final escudo = Path()
+          ..moveTo(50, 6)
+          ..lineTo(88, 20)
+          ..quadraticBezierTo(88, 66, 50, 94)
+          ..quadraticBezierTo(12, 66, 12, 20)
+          ..close();
+        canvas.drawPath(escudo, traco);
+        final estrela = Path();
+        for (var i = 0; i < 10; i++) {
+          final r = i.isEven ? 24.0 : 10.0;
+          final a = -math.pi / 2 + i * math.pi / 5;
+          final p = Offset(50 + r * math.cos(a), 48 + r * math.sin(a));
+          i == 0 ? estrela.moveTo(p.dx, p.dy) : estrela.lineTo(p.dx, p.dy);
+        }
+        estrela.close();
+        canvas.drawPath(estrela, cheio);
+      case _Icone.documento:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(22, 8, 56, 84),
+            const Radius.circular(4),
+          ),
+          traco,
+        );
+        for (var i = 0; i < 4; i++) {
+          final y = 32.0 + i * 14;
+          canvas.drawLine(
+            Offset(34, y),
+            Offset(i == 3 ? 56 : 66, y),
+            traco..strokeWidth = 5,
+          );
+        }
+      case _Icone.pegada:
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(50, 58), width: 34, height: 52),
+          cheio,
+        );
+        for (var i = 0; i < 4; i++) {
+          canvas.drawCircle(
+            Offset(28 + i * 15.0, 24 - (i == 1 || i == 2 ? 6 : 0)),
+            7,
+            cheio,
+          );
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_IconePainter old) => old.icone != icone || old.cor != cor;
+}
+
+/// Clipe de papel prendendo a ficha (desenhado, não é ícone da fonte).
+class _Clipe extends StatelessWidget {
+  const _Clipe({this.tamanho = 30});
+
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: tamanho * 0.42,
+    height: tamanho,
+    child: CustomPaint(painter: _ClipePainter()),
+  );
+}
+
+class _ClipePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final metal = Paint()
+      ..color = const Color(0xFFC9BFA8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(2, w * 0.16)
+      ..strokeCap = StrokeCap.round;
+    final sombra = Paint()
+      ..color = Colors.black.withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = metal.strokeWidth
+      ..strokeCap = StrokeCap.round;
+    Path caminho(double dx, double dy) => Path()
+      ..moveTo(w * 0.72 + dx, h * 0.92 + dy)
+      ..lineTo(w * 0.72 + dx, h * 0.2 + dy)
+      ..arcToPoint(
+        Offset(w * 0.28 + dx, h * 0.2 + dy),
+        radius: Radius.circular(w * 0.22),
+        clockwise: false,
+      )
+      ..lineTo(w * 0.28 + dx, h * 0.78 + dy)
+      ..arcToPoint(
+        Offset(w * 0.58 + dx, h * 0.78 + dy),
+        radius: Radius.circular(w * 0.15),
+        clockwise: false,
+      )
+      ..lineTo(w * 0.58 + dx, h * 0.34 + dy);
+    canvas.drawPath(caminho(1.2, 1.6), sombra);
+    canvas.drawPath(caminho(0, 0), metal);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Círculo rabiscado de caneta vermelha sobre a foto do suspeito.
+class _Rabisco extends StatelessWidget {
+  const _Rabisco();
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _RabiscoPainter(), size: Size.infinite);
+}
+
+class _RabiscoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final caneta = Paint()
+      ..color = _Noir.vermelho.withValues(alpha: 0.92)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.4
+      ..strokeCap = StrokeCap.round;
+    for (var volta = 0; volta < 2; volta++) {
+      final rect = Rect.fromLTWH(
+        4 + volta * 3,
+        6 - volta * 2,
+        size.width - 8 - volta * 5,
+        size.height - 12 + volta * 3,
+      );
+      canvas.drawArc(rect, -0.4 + volta * 0.25, math.pi * 1.86, false, caneta);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// ---------------------------------------------------------------------------
+// Cenário: sala escura com abajur / quadro de cortiça
+// ---------------------------------------------------------------------------
+
+class _FundoNoir extends StatelessWidget {
+  const _FundoNoir({required this.child, this.cortica = false});
+
+  final Widget child;
+
+  /// Quadro de cortiça com fios vermelhos (votação e revelação).
+  final bool cortica;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: cortica
+                  ? const [_Noir.corticaClara, _Noir.cortica, Color(0xFF2E1E12)]
+                  : const [_Noir.fundoClaro, _Noir.fundo, Color(0xFF060403)],
+            ),
+          ),
+        ),
+        // Cone de luz do abajur, vindo do alto.
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment(0, -1.25),
+              radius: 1.15,
+              colors: [
+                Color(0x55F2C66D),
+                Color(0x1AD9A441),
+                Colors.transparent,
+              ],
+              stops: [0, 0.45, 1],
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(painter: _CenarioPainter(cortica: cortica)),
+          ),
+        ),
+        // Vinheta: os cantos somem no escuro.
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              radius: 1.25,
+              colors: [Colors.transparent, Color(0x8C000000)],
+              stops: [0.62, 1],
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+class _CenarioPainter extends CustomPainter {
+  const _CenarioPainter({required this.cortica});
+
+  final bool cortica;
+
+  double _pseudo(int i, double salto) {
+    final v = math.sin(i * 12.9898 + salto) * 43758.5453;
+    return v - v.floorToDouble();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (cortica) {
+      // Grão da cortiça.
+      for (var i = 0; i < 420; i++) {
+        final x = _pseudo(i, 1) * size.width;
+        final y = _pseudo(i, 7) * size.height;
+        canvas.drawCircle(
+          Offset(x, y),
+          0.8 + _pseudo(i, 13) * 2.2,
+          Paint()
+            ..color = (i.isEven ? Colors.black : _Noir.luz).withValues(
+              alpha: 0.05 + _pseudo(i, 21) * 0.07,
+            ),
+        );
+      }
+      // Fios vermelhos ligando alfinetes pelo quadro (atrás das fotos).
+      final pontos = [
+        Offset(size.width * 0.08, size.height * 0.16),
+        Offset(size.width * 0.38, size.height * 0.08),
+        Offset(size.width * 0.72, size.height * 0.2),
+        Offset(size.width * 0.94, size.height * 0.1),
+        Offset(size.width * 0.55, size.height * 0.52),
+        Offset(size.width * 0.16, size.height * 0.66),
+        Offset(size.width * 0.88, size.height * 0.72),
+        Offset(size.width * 0.42, size.height * 0.92),
+      ];
+      final fio = Paint()
+        ..color = _Noir.vermelho.withValues(alpha: 0.5)
+        ..strokeWidth = 1.6;
+      for (var i = 0; i < pontos.length - 1; i++) {
+        canvas.drawLine(pontos[i], pontos[i + 1], fio);
+      }
+      canvas.drawLine(pontos[1], pontos[4], fio);
+      canvas.drawLine(pontos[2], pontos[6], fio);
+      for (final p in pontos) {
+        canvas.drawCircle(p, 4.5, Paint()..color = _Noir.vermelhoEscuro);
+        canvas.drawCircle(
+          p.translate(-1.2, -1.2),
+          1.6,
+          Paint()..color = _Noir.luz.withValues(alpha: 0.8),
+        );
+      }
+    } else {
+      // Sombras de persiana atravessando a parede.
+      final sombra = Paint()..color = Colors.black.withValues(alpha: 0.22);
+      for (var i = -2; i < 9; i++) {
+        final y = i * size.height / 7.5;
+        final faixa = Path()
+          ..moveTo(size.width * 0.34, y)
+          ..lineTo(size.width, y - size.height * 0.1)
+          ..lineTo(size.width, y - size.height * 0.1 + 15)
+          ..lineTo(size.width * 0.34, y + 15)
+          ..close();
+        canvas.drawPath(faixa, sombra);
+      }
+      // Impressão digital gigante, quase apagada, no canto.
+      final digital = Paint()
+        ..color = _Noir.dourado.withValues(alpha: 0.07)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5;
+      final centro = Offset(size.width * 0.92, size.height * 0.94);
+      for (var i = 0; i < 5; i++) {
+        final r = 26.0 + i * 24;
+        canvas.drawArc(
+          Rect.fromCenter(center: centro, width: r * 1.6, height: r * 2),
+          math.pi * 0.8,
+          math.pi * 1.5,
+          false,
+          digital,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CenarioPainter old) => old.cortica != cortica;
+}
+
+/// Fita de interdição listrada (dourado/preto), com texto opcional.
+class _FitaInterdicao extends StatelessWidget {
+  const _FitaInterdicao({this.altura = 16, this.texto});
+
+  final double altura;
+  final String? texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: altura,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(painter: _FitaPainter()),
+          if (texto != null)
+            Center(
+              child: Text(
+                texto!,
+                maxLines: 1,
+                style: _maquina(
+                  altura * 0.52,
+                  cor: _Noir.fundo,
+                  espacamento: 3,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FitaPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = _Noir.dourado);
+    final preto = Paint()..color = const Color(0xFF17110A);
+    const largura = 26.0;
+    for (var x = -size.height; x < size.width + largura; x += largura * 2) {
+      final faixa = Path()
+        ..moveTo(x, size.height)
+        ..lineTo(x + size.height, 0)
+        ..lineTo(x + size.height + largura, 0)
+        ..lineTo(x + largura, size.height)
+        ..close();
+      canvas.drawPath(faixa, preto);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// ---------------------------------------------------------------------------
+// Peças do dossiê: carimbo, ficha de papel, botão, rótulo de arquivo
+// ---------------------------------------------------------------------------
+
+/// Carimbo de borracha: moldura dupla, datilografado, levemente torto.
+class _Carimbo extends StatelessWidget {
+  const _Carimbo(
+    this.texto, {
+    this.cor = _Noir.vermelho,
+    this.angulo = -0.06,
+    this.tamanho = 13,
+  });
+
+  final String texto;
+  final Color cor;
+  final double angulo;
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.rotate(
+      angle: angulo,
+      child: Container(
+        padding: const EdgeInsets.all(2.5),
+        decoration: BoxDecoration(
+          border: Border.all(color: cor.withValues(alpha: 0.9), width: 2.2),
+          borderRadius: BorderRadius.circular(3),
+        ),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: tamanho * 0.55,
+            vertical: tamanho * 0.22,
+          ),
+          decoration: BoxDecoration(
+            border: Border.all(color: cor.withValues(alpha: 0.75), width: 1),
+            borderRadius: BorderRadius.circular(2),
+          ),
+          child: Text(
+            texto,
+            maxLines: 1,
+            style: _maquina(tamanho, cor: cor, espacamento: 2),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ficha do dossiê: papel envelhecido, margem vermelha, linhas de
+/// pauta discretas, clipe prendendo no topo e sombra dura preta.
+class _Ficha extends StatelessWidget {
+  const _Ficha({
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(20, 16, 18, 16),
+    this.rotacao = 0,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final double rotacao;
+
+  @override
+  Widget build(BuildContext context) {
+    final ficha = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: _Noir.papel,
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: const Color(0xFF8A7550), width: 1),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0xB3000000),
+                offset: Offset(5, 6),
+                blurRadius: 2,
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                left: -6,
+                top: -8,
+                bottom: -8,
+                child: Container(
+                  width: 1.6,
+                  color: _Noir.vermelho.withValues(alpha: 0.45),
+                ),
+              ),
+              child,
+            ],
+          ),
+        ),
+        const Positioned(top: -13, right: 22, child: _Clipe(tamanho: 32)),
+      ],
+    );
+    if (rotacao == 0) return ficha;
+    return Transform.rotate(angle: rotacao, child: ficha);
+  }
+}
+
+enum _BotaoTipo { vermelho, dourado, papel, escuro }
+
+/// Botão do caso: retângulo seco de carimbo, datilografado em caixa
+/// alta, sombra dura. Nada de pílula arredondada genérica.
+class _BotaoNoir extends StatelessWidget {
+  const _BotaoNoir({
+    required this.label,
+    required this.onPressed,
+    this.tipo = _BotaoTipo.vermelho,
+    this.icone,
+    this.compacto = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final _BotaoTipo tipo;
+  final _Icone? icone;
+  final bool compacto;
+
+  @override
+  Widget build(BuildContext context) {
+    final habilitado = onPressed != null;
+    final (fundo, texto, borda) = switch (tipo) {
+      _BotaoTipo.vermelho => (
+        _Noir.vermelhoEscuro,
+        _Noir.claro,
+        _Noir.vermelho,
+      ),
+      _BotaoTipo.dourado => (_Noir.dourado, _Noir.tinta, _Noir.luz),
+      _BotaoTipo.papel => (_Noir.papel, _Noir.tinta, _Noir.papelSombra),
+      _BotaoTipo.escuro => (
+        const Color(0xFF241A10),
+        _Noir.claro,
+        _Noir.dourado.withValues(alpha: 0.65),
+      ),
+    };
+    return GestureDetector(
+      onTap: habilitado
+          ? () {
+              ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+              onPressed!();
+            }
+          : null,
+      child: Opacity(
+        opacity: habilitado ? 1 : 0.42,
+        child: Container(
+          height: compacto ? 46 : 56,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: fundo,
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: borda, width: 1.8),
+            boxShadow: const [
+              BoxShadow(color: Color(0xCC000000), offset: Offset(4, 4)),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icone != null) ...[
+                _IconeNoir(icone!, tamanho: compacto ? 18 : 21, cor: texto),
+                const SizedBox(width: 10),
+              ],
+              Flexible(
+                child: Text(
+                  label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _maquina(
+                    compacto ? 12.5 : 13.5,
+                    cor: texto,
+                    espacamento: 0.9,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rótulo de arquivo: "CASO Nº 3/5 — PISTAS" com fio dourado.
+class _RotuloCaso extends StatelessWidget {
+  const _RotuloCaso(this.texto, {this.direita});
+
+  final String texto;
+  final String? direita;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(width: 7, height: 7, color: _Noir.vermelho),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            texto.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _maquina(11.5, cor: _Noir.dourado, espacamento: 1.8),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Container(
+            height: 1,
+            color: _Noir.dourado.withValues(alpha: 0.35),
+          ),
+        ),
+        if (direita != null) ...[
+          const SizedBox(width: 10),
+          Text(
+            direita!.toUpperCase(),
+            style: _maquina(11.5, cor: _Noir.apagado, espacamento: 1.4),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Campo de depoimento: escrever sobre o papel, datilografado.
+class _CampoNoir extends StatelessWidget {
+  const _CampoNoir({
+    required this.controller,
+    required this.rotulo,
+    required this.icone,
+    this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final String rotulo;
+  final _Icone icone;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _Noir.papelClaro,
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: _Noir.papelSombra, width: 1.2),
+        boxShadow: const [
+          BoxShadow(color: Color(0x99000000), offset: Offset(4, 4)),
+        ],
+      ),
+      child: TextField(
+        controller: controller,
+        onSubmitted: onSubmitted,
+        textInputAction: TextInputAction.done,
+        style: _maquina(15.5, cor: _Noir.tinta, espacamento: 0.4),
+        cursorColor: _Noir.vermelho,
+        decoration: InputDecoration(
+          labelText: rotulo,
+          labelStyle: _maquina(12.5, cor: _Noir.tintaSuave, espacamento: 1),
+          floatingLabelStyle: _maquina(
+            11.5,
+            cor: _Noir.vermelhoEscuro,
+            espacamento: 1.2,
+          ),
+          prefixIcon: Padding(
+            padding: const EdgeInsets.all(13),
+            child: _IconeNoir(icone, tamanho: 22, cor: _Noir.tintaSuave),
+          ),
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: _Noir.vermelho, width: 2.4),
+          ),
+          contentPadding: const EdgeInsets.fromLTRB(4, 14, 14, 12),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cronômetro como fio vermelho queimando até a dinamite do tempo.
+class _CronometroNoir extends StatelessWidget {
+  const _CronometroNoir({required this.segundos, required this.total});
+
+  final int segundos;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final fracao = total <= 0 ? 0.0 : (segundos / total).clamp(0.0, 1.0);
+    final urgente = segundos <= 10;
+    return Row(
+      children: [
+        _IconeNoir(
+          _Icone.lupa,
+          tamanho: 18,
+          cor: urgente ? _Noir.vermelho : _Noir.dourado,
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Container(
+            height: 9,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.55),
+              border: Border.all(color: _Noir.dourado.withValues(alpha: 0.4)),
+              borderRadius: BorderRadius.circular(2),
+            ),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: fracao,
+              child: Container(color: urgente ? _Noir.vermelho : _Noir.dourado),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          '${segundos.toString().padLeft(2, '0')}s',
+          style: _maquina(15, cor: urgente ? _Noir.vermelho : _Noir.claro),
+        ),
+      ],
+    );
+  }
+}
+
+/// Foto polaroid do jogador: papel creme, retrato sobre fundo sépia,
+/// nome datilografado embaixo; confirmado ganha carimbo de visto.
+class _FotoJogador extends StatelessWidget {
+  const _FotoJogador({
+    required this.jogador,
+    this.tamanho = 40,
+    this.mostrarNome = true,
+    this.confirmado = false,
+    this.apagado = false,
+    this.rotacao = 0,
+  });
+
+  final Map<String, Object?> jogador;
+  final double tamanho;
+  final bool mostrarNome;
+  final bool confirmado;
+  final bool apagado;
+  final double rotacao;
+
+  @override
+  Widget build(BuildContext context) {
+    final foto = Opacity(
+      opacity: apagado ? 0.4 : 1,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(3, 3, 3, mostrarNome ? 3 : 3),
+        decoration: BoxDecoration(
+          color: _Noir.papelClaro,
+          borderRadius: BorderRadius.circular(2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x99000000),
+              offset: Offset(3, 3),
+              blurRadius: 1,
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: tamanho,
+                  height: tamanho,
+                  color: const Color(0xFF3A2B1A),
+                  alignment: Alignment.center,
+                  child: PlayerAvatar(
+                    avatarId: pvAvatarId(jogador),
+                    corId: pvCorId(jogador),
+                    size: tamanho * 0.94,
+                  ),
+                ),
+                if (confirmado)
+                  Positioned(
+                    right: -7,
+                    bottom: -7,
+                    child: Transform.rotate(
+                      angle: -0.18,
+                      child: Container(
+                        width: tamanho * 0.46,
+                        height: tamanho * 0.46,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: _Noir.vermelho, width: 2),
+                          color: _Noir.papelClaro.withValues(alpha: 0.88),
+                        ),
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: tamanho * 0.34,
+                          color: _Noir.vermelho,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (mostrarNome) ...[
+              const SizedBox(height: 3),
+              SizedBox(
+                width: tamanho + 14,
+                child: Text(
+                  pvStr(jogador['nome']),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: _maquina(10, cor: _Noir.tinta, espacamento: 0.2),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (rotacao == 0) return foto;
+    return Transform.rotate(angle: rotacao, child: foto);
+  }
+}
+
+/// Barra de confirmação do caso: as fotos de quem já assinou o
+/// relatório + botão. Só passa quando todo mundo confirmar.
+/// [compacto] é a fileira única das telas deitadas (sem rolagem).
+class _ConfirmBarNoir extends StatelessWidget {
+  const _ConfirmBarNoir({
+    required this.jogadores,
+    required this.confirmados,
+    required this.euConfirmei,
+    required this.onConfirmar,
+    required this.rotulo,
+    this.compacto = false,
+  });
+
+  final List<Map<String, Object?>> jogadores;
+  final List<String> confirmados;
+  final bool euConfirmei;
+  final VoidCallback onConfirmar;
+  final String rotulo;
+  final bool compacto;
+
+  int get _faltam => jogadores
+      .where(
+        (j) => j['conectado'] != false && !confirmados.contains(pvStr(j['id'])),
+      )
+      .length;
+
+  String get _espera => _faltam == 0
+      ? 'Todo mundo assinou!'
+      : 'Esperando ${_faltam == 1 ? 'mais 1 assinatura' : 'mais $_faltam assinaturas'}…';
+
+  @override
+  Widget build(BuildContext context) {
+    if (compacto) {
+      return Row(
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (var i = 0; i < jogadores.length; i++)
+                  _FotoJogador(
+                    jogador: jogadores[i],
+                    tamanho: 27,
+                    mostrarNome: false,
+                    confirmado: confirmados.contains(pvStr(jogadores[i]['id'])),
+                    apagado: jogadores[i]['conectado'] == false,
+                    rotacao: i.isEven ? -0.03 : 0.03,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 232,
+            child: euConfirmei
+                ? Text(
+                    _espera,
+                    textAlign: TextAlign.center,
+                    style: _maquina(12, cor: _Noir.apagado, espacamento: 0.6),
+                  )
+                : _BotaoNoir(
+                    label: rotulo,
+                    icone: _Icone.documento,
+                    compacto: true,
+                    onPressed: onConfirmar,
+                  ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 9,
+          runSpacing: 8,
+          children: [
+            for (var i = 0; i < jogadores.length; i++)
+              _FotoJogador(
+                jogador: jogadores[i],
+                tamanho: 38,
+                confirmado: confirmados.contains(pvStr(jogadores[i]['id'])),
+                apagado: jogadores[i]['conectado'] == false,
+                rotacao: i.isEven ? -0.035 : 0.035,
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (euConfirmei)
+          Text(
+            _espera,
+            textAlign: TextAlign.center,
+            style: _maquina(13, cor: _Noir.apagado, espacamento: 0.8),
+          )
+        else
+          _BotaoNoir(
+            label: rotulo,
+            icone: _Icone.documento,
+            onPressed: onConfirmar,
+          ),
+      ],
+    );
+  }
+}
+
+/// Relatório de pontos datilografado sobre papel (placar e pódio).
+class _PlacarNoir extends StatelessWidget {
+  const _PlacarNoir({
+    required this.placar,
+    this.meuId = '',
+    this.mostrarRodada = true,
+    this.compacto = false,
+  });
+
+  final List<Map<String, Object?>> placar;
+  final String meuId;
+  final bool mostrarRodada;
+  final bool compacto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < placar.length; i++)
+          Padding(
+            padding: EdgeInsets.only(bottom: compacto ? 4 : 8),
+            child: _linha(i),
+          ),
+      ],
+    );
+  }
+
+  Widget _linha(int i) {
+    final jogador = placar[i];
+    final souEu = pvStr(jogador['id']) == meuId;
+    final primeiro = pvInt(jogador['posicao'], i + 1) == 1;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compacto ? 10 : 13,
+        vertical: compacto ? 3 : 8,
+      ),
+      decoration: BoxDecoration(
+        color: souEu ? _Noir.papelClaro : _Noir.papel.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(color: const Color(0xFF8A7550), width: 0.8),
+        boxShadow: const [
+          BoxShadow(color: Color(0x80000000), offset: Offset(3, 3)),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: souEu ? 5 : 2,
+            height: compacto ? 24 : 36,
+            color: souEu ? _Noir.vermelho : _Noir.papelSombra,
+          ),
+          const SizedBox(width: 9),
+          SizedBox(
+            width: compacto ? 34 : 40,
+            child: Text(
+              '${pvInt(jogador['posicao'], i + 1)}º',
+              style: _maquina(
+                compacto ? 14 : 16,
+                cor: primeiro ? _Noir.vermelhoEscuro : _Noir.tintaSuave,
+              ),
+            ),
+          ),
+          PlayerAvatar(
+            avatarId: pvAvatarId(jogador),
+            corId: pvCorId(jogador),
+            size: compacto ? 24 : 36,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              pvStr(jogador['nome']),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _maquina(
+                compacto ? 13.5 : 15,
+                cor: _Noir.tinta,
+                espacamento: 0.2,
+              ),
+            ),
+          ),
+          if (primeiro)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _IconeNoir(
+                _Icone.distintivo,
+                tamanho: compacto ? 18 : 22,
+                cor: _Noir.dourado,
+              ),
+            ),
+          if (mostrarRodada && pvInt(jogador['pontosRodada']) != 0)
+            Padding(
+              padding: const EdgeInsets.only(right: 9),
+              child: Text(
+                '+${pvInt(jogador['pontosRodada'])}',
+                style: _maquina(
+                  compacto ? 12.5 : 13.5,
+                  cor: _Noir.vermelhoEscuro,
+                ),
+              ),
+            ),
+          Text(
+            '${pvInt(jogador['pontos'])} pts',
+            style: _maquina(compacto ? 13.5 : 15.5, cor: _Noir.tinta),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pílula discreta pedindo para girar o celular (visual do caso).
+class _AvisoGirarNoir extends StatelessWidget {
+  const _AvisoGirarNoir({required this.querDeitada});
+
+  final bool querDeitada;
+
+  @override
+  Widget build(BuildContext context) {
+    final tamanho = MediaQuery.sizeOf(context);
+    final deitada = tamanho.width > tamanho.height;
+    final visivel = querDeitada != deitada;
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 14,
+      child: IgnorePointer(
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 260),
+          opacity: visivel ? 1 : 0,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              decoration: BoxDecoration(
+                color: _Noir.fundo,
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(color: _Noir.dourado, width: 1.6),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    querDeitada
+                        ? Icons.stay_current_landscape_rounded
+                        : Icons.stay_current_portrait_rounded,
+                    size: 18,
+                    color: _Noir.dourado,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    querDeitada
+                        ? 'VIRE O CELULAR DEITADO'
+                        : 'VIRE O CELULAR EM PÉ',
+                    style: _maquina(12, cor: _Noir.claro, espacamento: 1.2),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Configuração do anfitrião: abrir o dossiê por etapas
 // ---------------------------------------------------------------------------
 
 class ImpostorSetupScreen extends StatefulWidget {
@@ -182,140 +1447,349 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
     _guardarPalavras();
   }
 
+  bool get _ultima => _etapa >= _etapas.length - 1;
+
   @override
   Widget build(BuildContext context) {
-    return PartySetupShell(
-      artStyle: PartyArtStyle.caseFile,
-      nome: 'Impostor',
-      capa: _capa,
-      cor: _cor,
-      etapas: _etapas,
-      etapaAtual: _etapa,
-      onEtapa: (etapa) => setState(() => _etapa = etapa),
-      criarSalaHabilitado: _categorias.isNotEmpty,
-      aviso: _categorias.isEmpty
-          ? 'Ligue pelo menos uma categoria para jogar.'
-          : null,
-      onCriarSala: () {
-        ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
-        _abrir(HostRoomScreen(adapter: ImpostorAdapter(config: _config)));
-      },
-      onSolo: () {
-        _abrir(
-          PartySoloSetup(
-          artStyle: PartyArtStyle.caseFile,
-            nomeJogo: 'Impostor',
-            cor: _cor,
-            minBots: 3,
-            maxBots: 11,
-            botsInicial: 5,
-            texto:
-                'A turma simulada entra com você: bots dão pistas, '
-                'acusam, votam e até disfarçam como impostor. '
-                'Você também pode cair como impostor!',
-            onComecar: (bots) {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => ImpostorSoloScreen(
-                    config: _config,
-                    quantidadeBots: bots,
-                    nomeHumano: _perfil.nome,
-                    personagemHumano: playerAvatarOptions.indexWhere(
-                      (o) => o.id == _perfil.avatarId,
+    return Scaffold(
+      backgroundColor: _Noir.fundo,
+      body: _FundoNoir(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _cabecalhoCapa(),
+              _abasArquivo(),
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  child: KeyedSubtree(
+                    key: ValueKey(_etapa),
+                    child: switch (_etapa) {
+                      0 => _etapaPartida(),
+                      1 => _etapaCategorias(),
+                      2 => _etapaPalavras(),
+                      _ => _etapaResumo(),
+                    },
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_categorias.isEmpty) ...[
+                      Text(
+                        'Ligue pelo menos uma categoria para jogar.',
+                        textAlign: TextAlign.center,
+                        style: _maquina(
+                          12.5,
+                          cor: _Noir.vermelho,
+                          espacamento: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (!_ultima)
+                      _BotaoNoir(
+                        label: 'Continuar',
+                        icone: _Icone.lupa,
+                        onPressed: () => setState(() => _etapa++),
+                      )
+                    else ...[
+                      _BotaoNoir(
+                        label: 'Criar sala e mostrar QR codes',
+                        icone: _Icone.digital,
+                        onPressed: _categorias.isEmpty
+                            ? null
+                            : () {
+                                ServicoDeSom.instancia.efeito(
+                                  EfeitoSonoro.vinheta,
+                                );
+                                _abrir(
+                                  HostRoomScreen(
+                                    adapter: ImpostorAdapter(config: _config),
+                                  ),
+                                );
+                              },
+                      ),
+                      const SizedBox(height: 11),
+                      _BotaoNoir(
+                        label: 'Jogar sozinho (simulado)',
+                        tipo: _BotaoTipo.escuro,
+                        icone: _Icone.mascara,
+                        onPressed: () => _abrir(
+                          _ImpostorSoloSetup(
+                            onComecar: (bots) {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => ImpostorSoloScreen(
+                                    config: _config,
+                                    quantidadeBots: bots,
+                                    nomeHumano: _perfil.nome,
+                                    personagemHumano: playerAvatarOptions
+                                        .indexWhere(
+                                          (o) => o.id == _perfil.avatarId,
+                                        ),
+                                    corHumano: playerColorOptions.indexWhere(
+                                      (o) => o.id == _perfil.corId,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 11),
+                      _BotaoNoir(
+                        label: 'Entrar na sala pelo QR code',
+                        tipo: _BotaoTipo.escuro,
+                        icone: _Icone.chave,
+                        onPressed: () => _abrir(const JoinRoomScreen()),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Capa do dossiê: foto do quadro, título datilografado e carimbo.
+  Widget _cabecalhoCapa() {
+    return SizedBox(
+      height: 178,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(_capa, fit: BoxFit.cover),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x590C0906), Color(0xF20C0906)],
+                stops: [0.35, 1],
+              ),
+            ),
+          ),
+          Positioned(
+            top: 10,
+            left: 14,
+            child: _botaoRedondo(
+              icone: Icons.arrow_back_rounded,
+              tooltip: 'Voltar',
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+          Positioned(
+            top: 10,
+            right: 14,
+            child: Row(
+              children: [
+                const BotaoDeSom(tamanho: 38),
+                const SizedBox(width: 8),
+                _botaoRedondo(
+                  icone: Icons.menu_book_rounded,
+                  tooltip: 'Como jogar',
+                  onPressed: () => _abrirGuiaImpostor(context),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 12,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'ARQUIVO Nº 07 · SUSPEITOS: TODOS',
+                        style: _maquina(
+                          10.5,
+                          cor: _Noir.dourado,
+                          espacamento: 1.8,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'IMPOSTOR',
+                        style: _maquina(34, espacamento: 3.5, altura: 1),
+                      ),
+                    ],
+                  ),
+                ),
+                const _Carimbo('CONFIDENCIAL', angulo: -0.09, tamanho: 11.5),
+              ],
+            ),
+          ),
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _FitaInterdicao(altura: 7),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _botaoRedondo({
+    required IconData icone,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.55),
+      shape: CircleBorder(
+        side: BorderSide(color: _Noir.dourado.withValues(alpha: 0.6)),
+      ),
+      child: IconButton(
+        tooltip: tooltip,
+        icon: Icon(icone, color: _Noir.claro),
+        onPressed: onPressed,
+      ),
+    );
+  }
+
+  /// Etapas como abas da pasta de arquivo.
+  Widget _abasArquivo() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < _etapas.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: GestureDetector(
+                onTap: () {
+                  ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+                  setState(() => _etapa = i);
+                },
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(6, 8, 6, 7),
+                  decoration: BoxDecoration(
+                    color: i == _etapa
+                        ? _Noir.papel
+                        : _Noir.fundoClaro.withValues(alpha: 0.85),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(6),
                     ),
-                    corHumano: playerColorOptions.indexWhere(
-                      (o) => o.id == _perfil.corId,
+                    border: Border.all(
+                      color: i == _etapa
+                          ? _Noir.papelSombra
+                          : _Noir.corticaClara,
+                    ),
+                  ),
+                  child: Text(
+                    _etapas[i].toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: _maquina(
+                      10.5,
+                      cor: i == _etapa ? _Noir.tinta : _Noir.apagado,
+                      espacamento: 0.8,
                     ),
                   ),
                 ),
-              );
-            },
-          ),
-        );
-      },
-      onEntrar: () => _abrir(const JoinRoomScreen()),
-      onComoJogar: () => _abrirGuiaImpostor(context),
-      child: switch (_etapa) {
-        0 => _etapaPartida(),
-        1 => _etapaCategorias(),
-        2 => _etapaPalavras(),
-        _ => _etapaResumo(),
-      },
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
+
+  Widget _tituloEtapa(String titulo, String texto) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(titulo.toUpperCase(), style: _maquina(23, espacamento: 1)),
+        const SizedBox(height: 8),
+        Text(texto, style: _leitura(14.5)),
+      ],
+    );
+  }
+
+  Widget _rotuloSecao(String texto) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Text(
+      texto.toUpperCase(),
+      style: _maquina(14, cor: _Noir.dourado, espacamento: 1.6),
+    ),
+  );
 
   Widget _etapaPartida() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PartyTitulo('Como vai ser a caçada?', tamanho: 24),
-        const SizedBox(height: 8),
-        const Text(
+        _tituloEtapa(
+          'Como vai ser a caçada?',
           'Todo mundo vê a palavra secreta, menos o impostor. '
-          'Pistas de uma palavra, discussão e votação para desmascarar.',
-          style: TextStyle(
-            color: TurmoraColors.muted,
-            fontSize: 14.5,
-            height: 1.4,
-            fontWeight: FontWeight.w700,
-          ),
+              'Pistas de uma palavra, discussão e votação para desmascarar.',
         ),
         const SizedBox(height: 22),
-        const PartyTitulo('Rodadas', tamanho: 18),
-        const SizedBox(height: 10),
-        PartyEscolha(
+        _rotuloSecao('Rodadas'),
+        _EscolhaNoir(
           opcoes: const [
             ('3', '3 rodadas'),
             ('5', '5 rodadas'),
             ('7', '7 rodadas'),
           ],
           selecionada: '$_rodadas',
-          cor: _cor,
           onEscolher: (id) => setState(() => _rodadas = int.parse(id)),
         ),
         const SizedBox(height: 22),
-        const PartyTitulo('Tempo para dar a pista', tamanho: 18),
-        const SizedBox(height: 10),
-        PartyEscolha(
+        _rotuloSecao('Tempo para dar a pista'),
+        _EscolhaNoir(
           opcoes: const [('30', '30s'), ('45', '45s'), ('60', '60s')],
           selecionada: '$_tempoPista',
-          cor: TurmoraColors.yellow,
           onEscolher: (id) => setState(() => _tempoPista = int.parse(id)),
         ),
         const SizedBox(height: 22),
-        PartyInterruptor(
+        _InterruptorNoir(
           titulo: 'Dica de categoria',
           descricao:
               'O impostor vê a categoria (mas não a palavra). '
               'Desligado, ele joga totalmente no escuro.',
           ligado: _dicaCategoria,
-          cor: TurmoraColors.mint,
           onMudar: (v) => setState(() => _dicaCategoria = v),
         ),
         const SizedBox(height: 12),
-        PartyInterruptor(
+        _InterruptorNoir(
           titulo: 'Duas voltas de pistas',
           descricao:
               'Cada um dá duas pistas por rodada. '
               'Recomendado com 4 ou 5 jogadores.',
           ligado: _duasVoltas,
-          cor: TurmoraColors.blue,
           onMudar: (v) => setState(() => _duasVoltas = v),
         ),
         const SizedBox(height: 12),
-        PartyInterruptor(
+        _InterruptorNoir(
           titulo: 'Dois impostores',
           descricao: 'Só vale com 7 ou mais jogadores na sala.',
           ligado: _doisImpostores,
-          cor: _cor,
           onMudar: (v) => setState(() => _doisImpostores = v),
         ),
         const SizedBox(height: 12),
-        PartyInterruptor(
+        _InterruptorNoir(
           titulo: 'Última rodada em dobro',
           descricao: 'Pontos dobrados na rodada final: virada garantida.',
           ligado: _ultimaDobro,
-          cor: TurmoraColors.yellow,
           onMudar: (v) => setState(() => _ultimaDobro = v),
         ),
       ],
@@ -323,26 +1797,13 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
   }
 
   Widget _etapaCategorias() {
-    const cores = [
-      TurmoraColors.coral,
-      TurmoraColors.mint,
-      TurmoraColors.blue,
-      TurmoraColors.yellow,
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PartyTitulo('Categorias da palavra', tamanho: 24),
-        const SizedBox(height: 8),
-        Text(
+        _tituloEtapa(
+          'Categorias da palavra',
           '${_categorias.length} de ${impostorCategorias.length} ligadas. '
-          'A palavra secreta sai das categorias ligadas.',
-          style: const TextStyle(
-            color: TurmoraColors.muted,
-            fontSize: 14.5,
-            height: 1.4,
-            fontWeight: FontWeight.w700,
-          ),
+              'A palavra secreta sai das categorias ligadas.',
         ),
         const SizedBox(height: 18),
         Wrap(
@@ -350,10 +1811,10 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
           runSpacing: 10,
           children: [
             for (var i = 0; i < impostorCategorias.length; i++)
-              _chipCategoria(
+              _etiquetaCategoria(
                 impostorCategorias[i].nome,
-                cores[i % cores.length],
                 _categorias.contains(impostorCategorias[i].id),
+                i,
                 () => setState(() {
                   final id = impostorCategorias[i].id;
                   if (!_categorias.remove(id)) _categorias.add(id);
@@ -365,10 +1826,12 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
     );
   }
 
-  Widget _chipCategoria(
+  /// Etiqueta de arquivo: ligada é papel carimbado; desligada, escura
+  /// e riscada como prova descartada.
+  Widget _etiquetaCategoria(
     String nome,
-    Color cor,
     bool ligada,
+    int indice,
     VoidCallback onTap,
   ) {
     return GestureDetector(
@@ -376,39 +1839,53 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
         ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
         onTap();
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
-        decoration: BoxDecoration(
-          color: ligada ? cor : TurmoraColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: ligada ? TurmoraColors.ink : TurmoraColors.border,
-            width: 2.5,
-          ),
-          boxShadow: ligada
-              ? [partySombraDura(TurmoraColors.ink, 3)]
-              : const [],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (ligada) ...[
-              const Icon(
-                Icons.check_rounded,
-                size: 16,
-                color: TurmoraColors.ink,
-              ),
-              const SizedBox(width: 5),
-            ],
-            Text(
-              nome,
-              style: TextStyle(
-                color: ligada ? TurmoraColors.ink : TurmoraColors.muted,
-                fontSize: 14.5,
-                fontWeight: FontWeight.w900,
-              ),
+      child: Transform.rotate(
+        angle: indice.isEven ? -0.012 : 0.012,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+          decoration: BoxDecoration(
+            color: ligada ? _Noir.papel : const Color(0xFF241A10),
+            borderRadius: BorderRadius.circular(2),
+            border: Border.all(
+              color: ligada ? _Noir.papelSombra : _Noir.corticaClara,
             ),
-          ],
+            boxShadow: ligada
+                ? const [
+                    BoxShadow(color: Color(0x99000000), offset: Offset(3, 3)),
+                  ]
+                : const [],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: ligada ? _Noir.vermelho : Colors.transparent,
+                  border: Border.all(
+                    color: ligada ? _Noir.vermelhoEscuro : _Noir.apagado,
+                    width: 1.6,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                nome,
+                style:
+                    _maquina(
+                      13.5,
+                      cor: ligada ? _Noir.tinta : _Noir.apagado,
+                      espacamento: 0.3,
+                    ).copyWith(
+                      decoration: ligada ? null : TextDecoration.lineThrough,
+                      decorationColor: _Noir.vermelho,
+                      decorationThickness: 2,
+                    ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -418,73 +1895,61 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PartyTitulo('Palavras da turma', tamanho: 24),
-        const SizedBox(height: 8),
-        const Text(
+        _tituloEtapa(
+          'Palavras da turma',
           'Adicione palavras secretas de vocês (a piada interna, o '
-          'apelido, o lugar do rolê). Elas ficam guardadas neste '
-          'aparelho e entram no sorteio junto com o banco.',
-          style: TextStyle(
-            color: TurmoraColors.muted,
-            fontSize: 14.5,
-            height: 1.4,
-            fontWeight: FontWeight.w700,
-          ),
+              'apelido, o lugar do rolê). Elas ficam guardadas neste '
+              'aparelho e entram no sorteio junto com o banco.',
         ),
         const SizedBox(height: 18),
-        _campoTexto(_palavraController, 'Palavra secreta', Icons.key_rounded),
+        _CampoNoir(
+          controller: _palavraController,
+          rotulo: 'Palavra secreta',
+          icone: _Icone.chave,
+        ),
         const SizedBox(height: 10),
-        _campoTexto(
-          _categoriaController,
-          'Categoria (ex.: Da turma)',
-          Icons.sell_rounded,
+        _CampoNoir(
+          controller: _categoriaController,
+          rotulo: 'Categoria (ex.: Da turma)',
+          icone: _Icone.documento,
         ),
         if (_avisoPalavra != null) ...[
           const SizedBox(height: 10),
           Text(
             _avisoPalavra!,
-            style: const TextStyle(
-              color: TurmoraColors.coral,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
-            ),
+            style: _maquina(12.5, cor: _Noir.vermelho, espacamento: 0.4),
           ),
         ],
         const SizedBox(height: 14),
-        PartyButton(
+        _BotaoNoir(
           label: 'Adicionar palavra',
-          icone: Icons.add_rounded,
-          cor: TurmoraColors.mint,
+          tipo: _BotaoTipo.dourado,
+          icone: _Icone.documento,
           onPressed: _adicionarPalavra,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
         if (_palavrasTurma.isEmpty)
-          const Text(
+          Text(
             'Nenhuma palavra da turma ainda — o banco do jogo já tem '
             '252 palavras em 14 categorias.',
-            style: TextStyle(
-              color: TurmoraColors.muted,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-            ),
+            style: _leitura(13.5),
           )
         else
           for (var i = 0; i < _palavrasTurma.length; i++)
             Padding(
-              padding: const EdgeInsets.only(bottom: 9),
-              child: PartyCard(
-                cor: TurmoraColors.surface,
-                borda: TurmoraColors.mint,
-                padding: const EdgeInsets.fromLTRB(16, 11, 8, 11),
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _Ficha(
+                padding: const EdgeInsets.fromLTRB(20, 11, 8, 11),
+                rotacao: i.isEven ? -0.006 : 0.006,
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         '${_palavrasTurma[i].palavra}  ·  ${_palavrasTurma[i].categoria}',
-                        style: const TextStyle(
-                          color: TurmoraColors.paper,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
+                        style: _maquina(
+                          14.5,
+                          cor: _Noir.tinta,
+                          espacamento: 0.2,
                         ),
                       ),
                     ),
@@ -492,7 +1957,7 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
                       tooltip: 'Apagar',
                       icon: const Icon(
                         Icons.delete_outline_rounded,
-                        color: TurmoraColors.coral,
+                        color: _Noir.vermelhoEscuro,
                       ),
                       onPressed: () {
                         setState(() {
@@ -522,90 +1987,464 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PartyTitulo('Tudo pronto para desmascarar?', tamanho: 24),
-        const SizedBox(height: 16),
-        PartyCard(
-          cor: TurmoraColors.surface,
-          borda: _cor,
-          child: Column(
+        _tituloEtapa(
+          'Tudo pronto para desmascarar?',
+          'Confira o relatório do caso antes de abrir a sala.',
+        ),
+        const SizedBox(height: 20),
+        _Ficha(
+          rotacao: -0.005,
+          padding: const EdgeInsets.fromLTRB(22, 18, 20, 14),
+          child: Stack(
             children: [
-              for (final (rotulo, valor) in linhas)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          rotulo,
-                          style: const TextStyle(
-                            color: TurmoraColors.muted,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+              Column(
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'RELATÓRIO DO CASO',
+                      style: _maquina(
+                        12,
+                        cor: _Noir.tintaSuave,
+                        espacamento: 2,
                       ),
-                      Text(
-                        valor,
-                        style: const TextStyle(
-                          color: TurmoraColors.paper,
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  for (final (rotulo, valor) in linhas)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            rotulo,
+                            style: _maquina(
+                              13.5,
+                              cor: _Noir.tintaSuave,
+                              espacamento: 0.2,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 4),
+                              height: 1,
+                              color: _Noir.tintaSuave.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            valor,
+                            style: _maquina(
+                              13.5,
+                              cor: _Noir.tinta,
+                              espacamento: 0.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const Positioned(
+                right: 0,
+                top: 0,
+                child: _Carimbo('APROVADO', tamanho: 11, angulo: 0.08),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        const Text(
+        const SizedBox(height: 18),
+        Text(
           'Na sala, cada um joga no seu celular pelo QR code '
           '(4 a 12 jogadores). Sozinho, a turma simulada joga com você.',
-          style: TextStyle(
-            color: TurmoraColors.muted,
-            fontSize: 14,
-            height: 1.4,
-            fontWeight: FontWeight.w700,
-          ),
+          style: _leitura(14),
         ),
       ],
     );
   }
 }
 
-Widget _campoTexto(
-  TextEditingController controller,
-  String rotulo,
-  IconData icone,
-) {
-  return TextField(
-    controller: controller,
-    style: const TextStyle(
-      color: TurmoraColors.paper,
-      fontSize: 16,
-      fontWeight: FontWeight.w800,
-    ),
-    decoration: InputDecoration(
-      labelText: rotulo,
-      labelStyle: const TextStyle(color: TurmoraColors.muted),
-      prefixIcon: Icon(icone, color: TurmoraColors.muted),
-      filled: true,
-      fillColor: TurmoraColors.surface,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: TurmoraColors.border, width: 1.5),
+/// Escolha única como fichas numeradas do arquivo.
+class _EscolhaNoir extends StatelessWidget {
+  const _EscolhaNoir({
+    required this.opcoes,
+    required this.selecionada,
+    required this.onEscolher,
+  });
+
+  final List<(String, String)> opcoes;
+  final String selecionada;
+  final void Function(String id) onEscolher;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final (id, rotulo) in opcoes)
+          GestureDetector(
+            onTap: () {
+              ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+              onEscolher(id);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+              decoration: BoxDecoration(
+                color: id == selecionada
+                    ? _Noir.papel
+                    : const Color(0xFF241A10),
+                borderRadius: BorderRadius.circular(2),
+                border: Border.all(
+                  color: id == selecionada
+                      ? _Noir.vermelho
+                      : _Noir.corticaClara,
+                  width: id == selecionada ? 2 : 1.2,
+                ),
+                boxShadow: id == selecionada
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x99000000),
+                          offset: Offset(3, 3),
+                        ),
+                      ]
+                    : const [],
+              ),
+              child: Text(
+                rotulo.toUpperCase(),
+                style: _maquina(
+                  13,
+                  cor: id == selecionada ? _Noir.tinta : _Noir.apagado,
+                  espacamento: 0.5,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Liga/desliga como carimbo LIGADO/DESLIGADO na ficha da regra.
+class _InterruptorNoir extends StatelessWidget {
+  const _InterruptorNoir({
+    required this.titulo,
+    required this.descricao,
+    required this.ligado,
+    required this.onMudar,
+  });
+
+  final String titulo;
+  final String descricao;
+  final bool ligado;
+  final void Function(bool valor) onMudar;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+        onMudar(!ligado);
+      },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+        decoration: BoxDecoration(
+          color: ligado ? _Noir.papel : const Color(0xFF1D150D),
+          borderRadius: BorderRadius.circular(3),
+          border: Border.all(
+            color: ligado ? _Noir.papelSombra : _Noir.corticaClara,
+          ),
+          boxShadow: ligado
+              ? const [
+                  BoxShadow(color: Color(0x80000000), offset: Offset(4, 4)),
+                ]
+              : const [],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titulo.toUpperCase(),
+                    style: _maquina(
+                      13.5,
+                      cor: ligado ? _Noir.tinta : _Noir.claro,
+                      espacamento: 0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    descricao,
+                    style: _leitura(
+                      12.5,
+                      cor: ligado ? _Noir.tintaSuave : _Noir.apagado,
+                      peso: FontWeight.w600,
+                      altura: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            _Carimbo(
+              ligado ? 'LIGADO' : 'DESLIGADO',
+              cor: ligado ? _Noir.vermelho : _Noir.apagado,
+              tamanho: 10.5,
+              angulo: ligado ? -0.07 : 0.05,
+            ),
+          ],
+        ),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: TurmoraColors.border, width: 1.5),
+    );
+  }
+}
+
+/// Solo simulado: quantos suspeitos simulados entram no caso.
+class _ImpostorSoloSetup extends StatefulWidget {
+  const _ImpostorSoloSetup({required this.onComecar});
+
+  final void Function(int bots) onComecar;
+
+  @override
+  State<_ImpostorSoloSetup> createState() => _ImpostorSoloSetupState();
+}
+
+class _ImpostorSoloSetupState extends State<_ImpostorSoloSetup> {
+  int _bots = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _Noir.fundo,
+      body: _FundoNoir(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Material(
+                      color: Colors.black.withValues(alpha: 0.5),
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color: _Noir.dourado.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: IconButton(
+                        tooltip: 'Voltar',
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: _Noir.claro,
+                        ),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'IMPOSTOR SOZINHO',
+                        style: _maquina(19, espacamento: 1.4),
+                      ),
+                    ),
+                    const BotaoDeSom(tamanho: 34),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                const _FitaInterdicao(altura: 10),
+                const SizedBox(height: 22),
+                Text(
+                  'A turma simulada entra com você: bots dão pistas, '
+                  'acusam, votam e até disfarçam como impostor. '
+                  'Você também pode cair como impostor!',
+                  style: _leitura(15, altura: 1.45),
+                ),
+                const SizedBox(height: 26),
+                Text(
+                  'QUANTOS SUSPEITOS SIMULADOS?',
+                  style: _maquina(14, cor: _Noir.dourado, espacamento: 1.4),
+                ),
+                const SizedBox(height: 14),
+                _EscolhaNoir(
+                  opcoes: [for (var n = 3; n <= 11; n++) ('$n', '$n bots')],
+                  selecionada: '$_bots',
+                  onEscolher: (id) => setState(() => _bots = int.parse(id)),
+                ),
+                const Spacer(),
+                _BotaoNoir(
+                  label: 'Começar a partida',
+                  icone: _Icone.lupa,
+                  onPressed: () => widget.onComecar(_bots),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: _cor, width: 2.5),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Explicação da rodada: abrir o dossiê, uma página por vez (só no toque)
+// ---------------------------------------------------------------------------
+
+class _PassoCaso {
+  const _PassoCaso({
+    required this.icone,
+    required this.carimbo,
+    required this.titulo,
+    required this.texto,
+  });
+
+  final _Icone icone;
+  final String carimbo;
+  final String titulo;
+  final String texto;
+}
+
+class _ExplicacaoCaso extends StatefulWidget {
+  const _ExplicacaoCaso({
+    required this.titulo,
+    required this.passos,
+    required this.rotuloFinal,
+    required this.onDone,
+  });
+
+  final String titulo;
+  final List<_PassoCaso> passos;
+  final String rotuloFinal;
+  final VoidCallback onDone;
+
+  @override
+  State<_ExplicacaoCaso> createState() => _ExplicacaoCasoState();
+}
+
+class _ExplicacaoCasoState extends State<_ExplicacaoCaso> {
+  int _passo = 0;
+
+  void _avancar() {
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+    if (_passo >= widget.passos.length - 1) {
+      widget.onDone();
+    } else {
+      setState(() => _passo++);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final passo = widget.passos[_passo];
+    final ultimo = _passo == widget.passos.length - 1;
+    return Material(
+      color: _Noir.fundo,
+      child: _FundoNoir(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 26),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: _RotuloCaso(widget.titulo)),
+                    const SizedBox(width: 12),
+                    const BotaoDeSom(tamanho: 32),
+                  ],
+                ),
+                const Spacer(),
+                KeyedSubtree(
+                  key: ValueKey(_passo),
+                  child: _Ficha(
+                    rotacao: _passo.isEven ? -0.008 : 0.008,
+                    padding: const EdgeInsets.fromLTRB(26, 30, 24, 28),
+                    child: Column(
+                      children: [
+                        // Ícone sob a luz do abajur.
+                        Container(
+                          width: 104,
+                          height: 104,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [Color(0xFF3A2B1A), Color(0xFF1D150D)],
+                            ),
+                            border: Border.fromBorderSide(
+                              BorderSide(color: _Noir.dourado, width: 1.6),
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: _IconeNoir(
+                            passo.icone,
+                            tamanho: 56,
+                            cor: _Noir.luz,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        _Carimbo(passo.carimbo, tamanho: 12),
+                        const SizedBox(height: 16),
+                        Text(
+                          passo.titulo.toUpperCase(),
+                          textAlign: TextAlign.center,
+                          style: _maquina(
+                            24,
+                            cor: _Noir.tinta,
+                            espacamento: 0.8,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          passo.texto,
+                          textAlign: TextAlign.center,
+                          style: _leitura(
+                            16,
+                            cor: _Noir.tintaSuave,
+                            altura: 1.45,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < widget.passos.length; i++)
+                      Container(
+                        width: i == _passo ? 26 : 10,
+                        height: 5,
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        color: i == _passo
+                            ? _Noir.vermelho
+                            : _Noir.corticaClara,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'PÁGINA ${_passo + 1} DE ${widget.passos.length} · SEM PRESSA, O RELÓGIO ESTÁ PAUSADO',
+                  textAlign: TextAlign.center,
+                  style: _maquina(10, cor: _Noir.apagado, espacamento: 1.2),
+                ),
+                const SizedBox(height: 16),
+                _BotaoNoir(
+                  label: ultimo ? widget.rotuloFinal : 'Continuar',
+                  icone: ultimo ? _Icone.lupa : _Icone.documento,
+                  onPressed: _avancar,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -643,6 +2482,8 @@ class _ImpostorViewState extends State<ImpostorView> {
   int get _rodada => pvInt(view['rodada']);
   bool get _deitada =>
       _fase == ImpostorFase.revelacao || _fase == ImpostorFase.placar;
+  bool get _cortica =>
+      _fase == ImpostorFase.votacao || _fase == ImpostorFase.revelacao;
   bool get _explicacaoAberta =>
       _fase == ImpostorFase.pistas && _explicacaoVistaRodada != _rodada;
 
@@ -710,10 +2551,8 @@ class _ImpostorViewState extends State<ImpostorView> {
     if (_explicacaoAberta) {
       final souImpostor = pvBool(view['souImpostor']);
       final categoria = pvStr(view['categoria']);
-      return PartyExplicacao(
-        artStyle: PartyArtStyle.caseFile,
+      return _ExplicacaoCaso(
         titulo: 'Impostor · Rodada $_rodada de ${pvInt(view['totalRodadas'])}',
-        cor: _cor,
         rotuloFinal: souImpostor ? 'Disfarçar!' : 'Dar minha pista!',
         onDone: () {
           setState(() => _explicacaoVistaRodada = _rodada);
@@ -722,15 +2561,17 @@ class _ImpostorViewState extends State<ImpostorView> {
         },
         passos: souImpostor
             ? [
-                const PartyPasso(
-                  icone: Icons.visibility_off_rounded,
+                const _PassoCaso(
+                  icone: _Icone.olho,
+                  carimbo: 'SUSPEITO Nº 1',
                   titulo: 'Você é o impostor!',
                   texto:
                       'Todo mundo viu a palavra secreta, menos você. '
                       'Ninguém sabe que é você — ainda.',
                 ),
-                PartyPasso(
-                  icone: Icons.sell_rounded,
+                _PassoCaso(
+                  icone: _Icone.documento,
+                  carimbo: 'PISTA SOLTA',
                   titulo: categoria.isEmpty
                       ? 'Sem dica nenhuma'
                       : 'A categoria é $categoria',
@@ -740,8 +2581,9 @@ class _ImpostorViewState extends State<ImpostorView> {
                       : 'É só isso que você sabe. Ouça as pistas dos '
                             'outros e improvise uma que combine.',
                 ),
-                const PartyPasso(
-                  icone: Icons.theater_comedy_rounded,
+                const _PassoCaso(
+                  icone: _Icone.mascara,
+                  carimbo: 'DISFARCE',
                   titulo: 'Disfarce e sobreviva',
                   texto:
                       'Dê uma pista vaga mas convincente. Se escaparem '
@@ -750,23 +2592,26 @@ class _ImpostorViewState extends State<ImpostorView> {
                 ),
               ]
             : [
-                PartyPasso(
-                  icone: Icons.key_rounded,
+                _PassoCaso(
+                  icone: _Icone.chave,
+                  carimbo: 'CONFIDENCIAL',
                   titulo: 'A palavra é "${pvStr(view['palavraSecreta'])}"',
                   texto:
                       'Categoria: $categoria. Todo mundo viu essa '
                       'palavra — menos o impostor, que está entre vocês.',
                 ),
-                const PartyPasso(
-                  icone: Icons.chat_bubble_rounded,
+                const _PassoCaso(
+                  icone: _Icone.digital,
+                  carimbo: 'DEPOIMENTO',
                   titulo: 'Uma pista por vez',
                   texto:
                       'Na sua vez, escreva UMA palavra de pista: '
                       'específica o bastante para provar que sabe, '
                       'vaga o bastante para o impostor não descobrir.',
                 ),
-                const PartyPasso(
-                  icone: Icons.how_to_vote_rounded,
+                const _PassoCaso(
+                  icone: _Icone.lupa,
+                  carimbo: 'ACUSAÇÃO',
                   titulo: 'Discuta e vote',
                   texto:
                       'Pista estranha, genérica ou vazia cheira a '
@@ -777,9 +2622,9 @@ class _ImpostorViewState extends State<ImpostorView> {
     }
 
     return Material(
-      color: TurmoraColors.background,
-      child: PartyIdentityBackground(
-        style: PartyArtStyle.caseFile,
+      color: _Noir.fundo,
+      child: _FundoNoir(
+        cortica: _cortica,
         child: Stack(
           children: [
             SafeArea(
@@ -801,166 +2646,166 @@ class _ImpostorViewState extends State<ImpostorView> {
                 },
               ),
             ),
-            PartyAvisoGirar(querDeitada: _deitada),
+            _AvisoGirarNoir(querDeitada: _deitada),
           ],
         ),
       ),
     );
   }
 
-  Widget _cabecalho(String titulo, {bool pequeno = false}) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            'RODADA $_rodada/${pvInt(view['totalRodadas'])}'
-            '${pvBool(view['ultimaRodadaDobro']) ? ' · VALE O DOBRO' : ''}',
-            style: TextStyle(
-              color: _cor,
-              fontSize: pequeno ? 10.5 : 12,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1.6,
-            ),
-          ),
-        ),
-        Text(
-          titulo,
-          style: TextStyle(
-            color: TurmoraColors.muted,
-            fontSize: pequeno ? 11 : 12.5,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-      ],
+  Widget _cabecalho(String titulo) {
+    return _RotuloCaso(
+      'Caso · Rodada $_rodada/${pvInt(view['totalRodadas'])}'
+      '${pvBool(view['ultimaRodadaDobro']) ? ' · vale o dobro' : ''}',
+      direita: titulo,
     );
   }
 
-  /// Card da palavra secreta — ou do alerta de impostor.
-  Widget _cardPalavra({bool compacto = false}) {
+  /// Ficha da palavra secreta — ou o alerta carimbado do impostor.
+  Widget _fichaPalavra() {
     final souImpostor = pvBool(view['souImpostor']);
     final categoria = pvStr(view['categoria']);
     if (souImpostor) {
-      return PartyCard(
-        cor: _cor,
-        padding: EdgeInsets.all(compacto ? 12 : 18),
+      return Container(
+        padding: const EdgeInsets.fromLTRB(18, 14, 16, 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF2A0E10),
+          borderRadius: BorderRadius.circular(3),
+          border: Border.all(color: _Noir.vermelho, width: 1.8),
+          boxShadow: const [
+            BoxShadow(color: Color(0xB3000000), offset: Offset(5, 6)),
+          ],
+        ),
         child: Row(
           children: [
-            Icon(
-              Icons.visibility_off_rounded,
-              size: compacto ? 26 : 34,
-              color: TurmoraColors.paper,
-            ),
-            const SizedBox(width: 12),
+            const _IconeNoir(_Icone.olho, tamanho: 40, cor: _Noir.claro),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'VOCÊ É O IMPOSTOR',
-                    style: TextStyle(
-                      color: TurmoraColors.paper,
-                      fontSize: compacto ? 16 : 20,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.4,
-                    ),
+                    style: _maquina(19, espacamento: 1.2),
                   ),
+                  const SizedBox(height: 3),
                   Text(
                     categoria.isEmpty
                         ? 'Sem dica de categoria. Disfarce!'
                         : 'Categoria: $categoria · disfarce!',
-                    style: const TextStyle(
-                      color: TurmoraColors.paper,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: _leitura(13.5, cor: _Noir.claro),
                   ),
                 ],
               ),
             ),
+            const _Carimbo('SUSPEITO', tamanho: 11, angulo: 0.07),
           ],
         ),
       );
     }
-    return PartyCard(
-      cor: TurmoraColors.mint,
-      padding: EdgeInsets.all(compacto ? 12 : 18),
+    return _Ficha(
+      padding: const EdgeInsets.fromLTRB(22, 14, 16, 14),
       child: Row(
         children: [
-          Icon(
-            Icons.key_rounded,
-            size: compacto ? 26 : 34,
-            color: TurmoraColors.ink,
+          const _IconeNoir(
+            _Icone.chave,
+            tamanho: 38,
+            cor: _Noir.vermelhoEscuro,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  pvStr(view['palavraSecreta']),
-                  style: TextStyle(
-                    color: TurmoraColors.ink,
-                    fontSize: compacto ? 19 : 24,
-                    fontWeight: FontWeight.w900,
-                  ),
+                  pvStr(view['palavraSecreta']).toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _maquina(24, cor: _Noir.tinta, espacamento: 1.4),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   'Categoria: $categoria · não entregue!',
-                  style: const TextStyle(
-                    color: TurmoraColors.ink,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: _leitura(13, cor: _Noir.tintaSuave),
                 ),
               ],
             ),
           ),
+          const _Carimbo('SECRETO', tamanho: 11, angulo: -0.08),
         ],
       ),
     );
   }
 
-  Widget _linhaPista(Map<String, Object?> pista) {
+  /// Depoimento registrado: foto, nome datilografado e a pista
+  /// sublinhada de caneta vermelha.
+  Widget _linhaPista(Map<String, Object?> pista, int indice) {
     final vazia = pvStr(pista['texto']) == '—';
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
-        decoration: BoxDecoration(
-          color: TurmoraColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: TurmoraColors.border, width: 1.5),
-        ),
-        child: Row(
-          children: [
-            PlayerAvatar(
-              avatarId: pvAvatarId(pista),
-              corId: pvCorId(pista),
-              size: 34,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                pvStr(pista['nome']),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: TurmoraColors.muted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Transform.rotate(
+        angle: indice.isEven ? -0.006 : 0.006,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(9, 7, 14, 7),
+          decoration: BoxDecoration(
+            color: _Noir.papel,
+            borderRadius: BorderRadius.circular(2),
+            border: Border.all(color: const Color(0xFF8A7550), width: 0.8),
+            boxShadow: const [
+              BoxShadow(color: Color(0x80000000), offset: Offset(3, 3)),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(width: 4, height: 40, color: _Noir.vermelho),
+              const SizedBox(width: 9),
+              _FotoJogador(jogador: pista, tamanho: 32, mostrarNome: false),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      pvStr(pista['nome']).toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _maquina(
+                        10.5,
+                        cor: _Noir.tintaSuave,
+                        espacamento: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      vazia
+                          ? 'sem pista — silêncio suspeito'
+                          : '"${pvStr(pista['texto'])}"',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          _maquina(
+                            vazia ? 13 : 17,
+                            cor: vazia ? _Noir.vermelhoEscuro : _Noir.tinta,
+                            espacamento: 0.3,
+                          ).copyWith(
+                            decoration: vazia ? null : TextDecoration.underline,
+                            decorationColor: _Noir.vermelho.withValues(
+                              alpha: 0.65,
+                            ),
+                            decorationThickness: 2,
+                          ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            Text(
-              vazia ? 'sem pista' : pvStr(pista['texto']),
-              style: TextStyle(
-                color: vazia ? TurmoraColors.coral : TurmoraColors.paper,
-                fontSize: 16.5,
-                fontWeight: FontWeight.w900,
-                fontStyle: vazia ? FontStyle.italic : FontStyle.normal,
+              _IconeNoir(
+                _Icone.digital,
+                tamanho: 22,
+                cor: _Noir.tintaSuave.withValues(alpha: 0.55),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -969,20 +2814,30 @@ class _ImpostorViewState extends State<ImpostorView> {
   Widget _listaPistas() {
     final pistas = pvMapList(view['pistas']);
     if (pistas.isEmpty) {
-      return const Center(
-        child: Text(
-          'As pistas vão aparecer aqui, uma por vez…',
-          style: TextStyle(
-            color: TurmoraColors.muted,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _IconeNoir(
+              _Icone.pegada,
+              tamanho: 40,
+              cor: _Noir.dourado.withValues(alpha: 0.6),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'As pistas vão aparecer aqui, uma por vez…',
+              textAlign: TextAlign.center,
+              style: _leitura(14),
+            ),
+          ],
         ),
       );
     }
     return ListView(
       physics: const BouncingScrollPhysics(),
-      children: [for (final pista in pistas) _linhaPista(pista)],
+      children: [
+        for (var i = 0; i < pistas.length; i++) _linhaPista(pistas[i], i),
+      ],
     );
   }
 
@@ -997,56 +2852,41 @@ class _ImpostorViewState extends State<ImpostorView> {
               ? 'Pistas · volta ${pvInt(view['volta'])}/2'
               : 'Pistas',
         ),
-        const SizedBox(height: 12),
-        _cardPalavra(),
         const SizedBox(height: 14),
-        PartyCronometro(
+        _fichaPalavra(),
+        const SizedBox(height: 16),
+        _CronometroNoir(
           segundos: pvInt(view['segundosRestantes']),
           total: pvInt(view['tempoDaFase']),
-          cor: _cor,
         ),
         const SizedBox(height: 14),
         Expanded(child: _listaPistas()),
         const SizedBox(height: 10),
         if (minhaVez) ...[
-          _campoTexto(
-            _pistaController,
-            'Sua pista (uma palavra)',
-            Icons.chat_bubble_rounded,
+          _CampoNoir(
+            controller: _pistaController,
+            rotulo: 'Sua pista (uma palavra)',
+            icone: _Icone.digital,
+            onSubmitted: (_) => _enviarPista(),
           ),
           const SizedBox(height: 10),
-          PartyButton(
+          _BotaoNoir(
             label: 'Enviar pista',
-            icone: Icons.send_rounded,
-            cor: _cor,
-            corTexto: TurmoraColors.paper,
-            onPressed: () {
-              final texto = _pistaController.text.trim();
-              if (texto.isEmpty) return;
-              ServicoDeSom.instancia.efeito(EfeitoSonoro.envio);
-              _acao('pista', {'texto': texto});
-              _pistaController.clear();
-            },
+            icone: _Icone.documento,
+            onPressed: _enviarPista,
           ),
         ] else
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (vezDe.isNotEmpty)
-                PlayerAvatar(
-                  avatarId: pvAvatarId(vezDe),
-                  corId: pvCorId(vezDe),
-                  size: 34,
-                ),
-              const SizedBox(width: 10),
+                _FotoJogador(jogador: vezDe, tamanho: 34, mostrarNome: false),
+              const SizedBox(width: 12),
               Flexible(
                 child: Text(
-                  'Vez de ${pvStr(vezDe['nome'])} dar a pista…',
-                  style: const TextStyle(
-                    color: TurmoraColors.paper,
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w900,
-                  ),
+                  'DEPOIMENTO DE ${pvStr(vezDe['nome']).toUpperCase()}…',
+                  maxLines: 2,
+                  style: _maquina(14, espacamento: 0.8),
                 ),
               ),
             ],
@@ -1055,63 +2895,73 @@ class _ImpostorViewState extends State<ImpostorView> {
     );
   }
 
+  void _enviarPista() {
+    final texto = _pistaController.text.trim();
+    if (texto.isEmpty) return;
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.envio);
+    _acao('pista', {'texto': texto});
+    _pistaController.clear();
+  }
+
   Widget _telaDiscussao() {
     final falas = pvMapList(view['falas']);
+    final pistas = pvMapList(view['pistas']);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _cabecalho('Discussão'),
-        const SizedBox(height: 10),
-        const PartyTitulo('Quem está fingindo?', tamanho: 26),
+        const SizedBox(height: 12),
+        Text('QUEM ESTÁ FINGINDO?', style: _maquina(26, espacamento: 0.8)),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Conversem ao vivo: pista vaga, estranha ou vazia é suspeita. '
           'Quando a turma decidir, todo mundo confirma e abre a votação.',
-          style: TextStyle(
-            color: TurmoraColors.muted,
-            fontSize: 14,
-            height: 1.35,
-            fontWeight: FontWeight.w700,
-          ),
+          style: _leitura(14, altura: 1.35),
         ),
         const SizedBox(height: 14),
         Expanded(
           child: ListView(
             physics: const BouncingScrollPhysics(),
             children: [
-              for (final pista in pvMapList(view['pistas'])) _linhaPista(pista),
+              for (var i = 0; i < pistas.length; i++) _linhaPista(pistas[i], i),
               if (falas.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
+                Text(
+                  'DECLARAÇÕES DA TURMA',
+                  style: _maquina(11, cor: _Noir.dourado, espacamento: 1.6),
+                ),
+                const SizedBox(height: 9),
                 for (final fala in falas)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: 9),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        PlayerAvatar(
-                          avatarId: pvAvatarId(fala),
-                          corId: pvCorId(fala),
-                          size: 30,
+                        _FotoJogador(
+                          jogador: fala,
+                          tamanho: 30,
+                          mostrarNome: false,
                         ),
-                        const SizedBox(width: 9),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Container(
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                            padding: const EdgeInsets.fromLTRB(13, 9, 13, 9),
                             decoration: BoxDecoration(
-                              color: TurmoraColors.surfaceRaised,
-                              borderRadius: BorderRadius.circular(13),
-                              border: Border.all(
-                                color: TurmoraColors.border,
-                                width: 1.5,
-                              ),
+                              color: _Noir.papelClaro,
+                              borderRadius: BorderRadius.circular(2),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x80000000),
+                                  offset: Offset(3, 3),
+                                ),
+                              ],
                             ),
                             child: Text(
                               '${pvStr(fala['nome'])}: ${pvStr(fala['texto'])}',
-                              style: const TextStyle(
-                                color: TurmoraColors.paper,
-                                fontSize: 13.5,
-                                height: 1.3,
-                                fontWeight: FontWeight.w700,
+                              style: _leitura(
+                                13.5,
+                                cor: _Noir.tinta,
+                                altura: 1.3,
                               ),
                             ),
                           ),
@@ -1124,18 +2974,18 @@ class _ImpostorViewState extends State<ImpostorView> {
           ),
         ),
         const SizedBox(height: 10),
-        PartyConfirmBar(
+        _ConfirmBarNoir(
           jogadores: _jogadores,
           confirmados: pvStrList(view['confirmados']),
           euConfirmei: pvBool(view['euConfirmei']),
           rotulo: 'Pronto, abrir votação',
-          cor: _cor,
           onConfirmar: () => _acao('confirmar'),
         ),
       ],
     );
   }
 
+  /// Votação no quadro de cortiça: apontar a foto do suspeito.
   Widget _telaVotacao() {
     final meuId = pvStr(view['meuId']);
     final jaVotei = pvBool(view['jaVotei']);
@@ -1147,43 +2997,38 @@ class _ImpostorViewState extends State<ImpostorView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _cabecalho('Votação'),
-        const SizedBox(height: 10),
-        const PartyTitulo('Quem é o impostor?', tamanho: 26),
+        const SizedBox(height: 12),
+        Text('QUEM É O IMPOSTOR?', style: _maquina(26, espacamento: 0.8)),
         const SizedBox(height: 6),
         Text(
           jaVotei
-              ? 'Voto registrado! Esperando a turma '
+              ? 'Acusação registrada! Esperando a turma '
                     '(${pvInt(view['votosRegistrados'])}/${_jogadores.length}).'
-              : 'Toque em quem você desconfia. Voto enviado não muda!',
-          style: const TextStyle(
-            color: TurmoraColors.muted,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
+              : 'Aponte o suspeito no quadro. Voto enviado não muda!',
+          style: _leitura(14, cor: _Noir.claro.withValues(alpha: 0.85)),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         Expanded(
           child: GridView.count(
             crossAxisCount: 3,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 0.92,
+            mainAxisSpacing: 14,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.86,
             physics: const BouncingScrollPhysics(),
             children: [
-              for (final candidato in candidatos) _cardVoto(candidato, jaVotei),
+              for (var i = 0; i < candidatos.length; i++)
+                _fotoSuspeito(candidatos[i], jaVotei, i),
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        PartyButton(
+        const SizedBox(height: 12),
+        _BotaoNoir(
           label: jaVotei
               ? 'Voto enviado'
               : (_votoSelecionado == null
                     ? 'Escolha alguém'
                     : 'Votar em ${pvStr(_jogadorPorId(_votoSelecionado!)['nome'])}'),
-          icone: Icons.how_to_vote_rounded,
-          cor: _cor,
-          corTexto: TurmoraColors.paper,
+          icone: _Icone.alvo,
           onPressed: jaVotei || _votoSelecionado == null
               ? null
               : () {
@@ -1195,7 +3040,13 @@ class _ImpostorViewState extends State<ImpostorView> {
     );
   }
 
-  Widget _cardVoto(Map<String, Object?> candidato, bool jaVotei) {
+  /// Polaroid presa no quadro com alfinete; selecionada ganha círculo
+  /// de caneta vermelha e carimbo SUSPEITO.
+  Widget _fotoSuspeito(
+    Map<String, Object?> candidato,
+    bool jaVotei,
+    int indice,
+  ) {
     final id = pvStr(candidato['id']);
     final selecionado = _votoSelecionado == id || pvStr(view['meuVoto']) == id;
     final pista = pvMapList(view['pistas'])
@@ -1209,55 +3060,111 @@ class _ImpostorViewState extends State<ImpostorView> {
               ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
               setState(() => _votoSelecionado = id);
             },
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: selecionado ? _cor : TurmoraColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selecionado ? TurmoraColors.ink : TurmoraColors.border,
-            width: 2.5,
-          ),
-          boxShadow: selecionado
-              ? [partySombraDura(TurmoraColors.ink, 3)]
-              : const [],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+      child: Transform.rotate(
+        angle: indice.isEven ? -0.022 : 0.022,
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            PlayerAvatar(
-              avatarId: pvAvatarId(candidato),
-              corId: pvCorId(candidato),
-              size: 44,
-            ),
-            const SizedBox(height: 5),
-            Text(
-              pvStr(candidato['nome']),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: selecionado ? TurmoraColors.paper : TurmoraColors.paper,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w900,
+            Container(
+              padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
+              decoration: BoxDecoration(
+                color: _Noir.papelClaro,
+                borderRadius: BorderRadius.circular(2),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0xB3000000),
+                    offset: Offset(4, 5),
+                    blurRadius: 2,
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    color: const Color(0xFF3A2B1A),
+                    alignment: Alignment.center,
+                    child: PlayerAvatar(
+                      avatarId: pvAvatarId(candidato),
+                      corId: pvCorId(candidato),
+                      size: 49,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    pvStr(candidato['nome']).toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _maquina(12.5, cor: _Noir.tinta, espacamento: 0.4),
+                  ),
+                  Text(
+                    pista.isEmpty ? 'sem pista' : '"$pista"',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _maquina(
+                      11,
+                      cor: pista.isEmpty
+                          ? _Noir.vermelhoEscuro
+                          : _Noir.tintaSuave,
+                      espacamento: 0.2,
+                    ),
+                  ),
+                ],
               ),
             ),
-            Text(
-              pista.isEmpty ? 'sem pista' : '"$pista"',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: selecionado ? TurmoraColors.paper : TurmoraColors.muted,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
+            // Alfinete vermelho prendendo a foto no quadro.
+            Positioned(
+              top: -6,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _Noir.vermelho,
+                    border: Border.all(color: _Noir.vermelhoEscuro, width: 1.5),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x99000000), offset: Offset(2, 2)),
+                    ],
+                  ),
+                  child: Align(
+                    alignment: const Alignment(-0.4, -0.4),
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _Noir.luz,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
+            if (selecionado) ...[
+              const Positioned.fill(child: IgnorePointer(child: _Rabisco())),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 16,
+                child: Center(
+                  child: _Carimbo('SUSPEITO', tamanho: 11, angulo: -0.14),
+                ),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  /// Revelação deitada: cabe inteira sem rolagem (até 12 jogadores).
+  /// Revelação deitada no quadro de cortiça: veredito carimbado à
+  /// esquerda, fotos acusadas com os votantes à direita. Cabe
+  /// inteira sem rolagem (até 12 jogadores, 844x390/800x360/915x412).
   Widget _telaRevelacao() {
     final impostores = pvMapList(view['impostores']);
     final votos = pvMapList(view['votos']);
@@ -1275,17 +3182,17 @@ class _ImpostorViewState extends State<ImpostorView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _cabecalho('Revelação', pequeno: true),
-        const SizedBox(height: 2),
+        _cabecalho('Revelação'),
+        const SizedBox(height: 8),
         Expanded(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                width: 250,
-                child: PartyCard(
-                  cor: escapou ? TurmoraColors.yellow : _cor,
-                  padding: const EdgeInsets.all(13),
+                width: 248,
+                child: _Ficha(
+                  rotacao: -0.008,
+                  padding: const EdgeInsets.fromLTRB(20, 14, 16, 12),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -1294,43 +3201,38 @@ class _ImpostorViewState extends State<ImpostorView> {
                             ? 'O impostor escapou!'
                             : 'Impostor desmascarado!',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: escapou
-                              ? TurmoraColors.ink
-                              : TurmoraColors.paper,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                        ),
+                        style: _maquina(17, cor: _Noir.tinta, espacamento: 0.4),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          for (final impostor in impostores)
+                          for (var i = 0; i < impostores.length; i++)
                             Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 5,
                               ),
-                              child: PartyJogadorChip(
-                                jogador: impostor,
-                                tamanho: 40,
+                              child: _FotoJogador(
+                                jogador: impostores[i],
+                                tamanho: 38,
+                                rotacao: i.isEven ? -0.04 : 0.04,
                               ),
                             ),
                         ],
                       ),
-                      const SizedBox(height: 9),
+                      const SizedBox(height: 8),
+                      _Carimbo(
+                        escapou ? 'ESCAPOU' : 'CULPADO',
+                        tamanho: 13,
+                        angulo: escapou ? 0.07 : -0.09,
+                      ),
+                      const SizedBox(height: 7),
                       Text(
                         palavra.isEmpty
                             ? 'Ele ainda vai chutar a palavra…'
                             : 'A palavra era "$palavra"',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: escapou
-                              ? TurmoraColors.ink
-                              : TurmoraColors.paper,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                        ),
+                        style: _leitura(13.5, cor: _Noir.tintaSuave),
                       ),
                     ],
                   ),
@@ -1338,25 +3240,46 @@ class _ImpostorViewState extends State<ImpostorView> {
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: Wrap(
-                  spacing: 9,
-                  runSpacing: 9,
-                  children: [
-                    for (final alvo in alvos)
-                      _cardVotosRecebidos(alvo.key, alvo.value),
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final colunas = alvos.length <= 4 ? 2 : 3;
+                    final linhas = (alvos.length / colunas).ceil().clamp(1, 99);
+                    const espaco = 9.0;
+                    final larguraCard =
+                        (constraints.maxWidth - espaco * (colunas - 1)) /
+                        colunas;
+                    final alturaCard = math.min(
+                      76.0,
+                      (constraints.maxHeight - espaco * (linhas - 1)) / linhas,
+                    );
+                    return Wrap(
+                      spacing: espaco,
+                      runSpacing: espaco,
+                      children: [
+                        for (var i = 0; i < alvos.length; i++)
+                          SizedBox(
+                            width: larguraCard,
+                            height: alturaCard,
+                            child: _cardVotosRecebidos(
+                              alvos[i].key,
+                              alvos[i].value,
+                              i,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        PartyConfirmBar(
+        const SizedBox(height: 10),
+        _ConfirmBarNoir(
           jogadores: _jogadores,
           confirmados: pvStrList(view['confirmados']),
           euConfirmei: pvBool(view['euConfirmei']),
           rotulo: escapou ? 'Ver o placar' : 'Hora do chute!',
-          cor: TurmoraColors.mint,
           compacto: true,
           onConfirmar: () => _acao('confirmar'),
         ),
@@ -1364,60 +3287,89 @@ class _ImpostorViewState extends State<ImpostorView> {
     );
   }
 
-  Widget _cardVotosRecebidos(String alvoId, List<String> votantes) {
+  /// Foto acusada no quadro: quem foi apontado e quem apontou.
+  Widget _cardVotosRecebidos(String alvoId, List<String> votantes, int indice) {
     final alvo = _jogadorPorId(alvoId);
     final ehImpostor = pvMapList(view['impostores'])
         .any((i) => pvStr(i['id']) == alvoId);
-    return Container(
-      width: 158,
-      padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
-      decoration: BoxDecoration(
-        color: ehImpostor ? _cor : TurmoraColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: ehImpostor ? TurmoraColors.ink : TurmoraColors.border,
-          width: 2.2,
-        ),
-        boxShadow: ehImpostor
-            ? [partySombraDura(TurmoraColors.ink, 3)]
-            : const [],
-      ),
-      child: Row(
+    return Transform.rotate(
+      angle: indice.isEven ? -0.01 : 0.01,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          PlayerAvatar(
-            avatarId: pvAvatarId(alvo),
-            corId: pvCorId(alvo),
-            size: 34,
-          ),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+          Container(
+            padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
+            decoration: BoxDecoration(
+              color: ehImpostor ? const Color(0xFF3A1214) : _Noir.papelClaro,
+              borderRadius: BorderRadius.circular(2),
+              border: Border.all(
+                color: ehImpostor ? _Noir.vermelho : _Noir.papelSombra,
+                width: ehImpostor ? 2 : 1,
+              ),
+              boxShadow: const [
+                BoxShadow(color: Color(0x99000000), offset: Offset(3, 4)),
+              ],
+            ),
+            child: Row(
               children: [
-                Text(
-                  '${pvStr(alvo['nome'])} · ${votantes.length}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: TurmoraColors.paper,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w900,
+                PlayerAvatar(
+                  avatarId: pvAvatarId(alvo),
+                  corId: pvCorId(alvo),
+                  size: 34,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${pvStr(alvo['nome'])} · ${votantes.length}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _maquina(
+                          12.5,
+                          cor: ehImpostor ? _Noir.claro : _Noir.tinta,
+                          espacamento: 0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Wrap(
+                        spacing: 2,
+                        runSpacing: 2,
+                        children: [
+                          for (final votanteId in votantes)
+                            PlayerAvatar(
+                              avatarId: pvAvatarId(_jogadorPorId(votanteId)),
+                              corId: pvCorId(_jogadorPorId(votanteId)),
+                              size: 16,
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 2),
-                Wrap(
-                  spacing: 2,
-                  children: [
-                    for (final votanteId in votantes)
-                      PlayerAvatar(
-                        avatarId: pvAvatarId(_jogadorPorId(votanteId)),
-                        corId: pvCorId(_jogadorPorId(votanteId)),
-                        size: 17,
-                      ),
-                  ],
-                ),
+                if (ehImpostor)
+                  const _IconeNoir(
+                    _Icone.alvo,
+                    tamanho: 20,
+                    cor: _Noir.vermelho,
+                  ),
               ],
+            ),
+          ),
+          Positioned(
+            top: -5,
+            left: 10,
+            child: Container(
+              width: 11,
+              height: 11,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _Noir.vermelho,
+                border: Border.all(color: _Noir.vermelhoEscuro, width: 1.2),
+              ),
             ),
           ),
         ],
@@ -1425,6 +3377,7 @@ class _ImpostorViewState extends State<ImpostorView> {
     );
   }
 
+  /// Chute final: interrogatório sob o abajur.
   Widget _telaChute() {
     final souPego = pvBool(view['souPego']);
     final jaChutei = pvBool(view['jaChutei']);
@@ -1436,116 +3389,120 @@ class _ImpostorViewState extends State<ImpostorView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _cabecalho('Chute final'),
-        const SizedBox(height: 12),
-        PartyCard(
-          cor: _cor,
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF2A0E10),
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: _Noir.vermelho, width: 1.8),
+            boxShadow: const [
+              BoxShadow(color: Color(0xB3000000), offset: Offset(5, 6)),
+            ],
+          ),
           child: Column(
             children: [
-              const Icon(
-                Icons.gps_fixed_rounded,
-                size: 40,
-                color: TurmoraColors.paper,
-              ),
-              const SizedBox(height: 10),
+              const _IconeNoir(_Icone.alvo, tamanho: 46, cor: _Noir.luz),
+              const SizedBox(height: 12),
               Text(
                 souPego
                     ? 'Você foi pego! Qual era a palavra?'
                     : '$nomePego foi pego e vai chutar a palavra…',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: TurmoraColors.paper,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w900,
-                ),
+                style: _maquina(19, espacamento: 0.4),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 7),
               Text(
                 souPego
                     ? 'Acertar rende +150 pontos. Pense nas pistas da turma!'
                     : 'Se ele acertar, leva +150. Torça (ou não)…',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: TurmoraColors.paper,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: _leitura(13.5, cor: _Noir.claro),
               ),
+              const SizedBox(height: 12),
+              const _Carimbo('ÚLTIMA CHANCE', tamanho: 11, angulo: -0.06),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        PartyCronometro(
+        const SizedBox(height: 16),
+        _CronometroNoir(
           segundos: pvInt(view['segundosRestantes']),
           total: pvInt(view['tempoDaFase']),
-          cor: _cor,
         ),
         const SizedBox(height: 14),
         Expanded(child: _listaPistas()),
         const SizedBox(height: 10),
         if (souPego && !jaChutei) ...[
-          _campoTexto(
-            _chuteController,
-            'Seu chute (a palavra secreta)',
-            Icons.gps_fixed_rounded,
+          _CampoNoir(
+            controller: _chuteController,
+            rotulo: 'Seu chute (a palavra secreta)',
+            icone: _Icone.alvo,
+            onSubmitted: (_) => _enviarChute(),
           ),
           const SizedBox(height: 10),
-          PartyButton(
+          _BotaoNoir(
             label: 'Chutar!',
-            icone: Icons.send_rounded,
-            cor: TurmoraColors.yellow,
-            onPressed: () {
-              final texto = _chuteController.text.trim();
-              if (texto.isEmpty) return;
-              ServicoDeSom.instancia.efeito(EfeitoSonoro.envio);
-              _acao('chute', {'texto': texto});
-            },
+            tipo: _BotaoTipo.dourado,
+            icone: _Icone.alvo,
+            onPressed: _enviarChute,
           ),
         ] else
           Text(
             jaChutei ? 'Chute enviado! Segura a emoção…' : 'Esperando o chute…',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: TurmoraColors.paper,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-            ),
+            style: _maquina(14, espacamento: 0.8),
           ),
       ],
     );
   }
 
-  /// Placar deitado em duas colunas: cabe inteiro sem rolagem.
+  void _enviarChute() {
+    final texto = _chuteController.text.trim();
+    if (texto.isEmpty) return;
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.envio);
+    _acao('chute', {'texto': texto});
+  }
+
+  /// Placar deitado: relatório datilografado em duas colunas, cabe
+  /// inteiro sem rolagem.
   Widget _telaPlacar() {
     final placar = pvMapList(view['placar']);
     final metade = (placar.length / 2).ceil();
     final chutes = pvMapList(view['chutes']);
     final palavra = pvStr(view['palavraSecreta']);
+    final resumo = [
+      if (palavra.isNotEmpty) 'A palavra era "$palavra".',
+      for (final chute in chutes)
+        pvBool(chute['acertou'])
+            ? 'O impostor chutou "${pvStr(chute['texto'])}" e acertou!'
+            : 'O impostor chutou "${pvStr(chute['texto'])}" e errou!',
+    ].join(' ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _cabecalho('Placar da rodada', pequeno: true),
+        _cabecalho('Placar da rodada'),
         const SizedBox(height: 4),
-        Text(
-          [
-            if (palavra.isNotEmpty) 'A palavra era "$palavra".',
-            for (final chute in chutes)
-              pvBool(chute['acertou'])
-                  ? 'O impostor chutou "${pvStr(chute['texto'])}" e acertou!'
-                  : 'O impostor chutou "${pvStr(chute['texto'])}" e errou!',
-          ].join(' '),
-          style: const TextStyle(
-            color: TurmoraColors.muted,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w800,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                resumo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _maquina(12.5, cor: _Noir.apagado, espacamento: 0.3),
+              ),
+            ),
+            const SizedBox(width: 12),
+            const _Carimbo('REGISTRADO', tamanho: 9.5, angulo: 0.05),
+          ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Expanded(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: PartyPlacar(
+                child: _PlacarNoir(
                   placar: placar.take(metade).toList(),
                   meuId: pvStr(view['meuId']),
                   compacto: true,
@@ -1553,7 +3510,7 @@ class _ImpostorViewState extends State<ImpostorView> {
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: PartyPlacar(
+                child: _PlacarNoir(
                   placar: placar.skip(metade).toList(),
                   meuId: pvStr(view['meuId']),
                   compacto: true,
@@ -1563,14 +3520,13 @@ class _ImpostorViewState extends State<ImpostorView> {
           ),
         ),
         const SizedBox(height: 6),
-        PartyConfirmBar(
+        _ConfirmBarNoir(
           jogadores: _jogadores,
           confirmados: pvStrList(view['confirmados']),
           euConfirmei: pvBool(view['euConfirmei']),
           rotulo: _rodada >= pvInt(view['totalRodadas'])
               ? 'Ver o pódio'
               : 'Próxima rodada',
-          cor: TurmoraColors.mint,
           compacto: true,
           onConfirmar: () => _acao('confirmar'),
         ),
@@ -1578,16 +3534,77 @@ class _ImpostorViewState extends State<ImpostorView> {
     );
   }
 
+  /// Pódio: caso encerrado, foto do melhor detetive e o relatório.
   Widget _telaFim() {
+    final placar = pvMapList(view['placar']);
+    final vencedor = placar.isEmpty ? const <String, Object?>{} : placar.first;
+    final euVenci = pvStr(vencedor['id']) == pvStr(view['meuId']);
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
-      child: PartyPodio(
-        placar: pvMapList(view['placar']),
-        meuId: pvStr(view['meuId']),
-        isHost: widget.isHost,
-        titulo: 'Fim da caçada!',
-        onRevanche: () => _acao('revanche'),
-        onSair: () => Navigator.of(context).maybePop(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _cabecalho('Fim da caçada'),
+          const SizedBox(height: 18),
+          Center(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _FotoJogador(jogador: vencedor, tamanho: 92, rotacao: -0.03),
+                const Positioned(
+                  right: -46,
+                  bottom: 6,
+                  child: _Carimbo('CASO ENCERRADO', tamanho: 11, angulo: -0.12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'FIM DA CAÇADA!',
+            textAlign: TextAlign.center,
+            style: _maquina(30, espacamento: 1.6),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            euVenci
+                ? 'Você venceu! A turma que se cuide na revanche.'
+                : '${pvStr(vencedor['nome'])} venceu com ${pvInt(vencedor['pontos'])} pontos.',
+            textAlign: TextAlign.center,
+            style: _leitura(15),
+          ),
+          const SizedBox(height: 14),
+          const _FitaInterdicao(
+            altura: 20,
+            texto: 'NÃO ULTRAPASSE · CASO ENCERRADO · NÃO ULTRAPASSE',
+          ),
+          const SizedBox(height: 18),
+          _PlacarNoir(
+            placar: placar,
+            meuId: pvStr(view['meuId']),
+            mostrarRodada: false,
+          ),
+          const SizedBox(height: 16),
+          if (widget.isHost)
+            _BotaoNoir(
+              label: 'Revanche!',
+              icone: _Icone.lupa,
+              onPressed: () => _acao('revanche'),
+            )
+          else
+            Text(
+              'Esperando o anfitrião decidir a revanche…',
+              textAlign: TextAlign.center,
+              style: _maquina(12.5, cor: _Noir.apagado, espacamento: 0.6),
+            ),
+          const SizedBox(height: 12),
+          _BotaoNoir(
+            label: 'Voltar ao catálogo',
+            tipo: _BotaoTipo.escuro,
+            icone: _Icone.documento,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ],
       ),
     );
   }
@@ -1652,7 +3669,11 @@ class _ImpostorSoloScreenState extends State<ImpostorSoloScreen> {
     if (erro != null && mounted) {
       ServicoDeSom.instancia.efeito(EfeitoSonoro.erro);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(erro), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text(erro, style: _maquina(13, cor: _Noir.claro)),
+          backgroundColor: _Noir.vermelhoEscuro,
+          duration: const Duration(seconds: 2),
+        ),
       );
     }
     if (mounted) setState(() {});
@@ -1661,7 +3682,7 @@ class _ImpostorSoloScreenState extends State<ImpostorSoloScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TurmoraColors.background,
+      backgroundColor: _Noir.fundo,
       body: Stack(
         children: [
           ImpostorView(
@@ -1675,14 +3696,13 @@ class _ImpostorSoloScreenState extends State<ImpostorSoloScreen> {
             left: 14,
             child: SafeArea(
               child: Material(
-                color: TurmoraColors.surface,
-                shape: const CircleBorder(),
+                color: Colors.black.withValues(alpha: 0.55),
+                shape: CircleBorder(
+                  side: BorderSide(color: _Noir.dourado.withValues(alpha: 0.6)),
+                ),
                 child: IconButton(
                   tooltip: 'Sair da partida',
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: TurmoraColors.paper,
-                  ),
+                  icon: const Icon(Icons.close_rounded, color: _Noir.claro),
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
               ),

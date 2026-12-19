@@ -1,4 +1,5 @@
-/// Trilha sonora e efeitos do Turmora, do Complete a frase e do Stop.
+/// Trilha sonora e efeitos da Turmora e dos seus jogos (Complete a
+/// frase, Stop!, Desenho, Impostor, Mímica e Quem sou eu?).
 ///
 /// ## Áudio de mídia, não de toque/notificação
 ///
@@ -38,6 +39,14 @@
 /// som.pausarParaSegundoPlano();               // app foi para trás
 /// som.retomarDoSegundoPlano();                // app voltou
 /// ```
+///
+/// Identidade por jogo (4.1.0): Desenho é ateliê (vibrafone/marimba,
+/// rabiscos de lápis e papel), Impostor é suspense noir (pizzicato,
+/// clarinete, batimento cardíaco e vinil, sem bateria genérica),
+/// Mímica é teatro/orquestra (cordas, metais, tímpano, cortina e
+/// aplausos) e Quem sou eu? é arquivo (carimbos, gaveta de fichário,
+/// papel manila e máquina de escrever). Gerador:
+/// `tool/gerar_trilhas_jogos.py`.
 ///
 /// As chamadas antigas ([ServicoDeSom.tocarAmbiente],
 /// [ServicoDeSom.tocarAmbienteCompleteFrase], [ClimaSonoro]) continuam
