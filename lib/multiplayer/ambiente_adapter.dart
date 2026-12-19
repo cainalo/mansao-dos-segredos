@@ -50,113 +50,141 @@ int _maisPerto(int valor, List<int> opcoes) {
   return melhor;
 }
 
-/// Traduz a configuração votada da noite (geral do anfitrião +
-/// itens mais votados) para o adaptador real de cada jogo.
-///
-/// * REMATE: modo/rodadas/tempo de escrita da parte geral;
-///   categorias temáticas votadas filtram o banco de frases.
-/// * STOP: rodadas/tempo da parte geral; as categorias votadas são
-///   exatamente as da partida (ex.: 8 votadas = 8 por rodada).
-/// * RABISCO: categorias de temas votadas; tempo de desenho da
-///   parte geral; rodadas viram o comprimento da corrente.
-/// * FARSANTE: categorias votadas; rodadas e tempo de pista.
-/// * CORPO FALA: categorias votadas; voltas e tempo da vez.
-/// * CODINOME: categorias votadas; rodadas e tempo da vez.
+/// Configuração de cada jogo traduzida da votação da noite
+/// (geral do anfitrião + itens mais votados). É a MESMA tradução
+/// no multiplayer e no solo com bots: iniciar na noite começa a
+/// partida direto com isto, sem cair no setup do jogo isolado.
+FraseConfig configRemateNoite(
+  ConfiguracaoGeralAmbiente geral,
+  List<String> itens,
+) => FraseConfig(
+  modo: FraseConfig.modoIds.contains(geral.modo)
+      ? geral.modo
+      : FraseConfig.modoClassico,
+  rounds: geral.rodadas.clamp(1, 20),
+  writeSeconds: geral.tempoSegundos.clamp(15, 300),
+  categorias: itens,
+);
+
+StopConfig configStopNoite(
+  ConfiguracaoGeralAmbiente geral,
+  List<String> itens,
+) {
+  final tempo = geral.tempoSegundos.clamp(15, 300);
+  // Modo família não deixa categoria polêmica votada entrar; a
+  // conta por rodada é sobre a lista já filtrada, para o início
+  // não ser recusado por categoria que nem vai jogar.
+  final escolhidas = geral.modo == 'familia'
+      ? [
+          for (final id in itens)
+            if (!stopCategorias
+                .where((c) => c.id == id)
+                .any((c) => c.temas.contains('polemica')))
+              id,
+        ]
+      : itens;
+  return StopConfig(
+    rodadas: geral.rodadas.clamp(1, 20),
+    segundosEscrita: tempo.clamp(30, 300),
+    // As votadas são o conjunto da partida (ex.: 8); por rodada
+    // jogam até 6, sorteadas sem repetir enquanto houver novas.
+    categoriasPorRodada: escolhidas.isEmpty
+        ? 6
+        : math.min(6, escolhidas.length),
+    tema: switch (geral.modo) {
+      'familia' => StopConfig.temaFamilia,
+      'polemica' => StopConfig.temaPolemica,
+      _ => StopConfig.temaClassico,
+    },
+    categoriasEscolhidasIds: escolhidas,
+    incluirCategoriasDoBanco: escolhidas.isEmpty,
+  );
+}
+
+DesenhoConfig configRabiscoNoite(
+  ConfiguracaoGeralAmbiente geral,
+  List<String> itens,
+) {
+  final tempo = geral.tempoSegundos.clamp(15, 300);
+  return DesenhoConfig(
+    comprimento: switch (geral.modo) {
+      'relampago' => 'curta',
+      'maratona' => 'completa',
+      _ => 'media',
+    },
+    tempoDesenho: tempo.clamp(30, 180),
+    tempoPalpite: (tempo / 2).round().clamp(15, 120),
+    tempoTema: (tempo / 2).round().clamp(15, 120),
+    categorias: itens,
+  );
+}
+
+ImpostorConfig configFarsanteNoite(
+  ConfiguracaoGeralAmbiente geral,
+  List<String> itens,
+) => ImpostorConfig(
+  rodadas: geral.rodadas.clamp(1, 10),
+  categoriasIds: itens,
+  tempoPista: _maisPerto(geral.tempoSegundos.clamp(15, 300), const [
+    30,
+    45,
+    60,
+  ]),
+  duasVoltas: geral.modo == 'maratona',
+);
+
+MimicaConfig configCorpoFalaNoite(
+  ConfiguracaoGeralAmbiente geral,
+  List<String> itens,
+) => MimicaConfig(
+  voltas: geral.rodadas.clamp(1, 3),
+  segundosPorVez: _maisPerto(geral.tempoSegundos.clamp(15, 300), const [
+    60,
+    90,
+    120,
+  ]),
+  dificuldade: switch (geral.modo) {
+    'familia' => 'facil',
+    'maratona' => 'dificil',
+    _ => 'misto',
+  },
+  categorias: itens,
+);
+
+QuemSouEuConfig configCodinomeNoite(
+  ConfiguracaoGeralAmbiente geral,
+  List<String> itens,
+) => QuemSouEuConfig(
+  rodadas: geral.rodadas.clamp(1, 3),
+  categorias: itens,
+  segundosVez: geral.tempoSegundos.clamp(15, 300),
+  tetoPerguntas: switch (geral.modo) {
+    'relampago' => 10,
+    'maratona' => 20,
+    _ => 15,
+  },
+);
+
+/// Adaptador real de cada jogo já configurado pela votação.
 GameAdapter criarAdaptadorJogoNoite(
   String jogoId,
   ConfiguracaoGeralAmbiente geral,
   List<String> itens, {
   List<FrasePrompt> frasesGuardadas = const [],
   void Function(String texto, String quadroId)? onFraseCriada,
-}) {
-  final rodadas = geral.rodadas.clamp(1, 20);
-  final tempo = geral.tempoSegundos.clamp(15, 300);
-  return switch (jogoId) {
-    'ultima-palavra' => CompleteFraseAdapter(
-      config: FraseConfig(
-        modo: FraseConfig.modoIds.contains(geral.modo)
-            ? geral.modo
-            : FraseConfig.modoClassico,
-        rounds: rodadas,
-        writeSeconds: tempo,
-        categorias: itens,
-      ),
-      frasesGuardadas: frasesGuardadas,
-      onFraseCriada: onFraseCriada,
-    ),
-    'stop' => StopAdapter(
-      config: StopConfig(
-        rodadas: rodadas,
-        segundosEscrita: tempo.clamp(30, 300),
-        // As votadas são o conjunto da partida (ex.: 8); por rodada
-        // jogam até 6, sorteadas sem repetir enquanto houver novas.
-        categoriasPorRodada: itens.isEmpty ? 6 : math.min(6, itens.length),
-        tema: switch (geral.modo) {
-          'familia' => StopConfig.temaFamilia,
-          'polemica' => StopConfig.temaPolemica,
-          _ => StopConfig.temaClassico,
-        },
-        // Modo família não deixa categoria polêmica votada entrar.
-        categoriasEscolhidasIds: geral.modo == 'familia'
-            ? [
-                for (final id in itens)
-                  if (!stopCategorias
-                      .where((c) => c.id == id)
-                      .any((c) => c.temas.contains('polemica')))
-                    id,
-              ]
-            : itens,
-        incluirCategoriasDoBanco: false,
-      ),
-    ),
-    'desenho' => DesenhoAdapter(
-      config: DesenhoConfig(
-        comprimento: switch (geral.modo) {
-          'relampago' => 'curta',
-          'maratona' => 'completa',
-          _ => 'media',
-        },
-        tempoDesenho: tempo.clamp(30, 180),
-        tempoPalpite: (tempo / 2).round().clamp(15, 120),
-        tempoTema: (tempo / 2).round().clamp(15, 120),
-        categorias: itens,
-      ),
-    ),
-    'impostor' => ImpostorAdapter(
-      config: ImpostorConfig(
-        rodadas: rodadas.clamp(1, 10),
-        categoriasIds: itens,
-        tempoPista: _maisPerto(tempo, const [30, 45, 60]),
-        duasVoltas: geral.modo == 'maratona',
-      ),
-    ),
-    'mimica' => MimicaAdapter(
-      config: MimicaConfig(
-        voltas: rodadas.clamp(1, 3),
-        segundosPorVez: _maisPerto(tempo, const [60, 90, 120]),
-        dificuldade: switch (geral.modo) {
-          'familia' => 'facil',
-          'maratona' => 'dificil',
-          _ => 'misto',
-        },
-        categorias: itens,
-      ),
-    ),
-    'quem-sou-eu' => QuemSouEuAdapter(
-      config: QuemSouEuConfig(
-        rodadas: rodadas.clamp(1, 3),
-        categorias: itens,
-        segundosVez: tempo,
-        tetoPerguntas: switch (geral.modo) {
-          'relampago' => 10,
-          'maratona' => 20,
-          _ => 15,
-        },
-      ),
-    ),
-    _ => throw ArgumentError('Jogo desconhecido no ambiente: $jogoId'),
-  };
-}
+}) => switch (jogoId) {
+  'ultima-palavra' => CompleteFraseAdapter(
+    config: configRemateNoite(geral, itens),
+    frasesGuardadas: frasesGuardadas,
+    onFraseCriada: onFraseCriada,
+  ),
+  'stop' => StopAdapter(config: configStopNoite(geral, itens)),
+  'desenho' => DesenhoAdapter(config: configRabiscoNoite(geral, itens)),
+  'impostor' => ImpostorAdapter(config: configFarsanteNoite(geral, itens)),
+  'mimica' => MimicaAdapter(config: configCorpoFalaNoite(geral, itens)),
+  'quem-sou-eu' => QuemSouEuAdapter(config: configCodinomeNoite(geral, itens)),
+  _ => throw ArgumentError('Jogo desconhecido no ambiente: $jogoId'),
+};
 
 /// Pontos finais por jogador a partir da visão do pódio de um jogo
 /// (`placar` com `id` + `pontos`, como todos os seis expõem).

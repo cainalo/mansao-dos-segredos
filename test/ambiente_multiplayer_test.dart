@@ -402,9 +402,14 @@ void main() {
       final inicio = room.startAmbienteGame(room.host.id);
       expect(inicio.ok, isFalse);
       expect(inicio.errorMessage, contains('pelo menos 4'));
-      // Cancela e volta para a fila sem travar a noite.
+      // Cancela e volta para o resultado da configuração, com
+      // tempo/rodadas/itens preservados: tentar de novo é um
+      // toque em Começar, sem refazer a configuração.
+      final itensAntes = List.of(ambiente.itensSelecionados);
       expect(_acao(room, room.host.id, {'acao': 'cancelar_jogo'}), isNull);
-      expect(ambiente.fase, FaseAmbiente.fila);
+      expect(ambiente.fase, FaseAmbiente.configuracao);
+      expect(ambiente.etapaConfiguracao, 2);
+      expect(ambiente.itensSelecionados, itensAntes);
       expect(adapter.jogoAtual, isNull);
     });
 

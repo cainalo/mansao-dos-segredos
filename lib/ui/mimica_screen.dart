@@ -2519,7 +2519,7 @@ class _MimicaSetupScreenState extends State<MimicaSetupScreen> {
                             onPressed: () => _abrir(
                               _MimicaSoloSetup(
                                 onComecar: (bots) => _abrir(
-                                  _MimicaSoloScreen(
+                                  MimicaSoloScreen(
                                     config: _config,
                                     quantidadeBots: bots,
                                   ),
@@ -3175,17 +3175,21 @@ class _MimicaSoloSetupState extends State<_MimicaSoloSetup> {
 // Modo solo
 // ---------------------------------------------------------------------------
 
-class _MimicaSoloScreen extends StatefulWidget {
-  const _MimicaSoloScreen({required this.config, required this.quantidadeBots});
+class MimicaSoloScreen extends StatefulWidget {
+  const MimicaSoloScreen({
+    super.key,
+    required this.config,
+    required this.quantidadeBots,
+  });
 
   final MimicaConfig config;
   final int quantidadeBots;
 
   @override
-  State<_MimicaSoloScreen> createState() => _MimicaSoloScreenState();
+  State<MimicaSoloScreen> createState() => MimicaSoloScreenState();
 }
 
-class _MimicaSoloScreenState extends State<_MimicaSoloScreen> {
+class MimicaSoloScreenState extends State<MimicaSoloScreen> {
   MimicaSoloSession? _session;
   Timer? _timer;
   bool _explicacaoVista = false;
@@ -3381,7 +3385,11 @@ class _MimicaViewState extends State<MimicaView>
 
   @override
   Widget build(BuildContext context) {
-    _registradorFim.observar(context, jogo: JogoTurmora.corpoFala, view: widget.view);
+    _registradorFim.observar(
+      context,
+      jogo: JogoTurmora.corpoFala,
+      view: widget.view,
+    );
     final view = widget.view;
     // Explicação em atos antes da primeira vez: só avança no toque
     // (o ator também está lendo a dele, então o relógio não

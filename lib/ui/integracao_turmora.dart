@@ -61,6 +61,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/ambiente_noite.dart';
 import '../game/missoes_progressao.dart';
 import '../game/ranking_loja.dart';
+import '../game/solo_session.dart';
 import '../multiplayer/ambiente_adapter.dart';
 import '../services/sound_service.dart';
 import 'ambiente_noite_screen.dart';
@@ -77,6 +78,7 @@ import 'motion.dart';
 import 'party_common.dart';
 import 'player_avatar.dart';
 import 'quem_sou_eu_screen.dart';
+import 'solo_frase_screen.dart';
 import 'stop_screen.dart';
 
 /// Id estável de cada jogo no ranking/progressão (o mesmo dos
@@ -909,7 +911,7 @@ Future<void> _abrirNoiteSolo(BuildContext context) async {
           );
         },
         onIniciarJogo: (jogoId, geral, itens) =>
-            _iniciarJogoDaNoite(context, ambiente, jogoId),
+            _iniciarJogoDaNoite(context, ambiente, jogoId, geral, itens),
       ),
     ),
   );
@@ -1054,24 +1056,101 @@ class _EscolhaDaNoiteScreen extends StatelessWidget {
   }
 }
 
-/// Abre o jogo da fila de verdade (capa → configuração solo) e
-/// devolve os pontos finais para o placar da noite: os do jogador
-/// local são os reais da partida; os bots da noite herdam os
-/// pontos de bots de mesmo nome no jogo, ou a mediana da mesa
-/// quando o elenco solo é outro (bot é simulação, marcado como
-/// bot em tudo). Voltou sem terminar: `null`, a fila espera.
+/// Tela de PARTIDA solo de cada jogo já com a configuração
+/// votada da noite — sem capa, sem escolha de modo e sem setup.
+/// É o destino do "Começar" dentro do ambiente: a configuração
+/// já foi feita e votada ali, então a partida começa direto.
+Widget telaPartidaSoloDaNoite({
+  required JogoTurmora jogo,
+  required ConfiguracaoGeralAmbiente geral,
+  required List<String> itens,
+  required PlayerProfile perfil,
+  required int quantidadeBots,
+  List<String> promptsRecentes = const [],
+}) {
+  final bots = quantidadeBots.clamp(2, 11);
+  final nome = perfil.nome.trim().isEmpty ? 'Você' : perfil.nome.trim();
+  final personagem = playerAvatarOptions.indexWhere(
+    (o) => o.id == perfil.avatarId,
+  );
+  final cor = playerColorOptions.indexWhere((o) => o.id == perfil.corId);
+  return switch (jogo) {
+    JogoTurmora.remate => SoloFraseGameScreen(
+      profile: perfil,
+      config: SoloConfig(
+        fraseConfig: configRemateNoite(geral, itens),
+        botCount: bots,
+        fastPace: false,
+      ),
+      recentPromptTexts: promptsRecentes,
+    ),
+    JogoTurmora.stop => StopSoloGameScreen(
+      profile: perfil,
+      config: configStopNoite(geral, itens),
+      quantidadeBots: bots,
+      ritmoRapido: false,
+    ),
+    JogoTurmora.rabisco => DesenhoSoloScreen(
+      config: configRabiscoNoite(geral, itens),
+      quantidadeBots: bots,
+      nomeHumano: nome,
+      personagemHumano: personagem < 0 ? 0 : personagem,
+      corHumano: cor < 0 ? 0 : cor,
+      estiloHumano: perfil.estilo.encode(),
+    ),
+    JogoTurmora.farsante => ImpostorSoloScreen(
+      config: configFarsanteNoite(geral, itens),
+      quantidadeBots: bots.clamp(3, 11),
+      nomeHumano: nome,
+      personagemHumano: personagem < 0 ? 0 : personagem,
+      corHumano: cor < 0 ? 0 : cor,
+      estiloHumano: perfil.estilo.encode(),
+    ),
+    JogoTurmora.corpoFala => MimicaSoloScreen(
+      config: configCorpoFalaNoite(geral, itens),
+      quantidadeBots: bots,
+    ),
+    JogoTurmora.codinome => QuemSouEuSoloScreen(
+      config: configCodinomeNoite(geral, itens),
+      quantidadeBots: bots,
+      perfil: perfil,
+    ),
+  };
+}
+
+/// Começa o jogo da fila DIRETO na partida solo, com a
+/// configuração geral do anfitrião e os itens votados — nada de
+/// capa nem tela de configuração do jogo, que era o caminho
+/// estranho relatado pelo Cainã. Devolve os pontos finais para
+/// o placar da noite; voltou sem terminar: `null`, a fila espera.
 Future<Map<String, int>?> _iniciarJogoDaNoite(
   BuildContext context,
   AmbienteNoite ambiente,
   String jogoId,
+  ConfiguracaoGeralAmbiente geral,
+  List<String> itens,
 ) async {
   final jogo = JogoTurmora.porSlug(jogoId);
   if (jogo == null) return null;
+  final perfil = await carregarPerfilLocal();
+  final recentes = jogo == JogoTurmora.remate
+      ? await carregarPromptsRecentesSolo()
+      : const <String>[];
+  if (!context.mounted) return null;
+  final bots = ambiente.jogadores.where((j) => j.ehBot).length;
   final resultado = RegistradorFimDePartida.aguardarProximoResultado();
-  final abertura = abrirJogoTurmora(
-    context,
-    jogo,
-    modoInicial: ModoDeJogo.solo,
+  ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
+  final abertura = Navigator.of(context).push(
+    turmoraRoute<void>(
+      telaPartidaSoloDaNoite(
+        jogo: jogo,
+        geral: geral,
+        itens: itens,
+        perfil: perfil,
+        quantidadeBots: bots == 0 ? 5 : bots,
+        promptsRecentes: recentes,
+      ),
+    ),
   );
   final participantes = await Future.any<List<ParticipanteResultado>?>([
     resultado,

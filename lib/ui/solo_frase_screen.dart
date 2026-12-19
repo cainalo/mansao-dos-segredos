@@ -33,7 +33,7 @@ import 'player_avatar.dart';
 const String _recentPromptsKey = 'turmora_solo_prompts_recentes';
 const int _recentPromptsLimit = 60;
 
-Future<List<String>> _loadRecentPrompts() async {
+Future<List<String>> carregarPromptsRecentesSolo() async {
   final prefs = await SharedPreferences.getInstance();
   return prefs.getStringList(_recentPromptsKey) ?? const [];
 }
@@ -76,7 +76,7 @@ class _SoloFraseSetupScreenState extends State<SoloFraseSetupScreen> {
 
   Future<void> _start() async {
     ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
-    final recent = await _loadRecentPrompts();
+    final recent = await carregarPromptsRecentesSolo();
     final frasesGuardadas = await carregarPromptsFrasesCriadas();
     if (!mounted) return;
     await Navigator.of(context).push(

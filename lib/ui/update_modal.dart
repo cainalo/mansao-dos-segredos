@@ -882,6 +882,21 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.swap_horiz_rounded,
     ),
   ],
+  // 4.5.1: iniciar na noite começa a partida direto, sem cair
+  // na configuração do jogo.
+  '4.5.1': [
+    PaginaTour(
+      titulo: 'Começou, jogou',
+      texto:
+          'Na noite de jogos, depois de configurar e votar, o '
+          'botão de começar agora entra direto na partida, com '
+          'o tempo, as rodadas e os itens que vocês escolheram '
+          'no ambiente. Nada de configurar tudo de novo dentro '
+          'do jogo.',
+      imagem: 'assets/images/stop/capa.webp',
+      icone: Icons.play_arrow_rounded,
+    ),
+  ],
   // 4.5.0: a noite de jogos com a turma pelo QR, de verdade entre
   // aparelhos — um QR só para a noite inteira.
   '4.5.0': [

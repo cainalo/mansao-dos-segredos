@@ -1216,8 +1216,10 @@ class AmbienteNoite {
   }
 
   /// Jogo cancelado antes de terminar (anfitrião voltou sem
-  /// concluir): volta para a fila com o jogo na frente, sem
-  /// registrar pontos.
+  /// concluir, ou a sala recusou o início por gente de menos):
+  /// volta para o resultado da configuração, com tempo, rodadas
+  /// e itens votados preservados — tentar de novo é um toque em
+  /// Começar, sem refazer a configuração inteira.
   ResultadoAmbiente cancelarJogoAtual(String quemPede) {
     if (!ehAnfitriao(quemPede)) {
       return const ResultadoAmbiente.recusado('Só o anfitrião cancela o jogo.');
@@ -1225,7 +1227,8 @@ class AmbienteNoite {
     if (fase != FaseAmbiente.jogando) {
       return const ResultadoAmbiente.recusado('Nenhum jogo em andamento.');
     }
-    fase = FaseAmbiente.fila;
+    fase = FaseAmbiente.configuracao;
+    etapaConfiguracao = 2;
     mostrarResultadoJogos = false;
     return const ResultadoAmbiente.ok();
   }
