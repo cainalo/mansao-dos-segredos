@@ -846,6 +846,18 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.shuffle_rounded,
     ),
   ],
+  '4.2.1': [
+    PaginaTour(
+      titulo: 'Personagens mais bonitos',
+      texto:
+          'Refinamos os 24 personagens nos mínimos detalhes: '
+          'olhos com brilho, focinhos arredondados, bochechas '
+          'suaves e óculos alinhados com cada rosto. Abra '
+          'Personalizar e veja o seu de perto.',
+      imagem: 'assets/images/desenho/capa.webp',
+      icone: Icons.auto_awesome_rounded,
+    ),
+  ],
 };
 
 /// Chave da última versão cujo tour já foi visto (ou registrada).

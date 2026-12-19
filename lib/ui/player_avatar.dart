@@ -1926,6 +1926,7 @@ class _PlayerAvatarPainter extends CustomPainter {
       canvas.scale(0.88);
       canvas.translate(-50, -54);
     }
+    _ellipse(canvas, 50, 92, 58, 13, Colors.black.withValues(alpha: 0.13));
     _character(canvas);
     _accessory(canvas);
     if (estilo.expressaoId == 'dormindo') _zzz(canvas);
@@ -2361,20 +2362,41 @@ class _PlayerAvatarPainter extends CustomPainter {
     _circle(c, x - w * 0.08, y - w * 0.1, w * 0.1, Colors.white);
   }
 
+  double get _eyeY => switch (avatarId) {
+    'coruja' => 48,
+    'gato' => 54,
+    'panda' => 53,
+    'sapo' => 35,
+    'robo' => 50,
+    'astronauta' => 56,
+    'pirata' => 54,
+    'mago' => 52,
+    'chef' => 60,
+    'fantasma' => 54,
+    'coelho' => 56,
+    'pinguim' => 44,
+    'tartaruga' => 48,
+    'polvo' => 56,
+    'dinossauro' => 48,
+    'humano' || 'humana' => 56,
+    _ => 51,
+  };
+
   void _glasses(Canvas c, {required bool dark}) {
+    final y = _eyeY;
     final lens = dark ? _ink : Colors.white.withValues(alpha: 0.16);
     final frame = dark ? _ink : const Color(0xFF3A315E);
     if (dark) {
-      _rrect(c, 37, 54, 24, 16, 6, lens);
-      _rrect(c, 63, 54, 24, 16, 6, lens);
-      _rrect(c, 33, 50, 12, 4.5, 2.2, Colors.white.withValues(alpha: 0.35));
-      _rrect(c, 59, 50, 12, 4.5, 2.2, Colors.white.withValues(alpha: 0.35));
+      _rrect(c, 38, y, 24, 16, 6, lens);
+      _rrect(c, 62, y, 24, 16, 6, lens);
+      _rrect(c, 34, y - 4, 12, 4.5, 2.2, Colors.white.withValues(alpha: 0.35));
+      _rrect(c, 58, y - 4, 12, 4.5, 2.2, Colors.white.withValues(alpha: 0.35));
     } else {
-      _circle(c, 38, 54, 11, lens);
-      _circle(c, 62, 54, 11, lens);
+      _circle(c, 38, y, 10.5, lens);
+      _circle(c, 62, y, 10.5, lens);
       for (final x in const [38.0, 62.0]) {
         c.drawCircle(
-          Offset(x, 54),
+          Offset(x, y),
           11,
           Paint()
             ..style = PaintingStyle.stroke
@@ -2384,24 +2406,24 @@ class _PlayerAvatarPainter extends CustomPainter {
       }
     }
     c.drawLine(
-      const Offset(48, 52),
-      const Offset(52, 52),
+      Offset(48, y - 2),
+      Offset(52, y - 2),
       Paint()
         ..strokeWidth = 3.4
         ..strokeCap = StrokeCap.round
         ..color = frame,
     );
     c.drawLine(
-      const Offset(26, 52),
-      const Offset(16, 48),
+      Offset(27, y - 2),
+      Offset(17, y - 6),
       Paint()
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round
         ..color = frame,
     );
     c.drawLine(
-      const Offset(74, 52),
-      const Offset(84, 48),
+      Offset(73, y - 2),
+      Offset(83, y - 6),
       Paint()
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round
@@ -2528,7 +2550,7 @@ class _PlayerAvatarPainter extends CustomPainter {
       Color.lerp(color, Colors.black, amount)!;
 
   void _cheeks(Canvas c, double y, {double spread = 17}) {
-    final paint = _fill(const Color(0xFFFF8FA3).withValues(alpha: 0.65));
+    final paint = _fill(const Color(0xFFFF8FA3).withValues(alpha: 0.52));
     c.drawOval(
       Rect.fromCenter(center: Offset(50 - spread, y), width: 11, height: 6.5),
       paint,
@@ -2541,8 +2563,9 @@ class _PlayerAvatarPainter extends CustomPainter {
 
   /// Cachecol/roupa na cor do jogador, na base do distintivo.
   void _scarf(Canvas c) {
-    _ellipse(c, 50, 104, 74, 34, _darken(cor, 0.12));
-    _rrect(c, 50, 88, 34, 9, 4.5, _darken(cor, 0.28));
+    _ellipse(c, 50, 108, 78, 36, _darken(cor, 0.10));
+    _ellipse(c, 50, 102, 66, 28, cor);
+    _rrect(c, 63, 94, 11, 17, 4, _darken(cor, 0.16));
   }
 
   void _zzz(Canvas c) {
@@ -2570,8 +2593,15 @@ class _PlayerAvatarPainter extends CustomPainter {
   /// Olho redondo com brilho.
   void _eye(Canvas c, double x, double y, double r, {Color iris = _ink}) {
     _circle(c, x, y, r, Colors.white);
-    _circle(c, x, y + r * 0.08, r * 0.58, iris);
-    _circle(c, x - r * 0.2, y - r * 0.22, r * 0.2, Colors.white);
+    _circle(c, x, y + r * 0.08, r * 0.60, iris);
+    _circle(c, x - r * 0.22, y - r * 0.24, r * 0.22, Colors.white);
+    _circle(
+      c,
+      x + r * 0.24,
+      y + r * 0.30,
+      r * 0.10,
+      Colors.white.withValues(alpha: 0.85),
+    );
   }
 
   /// Olho de pontinho (personagens minimalistas).
@@ -2602,8 +2632,8 @@ class _PlayerAvatarPainter extends CustomPainter {
 
   void _brow(Canvas c, double x, double y, double w, {required bool left}) {
     c.drawLine(
-      Offset(x - w / 2, y + (left ? 1.6 : -1.6)),
-      Offset(x + w / 2, y + (left ? -1.6 : 1.6)),
+      Offset(x - w / 2, y + (left ? 0.7 : -0.7)),
+      Offset(x + w / 2, y + (left ? -0.7 : 0.7)),
       Paint()
         ..strokeWidth = 2.8
         ..strokeCap = StrokeCap.round
@@ -2655,10 +2685,20 @@ class _PlayerAvatarPainter extends CustomPainter {
     bool onDark = false,
   }) {
     final closedColor = onDark ? Colors.white : _ink;
+    void dot(double x) {
+      if (onDark) {
+        _circle(c, x, y, r * 1.08, Colors.white);
+        _circle(c, x, y + r * 0.08, r * 0.62, _ink);
+        _circle(c, x - r * 0.24, y - r * 0.26, r * 0.22, Colors.white);
+      } else {
+        _dotEye(c, x, y, r);
+      }
+    }
+
     switch (estilo.expressaoId) {
       case 'piscando':
         _closedEye(c, lx, y, r * 1.15, color: closedColor);
-        _dotEye(c, rx, y, r);
+        dot(rx);
       case 'dormindo':
         _closedEye(c, lx, y, r * 1.15, color: closedColor);
         _closedEye(c, rx, y, r * 1.15, color: closedColor);
@@ -2669,13 +2709,13 @@ class _PlayerAvatarPainter extends CustomPainter {
         _eye(c, lx, y, r * 1.5);
         _eye(c, rx, y, r * 1.5);
       case 'confiante':
-        _dotEye(c, lx, y, r);
-        _dotEye(c, rx, y, r);
+        dot(lx);
+        dot(rx);
         _brow(c, lx, y - r - 3, r * 2.6, left: true);
         _brow(c, rx, y - r - 3, r * 2.6, left: false);
       default:
-        _dotEye(c, lx, y, r);
-        _dotEye(c, rx, y, r);
+        dot(lx);
+        dot(rx);
     }
   }
 
@@ -2803,16 +2843,26 @@ class _PlayerAvatarPainter extends CustomPainter {
     // Orelhas pontudas com ponta escura.
     _poly(c, const [Offset(26, 38), Offset(24, 12), Offset(44, 26)], fur);
     _poly(c, const [Offset(74, 38), Offset(76, 12), Offset(56, 26)], fur);
-    _poly(c, const [Offset(29, 32), Offset(28, 19), Offset(39, 26)], _ink);
-    _poly(c, const [Offset(71, 32), Offset(72, 19), Offset(61, 26)], _ink);
-    _ellipseO(c, 50, 56, 56, 52, fur);
-    // Focinho claro em V.
-    _poly(c, const [Offset(28, 58), Offset(72, 58), Offset(50, 84)], _cream);
-    _eyePair(c, 39, 61, 50, 4.6);
-    _ellipse(c, 50, 68, 10, 7, _ink);
-    _circle(c, 47.5, 66, 1.6, Colors.white.withValues(alpha: 0.7));
-    _mouth(c, 50, 71, 13);
-    _cheeks(c, 62, spread: 20);
+    _poly(c, const [
+      Offset(30, 33),
+      Offset(29, 20),
+      Offset(39, 27),
+    ], const Color(0xFFFFD9B8));
+    _poly(c, const [
+      Offset(70, 33),
+      Offset(71, 20),
+      Offset(61, 27),
+    ], const Color(0xFFFFD9B8));
+    _ellipseO(c, 50, 57, 58, 54, fur);
+    // Bochechas claras e focinho arredondado.
+    _ellipse(c, 36, 68, 26, 24, _cream);
+    _ellipse(c, 64, 68, 26, 24, _cream);
+    _ellipse(c, 50, 72, 30, 24, _cream);
+    _eyePair(c, 39, 61, 51, 4.8);
+    _ellipse(c, 50, 67, 10, 7.5, _ink);
+    _circle(c, 47.5, 65, 1.6, Colors.white.withValues(alpha: 0.75));
+    _mouth(c, 50, 71, 12);
+    _cheeks(c, 63, spread: 21);
     _scarf(c);
   }
 
@@ -2822,7 +2872,7 @@ class _PlayerAvatarPainter extends CustomPainter {
     _poly(c, const [Offset(28, 30), Offset(26, 14), Offset(42, 24)], feathers);
     _poly(c, const [Offset(72, 30), Offset(74, 14), Offset(58, 24)], feathers);
     _ellipseO(c, 50, 57, 58, 62, feathers);
-    _ellipse(c, 50, 72, 36, 34, belly);
+    _ellipse(c, 50, 75, 34, 30, belly);
     // Peninhas da barriga.
     for (final (x, y) in const [(42.0, 70.0), (58.0, 70.0), (50.0, 78.0)]) {
       c.drawArc(
@@ -2848,11 +2898,11 @@ class _PlayerAvatarPainter extends CustomPainter {
     ], const Color(0xFFF5A623));
     _cheeks(c, 60, spread: 21);
     // Gravata-borboleta na cor do jogador.
-    _bow(c, 50, 86, 12, cor);
+    _bow(c, 50, 88, 10, cor);
   }
 
   void _gato(Canvas c) {
-    const fur = Color(0xFF6E6390);
+    const fur = Color(0xFF8B7FB8);
     _poly(c, const [Offset(27, 40), Offset(25, 15), Offset(45, 27)], fur);
     _poly(c, const [Offset(73, 40), Offset(75, 15), Offset(55, 27)], fur);
     _poly(c, const [
@@ -2875,7 +2925,8 @@ class _PlayerAvatarPainter extends CustomPainter {
     for (final x in const [42.0, 50.0, 58.0]) {
       c.drawLine(Offset(x, 33), Offset(x, 40), stripe);
     }
-    _eyePair(c, 39, 61, 55, 5, iris: const Color(0xFF2E7D5B));
+    _ellipse(c, 50, 70, 32, 22, const Color(0xFFF1EAFB));
+    _eyePair(c, 39, 61, 54, 5.2, iris: const Color(0xFF2E7D5B));
     _poly(c, const [
       Offset(46, 65),
       Offset(54, 65),
@@ -2889,38 +2940,38 @@ class _PlayerAvatarPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..color = Colors.white.withValues(alpha: 0.75);
     for (final dy in const [-3.0, 2.0]) {
-      c.drawLine(Offset(30, 66 + dy), Offset(15, 63 + dy * 1.6), whisker);
-      c.drawLine(Offset(70, 66 + dy), Offset(85, 63 + dy * 1.6), whisker);
+      c.drawLine(Offset(32, 66 + dy), Offset(19, 64 + dy * 1.4), whisker);
+      c.drawLine(Offset(68, 66 + dy), Offset(81, 64 + dy * 1.4), whisker);
     }
     // Coleira com guizo na cor do jogador.
-    _rrect(c, 50, 86, 36, 8, 4, cor);
-    _circle(c, 50, 92, 4.6, _gold);
-    _circle(c, 48.6, 90.6, 1.4, Colors.white);
+    _rrect(c, 50, 84, 34, 8, 4, cor);
+    _circle(c, 50, 89.5, 4.4, _gold);
+    _circle(c, 48.6, 88.1, 1.4, Colors.white);
   }
 
   void _panda(Canvas c) {
-    _circle(c, 29, 30, 12, _ink);
-    _circle(c, 71, 30, 12, _ink);
-    _circle(c, 29, 30, 5.5, const Color(0xFF4A4266));
-    _circle(c, 71, 30, 5.5, const Color(0xFF4A4266));
+    _circle(c, 30, 31, 11, _ink);
+    _circle(c, 70, 31, 11, _ink);
+    _circle(c, 30, 31, 5, const Color(0xFFFFB3C7));
+    _circle(c, 70, 31, 5, const Color(0xFFFFB3C7));
     _ellipseO(c, 50, 58, 60, 56, Colors.white);
     // Manchas dos olhos inclinadas.
     c.save();
     c.translate(38, 54);
     c.rotate(-0.5);
-    _ellipse(c, 0, 0, 15, 20, _ink);
+    _ellipse(c, 0, 0, 13.5, 18, _ink);
     c.restore();
     c.save();
     c.translate(62, 54);
     c.rotate(0.5);
-    _ellipse(c, 0, 0, 15, 20, _ink);
+    _ellipse(c, 0, 0, 13.5, 18, _ink);
     c.restore();
     _dotEyePair(c, 38, 62, 53, 3.1, onDark: true);
     _ellipse(c, 50, 66, 9, 6.5, _ink);
     _mouth(c, 50, 69, 13);
     _cheeks(c, 68, spread: 20);
     // Laço na cor do jogador.
-    _bow(c, 68, 24, 12, cor);
+    _bow(c, 70, 22, 9.5, cor);
   }
 
   void _sapo(Canvas c) {
@@ -2933,7 +2984,7 @@ class _PlayerAvatarPainter extends CustomPainter {
     _circle(c, 66, 36, 11, green);
     _eyePair(c, 34, 66, 35, 7.5);
     // Sorriso largo de sapo (na expressão escolhida).
-    _mouth(c, 50, 60, 38);
+    _mouth(c, 50, 60, 34);
     _cheeks(c, 66, spread: 22);
     // Coroa na cor do jogador.
     _poly(c, const [
@@ -3012,8 +3063,10 @@ class _PlayerAvatarPainter extends CustomPainter {
         _rrect(c, 41 + i * 6.0, 64, 3.4, 8, 1.7, _lighten(cor, 0.15));
       }
     }
-    _circle(c, 32, 78, 3, const Color(0xFFFF586F));
-    _circle(c, 68, 78, 3, const Color(0xFF53D6B0));
+    _ellipse(c, 33, 64, 9, 5.5, const Color(0xFFFF8FA3).withValues(alpha: 0.8));
+    _ellipse(c, 67, 64, 9, 5.5, const Color(0xFFFF8FA3).withValues(alpha: 0.8));
+    _circle(c, 32, 79, 2.6, const Color(0xFFFF586F));
+    _circle(c, 68, 79, 2.6, const Color(0xFF53D6B0));
   }
 
   void _astronauta(Canvas c) {
@@ -3024,11 +3077,12 @@ class _PlayerAvatarPainter extends CustomPainter {
     // Capacete.
     _circle(c, 50, 52, 34, Colors.white);
     // Viseira.
-    _ellipse(c, 50, 54, 52, 46, const Color(0xFF2B3A67));
-    _ellipseO(c, 50, 58, 40, 36, _pele);
-    _dotEyePair(c, 42, 58, 56, 3);
-    _mouth(c, 50, 61, 14);
-    _cheeks(c, 64, spread: 14);
+    _ellipse(c, 50, 54, 54, 48, const Color(0xFF2B3A67));
+    _ellipseO(c, 50, 57, 44, 40, _pele);
+    _ellipse(c, 50, 40, 34, 13, _cabelo);
+    _dotEyePair(c, 41, 59, 56, 3.4);
+    _mouth(c, 50, 62, 14);
+    _cheeks(c, 65, spread: 15);
     // Reflexo do vidro.
     c.drawArc(
       Rect.fromCenter(center: const Offset(50, 54), width: 46, height: 40),
@@ -3045,9 +3099,10 @@ class _PlayerAvatarPainter extends CustomPainter {
   }
 
   void _pirata(Canvas c) {
-    // Barba.
-    _ellipseO(c, 50, 66, 52, 46, const Color(0xFF4A3226));
-    _ellipseO(c, 50, 52, 50, 46, _pele);
+    // Barba ao redor do queixo.
+    _ellipseO(c, 50, 70, 54, 42, const Color(0xFF4A3226));
+    _ellipseO(c, 50, 52, 50, 48, _pele);
+    _ellipse(c, 50, 82, 40, 20, const Color(0xFF4A3226));
     // Bandana na cor do jogador, com nó lateral.
     c.drawArc(
       Rect.fromCenter(center: const Offset(50, 50), width: 54, height: 50),
@@ -3058,6 +3113,11 @@ class _PlayerAvatarPainter extends CustomPainter {
     );
     _rrect(c, 50, 38, 54, 10, 5, _darken(cor, 0.12));
     _poly(c, const [Offset(76, 40), Offset(88, 34), Offset(84, 50)], cor);
+    _poly(c, const [
+      Offset(78, 44),
+      Offset(90, 48),
+      Offset(82, 58),
+    ], _darken(cor, 0.15));
     _circle(c, 40, 32, 2.4, Colors.white.withValues(alpha: 0.8));
     _circle(c, 58, 29, 2.4, Colors.white.withValues(alpha: 0.8));
     // Tapa-olho.
@@ -3068,7 +3128,7 @@ class _PlayerAvatarPainter extends CustomPainter {
         ..strokeWidth = 3.4
         ..color = _ink,
     );
-    _circle(c, 62, 55, 8.5, _ink);
+    _circle(c, 62, 55, 7.8, _ink);
     // Olho visível na expressão escolhida.
     switch (estilo.expressaoId) {
       case 'piscando':
@@ -3084,9 +3144,9 @@ class _PlayerAvatarPainter extends CustomPainter {
       default:
         _eye(c, 38, 54, 4.4);
     }
-    // Sorriso no meio da barba + brinco dourado.
-    _ellipse(c, 50, 68, 20, 13, _pele);
-    _mouth(c, 50, 67, 15);
+    // Sorriso acima da barba + brinco dourado.
+    _mouth(c, 50, 66, 15);
+    _cheeks(c, 63, spread: 18);
     c.drawCircle(
       const Offset(24, 64),
       4.5,
@@ -3099,16 +3159,16 @@ class _PlayerAvatarPainter extends CustomPainter {
 
   void _mago(Canvas c) {
     // Barba branca longa.
+    _ellipse(c, 50, 76, 46, 48, const Color(0xFFF4F1FA));
     _poly(c, const [
-      Offset(30, 58),
-      Offset(70, 58),
-      Offset(62, 92),
-      Offset(50, 98),
-      Offset(38, 92),
+      Offset(34, 84),
+      Offset(66, 84),
+      Offset(50, 99),
     ], const Color(0xFFF4F1FA));
-    _ellipseO(c, 50, 52, 44, 40, _pele);
-    _dotEyePair(c, 41, 59, 52, 3.2);
-    _ellipse(c, 50, 60, 8, 10, _darken(_pele, 0.18));
+    _ellipseO(c, 50, 52, 48, 42, _pele);
+    _dotEyePair(c, 41, 59, 52, 3.4);
+    _ellipse(c, 50, 59, 7, 8.5, _darken(_pele, 0.14));
+    _cheeks(c, 61, spread: 17);
     // Bigode sobre a barba.
     _ellipse(c, 42, 67, 17, 8, const Color(0xFFF4F1FA));
     _ellipse(c, 58, 67, 17, 8, const Color(0xFFF4F1FA));
@@ -3129,10 +3189,10 @@ class _PlayerAvatarPainter extends CustomPainter {
     _ellipseO(c, 50, 62, 50, 48, _pele);
     _eyePair(c, 40, 60, 60, 4.4);
     _cheeks(c, 70, spread: 18);
-    // Bigodão.
-    _ellipse(c, 41, 72, 20, 9, const Color(0xFF4A3226));
-    _ellipse(c, 59, 72, 20, 9, const Color(0xFF4A3226));
-    _mouth(c, 50, 76, 12);
+    // Bigode simpático, sem esconder a boca.
+    _ellipse(c, 42, 71, 17, 7.5, const Color(0xFF4A3226));
+    _ellipse(c, 58, 71, 17, 7.5, const Color(0xFF4A3226));
+    _mouth(c, 50, 77, 12);
     // Toque de chef: nuvem branca + faixa.
     _circle(c, 34, 38, 13, Colors.white);
     _circle(c, 50, 30, 16, Colors.white);
@@ -3141,7 +3201,7 @@ class _PlayerAvatarPainter extends CustomPainter {
     _rrect(c, 50, 50, 46, 5, 2.5, const Color(0xFFE3E0F2));
     // Lenço no pescoço na cor do jogador.
     _poly(c, const [Offset(36, 86), Offset(64, 86), Offset(50, 99)], cor);
-    _circle(c, 50, 87, 4, _darken(cor, 0.25));
+    _circle(c, 50, 90, 3.6, _darken(cor, 0.25));
   }
 
   void _fantasma(Canvas c) {
@@ -3200,14 +3260,14 @@ class _PlayerAvatarPainter extends CustomPainter {
         _circle(c, 57.5, 50, 1.8, Colors.white);
     }
     if (estilo.expressaoId == 'feliz') {
-      _ellipse(c, 50, 66, 9, 11, _ink);
+      _ellipse(c, 50, 66, 8, 10, _ink);
       _ellipse(c, 50, 69, 5.5, 4.5, const Color(0xFFFF8FA3));
     } else {
       _mouth(c, 50, 65, 14);
     }
     _cheeks(c, 64, spread: 16);
     // Laço na cor do jogador.
-    _bow(c, 64, 30, 12, cor);
+    _bow(c, 65, 29, 9.5, cor);
   }
 
   void _estrela(Canvas c) {
@@ -3224,18 +3284,10 @@ class _PlayerAvatarPainter extends CustomPainter {
     _eyePair(c, 41, 59, 50, 5);
     _mouth(c, 50, 57, 17);
     _cheeks(c, 60, spread: 15);
-    // Óculos de sol na testa, armação na cor do jogador.
-    _rrect(c, 38, 30, 17, 12, 5, _ink);
-    _rrect(c, 62, 30, 17, 12, 5, _ink);
-    c.drawLine(
-      const Offset(46, 30),
-      const Offset(54, 30),
-      Paint()
-        ..strokeWidth = 3.4
-        ..color = cor,
-    );
-    _rrect(c, 38, 25, 17, 4, 2, cor);
-    _rrect(c, 62, 25, 17, 4, 2, cor);
+    // Brilhinhos nas pontas, na cor do jogador.
+    _star(c, 50, 24, 4.5, Colors.white.withValues(alpha: 0.9));
+    _circle(c, 28, 42, 2.4, cor);
+    _circle(c, 72, 42, 2.4, cor);
   }
 
   // --- personagens novos ---------------------------------------------------
@@ -3244,18 +3296,20 @@ class _PlayerAvatarPainter extends CustomPainter {
     const fur = Color(0xFFD9A05B);
     const dark = Color(0xFF8A5A3B);
     // Orelhas caídas.
-    _ellipseO(c, 24, 52, 18, 38, dark);
-    _ellipseO(c, 76, 52, 18, 38, dark);
+    _ellipseO(c, 24, 54, 17, 36, dark);
+    _ellipseO(c, 76, 54, 17, 36, dark);
+    _ellipse(c, 25, 56, 8, 24, const Color(0xFFFFB3C7).withValues(alpha: 0.55));
+    _ellipse(c, 75, 56, 8, 24, const Color(0xFFFFB3C7).withValues(alpha: 0.55));
     _ellipseO(c, 50, 56, 56, 54, fur);
-    // Mancha sobre o olho esquerdo.
-    _ellipse(c, 38, 50, 24, 26, dark.withValues(alpha: 0.85));
+    // Mancha suave ao redor do olho esquerdo.
+    _ellipse(c, 38, 49, 21, 23, dark.withValues(alpha: 0.55));
     // Focinho claro, nariz e língua.
     _ellipse(c, 50, 70, 34, 24, _cream);
     _ellipse(c, 50, 63, 13, 9, _ink);
     _circle(c, 46.5, 61, 2, Colors.white.withValues(alpha: 0.7));
     _mouth(c, 50, 70, 16);
     if (estilo.expressaoId == 'feliz' || estilo.expressaoId == 'piscando') {
-      _rrect(c, 50, 80, 11, 13, 5.5, const Color(0xFFFF8FA3));
+      _rrect(c, 50, 79, 10, 11, 5, const Color(0xFFFF8FA3));
       c.drawLine(
         const Offset(50, 76),
         const Offset(50, 84),
@@ -3296,8 +3350,8 @@ class _PlayerAvatarPainter extends CustomPainter {
       Offset(50, 69),
     ], const Color(0xFFFF8FA3));
     _mouth(c, 50, 69, 12);
-    // Dentinhos.
-    _rrect(c, 50, 76, 11, 9, 2.5, Colors.white);
+    // Dentinhos discretos.
+    _rrect(c, 50, 75, 9.5, 8, 2.5, Colors.white);
     c.drawLine(
       const Offset(50, 72.5),
       const Offset(50, 79.5),
@@ -3315,8 +3369,8 @@ class _PlayerAvatarPainter extends CustomPainter {
     const muzzle = Color(0xFFE8C39A);
     _circle(c, 28, 32, 13, fur);
     _circle(c, 72, 32, 13, fur);
-    _circle(c, 28, 32, 6.5, muzzle);
-    _circle(c, 72, 32, 6.5, muzzle);
+    _circle(c, 28, 32, 6, const Color(0xFFFFB3C7));
+    _circle(c, 72, 32, 6, const Color(0xFFFFB3C7));
     _ellipseO(c, 50, 58, 60, 56, fur);
     _ellipse(c, 50, 70, 34, 26, muzzle);
     _ellipse(c, 50, 63, 13, 9, _ink);
@@ -3348,8 +3402,18 @@ class _PlayerAvatarPainter extends CustomPainter {
     ], const Color(0xFFF5A623));
     _cheeks(c, 54, spread: 17);
     // Cachecol na cor do jogador.
-    _rrect(c, 50, 66, 40, 10, 5, cor);
-    _rrect(c, 66, 76, 11, 18, 4, _darken(cor, 0.12));
+    _rrect(c, 50, 66, 42, 11, 5.5, cor);
+    _rrect(c, 66, 77, 11, 17, 4, _darken(cor, 0.12));
+    for (final x in const [62.5, 66.0, 69.5]) {
+      c.drawLine(
+        Offset(x, 84),
+        Offset(x, 88),
+        Paint()
+          ..strokeWidth = 1.8
+          ..strokeCap = StrokeCap.round
+          ..color = _darken(cor, 0.3),
+      );
+    }
     c.drawLine(
       const Offset(38, 62),
       const Offset(38, 70),
@@ -3397,14 +3461,16 @@ class _PlayerAvatarPainter extends CustomPainter {
     _mouth(c, 50, 69, 14);
     _eyePair(c, 40, 60, 52, 4.6, iris: const Color(0xFF6B4226));
     _cheeks(c, 63, spread: 19);
+    _circle(c, 50, 25, 7, maneDark);
   }
 
   void _tartaruga(Canvas c) {
     const shell = Color(0xFF2E7D5B);
     const skin = Color(0xFF8FD694);
     // Casco atrás da cabeça, com desenho de placas.
-    _ellipseO(c, 50, 66, 78, 58, shell);
-    _ellipse(c, 50, 66, 58, 42, _lighten(shell, 0.14));
+    _ellipseO(c, 50, 68, 80, 56, shell);
+    _ellipse(c, 50, 68, 62, 42, _lighten(shell, 0.16));
+    _ellipse(c, 50, 68, 34, 26, _lighten(shell, 0.28));
     for (final (x, y, r) in const [
       (30.0, 58.0, 7.0),
       (70.0, 58.0, 7.0),
@@ -3413,11 +3479,23 @@ class _PlayerAvatarPainter extends CustomPainter {
     ]) {
       _circle(c, x, y, r, _darken(shell, 0.12));
     }
+    for (final x in const [34.0, 50.0, 66.0]) {
+      c.drawArc(
+        Rect.fromCenter(center: Offset(x, 72), width: 20, height: 16),
+        0.1 * math.pi,
+        0.8 * math.pi,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..color = _darken(shell, 0.18).withValues(alpha: 0.6),
+      );
+    }
     // Patinhas.
     _ellipse(c, 18, 88, 16, 10, skin);
     _ellipse(c, 82, 88, 16, 10, skin);
     // Cabeça.
-    _ellipseO(c, 50, 50, 46, 44, skin);
+    _ellipseO(c, 50, 48, 48, 46, skin);
     _eyePair(c, 41, 59, 48, 4.8);
     _mouth(c, 50, 58, 15);
     _cheeks(c, 57, spread: 16);
@@ -3435,8 +3513,8 @@ class _PlayerAvatarPainter extends CustomPainter {
     // Tentáculos ondulados na base.
     for (var i = 0; i < 5; i++) {
       final x = 28 + i * 11.0;
-      _ellipseO(c, x, 86, 13, 22, i.isEven ? skin : dark);
-      _circle(c, x, 92, 2.2, Colors.white.withValues(alpha: 0.55));
+      _ellipseO(c, x, 87, 13, 25, i.isEven ? skin : dark);
+      _circle(c, x, 91, 2.6, Colors.white.withValues(alpha: 0.65));
     }
     // Cabeça em cúpula.
     final head = Path()
@@ -3465,7 +3543,7 @@ class _PlayerAvatarPainter extends CustomPainter {
     _mouth(c, 50, 66, 15);
     _cheeks(c, 66, spread: 18);
     // Estrela do mar na cor do jogador.
-    _star(c, 70, 34, 7, cor);
+    _star(c, 70, 34, 6, cor);
     _circle(c, 70, 34, 1.8, Colors.white.withValues(alpha: 0.85));
   }
 
@@ -3487,10 +3565,10 @@ class _PlayerAvatarPainter extends CustomPainter {
     }
     _ellipseO(c, 50, 58, 58, 56, skin);
     // Focinho.
-    _ellipse(c, 50, 70, 42, 28, belly);
-    _circle(c, 42, 64, 2.2, _darken(skin, 0.35));
-    _circle(c, 58, 64, 2.2, _darken(skin, 0.35));
-    _mouth(c, 50, 72, 20);
+    _ellipse(c, 50, 71, 40, 26, belly);
+    _circle(c, 43, 65, 1.8, _darken(skin, 0.35));
+    _circle(c, 57, 65, 1.8, _darken(skin, 0.35));
+    _mouth(c, 50, 72, 18);
     // Dentinhos de fora.
     _poly(c, const [
       Offset(40, 76),
@@ -3542,7 +3620,7 @@ class _PlayerAvatarPainter extends CustomPainter {
     // Topete.
     _ellipse(c, 50, 32, 30, 13, cor);
     // Focinho rosa.
-    _ellipse(c, 50, 72, 34, 24, const Color(0xFFFFD6E8));
+    _ellipse(c, 50, 73, 30, 21, const Color(0xFFFFD6E8));
     _circle(c, 43, 70, 2.2, const Color(0xFFE56B8C));
     _circle(c, 57, 70, 2.2, const Color(0xFFE56B8C));
     _mouth(c, 50, 74, 13);
@@ -3552,8 +3630,8 @@ class _PlayerAvatarPainter extends CustomPainter {
       ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round
       ..color = _ink;
-    c.drawLine(const Offset(35, 50), const Offset(31, 46), lash);
-    c.drawLine(const Offset(65, 50), const Offset(69, 46), lash);
+    c.drawLine(const Offset(35.5, 51), const Offset(32.5, 49), lash);
+    c.drawLine(const Offset(64.5, 51), const Offset(67.5, 49), lash);
     _cheeks(c, 64, spread: 19);
   }
 
@@ -3561,18 +3639,18 @@ class _PlayerAvatarPainter extends CustomPainter {
     const skin = Color(0xFF2FBF9B);
     const belly = Color(0xFFD9F2C4);
     // Chifres creme.
-    _poly(c, const [Offset(31, 34), Offset(22, 12), Offset(41, 24)], _cream);
-    _poly(c, const [Offset(69, 34), Offset(78, 12), Offset(59, 24)], _cream);
+    _poly(c, const [Offset(32, 34), Offset(26, 15), Offset(42, 25)], _cream);
+    _poly(c, const [Offset(68, 34), Offset(74, 15), Offset(58, 25)], _cream);
     // Orelhas/franjas laterais na cor do jogador.
     _poly(c, const [Offset(26, 48), Offset(10, 40), Offset(16, 60)], cor);
     _poly(c, const [Offset(74, 48), Offset(90, 40), Offset(84, 60)], cor);
     _ellipseO(c, 50, 58, 56, 56, skin);
     // Placas da testa.
     _ellipse(c, 50, 36, 20, 11, _darken(skin, 0.16));
-    _ellipse(c, 50, 70, 40, 28, belly);
-    _circle(c, 42, 64, 2.4, _darken(skin, 0.4));
-    _circle(c, 58, 64, 2.4, _darken(skin, 0.4));
-    _mouth(c, 50, 72, 19);
+    _ellipse(c, 50, 71, 38, 26, belly);
+    _circle(c, 43, 65, 1.9, _darken(skin, 0.4));
+    _circle(c, 57, 65, 1.9, _darken(skin, 0.4));
+    _mouth(c, 50, 72, 17);
     // Presinhas.
     _poly(c, const [
       Offset(39, 75),
@@ -3637,6 +3715,8 @@ class _PlayerAvatarPainter extends CustomPainter {
         _fill(cabelo),
       );
       _ellipse(c, 50, 34, 44, 16, cabelo);
+      _ellipse(c, 27, 66, 13, 34, cabelo);
+      _ellipse(c, 73, 66, 13, 34, cabelo);
       // Presilha na cor do jogador.
       _star(c, 68, 38, 5, cor);
     } else {
@@ -3647,36 +3727,56 @@ class _PlayerAvatarPainter extends CustomPainter {
         true,
         _fill(cabelo),
       );
-      _ellipse(c, 42, 32, 34, 15, cabelo);
+      _ellipse(c, 44, 31, 38, 16, cabelo);
+      _ellipse(c, 62, 36, 20, 11, cabelo);
+      _circle(c, 36, 39, 6, cabelo);
+      _circle(c, 48, 41, 6.5, cabelo);
+      _circle(c, 60, 39, 6, cabelo);
     }
     // Sobrancelhas na cor do cabelo.
     final brow = Paint()
-      ..strokeWidth = 2.8
+      ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round
-      ..color = _darken(cabelo, 0.1);
-    c.drawLine(const Offset(35, 49), const Offset(45, 47.5), brow);
-    c.drawLine(const Offset(55, 47.5), const Offset(65, 49), brow);
+      ..color = _darken(cabelo, 0.05).withValues(alpha: 0.85);
+    c.drawArc(
+      Rect.fromCenter(center: const Offset(40, 50), width: 13, height: 8),
+      math.pi * 1.15,
+      math.pi * 0.7,
+      false,
+      brow,
+    );
+    c.drawArc(
+      Rect.fromCenter(center: const Offset(60, 50), width: 13, height: 8),
+      math.pi * 1.15,
+      math.pi * 0.7,
+      false,
+      brow,
+    );
     _eyePair(c, 40, 60, 56, 4.6, iris: const Color(0xFF4A3226));
     if (feminina) {
       final lash = Paint()
         ..strokeWidth = 2.2
         ..strokeCap = StrokeCap.round
         ..color = _ink;
-      c.drawLine(const Offset(35.5, 52.5), const Offset(31.5, 49), lash);
-      c.drawLine(const Offset(64.5, 52.5), const Offset(68.5, 49), lash);
+      c.drawLine(const Offset(35.5, 53), const Offset(32.5, 51), lash);
+      c.drawLine(const Offset(64.5, 53), const Offset(67.5, 51), lash);
     }
-    // Nariz e boca.
+    // Narizinho discreto e boca.
     c.drawArc(
-      Rect.fromCenter(center: const Offset(50, 63), width: 7, height: 9),
-      -0.35 * math.pi,
-      0.85 * math.pi,
+      Rect.fromCenter(center: const Offset(50, 64), width: 6, height: 7),
+      0.05 * math.pi,
+      0.75 * math.pi,
       false,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
+        ..strokeWidth = 2
         ..strokeCap = StrokeCap.round
-        ..color = _darken(pele, 0.35),
+        ..color = _darken(pele, 0.30),
     );
+    if (feminina && estilo.expressaoId == 'feliz') {
+      _ellipse(c, 50, 72, 13, 7, const Color(0xFFE56B8C));
+      _ellipse(c, 50, 70.5, 13, 5, pele);
+    }
     _mouth(c, 50, 70, 15);
     _cheeks(c, 66, spread: 17);
   }
