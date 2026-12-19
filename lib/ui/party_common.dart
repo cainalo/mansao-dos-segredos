@@ -56,6 +56,15 @@ String pvAvatarId(Map<String, Object?> jogador) {
   return pvStr(jogador['avatarId'], playerAvatarOptions.first.id);
 }
 
+/// Estilo personalizado do avatar a partir do mapa do jogador
+/// (`estilo`, ou `autorEstilo` nas respostas/sugestões reveladas).
+/// Cliente antigo ou mapa sem o campo: cai no padrão do avatar,
+/// sem quebrar layout nenhum.
+AvatarStyle? pvEstilo(Map<String, Object?> jogador) {
+  final estilo = jogador['estilo'] ?? jogador['autorEstilo'];
+  return AvatarStyle.decode(estilo is String ? estilo : null);
+}
+
 String pvCorId(Map<String, Object?> jogador) {
   final cor = jogador['cor'];
   if (cor is num) {
@@ -454,6 +463,7 @@ class PartyJogadorChip extends StatelessWidget {
               PlayerAvatar(
                 avatarId: pvAvatarId(jogador),
                 corId: pvCorId(jogador),
+                estilo: pvEstilo(jogador),
                 size: tamanho,
               ),
               if (confirmado)
@@ -677,6 +687,7 @@ class PartyPlacar extends StatelessWidget {
                   PlayerAvatar(
                     avatarId: pvAvatarId(placar[i]),
                     corId: pvCorId(placar[i]),
+                    estilo: pvEstilo(placar[i]),
                     size: compacto ? 32 : 38,
                   ),
                   const SizedBox(width: 11),

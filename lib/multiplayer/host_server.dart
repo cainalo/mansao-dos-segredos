@@ -268,6 +268,9 @@ class HostServer {
               token: message.stringField('token'),
               avatarId: message.stringField('avatarId'),
               corId: message.stringField('corId'),
+              // Cliente antigo não manda estilo: null preserva o
+              // guardado na reconexão e vira padrão na entrada nova.
+              estilo: message.stringField('estilo'),
             );
             if (!result.ok) {
               _send(socket, _error(result.errorCode!, result.errorMessage!));

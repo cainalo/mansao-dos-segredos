@@ -18,16 +18,19 @@ class GuestClient {
     this.token,
     String? avatarId,
     String? corId,
+    String? estilo,
   }) : avatarId = normalizeProfileId(avatarId, fallback: defaultAvatarId),
-       corId = normalizeProfileId(corId, fallback: defaultCorId);
+       corId = normalizeProfileId(corId, fallback: defaultCorId),
+       estilo = sanitizeEstilo(estilo);
 
   final JoinTarget target;
   final String name;
 
-  /// Personagem e cor do perfil, enviados no `join` (e de novo na
-  /// reconexão, para a sala manter o perfil atual).
+  /// Personagem, cor e estilo do perfil, enviados no `join` (e de
+  /// novo na reconexão, para a sala manter o perfil atual).
   final String avatarId;
   final String corId;
+  final String estilo;
 
   /// Token de reconexão recebido no `welcome` (guardado pelo app).
   String? token;
@@ -85,6 +88,7 @@ class GuestClient {
         token: token,
         avatarId: avatarId,
         corId: corId,
+        estilo: estilo,
       ),
     );
     _pingTimer = Timer.periodic(const Duration(seconds: 15), (_) {

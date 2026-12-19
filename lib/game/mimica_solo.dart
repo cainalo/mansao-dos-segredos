@@ -38,6 +38,7 @@ class MimicaSoloSession {
     String nomeHumano = 'Você',
     int personagemHumano = 0,
     int corHumano = 0,
+    String estiloHumano = '',
     int quantidadeBots = 5,
     int? seed,
   }) : config = config.sanitized(),
@@ -47,6 +48,7 @@ class MimicaSoloSession {
       nomeHumano: nomeHumano,
       personagemHumano: personagemHumano,
       corHumano: corHumano,
+      estiloHumano: estiloHumano,
       quantidadeBots: bots,
       random: _random,
     );

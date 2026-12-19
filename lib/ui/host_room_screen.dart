@@ -173,6 +173,7 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       maxPlayers: widget.adapter.maxPlayers,
       hostAvatarId: _profile.avatarId,
       hostCorId: _profile.corId,
+      hostEstilo: _profile.estilo.encode(),
     );
     Uint8List? installerApk;
     try {

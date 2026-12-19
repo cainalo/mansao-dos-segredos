@@ -1929,6 +1929,7 @@ class _PlateiaConfirma extends StatelessWidget {
               child: PlayerAvatar(
                 avatarId: pvAvatarId(jogador),
                 corId: pvCorId(jogador),
+                estilo: pvEstilo(jogador),
                 size: tamanho,
               ),
             ),
@@ -3144,6 +3145,7 @@ class _MimicaSoloScreenState extends State<_MimicaSoloScreen> {
         nomeHumano: profile.nome.trim().isEmpty ? 'Você' : profile.nome,
         personagemHumano: stopPersonagemIndice(profile.avatarId),
         corHumano: stopCorIndice(profile.corId),
+        estiloHumano: profile.estilo.encode(),
         quantidadeBots: widget.quantidadeBots,
       );
     });
@@ -3512,6 +3514,7 @@ class _MimicaViewState extends State<MimicaView>
                     PlayerAvatar(
                       avatarId: pvAvatarId(ator),
                       corId: pvCorId(ator),
+                      estilo: pvEstilo(ator),
                       size: 96,
                     ),
                   ],
@@ -3884,6 +3887,7 @@ class _MimicaViewState extends State<MimicaView>
               PlayerAvatar(
                 avatarId: pvAvatarId(autor),
                 corId: pvCorId(autor),
+                estilo: pvEstilo(autor),
                 size: 32,
               ),
               const SizedBox(width: 10),
@@ -4126,6 +4130,7 @@ class _MimicaViewState extends State<MimicaView>
                             PlayerAvatar(
                               avatarId: pvAvatarId(jogador),
                               corId: pvCorId(jogador),
+                              estilo: pvEstilo(jogador),
                               size: 24,
                             ),
                             const SizedBox(width: 5),
@@ -4210,6 +4215,7 @@ class _MimicaViewState extends State<MimicaView>
                                 child: PlayerAvatar(
                                   avatarId: pvAvatarId(vencedor),
                                   corId: pvCorId(vencedor),
+                                  estilo: pvEstilo(vencedor),
                                   size: 62,
                                 ),
                               ),

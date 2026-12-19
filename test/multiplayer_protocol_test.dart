@@ -60,6 +60,53 @@ void main() {
       );
     });
 
+    test('join carrega o estilo personalizado codificado', () {
+      const estilo =
+          'v2|ac=coroa|ex=feliz|po=reto|fu=confete'
+          '|mo=anel-ouro|an=pulo|pe=2|ca=castanho|ro=azul';
+      final decoded = ProtocolMessage.tryDecode(
+        joinMessage(name: 'Ana', code: 'ABCD', estilo: estilo).encode(),
+      )!;
+      expect(decoded.stringField('estilo'), estilo);
+    });
+
+    test('join sem estilo manda o padrão (cliente antigo entra normal)', () {
+      final decoded = ProtocolMessage.tryDecode(
+        joinMessage(name: 'Ana', code: 'ABCD').encode(),
+      )!;
+      expect(decoded.stringField('estilo'), defaultEstilo);
+
+      // Mensagem de cliente antigo, sem o campo, continua decodificando
+      // e o anfitrião lê null (preserva/padrão na sala).
+      final antiga = ProtocolMessage.tryDecode(
+        '{"type":"join","name":"Ana","code":"ABCD"}',
+      )!;
+      expect(antiga.stringField('estilo'), isNull);
+      expect(sanitizeEstilo(antiga.stringField('estilo')), defaultEstilo);
+    });
+
+    test('sanitizeEstilo só aceita caracteres seguros até 160', () {
+      expect(
+        sanitizeEstilo('v2|ac=oculos-sol|an=pulo'),
+        'v2|ac=oculos-sol|an=pulo',
+      );
+      expect(sanitizeEstilo('  v2|ac=bone  '), 'v2|ac=bone');
+      expect(sanitizeEstilo(''), defaultEstilo);
+      expect(sanitizeEstilo(null), defaultEstilo);
+      expect(sanitizeEstilo(42), defaultEstilo);
+      expect(sanitizeEstilo('com espaço'), defaultEstilo);
+      expect(sanitizeEstilo('MAIUSCULA'), defaultEstilo);
+      expect(sanitizeEstilo('ac=chapéu'), defaultEstilo);
+      expect(sanitizeEstilo('<script>alert(1)</script>'), defaultEstilo);
+      expect(sanitizeEstilo('a' * 161), defaultEstilo);
+      expect(sanitizeEstilo('a' * 160), 'a' * 160);
+      // Estilo inválido no join vira padrão, sem derrubar a entrada.
+      final decoded = ProtocolMessage.tryDecode(
+        joinMessage(name: 'Ana', code: 'ABCD', estilo: 'inválido!').encode(),
+      )!;
+      expect(decoded.stringField('estilo'), defaultEstilo);
+    });
+
     test('normalizeProfileId saneia formato e preserva id novo', () {
       expect(normalizeProfileId('  Coruja ', fallback: 'x'), 'coruja');
       expect(normalizeProfileId('dragao', fallback: 'x'), 'dragao');

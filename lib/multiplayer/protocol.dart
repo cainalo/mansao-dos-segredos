@@ -5,11 +5,19 @@
 /// `state` (a visão secreta de cada jogador) e `error`. Todas as
 /// mensagens são objetos JSON com o campo `type`.
 ///
-/// Personalização: o `join` carrega `avatarId` e `corId` do perfil do
-/// jogador (ver `lib/ui/player_avatar.dart`); o lobby e a visão do jogo
-/// devolvem os dois campos por jogador. Clientes antigos, sem perfil,
-/// entram com [defaultAvatarId]/[defaultCorId] — QRs antigos continuam
-/// valendo, pois o perfil não viaja no QR.
+/// Personalização: o `join` carrega `avatarId`, `corId` e `estilo` do
+/// perfil do jogador (ver `lib/ui/player_avatar.dart`); o lobby e a
+/// visão do jogo devolvem os campos por jogador. Clientes antigos, sem
+/// perfil, entram com [defaultAvatarId]/[defaultCorId]/[defaultEstilo]
+/// — QRs antigos continuam valendo, pois o perfil não viaja no QR.
+///
+/// Compatibilidade do `estilo` (acessório, expressão, pose, fundo,
+/// moldura, animação, pele/cabelo/roupa codificados numa String
+/// compacta, ex.: `v2|ac=oculos|ex=feliz|fu=confete|an=pulo|...`):
+/// cliente antigo sem o campo entra normal, com o estilo padrão;
+/// cliente novo com anfitrião antigo manda o campo e o anfitrião
+/// simplesmente o ignora (só lê os campos que conhece), então o
+/// jogador entra sem o estilo personalizado, sem erro.
 library;
 
 import 'dart:convert';
@@ -20,6 +28,30 @@ const String defaultAvatarId = 'raposa';
 
 /// Cor padrão de quem entra sem perfil (cliente antigo).
 const String defaultCorId = 'amarelo';
+
+/// Estilo personalizado padrão: vazio = avatar sem personalização
+/// extra (cliente antigo ou jogador que não personalizou).
+const String defaultEstilo = '';
+
+/// Tamanho máximo do `estilo` codificado que viaja no fio.
+const int maxEstiloLength = 160;
+
+/// Sanitiza o `estilo` vindo da rede (ou do perfil local): só
+/// caracteres seguros `[a-z0-9|=_-]`, até [maxEstiloLength]
+/// caracteres. Qualquer outra coisa — não-String, espaço, maiúscula,
+/// acento, símbolo ou texto longo demais — vira [defaultEstilo]:
+/// estilo inválido nunca derruba a entrada na sala, só cai no padrão.
+/// Quem decodifica de verdade é o `AvatarStyle.decode` da tela; aqui
+/// só garantimos que o fio carrega uma String curta e segura.
+String sanitizeEstilo(Object? value) {
+  if (value is! String) return defaultEstilo;
+  final estilo = value.trim();
+  if (estilo.isEmpty || estilo.length > maxEstiloLength) {
+    return defaultEstilo;
+  }
+  if (!RegExp(r'^[a-z0-9|=_-]+$').hasMatch(estilo)) return defaultEstilo;
+  return estilo;
+}
 
 /// Normaliza um id de perfil vindo da rede: só letras minúsculas,
 /// números, `-` e `_`, até 32 caracteres. Vazio ou fora do formato
@@ -41,12 +73,17 @@ ProtocolMessage joinMessage({
   String? token,
   String? avatarId,
   String? corId,
+  String? estilo,
 }) => ProtocolMessage(MsgType.join, {
   'name': name,
   'code': code,
   'token': ?token,
   'avatarId': normalizeProfileId(avatarId, fallback: defaultAvatarId),
   'corId': normalizeProfileId(corId, fallback: defaultCorId),
+  // Sempre presente ('' = padrão): anfitrião antigo ignora o campo,
+  // anfitrião novo distingue "sem estilo" de cliente antigo sem campo
+  // na reconexão (ver Room.join).
+  'estilo': sanitizeEstilo(estilo),
 });
 
 /// Porta fixa do servidor local do anfitrião.

@@ -100,7 +100,7 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    expect(find.byType(PlayerAvatar), findsNWidgets(25));
+    expect(find.byType(PlayerAvatar), findsNWidgets(playerAvatarOptions.length * 2 + 1));
   });
 
   testWidgets('seletor mostra prévia, grade e cores', (tester) async {

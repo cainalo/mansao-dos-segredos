@@ -269,6 +269,7 @@ class StopSoloSession {
     String? humanName,
     String? humanAvatarId,
     String? humanCorId,
+    String? humanEstilo,
     // `config` aceita [StopSoloConfig] ou direto um [StopConfig]
     // (como a tela de configurações monta); `nome`/`personagem`/`cor`
     // e `quantidadeBots`/`ritmoRapido` são aliases da tela.
@@ -276,6 +277,7 @@ class StopSoloSession {
     String? nome,
     String? personagem,
     String? cor,
+    String? estilo,
     int? quantidadeBots,
     bool? ritmoRapido,
     Random? random,
@@ -287,6 +289,7 @@ class StopSoloSession {
   }) : humanName = humanName ?? nome ?? 'Você',
        humanAvatarId = humanAvatarId ?? personagem ?? 'raposa',
        humanCorId = humanCorId ?? cor ?? 'amarelo',
+       humanEstilo = humanEstilo ?? estilo ?? '',
        config = _resolverConfig(config, quantidadeBots, ritmoRapido),
        _random = random ?? Random(seed),
        _categoriasInjetadas = categorias,
@@ -304,6 +307,7 @@ class StopSoloSession {
           nome: this.humanName,
           personagem: stopPersonagemIndice(this.humanAvatarId),
           cor: stopCorIndice(this.humanCorId),
+          estilo: this.humanEstilo,
         ),
         for (final bot in bots)
           StopJogador(
@@ -312,6 +316,7 @@ class StopSoloSession {
             personagem: stopPersonagemIndice(bot.avatarId),
             cor: stopCorIndice(bot.corId),
             isBot: true,
+            estilo: bot.estilo,
           ),
       ],
       hostId: humanId,
@@ -363,6 +368,9 @@ class StopSoloSession {
   final String humanName;
   final String humanAvatarId;
   final String humanCorId;
+
+  /// Estilo personalizado do humano, codificado como na sala.
+  final String humanEstilo;
   final StopSoloConfig config;
   final Random _random;
   final List<StopCategoria>? _categoriasInjetadas;
@@ -846,14 +854,9 @@ class StopSoloSession {
         'nome': humanName,
         'avatarId': humanAvatarId,
         'corId': humanCorId,
+        'estilo': humanEstilo,
       },
-      for (final bot in bots)
-        bot.id: {
-          'nome': bot.name,
-          'avatarId': bot.avatarId,
-          'corId': bot.corId,
-          'personalidade': bot.personality.nome,
-        },
+      for (final bot in bots) bot.id: bot.toMap(),
     };
     final validacao = view['validacaoRespostas'];
     if (validacao is List) {
@@ -870,6 +873,7 @@ class StopSoloSession {
                   'cor',
                   'avatarId',
                   'corId',
+                  'estilo',
                   'isBot',
                   'souEu',
                   'autores',
@@ -898,6 +902,7 @@ class StopSoloSession {
               'avatarId':
                   profiles[entry['jogadorId']]?['avatarId'] ?? humanAvatarId,
               'corId': profiles[entry['jogadorId']]?['corId'] ?? humanCorId,
+              'estilo': profiles[entry['jogadorId']]?['estilo'] ?? '',
             }
           else
             entry,

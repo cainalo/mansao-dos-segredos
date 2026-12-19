@@ -46,6 +46,13 @@ class _FakeAdapter extends GameAdapter {
   }
 
   @override
+  Map<String, Object?> lobbyViewFor(String playerId) => {
+    'sugestoes': [
+      {'autorId': 'p2', 'nome': 'Categoria da Ana'},
+    ],
+  };
+
+  @override
   Map<String, Object?> viewFor(String playerId) => {
     'gameId': gameId,
     'seusToques': _taps[playerId] ?? 0,
@@ -64,6 +71,21 @@ class _FakeAdapter extends GameAdapter {
         {'autorId': entry.key, 'autor': _names[entry.key], 'texto': 'oi'},
       {'autorId': 'robo', 'autor': 'Robô', 'texto': 'bip', 'robo': true},
     ],
+    'confrontoAtual': {
+      'etapa': 'votacao',
+      'respostas': [
+        {'id': 'r1', 'texto': 'anônima'},
+        {'id': 'r2', 'texto': 'revelada', 'autorId': 'p2'},
+      ],
+    },
+    'confirmacao': {
+      'confirmados': [
+        {'id': 'p1', 'nome': _names['p1']},
+      ],
+      'faltam': [
+        {'id': 'p2', 'nome': _names['p2']},
+      ],
+    },
   };
 
   @override
@@ -300,6 +322,123 @@ void main() {
       expect((perfis[ana.id] as Map)['avatarId'], 'sapo');
       expect((perfis[room.host.id] as Map)['corId'], 'vermelho');
     });
+
+    test('estilo viaja no lobby, perfis, jogadores, placar e resultados', () {
+      const estiloHost = 'v2|ac=coroa|fu=raios|mo=anel-ouro|an=pulo';
+      const estiloAna = 'v2|ac=laco|fu=bolinhas|mo=anel-prata|an=aceno';
+      final room = Room(
+        code: 'ABCD',
+        hostName: 'Anfitrião',
+        adapter: _FakeAdapter(),
+        hostAvatarId: 'pirata',
+        hostCorId: 'vermelho',
+        hostEstilo: estiloHost,
+      );
+      final ana = room
+          .join(
+            name: 'Ana',
+            code: 'ABCD',
+            avatarId: 'sapo',
+            corId: 'verde',
+            estilo: estiloAna,
+          )
+          .player!;
+      expect(room.host.estilo, estiloHost);
+      expect(ana.estilo, estiloAna);
+
+      final players = room.lobbyJson(playerId: ana.id)['players']! as List;
+      expect((players.first as Map)['estilo'], estiloHost);
+      expect((players.last as Map)['estilo'], estiloAna);
+      final extra = room.lobbyJson(playerId: ana.id)['extraJogo']! as Map;
+      final sugestao = (extra['sugestoes']! as List).first as Map;
+      expect(sugestao['autorEstilo'], estiloAna);
+
+      room.setReady(ana.id, true);
+      room.start(room.host.id);
+      final view = room.adapter.viewFor(ana.id);
+      final jogadores = view['jogadores']! as List;
+      expect(
+        (jogadores.firstWhere((j) => (j as Map)['id'] == ana.id)
+            as Map)['estilo'],
+        estiloAna,
+      );
+      final placar = view['placar']! as List;
+      expect(
+        (placar.firstWhere((j) => (j as Map)['id'] == room.host.id)
+            as Map)['estilo'],
+        estiloHost,
+      );
+      expect(
+        (placar.firstWhere((j) => (j as Map)['robo'] == true) as Map)['estilo'],
+        '',
+      );
+      final resultados = view['resultados']! as List;
+      expect(
+        (resultados.firstWhere((r) => (r as Map)['autorId'] == ana.id)
+            as Map)['autorEstilo'],
+        estiloAna,
+      );
+      final perfis = view['perfis']! as Map;
+      expect((perfis[ana.id] as Map)['estilo'], estiloAna);
+      expect((perfis[room.host.id] as Map)['estilo'], estiloHost);
+
+      // Confronto: resposta anônima não ganha estilo do autor (ele é
+      // único e entregaria quem escreveu); a revelada ganha.
+      final confronto = view['confrontoAtual']! as Map;
+      final respostas = confronto['respostas']! as List;
+      expect((respostas[0] as Map)['autorEstilo'], isNull);
+      expect((respostas[1] as Map)['autorEstilo'], estiloAna);
+
+      final confirmacao = view['confirmacao']! as Map;
+      expect(
+        ((confirmacao['confirmados']! as List).first as Map)['estilo'],
+        estiloHost,
+      );
+      expect(
+        ((confirmacao['faltam']! as List).first as Map)['estilo'],
+        estiloAna,
+      );
+    });
+
+    test('cliente antigo sem estilo entra com o padrão', () {
+      final room = makeRoom();
+      final ana = room.join(name: 'Ana', code: 'ABCD').player!;
+      expect(ana.estilo, '');
+      final beto = room
+          .join(name: 'Beto', code: 'ABCD', estilo: 'inválido!')
+          .player!;
+      expect(beto.estilo, '');
+      final players = room.lobbyJson()['players']! as List;
+      expect((players.last as Map)['estilo'], '');
+    });
+
+    test(
+      'reconexão atualiza o estilo, limpa com vazio e preserva sem campo',
+      () {
+        final room = makeRoom();
+        final ana = room
+            .join(name: 'Ana', code: 'ABCD', estilo: 'v2|ac=bone|an=pulo')
+            .player!;
+        room.disconnect(ana.id);
+        // Cliente antigo reconectando (sem o campo): preserva.
+        room.join(name: 'Ana', code: 'ABCD', token: ana.token);
+        expect(ana.estilo, 'v2|ac=bone|an=pulo');
+
+        room.disconnect(ana.id);
+        room.join(
+          name: 'Ana',
+          code: 'ABCD',
+          token: ana.token,
+          estilo: 'v2|ac=coroa|an=giro',
+        );
+        expect(ana.estilo, 'v2|ac=coroa|an=giro');
+
+        room.disconnect(ana.id);
+        // Jogador tirou a personalização: '' presente limpa o estilo.
+        room.join(name: 'Ana', code: 'ABCD', token: ana.token, estilo: '');
+        expect(ana.estilo, '');
+      },
+    );
 
     test('reconexão preserva o perfil e aceita perfil atualizado', () {
       final room = makeRoom();

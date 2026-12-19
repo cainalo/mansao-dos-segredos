@@ -282,6 +282,7 @@ class _SoloFraseGameScreenState extends State<SoloFraseGameScreen> {
       humanName: nome.isEmpty ? 'Você' : nome,
       humanAvatarId: widget.profile.avatarId,
       humanCorId: widget.profile.corId,
+      humanEstilo: widget.profile.estilo.encode(),
       config: widget.config,
       recentPromptTexts: widget.recentPromptTexts,
       // Frases criadas pela turma guardadas neste aparelho entram no

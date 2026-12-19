@@ -139,6 +139,7 @@ class ImpostorSoloSession {
     String nomeHumano = 'Você',
     int personagemHumano = 0,
     int corHumano = 0,
+    String estiloHumano = '',
     int quantidadeBots = 5,
     int? seed,
     bool humanoSempreImpostor = false,
@@ -147,6 +148,7 @@ class ImpostorSoloSession {
       nomeHumano: nomeHumano,
       personagemHumano: personagemHumano,
       corHumano: corHumano,
+      estiloHumano: estiloHumano,
       quantidadeBots: quantidadeBots.clamp(3, 11),
       random: _random,
     );

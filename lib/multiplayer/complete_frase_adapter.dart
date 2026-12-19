@@ -274,7 +274,7 @@ class CompleteFraseAdapter extends GameAdapter {
 
   /// Cinto e suspensório do anonimato na sala: mesmo que o motor
   /// um dia exponha autor antes da hora, a visão que sai para o
-  /// convidado (QR) não carrega nome/id/avatar/cor do autor na
+  /// convidado (QR) não carrega nome/id/avatar/cor/estilo do autor na
   /// apresentação nem na votação — autoria só na revelação.
   Map<String, Object?> _anonimizarAntesDaRevelacao(Map<String, Object?> view) {
     final confronto = view['confrontoAtual'];
@@ -285,7 +285,12 @@ class CompleteFraseAdapter extends GameAdapter {
         ? {
             for (final field in entry.entries)
               field.key.toString(): switch (field.key.toString()) {
-                'autor' || 'autorId' || 'autorAvatarId' || 'autorCorId' => null,
+                'autor' ||
+                'autorId' ||
+                'autorAvatarId' ||
+                'autorCorId' ||
+                'autorEstilo' ||
+                'estilo' => null,
                 'robo' => false,
                 _ => field.value,
               },

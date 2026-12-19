@@ -92,6 +92,7 @@ class SoloSession {
     required this.humanName,
     required this.humanAvatarId,
     required this.humanCorId,
+    this.humanEstilo = '',
     SoloConfig config = const SoloConfig(),
     Random? random,
     List<String> recentPromptTexts = const [],
@@ -146,6 +147,9 @@ class SoloSession {
   final String humanName;
   final String humanAvatarId;
   final String humanCorId;
+
+  /// Estilo personalizado do humano, codificado como na sala.
+  final String humanEstilo;
   final SoloConfig config;
   final List<FrasePrompt> _frasesGuardadas;
   final Random _random;
@@ -562,7 +566,7 @@ class SoloSession {
     return null;
   }
 
-  /// Visão do jogador humano, enriquecida com avatar/cor de todos
+  /// Visão do jogador humano, enriquecida com avatar/cor/estilo de todos
   /// (mesmo contrato da sala multiplayer).
   Map<String, Object?> view(DateTime now) {
     final view = Map<String, Object?>.of(_game.viewFor(humanId, now));
@@ -571,14 +575,9 @@ class SoloSession {
         'nome': humanName,
         'avatarId': humanAvatarId,
         'corId': humanCorId,
+        'estilo': humanEstilo,
       },
-      for (final bot in bots)
-        bot.id: {
-          'nome': bot.name,
-          'avatarId': bot.avatarId,
-          'corId': bot.corId,
-          'personalidade': bot.personality.nome,
-        },
+      for (final bot in bots) bot.id: bot.toMap(),
     };
     view['perfis'] = profiles;
     view['solo'] = true;
@@ -597,6 +596,7 @@ class SoloSession {
               'corId':
                   profiles[entry['id']]?['corId'] ??
                   (entry['robo'] == true ? 'turquesa' : humanCorId),
+              'estilo': profiles[entry['id']]?['estilo'] ?? '',
             }
           else
             entry,
@@ -615,6 +615,10 @@ class SoloSession {
           ? null
           : profiles[entry['autorId']]?['corId'] ??
                 (entry['robo'] == true ? 'turquesa' : null),
+      // Estilo único entregaria o autor: só depois da revelação.
+      'autorEstilo': entry['autorId'] == null
+          ? null
+          : profiles[entry['autorId']]?['estilo'] ?? '',
     };
     Map<String, Object?> enrichConfronto(Map confronto) => {
       for (final field in confronto.entries)
@@ -655,6 +659,7 @@ class SoloSession {
                 field.key.toString(): field.value,
               'avatarId': profiles[entry['id']]?['avatarId'] ?? humanAvatarId,
               'corId': profiles[entry['id']]?['corId'] ?? humanCorId,
+              'estilo': profiles[entry['id']]?['estilo'] ?? '',
             }
           : <String, Object?>{};
       view['confirmacao'] = {

@@ -170,7 +170,6 @@ class _FraseBackground extends StatelessWidget {
 
   final Widget child;
 
-
   /// Cor do holofote central (a cor do quadro/fase).
   final Color accent;
   final _StageLight light;
@@ -380,6 +379,7 @@ class _PlayerBadge extends StatelessWidget {
     required this.nome,
     this.avatarId,
     this.corId,
+    this.estilo,
     this.size = 36,
     this.robo = false,
     this.ring = false,
@@ -394,6 +394,7 @@ class _PlayerBadge extends StatelessWidget {
       nome: '${entry['nome'] ?? entry['autor'] ?? '?'}',
       avatarId: entry['avatarId'] as String?,
       corId: entry['corId'] as String?,
+      estilo: (entry['estilo'] ?? entry['autorEstilo']) as String?,
       size: size,
       robo: entry['robo'] == true,
       ring: ring,
@@ -403,6 +404,10 @@ class _PlayerBadge extends StatelessWidget {
   final String nome;
   final String? avatarId;
   final String? corId;
+
+  /// Estilo personalizado codificado (`estilo`/`autorEstilo` da
+  /// visão); nulo/vazio cai no avatar padrão.
+  final String? estilo;
   final double size;
   final bool robo;
 
@@ -437,6 +442,7 @@ class _PlayerBadge extends StatelessWidget {
           child: PlayerAvatar(
             avatarId: robo ? 'robo' : avatarId ?? '',
             corId: robo ? 'roxo' : corId ?? '',
+            estilo: robo ? null : AvatarStyle.decode(estilo),
             size: size,
           ),
         ),
@@ -6028,6 +6034,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
     final nome = _strOf(voto['votante'], _strOf(jogador['nome'], '?'));
     final avatarId = _strOf(voto['avatarId'], _strOf(jogador['avatarId']));
     final corId = _strOf(voto['corId'], _strOf(jogador['corId']));
+    final estilo = _strOf(voto['estilo'], _strOf(jogador['estilo']));
     return Semantics(
       label: 'Voto de $nome',
       child: Container(
@@ -6045,6 +6052,7 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
                 nome: nome,
                 avatarId: avatarId,
                 corId: corId.isEmpty ? null : corId,
+                estilo: estilo.isEmpty ? null : estilo,
                 size: compacto ? 16 : 26,
                 robo: jogador['robo'] == true,
               )
@@ -6206,11 +6214,13 @@ class _CompleteFraseViewState extends State<CompleteFraseView> {
       // Solo enriquece como autorAvatarId/autorCorId (só na revelação).
       'avatarId': resposta['avatarId'] ?? resposta['autorAvatarId'],
       'corId': resposta['corId'] ?? resposta['autorCorId'],
+      'estilo': resposta['estilo'] ?? resposta['autorEstilo'],
     };
     for (final jogador in _jogadores) {
       if (jogador['id'] == resposta['autorId']) {
         merged['avatarId'] ??= jogador['avatarId'];
         merged['corId'] ??= jogador['corId'];
+        merged['estilo'] ??= jogador['estilo'];
         break;
       }
     }

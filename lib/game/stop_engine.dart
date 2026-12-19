@@ -92,6 +92,7 @@ class StopJogador {
     this.personagem = 0,
     this.cor = 0,
     this.isBot = false,
+    this.estilo = '',
   });
 
   final String id;
@@ -99,6 +100,10 @@ class StopJogador {
   final int personagem;
   final int cor;
   final bool isBot;
+
+  /// Estilo personalizado do avatar, no formato codificado da sala;
+  /// vazio = sem personalização extra.
+  final String estilo;
 }
 
 /// Uma categoria **criada pela turma** (não está no banco pronto):
@@ -1529,6 +1534,7 @@ class StopGame {
           'nome': jogador.nome,
           'personagem': jogador.personagem,
           'cor': jogador.cor,
+          'estilo': jogador.estilo,
           'texto': texto,
           'valida': valida,
           'repetida': repetida,
@@ -1585,6 +1591,7 @@ class StopGame {
           'nome': jogador.nome,
           'personagem': jogador.personagem,
           'cor': jogador.cor,
+          'estilo': jogador.estilo,
           'isBot': jogador.isBot,
           'pontos': _pontos[jogador.id] ?? 0,
           'pontosRodada': _pontosRodada[jogador.id] ?? 0,
@@ -1777,6 +1784,7 @@ class StopGame {
             'nome': jogador.nome,
             'personagem': jogador.personagem,
             'cor': jogador.cor,
+            'estilo': jogador.estilo,
             'isBot': jogador.isBot,
             'pontos': _pontos[jogador.id] ?? 0,
             'preenchidas': _preenchidas(jogador.id),

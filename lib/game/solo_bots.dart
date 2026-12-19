@@ -44,6 +44,7 @@ class SoloBot {
     required this.corId,
     required this.personality,
     required this.speedFactor,
+    this.estilo = '',
   });
 
   final String id;
@@ -52,8 +53,28 @@ class SoloBot {
   final String corId;
   final BotPersonality personality;
 
+  /// Estilo personalizado do avatar, no mesmo formato codificado
+  /// que viaja na sala (`v2|ac=...|ex=...`, ver
+  /// `sanitizeEstilo` em `lib/multiplayer/protocol.dart`): cada bot
+  /// tem acessório/fundo/moldura/animação próprios, combinando com
+  /// a personalidade, para a mesa solo não parecer clone.
+  final String estilo;
+
   /// Ritmo próprio: 0.6 responde rapidinho, 1.4 demora pensando.
   final double speedFactor;
+
+  /// Mapa de perfil do bot, no mesmo contrato da visão da sala
+  /// (nome/avatarId/corId/estilo), para as telas desenharem o bot
+  /// personalizado sem conhecer a classe.
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'nome': name,
+    'avatarId': avatarId,
+    'corId': corId,
+    'estilo': estilo,
+    'personalidade': personality.nome,
+    'ehBot': true,
+  };
 }
 
 /// Elenco de bots: 12 personagens, um por avatar do catálogo, para a
@@ -66,6 +87,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'laranja',
     personality: BotPersonality.engracado,
     speedFactor: 0.8,
+    estilo: 'v2|ac=oculos-sol|ex=piscando|po=inclinado-dir|fu=confete|mo=circulo|an=comemoracao|pe=2|ca=ruivo|ro=laranja',
   ),
   SoloBot(
     id: 'bot-teo',
@@ -74,6 +96,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'azul',
     personality: BotPersonality.competitivo,
     speedFactor: 0.7,
+    estilo: 'v2|ac=bone|ex=confiante|po=reto|fu=raios|mo=escudo|an=pulo|pe=3|ca=preto|ro=azul',
   ),
   SoloBot(
     id: 'bot-mia',
@@ -82,6 +105,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'rosa',
     personality: BotPersonality.fofo,
     speedFactor: 1.1,
+    estilo: 'v2|ac=laco|ex=feliz|po=inclinado-esq|fu=bolinhas|mo=anel-prata|an=aceno|pe=1|ca=castanho|ro=rosa',
   ),
   SoloBot(
     id: 'bot-bento',
@@ -90,6 +114,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'verde',
     personality: BotPersonality.absurdo,
     speedFactor: 1.3,
+    estilo: 'v2|ac=chapeu|ex=surpreso|po=virado|fu=estrelas|mo=hexagono|an=giro|pe=4|ca=verde|ro=turquesa',
   ),
   SoloBot(
     id: 'bot-nina',
@@ -98,6 +123,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'turquesa',
     personality: BotPersonality.polemico,
     speedFactor: 0.9,
+    estilo: 'v2|ac=oculos|ex=confiante|po=reto|fu=listras|mo=quadrado|an=parado|pe=2|ca=preto|ro=roxo',
   ),
   SoloBot(
     id: 'bot-zeca',
@@ -106,6 +132,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'roxo',
     personality: BotPersonality.engracado,
     speedFactor: 1.0,
+    estilo: 'v2|ac=fone|ex=piscando|po=pulando|fu=palco|mo=circulo|an=comemoracao|pe=5|ca=loiro|ro=roxo',
   ),
   SoloBot(
     id: 'bot-ivy',
@@ -114,6 +141,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'amarelo',
     personality: BotPersonality.absurdo,
     speedFactor: 0.85,
+    estilo: 'v2|ac=aureola|ex=surpreso|po=inclinado-esq|fu=estrelas|mo=anel-prata|an=piscar|pe=1|ca=azul|ro=amarelo',
   ),
   SoloBot(
     id: 'bot-raul',
@@ -122,6 +150,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'vermelho',
     personality: BotPersonality.dramatico,
     speedFactor: 1.2,
+    estilo: 'v2|ac=chapeu|ex=confiante|po=inclinado-dir|fu=raios|mo=anel-ouro|an=parado|pe=3|ca=castanho|ro=vermelho',
   ),
   SoloBot(
     id: 'bot-cleo',
@@ -130,6 +159,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'roxo',
     personality: BotPersonality.polemico,
     speedFactor: 1.05,
+    estilo: 'v2|ac=chifres|ex=piscando|po=virado|fu=xadrez|mo=estrela|an=giro|pe=4|ca=rosa|ro=roxo',
   ),
   SoloBot(
     id: 'bot-dudu',
@@ -138,6 +168,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'coral',
     personality: BotPersonality.fofo,
     speedFactor: 0.75,
+    estilo: 'v2|ac=gravata-borboleta|ex=feliz|po=pulando|fu=bolinhas|mo=circulo|an=pulo|pe=2|ca=castanho|ro=coral',
   ),
   SoloBot(
     id: 'bot-vivi',
@@ -146,6 +177,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'azul',
     personality: BotPersonality.dramatico,
     speedFactor: 0.95,
+    estilo: 'v2|ac=flor|ex=dormindo|po=inclinado-esq|fu=listras|mo=anel-prata|an=piscar|pe=1|ca=preto|ro=azul',
   ),
   SoloBot(
     id: 'bot-luca',
@@ -154,6 +186,7 @@ const List<SoloBot> soloBotCast = [
     corId: 'amarelo',
     personality: BotPersonality.competitivo,
     speedFactor: 0.65,
+    estilo: 'v2|ac=coroa|ex=confiante|po=pulando|fu=confete|mo=anel-ouro|an=comemoracao|pe=3|ca=preto|ro=amarelo',
   ),
 ];
 

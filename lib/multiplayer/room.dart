@@ -18,8 +18,10 @@ class RoomPlayer {
     this.connected = true,
     String? avatarId,
     String? corId,
+    String? estilo,
   }) : avatarId = normalizeProfileId(avatarId, fallback: defaultAvatarId),
-       corId = normalizeProfileId(corId, fallback: defaultCorId);
+       corId = normalizeProfileId(corId, fallback: defaultCorId),
+       estilo = sanitizeEstilo(estilo);
 
   final String id;
   String name;
@@ -35,12 +37,18 @@ class RoomPlayer {
   /// Cor escolhida pelo jogador; padrão para cliente sem perfil.
   String corId;
 
+  /// Estilo personalizado codificado (ver `sanitizeEstilo` em
+  /// `protocol.dart`); [defaultEstilo] para cliente antigo ou
+  /// jogador sem personalização extra.
+  String estilo;
+
   /// Visão pública do jogador no lobby (sem o token, que é secreto).
   Map<String, Object?> toLobbyJson() => {
     'id': id,
     'name': name,
     'avatarId': avatarId,
     'corId': corId,
+    'estilo': estilo,
     'isHost': isHost,
     'ready': ready,
     'connected': connected,
@@ -112,9 +120,13 @@ abstract class GameAdapter {
   ///
   /// A sala enriquece a visão com o perfil de cada jogador antes de
   /// ela viajar (ver [Room.adapter]): entradas de `jogadores`,
-  /// `placar` e `serie` com `id` ganham `avatarId`/`corId`, entradas
-  /// de `resultados` com `autorId` ganham `autorAvatarId`/`autorCorId`
-  /// e a visão ganha o mapa `perfis` (id → nome/avatarId/corId).
+  /// `placar` e `serie` com `id` ganham `avatarId`/`corId`/`estilo`,
+  /// entradas de `resultados` (e respostas já reveladas de confrontos)
+  /// com `autorId` ganham `autorAvatarId`/`autorCorId`/`autorEstilo`,
+  /// sugestões do lobby ganham o mesmo trio do autor e a visão ganha
+  /// o mapa `perfis` (id → nome/avatarId/corId/estilo). Resposta ainda
+  /// anônima (sem `autorId`) nunca ganha estilo do autor: estilo é
+  /// único por jogador e entregaria quem escreveu antes da revelação.
   Map<String, Object?> viewFor(String playerId);
 
   /// Aplica uma ação de um jogador. Retorna erro legível ou `null` se ok.
@@ -137,6 +149,7 @@ class Room {
     this.maxPlayers = 12,
     String? hostAvatarId,
     String? hostCorId,
+    String? hostEstilo,
   }) {
     // Quem acessa [adapter] (servidor, tela do anfitrião) recebe o
     // adaptador com a visão já enriquecida com os perfis; todo o
@@ -150,6 +163,7 @@ class Room {
       ready: true,
       avatarId: hostAvatarId,
       corId: hostCorId,
+      estilo: hostEstilo,
     );
     _players.add(host);
     _hostId = host.id;
@@ -160,8 +174,8 @@ class Room {
   final int maxPlayers;
   late final GameAdapter _adapter;
 
-  /// Adaptador do jogo com a visão enriquecida com `avatarId`/`corId`
-  /// por jogador (ver [GameAdapter.viewFor]).
+  /// Adaptador do jogo com a visão enriquecida com
+  /// `avatarId`/`corId`/`estilo` por jogador (ver [GameAdapter.viewFor]).
   GameAdapter get adapter => _adapter;
 
   RoomPhase phase = RoomPhase.lobby;
@@ -190,15 +204,20 @@ class Room {
 
   /// Entrada de um convidado. Com [token] válido, é reconexão do mesmo
   /// jogador (mesmo durante a partida); sem token, é jogador novo e só
-  /// entra no lobby. [avatarId]/[corId] são o perfil personalizado;
-  /// ausentes (cliente antigo), entram os padrões. Na reconexão, o
-  /// perfil guardado é preservado e só muda se vier um novo válido.
+  /// entra no lobby. [avatarId]/[corId]/[estilo] são o perfil
+  /// personalizado; ausentes (cliente antigo), entram os padrões. Na
+  /// reconexão, avatar/cor guardados são preservados e só mudam se
+  /// vier um novo válido; o [estilo] muda sempre que o campo vem
+  /// presente (inclusive `''`, que é o jogador tirando a
+  /// personalização) e é preservado quando o campo não vem (cliente
+  /// antigo reconectando).
   RoomResult join({
     required String name,
     required String code,
     String? token,
     String? avatarId,
     String? corId,
+    String? estilo,
   }) {
     if (code.trim().toUpperCase() != this.code.toUpperCase()) {
       return const RoomResult.error(
@@ -218,6 +237,9 @@ class Room {
           }
           if (corId != null && corId.trim().isNotEmpty) {
             player.corId = normalizeProfileId(corId, fallback: player.corId);
+          }
+          if (estilo != null) {
+            player.estilo = sanitizeEstilo(estilo);
           }
           adapter.setConnected(player.id, true);
           syncPhase();
@@ -261,6 +283,7 @@ class Room {
       token: generateToken(),
       avatarId: avatarId,
       corId: corId,
+      estilo: estilo,
     );
     _players.add(player);
     return RoomResult.ok(player);
@@ -401,7 +424,7 @@ class Room {
 }
 
 /// Adaptador que repassa tudo ao jogo e só enriquece a visão com o
-/// perfil (avatar/cor) de cada jogador da sala. É o que permite lobby,
+/// perfil (avatar/cor/estilo) de cada jogador da sala. É o que permite lobby,
 /// respostas reveladas e pódio mostrarem o personagem de cada um sem
 /// o motor do jogo precisar conhecer personalização.
 class _ProfileEnrichingAdapter extends GameAdapter {
@@ -464,6 +487,7 @@ class _ProfileEnrichingAdapter extends GameAdapter {
               'autorNome': byId[entry['autorId']]?.name,
               'autorAvatarId': byId[entry['autorId']]?.avatarId,
               'autorCorId': byId[entry['autorId']]?.corId,
+              'autorEstilo': byId[entry['autorId']]?.estilo,
             }
           else
             entry,
@@ -491,6 +515,7 @@ class _ProfileEnrichingAdapter extends GameAdapter {
           'nome': player.name,
           'avatarId': player.avatarId,
           'corId': player.corId,
+          'estilo': player.estilo,
         },
     };
 
@@ -522,6 +547,59 @@ class _ProfileEnrichingAdapter extends GameAdapter {
             entry,
       ];
     }
+
+    // Confrontos (Complete a frase): o estilo do autor só entra
+    // depois da revelação, quando a resposta já traz `autorId`.
+    // Antes disso a resposta é anônima e estilo único entregaria o
+    // autor — então `autorEstilo` fica nulo, igual ao solo.
+    Map<String, Object?> withRevealedAuthorStyle(Map entry) => {
+      for (final field in entry.entries) field.key.toString(): field.value,
+      'autorEstilo': entry['autorId'] == null
+          ? null
+          : byId[entry['autorId']]?.estilo ?? defaultEstilo,
+    };
+    Map<String, Object?> enrichConfronto(Map confronto) => {
+      for (final field in confronto.entries)
+        field.key.toString(): field.key == 'respostas' && field.value is List
+            ? [
+                for (final entry in field.value as List)
+                  if (entry is Map) withRevealedAuthorStyle(entry) else entry,
+              ]
+            : field.value,
+    };
+    final confrontos = view['confrontos'];
+    if (confrontos is List) {
+      view['confrontos'] = [
+        for (final entry in confrontos)
+          if (entry is Map) enrichConfronto(entry) else entry,
+      ];
+    }
+    for (final key in const ['confrontoAtual', 'ultimoConfronto']) {
+      final confronto = view[key];
+      if (confronto is Map) view[key] = enrichConfronto(confronto);
+    }
+
+    // Confirmação para passar: estilo ao lado de quem já confirmou
+    // e de quem falta, para a tela mostrar a mesa personalizada.
+    final confirmacao = view['confirmacao'];
+    if (confirmacao is Map) {
+      Map<String, Object?> enrichPessoa(Object? entry) => entry is Map
+          ? {
+              for (final field in entry.entries)
+                field.key.toString(): field.value,
+              'estilo': byId[entry['id']]?.estilo ?? defaultEstilo,
+            }
+          : <String, Object?>{};
+      view['confirmacao'] = {
+        for (final field in confirmacao.entries)
+          field.key.toString(): switch (field.key) {
+            'confirmados' || 'faltam' when field.value is List => [
+              for (final entry in field.value as List) enrichPessoa(entry),
+            ],
+            _ => field.value,
+          },
+      };
+    }
     return view;
   }
 
@@ -534,6 +612,7 @@ class _ProfileEnrichingAdapter extends GameAdapter {
       for (final field in entry.entries) field.key.toString(): field.value,
       'avatarId': player?.avatarId ?? (robot ? 'robo' : defaultAvatarId),
       'corId': player?.corId ?? (robot ? 'turquesa' : defaultCorId),
+      'estilo': player?.estilo ?? sanitizeEstilo(entry['estilo']),
     };
   }
 
@@ -546,6 +625,7 @@ class _ProfileEnrichingAdapter extends GameAdapter {
       for (final field in entry.entries) field.key.toString(): field.value,
       'autorAvatarId': player?.avatarId ?? (robot ? 'robo' : defaultAvatarId),
       'autorCorId': player?.corId ?? (robot ? 'turquesa' : defaultCorId),
+      'autorEstilo': player?.estilo ?? sanitizeEstilo(entry['autorEstilo']),
     };
   }
 }

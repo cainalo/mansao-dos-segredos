@@ -823,6 +823,29 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.folder_rounded,
     ),
   ],
+  '4.2.0': [
+    PaginaTour(
+      titulo: 'Seu personagem, do seu jeito!',
+      texto:
+          'A personalização cresceu: 24 personagens, 16 cores, '
+          'acessórios como coroa, fone e óculos de sol, expressões, '
+          'poses, fundos, molduras e até animação do avatar. '
+          'Toque em Personalizar na tela inicial e monte o seu.',
+      imagem: 'assets/images/complete-frase/capa.webp',
+      icone: Icons.face_retouching_natural_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Aleatorizar e perfis salvos',
+      texto:
+          'Sem ideia? O botão de aleatorizar sorteia um visual '
+          'inteiro, e o desfazer volta atrás. Você também pode '
+          'salvar vários perfis e trocar de personagem entre as '
+          'partidas. Na sala por QR, a turma vê seu avatar '
+          'personalizado no lobby, na votação e no pódio.',
+      imagem: 'assets/images/stop/capa.webp',
+      icone: Icons.shuffle_rounded,
+    ),
+  ],
 };
 
 /// Chave da última versão cujo tour já foi visto (ou registrada).

@@ -572,6 +572,7 @@ StopSoloSession _criarSessaoSolo({
     nome: nome.isEmpty ? 'Você' : nome,
     personagem: profile.avatarId,
     cor: profile.corId,
+    estilo: profile.estilo.encode(),
     config: StopSoloConfig(
       stopConfig: config,
       botCount: quantidadeBots,
@@ -2277,6 +2278,9 @@ class _StopLobbyCategoriasState extends State<StopLobbyCategorias> {
                                 'raposa',
                               ),
                               corId: _str(sugestao['autorCorId'], 'amarelo'),
+                              estilo: AvatarStyle.decode(
+                                sugestao['autorEstilo'] as String?,
+                              ),
                               size: 30,
                             ),
                             const SizedBox(width: 10),
@@ -3662,6 +3666,7 @@ class _StopViewState extends State<StopView> {
                         jogador['avatarId'],
                       ),
                       corId: _corIdDe(jogador['cor'], jogador['corId']),
+                      estilo: AvatarStyle.decode(jogador['estilo'] as String?),
                       size: tamanhoAvatar,
                     ),
                     if (confirmou)
@@ -4761,6 +4766,7 @@ class _StopViewState extends State<StopView> {
           PlayerAvatar(
             avatarId: _avatarIdDe(jogador['personagem'], jogador['avatarId']),
             corId: _corIdDe(jogador['cor'], jogador['corId']),
+            estilo: AvatarStyle.decode(jogador['estilo'] as String?),
             size: compacto ? 26 : 40,
           ),
           SizedBox(width: compacto ? 8 : 11),
@@ -4883,6 +4889,7 @@ class _StopViewState extends State<StopView> {
           PlayerAvatar(
             avatarId: _avatarIdDe(jogador['personagem'], jogador['avatarId']),
             corId: _corIdDe(jogador['cor'], jogador['corId']),
+            estilo: AvatarStyle.decode(jogador['estilo'] as String?),
             size: compacto
                 ? (posicao == 0 ? 38 : 32)
                 : (posicao == 0 ? 64 : 52),

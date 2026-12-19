@@ -184,6 +184,7 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
       token: prefs.getString(tokenKey),
       avatarId: _profile.avatarId,
       corId: _profile.corId,
+      estilo: _profile.estilo.encode(),
     );
     await _messageSub?.cancel();
     await _connectionSub?.cancel();

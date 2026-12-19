@@ -391,7 +391,12 @@ class _LobbyPlayerTile extends StatelessWidget {
                     width: 2,
                   ),
                 ),
-                child: PlayerAvatar(avatarId: avatarId, corId: corId, size: 44),
+                child: PlayerAvatar(
+                  avatarId: avatarId,
+                  corId: corId,
+                  estilo: AvatarStyle.decode(player['estilo'] as String?),
+                  size: 44,
+                ),
               ),
             ),
             const SizedBox(width: 11),

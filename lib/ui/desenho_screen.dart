@@ -53,6 +53,7 @@ import 'party_common.dart'
         pvAvatarId,
         pvBool,
         pvCorId,
+        pvEstilo,
         pvInt,
         pvMap,
         pvMapList,
@@ -1684,6 +1685,7 @@ class _ChipJogadorAtelie extends StatelessWidget {
                 child: PlayerAvatar(
                   avatarId: pvAvatarId(jogador),
                   corId: pvCorId(jogador),
+                  estilo: pvEstilo(jogador),
                   size: tamanho,
                 ),
               ),
@@ -2020,6 +2022,7 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
                   nomeHumano: perfil.nome,
                   personagemHumano: _indiceAvatar(perfil.avatarId),
                   corHumano: _indiceCor(perfil.corId),
+                  estiloHumano: perfil.estilo.encode(),
                 ),
               ),
             );
@@ -2833,6 +2836,7 @@ class DesenhoSoloScreen extends StatefulWidget {
     this.nomeHumano = 'Você',
     this.personagemHumano = 0,
     this.corHumano = 0,
+    this.estiloHumano = '',
   });
 
   final DesenhoConfig config;
@@ -2840,6 +2844,7 @@ class DesenhoSoloScreen extends StatefulWidget {
   final String nomeHumano;
   final int personagemHumano;
   final int corHumano;
+  final String estiloHumano;
 
   @override
   State<DesenhoSoloScreen> createState() => _DesenhoSoloScreenState();
@@ -2857,6 +2862,7 @@ class _DesenhoSoloScreenState extends State<DesenhoSoloScreen> {
       nomeHumano: widget.nomeHumano,
       personagemHumano: widget.personagemHumano,
       corHumano: widget.corHumano,
+      estiloHumano: widget.estiloHumano,
       quantidadeBots: widget.quantidadeBots,
     );
     _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
@@ -3741,6 +3747,7 @@ class _DesenhoViewState extends State<DesenhoView> {
               PlayerAvatar(
                 avatarId: pvAvatarId(dono),
                 corId: pvCorId(dono),
+                estilo: pvEstilo(dono),
                 size: 24,
               ),
               const SizedBox(width: 7),
@@ -3856,6 +3863,7 @@ class _DesenhoViewState extends State<DesenhoView> {
                       PlayerAvatar(
                         avatarId: pvAvatarId(autor),
                         corId: pvCorId(autor),
+                        estilo: pvEstilo(autor),
                         size: 21,
                       ),
                     const SizedBox(width: 5),
@@ -4284,6 +4292,7 @@ class _DesenhoViewState extends State<DesenhoView> {
                     PlayerAvatar(
                       avatarId: pvAvatarId(placar[i]),
                       corId: pvCorId(placar[i]),
+                      estilo: pvEstilo(placar[i]),
                       size: 38,
                     ),
                     const SizedBox(width: 11),
@@ -4436,6 +4445,7 @@ class _DesenhoViewState extends State<DesenhoView> {
                   PlayerAvatar(
                     avatarId: pvAvatarId(jogador),
                     corId: pvCorId(jogador),
+                    estilo: pvEstilo(jogador),
                     size: vencedor ? 62 : 50,
                   ),
                   const SizedBox(height: 7),

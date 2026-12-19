@@ -19,6 +19,7 @@ class PartyJogador {
     this.personagem = 0,
     this.cor = 0,
     this.ehBot = false,
+    this.estilo = '',
   });
 
   final String id;
@@ -32,6 +33,12 @@ class PartyJogador {
 
   final bool ehBot;
 
+  /// Estilo personalizado do avatar, codificado no mesmo formato
+  /// da sala (`v2|ac=...|ex=...`); vazio = sem personalização extra.
+  /// Viaja em [toJson] para jogadores/placar/ator/autor mostrarem o
+  /// avatar completo em qualquer jogo de festa.
+  final String estilo;
+
   int pontos = 0;
   bool conectado = true;
 
@@ -44,6 +51,7 @@ class PartyJogador {
     'pontosRodada': ?pontosRodada,
     'conectado': conectado,
     'ehBot': ehBot,
+    'estilo': estilo,
   };
 }
 
@@ -163,6 +171,7 @@ class PartyBot {
     required this.estilo,
     required this.velocidade,
     required this.habilidade,
+    this.estiloAvatar = '',
   });
 
   final String nome;
@@ -177,22 +186,27 @@ class PartyBot {
 
   /// 0 (perdido) a 1 (craque): chance de acertar/jogar bem.
   final double habilidade;
+
+  /// Estilo personalizado do avatar do bot (acessório, fundo,
+  /// moldura, animação…), no formato codificado da sala. Não
+  /// confundir com [estilo], que é o rótulo de personalidade.
+  final String estiloAvatar;
 }
 
 /// Elenco fixo de bots da Turmora (mesma turma em todos os jogos).
 const List<PartyBot> partyBots = [
-  PartyBot(nome: 'Bia', personagem: 0, cor: 1, estilo: 'engraçada', velocidade: 0.75, habilidade: 0.65),
-  PartyBot(nome: 'Rafa', personagem: 2, cor: 4, estilo: 'competitivo', velocidade: 0.9, habilidade: 0.8),
-  PartyBot(nome: 'Lulu', personagem: 3, cor: 2, estilo: 'caótica', velocidade: 0.6, habilidade: 0.45),
-  PartyBot(nome: 'Theo', personagem: 1, cor: 3, estilo: 'observador', velocidade: 0.45, habilidade: 0.85),
-  PartyBot(nome: 'Maju', personagem: 4, cor: 6, estilo: 'criativa', velocidade: 0.7, habilidade: 0.7),
-  PartyBot(nome: 'Davi', personagem: 5, cor: 7, estilo: 'apressado', velocidade: 0.95, habilidade: 0.5),
-  PartyBot(nome: 'Nina', personagem: 6, cor: 5, estilo: 'detetive', velocidade: 0.55, habilidade: 0.9),
-  PartyBot(nome: 'Caio', personagem: 7, cor: 8, estilo: 'zoeiro', velocidade: 0.8, habilidade: 0.4),
-  PartyBot(nome: 'Iris', personagem: 8, cor: 0, estilo: 'poeta', velocidade: 0.5, habilidade: 0.75),
-  PartyBot(nome: 'Enzo', personagem: 9, cor: 4, estilo: 'confiante', velocidade: 0.85, habilidade: 0.6),
-  PartyBot(nome: 'Valen', personagem: 10, cor: 2, estilo: 'misteriosa', velocidade: 0.65, habilidade: 0.7),
-  PartyBot(nome: 'Otto', personagem: 11, cor: 6, estilo: 'lógico', velocidade: 0.4, habilidade: 0.85),
+  PartyBot(nome: 'Bia', personagem: 0, cor: 1, estilo: 'engraçada', velocidade: 0.75, habilidade: 0.65, estiloAvatar: 'v2|ac=laco|ex=feliz|po=pulando|fu=confete|mo=circulo|an=comemoracao|pe=2|ca=preto|ro=amarelo'),
+  PartyBot(nome: 'Rafa', personagem: 2, cor: 4, estilo: 'competitivo', velocidade: 0.9, habilidade: 0.8, estiloAvatar: 'v2|ac=bone|ex=confiante|po=reto|fu=raios|mo=escudo|an=pulo|pe=3|ca=preto|ro=vermelho'),
+  PartyBot(nome: 'Lulu', personagem: 3, cor: 2, estilo: 'caótica', velocidade: 0.6, habilidade: 0.45, estiloAvatar: 'v2|ac=chifres|ex=piscando|po=virado|fu=xadrez|mo=estrela|an=giro|pe=1|ca=rosa|ro=turquesa'),
+  PartyBot(nome: 'Theo', personagem: 1, cor: 3, estilo: 'observador', velocidade: 0.45, habilidade: 0.85, estiloAvatar: 'v2|ac=oculos|ex=feliz|po=reto|fu=listras|mo=quadrado|an=parado|pe=2|ca=castanho|ro=azul'),
+  PartyBot(nome: 'Maju', personagem: 4, cor: 6, estilo: 'criativa', velocidade: 0.7, habilidade: 0.7, estiloAvatar: 'v2|ac=flor|ex=apaixonado|po=inclinado-esq|fu=bolinhas|mo=hexagono|an=aceno|pe=4|ca=castanho|ro=verde'),
+  PartyBot(nome: 'Davi', personagem: 5, cor: 7, estilo: 'apressado', velocidade: 0.95, habilidade: 0.5, estiloAvatar: 'v2|ac=bone|ex=surpreso|po=inclinado-dir|fu=raios|mo=circulo|an=pulo|pe=3|ca=preto|ro=laranja'),
+  PartyBot(nome: 'Nina', personagem: 6, cor: 5, estilo: 'detetive', velocidade: 0.55, habilidade: 0.9, estiloAvatar: 'v2|ac=oculos|ex=piscando|po=reto|fu=palco|mo=quadrado|an=parado|pe=2|ca=preto|ro=roxo'),
+  PartyBot(nome: 'Caio', personagem: 7, cor: 8, estilo: 'zoeiro', velocidade: 0.8, habilidade: 0.4, estiloAvatar: 'v2|ac=oculos-sol|ex=feliz|po=pulando|fu=confete|mo=anel-prata|an=comemoracao|pe=5|ca=loiro|ro=coral'),
+  PartyBot(nome: 'Iris', personagem: 8, cor: 0, estilo: 'poeta', velocidade: 0.5, habilidade: 0.75, estiloAvatar: 'v2|ac=flor|ex=apaixonado|po=inclinado-esq|fu=bolinhas|mo=anel-prata|an=aceno|pe=1|ca=castanho|ro=azul'),
+  PartyBot(nome: 'Enzo', personagem: 9, cor: 4, estilo: 'confiante', velocidade: 0.85, habilidade: 0.6, estiloAvatar: 'v2|ac=coroa|ex=confiante|po=reto|fu=estrelas|mo=anel-ouro|an=piscar|pe=3|ca=preto|ro=amarelo'),
+  PartyBot(nome: 'Valen', personagem: 10, cor: 2, estilo: 'misteriosa', velocidade: 0.65, habilidade: 0.7, estiloAvatar: 'v2|ac=aureola|ex=dormindo|po=virado|fu=estrelas|mo=estrela|an=giro|pe=1|ca=preto|ro=turquesa'),
+  PartyBot(nome: 'Otto', personagem: 11, cor: 6, estilo: 'lógico', velocidade: 0.4, habilidade: 0.85, estiloAvatar: 'v2|ac=oculos|ex=confiante|po=reto|fu=xadrez|mo=hexagono|an=parado|pe=2|ca=grisalho|ro=verde'),
 ];
 
 /// Monta os jogadores do solo: humano primeiro, depois [quantidade]
@@ -203,6 +217,7 @@ List<PartyJogador> partyJogadoresSolo({
   required int corHumano,
   required int quantidadeBots,
   required Random random,
+  String estiloHumano = '',
 }) {
   final bots = [...partyBots]..shuffle(random);
   return [
@@ -211,6 +226,7 @@ List<PartyJogador> partyJogadoresSolo({
       nome: nomeHumano.trim().isEmpty ? 'Você' : nomeHumano.trim(),
       personagem: personagemHumano,
       cor: corHumano,
+      estilo: estiloHumano,
     ),
     for (var i = 0; i < quantidadeBots && i < bots.length; i++)
       PartyJogador(
@@ -219,6 +235,7 @@ List<PartyJogador> partyJogadoresSolo({
         personagem: bots[i].personagem,
         cor: bots[i].cor,
         ehBot: true,
+        estilo: bots[i].estiloAvatar,
       ),
   ];
 }

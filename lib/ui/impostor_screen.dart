@@ -48,6 +48,7 @@ import 'party_common.dart'
         pvAvatarId,
         pvBool,
         pvCorId,
+        pvEstilo,
         pvInt,
         pvMapList,
         pvStr,
@@ -997,6 +998,7 @@ class _FotoJogador extends StatelessWidget {
                   child: PlayerAvatar(
                     avatarId: pvAvatarId(jogador),
                     corId: pvCorId(jogador),
+                    estilo: pvEstilo(jogador),
                     size: tamanho * 0.94,
                   ),
                 ),
@@ -1219,6 +1221,7 @@ class _PlacarNoir extends StatelessWidget {
           PlayerAvatar(
             avatarId: pvAvatarId(jogador),
             corId: pvCorId(jogador),
+            estilo: pvEstilo(jogador),
             size: compacto ? 24 : 36,
           ),
           const SizedBox(width: 10),
@@ -1537,6 +1540,7 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
                                     corHumano: playerColorOptions.indexWhere(
                                       (o) => o.id == _perfil.corId,
                                     ),
+                                    estiloHumano: _perfil.estilo.encode(),
                                   ),
                                 ),
                               );
@@ -3090,6 +3094,7 @@ class _ImpostorViewState extends State<ImpostorView> {
                     child: PlayerAvatar(
                       avatarId: pvAvatarId(candidato),
                       corId: pvCorId(candidato),
+                      estilo: pvEstilo(candidato),
                       size: 49,
                     ),
                   ),
@@ -3316,6 +3321,7 @@ class _ImpostorViewState extends State<ImpostorView> {
                 PlayerAvatar(
                   avatarId: pvAvatarId(alvo),
                   corId: pvCorId(alvo),
+                  estilo: pvEstilo(alvo),
                   size: 34,
                 ),
                 const SizedBox(width: 8),
@@ -3344,6 +3350,7 @@ class _ImpostorViewState extends State<ImpostorView> {
                             PlayerAvatar(
                               avatarId: pvAvatarId(_jogadorPorId(votanteId)),
                               corId: pvCorId(_jogadorPorId(votanteId)),
+                              estilo: pvEstilo(_jogadorPorId(votanteId)),
                               size: 16,
                             ),
                         ],
@@ -3623,6 +3630,7 @@ class ImpostorSoloScreen extends StatefulWidget {
     this.nomeHumano = 'Você',
     this.personagemHumano = 0,
     this.corHumano = 0,
+    this.estiloHumano = '',
   });
 
   final ImpostorConfig config;
@@ -3630,6 +3638,7 @@ class ImpostorSoloScreen extends StatefulWidget {
   final String nomeHumano;
   final int personagemHumano;
   final int corHumano;
+  final String estiloHumano;
 
   @override
   State<ImpostorSoloScreen> createState() => _ImpostorSoloScreenState();
@@ -3649,6 +3658,7 @@ class _ImpostorSoloScreenState extends State<ImpostorSoloScreen> {
           ? 0
           : widget.personagemHumano,
       corHumano: widget.corHumano < 0 ? 0 : widget.corHumano,
+      estiloHumano: widget.estiloHumano,
       quantidadeBots: widget.quantidadeBots,
     );
     _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {

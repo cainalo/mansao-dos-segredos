@@ -1236,11 +1236,15 @@ class _RetratoDocumento extends StatelessWidget {
   const _RetratoDocumento({
     required this.avatarId,
     required this.corId,
+    this.estilo,
     this.tamanho = 54,
   });
 
   final String avatarId;
   final String corId;
+
+  /// Estilo personalizado codificado, quando o mapa do jogador traz.
+  final String? estilo;
   final double tamanho;
 
   @override
@@ -1263,6 +1267,7 @@ class _RetratoDocumento extends StatelessWidget {
               child: PlayerAvatar(
                 avatarId: avatarId,
                 corId: corId,
+                estilo: AvatarStyle.decode(estilo),
                 size: tamanho - 12,
               ),
             ),
@@ -1302,6 +1307,7 @@ class _MiniRetrato extends StatelessWidget {
           _RetratoDocumento(
             avatarId: pvAvatarId(jogador),
             corId: pvCorId(jogador),
+            estilo: jogador['estilo'] as String?,
             tamanho: tamanho,
           ),
           if (confirmado)
@@ -2845,6 +2851,7 @@ class _QuemSouEuSoloScreenState extends State<QuemSouEuSoloScreen> {
           : widget.perfil.nome.trim(),
       personagemHumano: personagem < 0 ? 0 : personagem,
       corHumano: cor < 0 ? 0 : cor,
+      estiloHumano: widget.perfil.estilo.encode(),
       quantidadeBots: widget.quantidadeBots,
       seed: widget.seed,
     );
@@ -3227,6 +3234,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
                         _RetratoDocumento(
                           avatarId: pvAvatarId(jogador),
                           corId: pvCorId(jogador),
+                          estilo: jogador['estilo'] as String?,
                           tamanho: 46,
                         ),
                         const SizedBox(height: 9),
@@ -3349,6 +3357,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
               _RetratoDocumento(
                 avatarId: pvAvatarId(jogadorDaVez),
                 corId: pvCorId(jogadorDaVez),
+                estilo: jogadorDaVez['estilo'] as String?,
                 tamanho: 58,
               ),
             const SizedBox(height: 14),
@@ -3838,6 +3847,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
           _RetratoDocumento(
             avatarId: pvAvatarId(jogador),
             corId: pvCorId(jogador),
+            estilo: jogador['estilo'] as String?,
             tamanho: 40,
           ),
           const SizedBox(width: 14),
@@ -4009,6 +4019,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
                   _RetratoDocumento(
                     avatarId: pvAvatarId(jogador),
                     corId: pvCorId(jogador),
+                    estilo: jogador['estilo'] as String?,
                     tamanho: 34,
                   ),
                 const SizedBox(width: 8),
@@ -4109,6 +4120,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
                         _RetratoDocumento(
                           avatarId: pvAvatarId(vencedor),
                           corId: pvCorId(vencedor),
+                          estilo: vencedor['estilo'] as String?,
                           tamanho: 86,
                         ),
                         const Positioned(
@@ -4225,6 +4237,7 @@ class _QuemSouEuViewState extends State<QuemSouEuView> {
             _RetratoDocumento(
               avatarId: pvAvatarId(linha),
               corId: pvCorId(linha),
+              estilo: linha['estilo'] as String?,
               tamanho: 34,
             ),
             const SizedBox(width: 11),

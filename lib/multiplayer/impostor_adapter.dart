@@ -75,6 +75,7 @@ class ImpostorAdapter extends GameAdapter {
             nome: player.name,
             personagem: stopPersonagemIndice(player.avatarId),
             cor: stopCorIndice(player.corId),
+            estilo: player.estilo,
           ),
       ],
       hostId: host.id,

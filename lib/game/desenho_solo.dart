@@ -55,6 +55,7 @@ class DesenhoSoloSession {
     String nomeHumano = 'Você',
     int personagemHumano = 0,
     int corHumano = 0,
+    String estiloHumano = '',
     int quantidadeBots = 5,
     int? seed,
   }) : config = config.sanitized(),
@@ -63,6 +64,7 @@ class DesenhoSoloSession {
       nomeHumano: nomeHumano,
       personagemHumano: personagemHumano,
       corHumano: corHumano,
+      estiloHumano: estiloHumano,
       quantidadeBots: quantidadeBots.clamp(2, 11),
       random: _random,
     );
