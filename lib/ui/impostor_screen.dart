@@ -44,6 +44,9 @@ import 'join_room_screen.dart';
 import 'celebracao.dart';
 import 'party_common.dart'
     show
+        EscolhaModoDeJogo,
+        ModoDeJogo,
+        TrocarModoButton,
         partyAplicarOrientacao,
         pvAvatarId,
         pvBool,
@@ -1335,6 +1338,14 @@ class ImpostorSetupScreen extends StatefulWidget {
 class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
   static const _etapas = ['Partida', 'Categorias', 'Palavras', 'Resumo'];
 
+  /// Primeiro decide como jogar, depois configura (2026-12-19).
+  /// `null` = ainda não escolheu: a tela de escolha aparece.
+  ModoDeJogo? _modoDeJogo;
+
+  /// Voltou para trocar de modo: a escolha reaparece com o modo
+  /// anterior marcado e a configuração (e a etapa) preservadas.
+  bool _mostrarEscolhaModo = false;
+
   int _etapa = 0;
   int _rodadas = 5;
   int _tempoPista = 45;
@@ -1424,6 +1435,22 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
     }
   }
 
+  void _escolherModo(ModoDeJogo modo) {
+    // Entrar numa sala não configura nada: vai direto ao QR code.
+    if (modo == ModoDeJogo.entrar) {
+      _abrir(const JoinRoomScreen());
+      return;
+    }
+    setState(() {
+      _modoDeJogo = modo;
+      _mostrarEscolhaModo = false;
+    });
+  }
+
+  void _voltarParaEscolhaModo() {
+    setState(() => _mostrarEscolhaModo = true);
+  }
+
   void _adicionarPalavra() {
     final palavra = _palavraController.text.trim();
     final categoria = _categoriaController.text.trim();
@@ -1455,6 +1482,22 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_modoDeJogo == null || _mostrarEscolhaModo) {
+      final identidade = impostorGuide.identidade;
+      return EscolhaModoDeJogo(
+        nomeJogo: impostorGuide.title,
+        capa: 'assets/images/impostor/capa.webp',
+        fundo: identidade.fundo,
+        fundoClaro: identidade.fundoClaro,
+        destaque: identidade.destaque,
+        destaqueSecundario: identidade.destaqueSecundario,
+        papel: identidade.papel,
+        tinta: identidade.tinta,
+        onEscolher: _escolherModo,
+        onComoJogar: () => _abrirGuiaImpostor(context),
+        selecionado: _modoDeJogo,
+      );
+    }
     return Scaffold(
       backgroundColor: _Noir.fundo,
       body: _FundoNoir(
@@ -1496,66 +1539,7 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
                       ),
                       const SizedBox(height: 10),
                     ],
-                    if (!_ultima)
-                      _BotaoNoir(
-                        label: 'Continuar',
-                        icone: _Icone.lupa,
-                        onPressed: () => setState(() => _etapa++),
-                      )
-                    else ...[
-                      _BotaoNoir(
-                        label: 'Criar sala e mostrar QR codes',
-                        icone: _Icone.digital,
-                        onPressed: _categorias.isEmpty
-                            ? null
-                            : () {
-                                ServicoDeSom.instancia.efeito(
-                                  EfeitoSonoro.vinheta,
-                                );
-                                _abrir(
-                                  HostRoomScreen(
-                                    adapter: ImpostorAdapter(config: _config),
-                                  ),
-                                );
-                              },
-                      ),
-                      const SizedBox(height: 11),
-                      _BotaoNoir(
-                        label: 'Jogar sozinho (simulado)',
-                        tipo: _BotaoTipo.escuro,
-                        icone: _Icone.mascara,
-                        onPressed: () => _abrir(
-                          _ImpostorSoloSetup(
-                            onComecar: (bots) {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => ImpostorSoloScreen(
-                                    config: _config,
-                                    quantidadeBots: bots,
-                                    nomeHumano: _perfil.nome,
-                                    personagemHumano: playerAvatarOptions
-                                        .indexWhere(
-                                          (o) => o.id == _perfil.avatarId,
-                                        ),
-                                    corHumano: playerColorOptions.indexWhere(
-                                      (o) => o.id == _perfil.corId,
-                                    ),
-                                    estiloHumano: _perfil.estilo.encode(),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 11),
-                      _BotaoNoir(
-                        label: 'Entrar na sala pelo QR code',
-                        tipo: _BotaoTipo.escuro,
-                        icone: _Icone.chave,
-                        onPressed: () => _abrir(const JoinRoomScreen()),
-                      ),
-                    ],
+                    ..._acoesSetup(),
                   ],
                 ),
               ),
@@ -1564,6 +1548,72 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
         ),
       ),
     );
+  }
+
+  /// Ações do rodapé da configuração: continuar nas etapas e, no
+  /// resumo, só a ação do modo escolhido no começo.
+  List<Widget> _acoesSetup() {
+    final trocarModo = Center(
+      child: TrocarModoButton(
+        onPressed: _voltarParaEscolhaModo,
+        cor: _Noir.dourado,
+      ),
+    );
+    if (!_ultima) {
+      return [
+        _BotaoNoir(
+          label: 'Continuar',
+          icone: _Icone.lupa,
+          onPressed: () => setState(() => _etapa++),
+        ),
+        if (_etapa == 0) ...[const SizedBox(height: 4), trocarModo],
+      ];
+    }
+    return [
+      if (_modoDeJogo == ModoDeJogo.solo)
+        _BotaoNoir(
+          label: 'Jogar sozinho (simulado)',
+          tipo: _BotaoTipo.dourado,
+          icone: _Icone.mascara,
+          onPressed: () => _abrir(
+            _ImpostorSoloSetup(
+              onComecar: (bots) {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ImpostorSoloScreen(
+                      config: _config,
+                      quantidadeBots: bots,
+                      nomeHumano: _perfil.nome,
+                      personagemHumano: playerAvatarOptions.indexWhere(
+                        (o) => o.id == _perfil.avatarId,
+                      ),
+                      corHumano: playerColorOptions.indexWhere(
+                        (o) => o.id == _perfil.corId,
+                      ),
+                      estiloHumano: _perfil.estilo.encode(),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        )
+      else
+        _BotaoNoir(
+          label: 'Criar sala e mostrar QR codes',
+          icone: _Icone.digital,
+          onPressed: _categorias.isEmpty
+              ? null
+              : () {
+                  ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
+                  _abrir(
+                    HostRoomScreen(adapter: ImpostorAdapter(config: _config)),
+                  );
+                },
+        ),
+      const SizedBox(height: 4),
+      trocarModo,
+    ];
   }
 
   /// Capa do dossiê: foto do quadro, título datilografado e carimbo.
@@ -1590,7 +1640,10 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
             child: _botaoRedondo(
               icone: Icons.arrow_back_rounded,
               tooltip: 'Voltar',
-              onPressed: () => Navigator.of(context).maybePop(),
+              // Voltar da configuração é voltar à escolha do modo
+              // (de lá, o voltar sai para o catálogo), sem perder
+              // o que já foi configurado.
+              onPressed: _voltarParaEscolhaModo,
             ),
           ),
           Positioned(
@@ -1994,7 +2047,10 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
       children: [
         _tituloEtapa(
           'Tudo pronto para desmascarar?',
-          'Confira o relatório do caso antes de abrir a sala.',
+          _modoDeJogo == ModoDeJogo.solo
+              ? 'Confira o relatório do caso antes de enfrentar a '
+                    'turma simulada.'
+              : 'Confira o relatório do caso antes de abrir a sala.',
         ),
         const SizedBox(height: 20),
         _Ficha(
@@ -2062,8 +2118,11 @@ class _ImpostorSetupScreenState extends State<ImpostorSetupScreen> {
         ),
         const SizedBox(height: 18),
         Text(
-          'Na sala, cada um joga no seu celular pelo QR code '
-          '(4 a 12 jogadores). Sozinho, a turma simulada joga com você.',
+          _modoDeJogo == ModoDeJogo.solo
+              ? 'A turma simulada joga com você: bots dão pistas, '
+                    'discutem e votam — e você pode ser o impostor!'
+              : 'Na sala, cada um joga no seu celular pelo QR code '
+                    '(4 a 12 jogadores).',
           style: _leitura(14),
         ),
       ],

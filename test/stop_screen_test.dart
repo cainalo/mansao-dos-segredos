@@ -226,10 +226,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
 
       expect(find.byType(StopSetupScreen), findsOneWidget);
-      expect(find.textContaining('Criar partida'), findsWidgets);
+      // Fluxo invertido: primeiro decide como jogar.
+      expect(find.text('Como você quer jogar?'), findsOneWidget);
       expect(find.text('Jogar sozinho (simulado)'), findsOneWidget);
-      expect(find.text('Entrar na sala pelo QR code'), findsOneWidget);
+      expect(find.text('Entrar numa sala'), findsOneWidget);
       expect(find.byTooltip('Como jogar'), findsOneWidget);
+      await tester.ensureVisible(find.text('Criar sala'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Criar sala'));
+      await tester.pump(const Duration(milliseconds: 800));
       // Configuração por etapas: modo primeiro.
       expect(find.text('MONTE A PARTIDA'), findsOneWidget);
       expect(find.text('Clássico'), findsOneWidget);
@@ -280,7 +285,7 @@ void main() {
       await tester.tap(find.text('Com letras difíceis'));
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Resumo: tudo junto, criar sala ou jogar solo.
+      // Resumo: só a ação do modo escolhido (criar sala).
       await tester.ensureVisible(find.text('Continuar: Resumo'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Continuar: Resumo'));
@@ -289,7 +294,7 @@ void main() {
       expect(find.text('Letras difíceis'), findsWidgets);
       expect(find.text('Entram no sorteio'), findsOneWidget);
       expect(find.text('Criar sala e mostrar QR codes'), findsOneWidget);
-      expect(find.text('Jogar sozinho (simulado)'), findsWidgets);
+      expect(find.text('Jogar sozinho (simulado)'), findsNothing);
     });
 
     testWidgets('criar categoria da turma guarda no aparelho e marca', (
@@ -297,6 +302,10 @@ void main() {
     ) async {
       await _preparar(tester);
       await tester.pumpWidget(const MaterialApp(home: StopSetupScreen()));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.ensureVisible(find.text('Criar sala'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Criar sala'));
       await tester.pump(const Duration(milliseconds: 800));
 
       await tester.ensureVisible(find.text('Continuar: Categorias'));
@@ -342,6 +351,10 @@ void main() {
       });
       await tester.pumpWidget(const MaterialApp(home: StopSetupScreen()));
       await tester.pump(const Duration(milliseconds: 800));
+      await tester.ensureVisible(find.text('Criar sala'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Criar sala'));
+      await tester.pump(const Duration(milliseconds: 800));
 
       await tester.ensureVisible(find.text('Continuar: Categorias'));
       await tester.pump(const Duration(milliseconds: 400));
@@ -359,6 +372,19 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: StopSetupScreen()));
       await tester.pump(const Duration(milliseconds: 800));
 
+      await tester.ensureVisible(find.text('Jogar sozinho (simulado)'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Jogar sozinho (simulado)'));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      // Configura depois de decidir: etapas até o resumo e só então
+      // a ação do modo escolhido abre o setup de bots.
+      for (final etapa in ['Categorias', 'Ritmo', 'Letras', 'Resumo']) {
+        await tester.ensureVisible(find.text('Continuar: $etapa'));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text('Continuar: $etapa'));
+        await tester.pump(const Duration(milliseconds: 800));
+      }
       await tester.ensureVisible(find.text('Jogar sozinho (simulado)'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Jogar sozinho (simulado)'));
@@ -689,6 +715,19 @@ void main() {
       await _preparar(tester);
       await tester.pumpWidget(const MaterialApp(home: StopSetupScreen()));
       await tester.pump(const Duration(milliseconds: 800));
+      await tester.ensureVisible(find.text('Jogar sozinho (simulado)'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Jogar sozinho (simulado)'));
+      await tester.pump(const Duration(milliseconds: 800));
+
+      // Configura depois de decidir: etapas até o resumo e só então
+      // a ação do modo escolhido abre o setup de bots.
+      for (final etapa in ['Categorias', 'Ritmo', 'Letras', 'Resumo']) {
+        await tester.ensureVisible(find.text('Continuar: $etapa'));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text('Continuar: $etapa'));
+        await tester.pump(const Duration(milliseconds: 800));
+      }
       await tester.ensureVisible(find.text('Jogar sozinho (simulado)'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Jogar sozinho (simulado)'));

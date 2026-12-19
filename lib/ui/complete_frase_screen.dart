@@ -59,7 +59,13 @@ import 'game_guide.dart';
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'motion.dart';
-import 'party_common.dart' show PartyAvisoGirar, partyAplicarOrientacao;
+import 'party_common.dart'
+    show
+        EscolhaModoDeJogo,
+        ModoDeJogo,
+        PartyAvisoGirar,
+        TrocarModoButton,
+        partyAplicarOrientacao;
 import 'player_avatar.dart';
 import 'solo_frase_screen.dart';
 import 'sound_control.dart';
@@ -1484,10 +1490,11 @@ const List<String> _todasCategorias = [
   'Polêmicas leves',
 ];
 
-/// Entrada do Complete a frase: capa em cartaz no palco, o jogo em três
-/// passos e a configuração da partida **por etapas**
-/// (1 modo → 2 ritmo → 3 regras → 4 resumo), com jogar rápido para
-/// quem não quer configurar nada e o caminho de entrar pelo QR code.
+/// Entrada do Complete a frase: primeiro a pessoa decide como quer
+/// jogar (sozinho simulado, criar sala ou entrar numa sala) e só
+/// depois configura a partida **por etapas**
+/// (1 modo → 2 ritmo → 3 regras → 4 resumo), já adaptada ao modo
+/// escolhido. Entrar numa sala não configura nada: vai direto ao QR.
 class CompleteFraseSetupScreen extends StatefulWidget {
   const CompleteFraseSetupScreen({super.key});
 
@@ -1498,6 +1505,15 @@ class CompleteFraseSetupScreen extends StatefulWidget {
 
 class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
   static const _etapas = ['Modo', 'Ritmo', 'Regras', 'Resumo'];
+
+  /// Como a pessoa quer jogar, decidido antes de configurar.
+  /// `null` mostra a tela de escolha; trocar de modo volta para ela
+  /// sem perder a configuração já feita.
+  ModoDeJogo? _modoDeJogo;
+
+  /// Último modo escolhido, para o card dele aparecer marcado ao
+  /// voltar para a tela de escolha.
+  ModoDeJogo? _ultimoModoDeJogo;
 
   int _etapa = 0;
   _ModoPartida _modo = _ModoPartida.classico;
@@ -1605,6 +1621,37 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
   void _irParaEtapa(int etapa) {
     ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
     setState(() => _etapa = etapa.clamp(0, _etapas.length - 1));
+  }
+
+  /// Primeira decisão, antes de configurar: entrar numa sala vai
+  /// direto para a leitura do QR code; solo e sala seguem para a
+  /// configuração por etapas, preservando o que já foi montado.
+  void _escolherModoDeJogo(ModoDeJogo modo) {
+    if (modo == ModoDeJogo.entrar) {
+      _abrir(const JoinRoomScreen());
+      return;
+    }
+    setState(() {
+      _modoDeJogo = modo;
+      _ultimoModoDeJogo = modo;
+    });
+  }
+
+  /// Volta à escolha do modo sem perder a configuração já feita.
+  void _trocarModoDeJogo() {
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+    setState(() => _modoDeJogo = null);
+  }
+
+  void _abrirGuia() {
+    final guide = gameGuideBySlug('complete-a-frase');
+    if (guide == null) return;
+    showGameGuide(
+      context,
+      guide,
+      colors: const [FraseColors.fundoClaro, FraseColors.fundo],
+      accent: FraseColors.amarelo,
+    );
   }
 
   // --- Peças da configuração ---
@@ -2272,10 +2319,13 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
           style: _posterTitle(19, color: FraseColors.tinta),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Confira o programa da noite. Depois é só mostrar os QR '
-          'codes e a turma entra pelo próprio celular.',
-          style: TextStyle(
+        Text(
+          _modoDeJogo == ModoDeJogo.solo
+              ? 'Confira o programa da noite. Depois é só chamar a '
+                    'turma de bots e começar.'
+              : 'Confira o programa da noite. Depois é só mostrar os QR '
+                    'codes e a turma entra pelo próprio celular.',
+          style: const TextStyle(
             fontSize: 13,
             height: 1.4,
             fontWeight: FontWeight.w600,
@@ -2329,10 +2379,25 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
           FraseColors.verde,
         ),
         const SizedBox(height: 18),
-        _FraseButton(
-          label: 'Criar sala e mostrar QR codes',
-          icon: Icons.qr_code_2_rounded,
-          onPressed: _criarSala,
+        if (_modoDeJogo == ModoDeJogo.solo)
+          _FraseButton(
+            label: 'Jogar sozinho (simulado)',
+            icon: Icons.smart_toy_rounded,
+            color: FraseColors.azul,
+            onPressed: () => _abrir(const SoloFraseSetupScreen()),
+          )
+        else
+          _FraseButton(
+            label: 'Criar sala e mostrar QR codes',
+            icon: Icons.qr_code_2_rounded,
+            onPressed: _criarSala,
+          ),
+        const SizedBox(height: 6),
+        Center(
+          child: TrocarModoButton(
+            onPressed: _trocarModoDeJogo,
+            cor: FraseColors.rosa,
+          ),
         ),
       ],
     );
@@ -2340,22 +2405,42 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
 
   /// Dica curta da etapa atual da configuração.
   String get _dicaDaEtapa => switch (_etapa) {
-    0 =>
-      'Primeiro, o modo da noite: ele acerta o clima e o ritmo. '
-          'Com pressa? Toque em Jogar rápido!',
+    0 => 'Primeiro, o modo da noite: ele acerta o clima e o ritmo.',
     1 =>
       'Agora o ritmo: rodadas e relógios. Depois vêm os temas e '
           'as regras da casa.',
     2 =>
-      'Temas, robô, final em dobro e pontos — tudo com padrão '
-          'bom. Depois é só conferir o resumo e criar a sala.',
+      _modoDeJogo == ModoDeJogo.solo
+          ? 'Temas, robô, final em dobro e pontos — tudo com padrão '
+                'bom. Depois é só conferir o resumo e chamar os bots.'
+          : 'Temas, robô, final em dobro e pontos — tudo com padrão '
+                'bom. Depois é só conferir o resumo e criar a sala.',
     _ =>
-      'Última conferida: crie a sala, mostre os QR codes e a '
-          'partida começa!',
+      _modoDeJogo == ModoDeJogo.solo
+          ? 'Última conferida: chame a turma de bots e a partida '
+                'começa!'
+          : 'Última conferida: crie a sala, mostre os QR codes e a '
+                'partida começa!',
   };
 
   @override
   Widget build(BuildContext context) {
+    if (_modoDeJogo == null) {
+      final identidade = completeFraseGuide.identidade;
+      return EscolhaModoDeJogo(
+        nomeJogo: completeFraseGuide.title,
+        capa: completeFraseGuide.capa,
+        fundo: identidade.fundo,
+        fundoClaro: identidade.fundoClaro,
+        destaque: identidade.destaque,
+        destaqueSecundario: identidade.destaqueSecundario,
+        papel: identidade.papel,
+        tinta: identidade.tinta,
+        onEscolher: _escolherModoDeJogo,
+        onComoJogar: _abrirGuia,
+        selecionado: _modoDeJogo ?? _ultimoModoDeJogo,
+      );
+    }
     return Scaffold(
       body: _FraseBackground(
         accent: _modo.color,
@@ -2382,19 +2467,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                         Icons.menu_book_rounded,
                         color: FraseColors.papel,
                       ),
-                      onPressed: () {
-                        final guide = gameGuideBySlug('complete-a-frase');
-                        if (guide == null) return;
-                        showGameGuide(
-                          context,
-                          guide,
-                          colors: const [
-                            FraseColors.fundoClaro,
-                            FraseColors.fundo,
-                          ],
-                          accent: FraseColors.amarelo,
-                        );
-                      },
+                      onPressed: _abrirGuia,
                     ),
                     IconButton(
                       tooltip: 'Fechar',
@@ -2491,21 +2564,7 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 18),
-                      _FraseButton(
-                        label: 'Jogar rápido · modo ${_modo.label}',
-                        icon: Icons.play_arrow_rounded,
-                        color: FraseColors.verde,
-                        onPressed: _criarSala,
-                      ),
-                      const SizedBox(height: 10),
-                      _FraseButton(
-                        label: 'Jogar sozinho (simulado)',
-                        icon: Icons.smart_toy_rounded,
-                        color: FraseColors.azul,
-                        onPressed: () => _abrir(const SoloFraseSetupScreen()),
-                      ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 12),
                       TextButton.icon(
                         onPressed: _abrirFrasesCriadas,
                         icon: const Icon(
@@ -2523,8 +2582,11 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                         ),
                       ),
                       Text(
-                        'Sem configurar nada: ${_modo.ritmo}, '
-                        'cerca de $_estimatedMinutes min.',
+                        _modoDeJogo == ModoDeJogo.solo
+                            ? 'Você escolheu jogar sozinho: configure a '
+                                  'partida e a turma de bots entra com você.'
+                            : 'Você é o anfitrião: configure a partida e '
+                                  'depois mostre os QR codes para a turma.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5,
@@ -2587,16 +2649,17 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                             const SizedBox(height: 20),
                             Row(
                               children: [
-                                if (_etapa > 0)
-                                  Expanded(
-                                    child: _FraseButton(
-                                      label: 'Voltar',
-                                      icon: Icons.arrow_back_rounded,
-                                      color: FraseColors.azul,
-                                      onPressed: () => _irParaEtapa(_etapa - 1),
-                                    ),
+                                Expanded(
+                                  child: _FraseButton(
+                                    label: 'Voltar',
+                                    icon: Icons.arrow_back_rounded,
+                                    color: FraseColors.azul,
+                                    onPressed: _etapa == 0
+                                        ? _trocarModoDeJogo
+                                        : () => _irParaEtapa(_etapa - 1),
                                   ),
-                                if (_etapa > 0 && _etapa < _etapas.length - 1)
+                                ),
+                                if (_etapa < _etapas.length - 1)
                                   const SizedBox(width: 12),
                                 if (_etapa < _etapas.length - 1)
                                   Expanded(
@@ -2615,16 +2678,13 @@ class _CompleteFraseSetupScreenState extends State<CompleteFraseSetupScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    _FraseButton(
-                      label: 'Entrar na sala pelo QR code',
-                      icon: Icons.qr_code_scanner_rounded,
-                      color: FraseColors.turquesa,
-                      onPressed: () => _abrir(const JoinRoomScreen()),
-                    ),
-                    const SizedBox(height: 14),
                     Text(
-                      'Todos na mesma rede Wi-Fi. O anfitrião mostra os QR '
-                      'codes e a turma entra pelo próprio celular.',
+                      _modoDeJogo == ModoDeJogo.solo
+                          ? 'Sem sala nem QR code: é você contra a turma '
+                                'de bots, neste celular mesmo.'
+                          : 'Todos na mesma rede Wi-Fi. O anfitrião mostra '
+                                'os QR codes e a turma entra pelo próprio '
+                                'celular.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12.5,

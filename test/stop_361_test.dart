@@ -246,6 +246,10 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(const MaterialApp(home: StopSetupScreen()));
       await tester.pump(const Duration(milliseconds: 800));
+      await tester.ensureVisible(find.text('Criar sala'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Criar sala'));
+      await tester.pump(const Duration(milliseconds: 800));
       await tester.ensureVisible(find.text('Continuar: Categorias'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Continuar: Categorias'));

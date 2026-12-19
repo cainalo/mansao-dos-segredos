@@ -41,6 +41,9 @@ import 'motion.dart';
 import 'celebracao.dart';
 import 'party_common.dart'
     show
+        EscolhaModoDeJogo,
+        ModoDeJogo,
+        TrocarModoButton,
         partyAplicarOrientacao,
         pvAvatarId,
         pvBool,
@@ -1705,9 +1708,10 @@ class _CascaArquivo extends StatelessWidget {
     required this.etapaAtual,
     required this.onEtapa,
     required this.child,
+    required this.modo,
     required this.onCriarSala,
     required this.onSolo,
-    required this.onEntrar,
+    required this.onTrocarModo,
     required this.onComoJogar,
     required this.criarSalaHabilitado,
     this.aviso,
@@ -1717,9 +1721,13 @@ class _CascaArquivo extends StatelessWidget {
   final int etapaAtual;
   final void Function(int etapa) onEtapa;
   final Widget child;
+
+  /// Modo já decidido antes de configurar: o resumo mostra só a
+  /// ação dele (criar sala ou jogar sozinho).
+  final ModoDeJogo modo;
   final VoidCallback onCriarSala;
   final VoidCallback onSolo;
-  final VoidCallback onEntrar;
+  final VoidCallback onTrocarModo;
   final VoidCallback onComoJogar;
   final bool criarSalaHabilitado;
   final String? aviso;
@@ -1888,38 +1896,40 @@ class _CascaArquivo extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                     ],
-                    if (!_ultima)
+                    if (!_ultima) ...[
                       _BotaoArquivo(
                         label: 'Continuar',
                         icone: _Icone.seta,
                         cor: _Arquivo.mostarda,
                         onPressed: () => onEtapa(etapaAtual + 1),
-                      )
-                    else ...[
-                      _BotaoArquivo(
-                        label: 'Criar sala e mostrar QR codes',
-                        icone: _Icone.qr,
-                        cor: _Arquivo.carimboVermelho,
-                        corTexto: _Arquivo.papelClaro,
-                        compacto: baixo,
-                        onPressed: criarSalaHabilitado ? onCriarSala : null,
                       ),
-                      const SizedBox(height: 10),
-                      _BotaoArquivo(
-                        label: 'Jogar sozinho (simulado)',
-                        icone: _Icone.pessoas,
+                      if (etapaAtual == 0)
+                        TrocarModoButton(
+                          onPressed: onTrocarModo,
+                          cor: _Arquivo.papel,
+                        ),
+                    ] else ...[
+                      // Só a ação do modo já escolhido no início.
+                      if (modo == ModoDeJogo.sala)
+                        _BotaoArquivo(
+                          label: 'Criar sala e mostrar QR codes',
+                          icone: _Icone.qr,
+                          cor: _Arquivo.carimboVermelho,
+                          corTexto: _Arquivo.papelClaro,
+                          compacto: baixo,
+                          onPressed: criarSalaHabilitado ? onCriarSala : null,
+                        )
+                      else
+                        _BotaoArquivo(
+                          label: 'Jogar sozinho (simulado)',
+                          icone: _Icone.pessoas,
+                          cor: _Arquivo.papel,
+                          compacto: baixo,
+                          onPressed: onSolo,
+                        ),
+                      TrocarModoButton(
+                        onPressed: onTrocarModo,
                         cor: _Arquivo.papel,
-                        compacto: baixo,
-                        onPressed: onSolo,
-                      ),
-                      const SizedBox(height: 10),
-                      _BotaoArquivo(
-                        label: 'Entrar na sala pelo QR code',
-                        icone: _Icone.lupa,
-                        cor: _Arquivo.fundoClaro,
-                        corTexto: _Arquivo.papel,
-                        compacto: baixo,
-                        onPressed: onEntrar,
                       ),
                     ],
                   ],
@@ -2120,9 +2130,9 @@ Future<void> _guardarIdentidadesTurma(
 // Configuração do anfitrião
 // ---------------------------------------------------------------------------
 
-/// Tela do jogo no catálogo: configurar por etapas (abas do
-/// fichário) e, no resumo, criar sala (QR), jogar sozinho simulado
-/// ou entrar numa sala.
+/// Tela do jogo no catálogo: primeiro decidir o modo (sozinho,
+/// criar sala ou entrar numa sala), depois configurar por etapas
+/// (abas do fichário); o resumo mostra só a ação do modo escolhido.
 class QuemSouEuSetupScreen extends StatefulWidget {
   const QuemSouEuSetupScreen({super.key});
 
@@ -2140,6 +2150,16 @@ class _QuemSouEuSetupScreenState extends State<QuemSouEuSetupScreen> {
   ];
 
   int _etapa = 0;
+
+  /// Modo decidido antes de configurar (inversão de fluxo):
+  /// `null` mostra a escolha de modo; a configuração fica
+  /// preservada no estado ao trocar de modo.
+  ModoDeJogo? _modoDeJogo;
+
+  /// Último modo escolhido, para marcar o card ao voltar à
+  /// escolha sem perder a configuração já feita.
+  ModoDeJogo? _modoAnterior;
+
   int _rodadas = 2;
   final Set<String> _categoriasLigadas = {
     for (final categoria in quemSouEuCategorias) categoria.id,
@@ -2269,9 +2289,45 @@ class _QuemSouEuSetupScreenState extends State<QuemSouEuSetupScreen> {
     _guardarIdentidadesTurma(_turmaGuardadas);
   }
 
+  void _escolherModo(ModoDeJogo modo) {
+    if (modo == ModoDeJogo.entrar) {
+      // Entrar numa sala não configura nada: QR code direto.
+      _abrir(const JoinRoomScreen());
+      return;
+    }
+    setState(() {
+      _modoDeJogo = modo;
+      _modoAnterior = modo;
+    });
+  }
+
+  void _trocarModo() {
+    setState(() {
+      _modoAnterior = _modoDeJogo ?? _modoAnterior;
+      _modoDeJogo = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_modoDeJogo == null) {
+      final identidade = quemSouEuGuide.identidade;
+      return EscolhaModoDeJogo(
+        nomeJogo: 'Quem sou eu?',
+        capa: quemSouEuCapa,
+        fundo: identidade.fundo,
+        fundoClaro: identidade.fundoClaro,
+        destaque: identidade.destaque,
+        destaqueSecundario: identidade.destaqueSecundario,
+        papel: identidade.papel,
+        tinta: identidade.tinta,
+        onEscolher: _escolherModo,
+        onComoJogar: _comoJogar,
+        selecionado: _modoDeJogo ?? _modoAnterior,
+      );
+    }
     return _CascaArquivo(
+      modo: _modoDeJogo!,
       etapas: _etapas,
       etapaAtual: _etapa,
       onEtapa: (etapa) => setState(() => _etapa = etapa),
@@ -2312,7 +2368,7 @@ class _QuemSouEuSetupScreenState extends State<QuemSouEuSetupScreen> {
           ),
         );
       },
-      onEntrar: () => _abrir(const JoinRoomScreen()),
+      onTrocarModo: _trocarModo,
       onComoJogar: _comoJogar,
       child: switch (_etapa) {
         0 => _etapaRodadas(),
@@ -2755,10 +2811,11 @@ class _QuemSouEuSetupScreenState extends State<QuemSouEuSetupScreen> {
           _perguntaLivre ? 'Ligada (a turma carimba)' : 'Só perguntas prontas',
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Pontos: acertou, ganha 200 menos 10 por pergunta feita '
           '(mínimo 50); o primeiro a acertar na rodada leva +50 de '
-          'bônus. Na sala, cada um joga no próprio celular pelo QR code.',
+          'bônus. '
+          '${_modoDeJogo == ModoDeJogo.sala ? 'Na sala, cada um joga no próprio celular pelo QR code.' : 'Os bots entram no arquivo com você.'}',
           style: _textoFicha,
         ),
       ],

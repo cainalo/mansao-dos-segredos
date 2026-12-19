@@ -49,6 +49,9 @@ import 'motion.dart';
 import 'celebracao.dart';
 import 'party_common.dart'
     show
+        EscolhaModoDeJogo,
+        ModoDeJogo,
+        TrocarModoButton,
         partyAplicarOrientacao,
         pvAvatarId,
         pvBool,
@@ -1933,6 +1936,14 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
   static const _chaveTemasTurma = 'desenho_temas_turma';
   static const _etapas = ['Corrente', 'Tempos', 'Temas', 'Resumo'];
 
+  /// Primeiro decide como jogar, depois configura (2026-12-19).
+  /// `null` = ainda não escolheu: a tela de escolha aparece.
+  ModoDeJogo? _modoDeJogo;
+
+  /// Voltou para trocar de modo: a escolha reaparece com o modo
+  /// anterior marcado e a configuração (e a etapa) preservadas.
+  bool _mostrarEscolhaModo = false;
+
   int _etapa = 0;
   String _comprimento = 'media';
   int _tempoDesenho = 90;
@@ -2007,6 +2018,24 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
     );
   }
 
+  void _escolherModo(ModoDeJogo modo) {
+    // Entrar numa sala não configura nada: vai direto ao QR code.
+    if (modo == ModoDeJogo.entrar) {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const JoinRoomScreen()));
+      return;
+    }
+    setState(() {
+      _modoDeJogo = modo;
+      _mostrarEscolhaModo = false;
+    });
+  }
+
+  void _voltarParaEscolhaModo() {
+    setState(() => _mostrarEscolhaModo = true);
+  }
+
   void _abrirSolo() {
     final config = _config;
     final perfil = _perfil;
@@ -2044,6 +2073,22 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_modoDeJogo == null || _mostrarEscolhaModo) {
+      final identidade = desenhoGuide.identidade;
+      return EscolhaModoDeJogo(
+        nomeJogo: desenhoGuide.title,
+        capa: 'assets/images/desenho/capa.webp',
+        fundo: identidade.fundo,
+        fundoClaro: identidade.fundoClaro,
+        destaque: identidade.destaque,
+        destaqueSecundario: identidade.destaqueSecundario,
+        papel: identidade.papel,
+        tinta: identidade.tinta,
+        onEscolher: _escolherModo,
+        onComoJogar: _abrirGuia,
+        selecionado: _modoDeJogo,
+      );
+    }
     return Scaffold(
       backgroundColor: DesenhoColors.paredeEscura,
       body: _ParedeGaleria(
@@ -2119,7 +2164,10 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
             child: _BotaoRedondoFolha(
               tooltip: 'Voltar',
               icone: _IconeMaoTipo.seta,
-              onPressed: () => Navigator.of(context).maybePop(),
+              // Voltar da configuração é voltar à escolha do modo
+              // (de lá, o voltar sai para o catálogo), sem perder
+              // o que já foi configurado.
+              onPressed: _voltarParaEscolhaModo,
             ),
           ),
           Positioned(
@@ -2240,44 +2288,51 @@ class _DesenhoSetupScreenState extends State<DesenhoSetupScreen> {
   }
 
   Widget _acoesSetup() {
+    final trocarModo = Center(
+      child: TrocarModoButton(
+        onPressed: _voltarParaEscolhaModo,
+        cor: DesenhoColors.papel,
+      ),
+    );
     if (!_ultima) {
-      return _BotaoAtelie(
-        label: 'Continuar',
-        icone: _IconeMaoTipo.seta,
-        cor: DesenhoColors.vermelho,
-        onPressed: () => setState(() => _etapa++),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _BotaoAtelie(
+            label: 'Continuar',
+            icone: _IconeMaoTipo.seta,
+            cor: DesenhoColors.vermelho,
+            onPressed: () => setState(() => _etapa++),
+          ),
+          if (_etapa == 0) ...[const SizedBox(height: 4), trocarModo],
+        ],
       );
     }
+    // Resumo: só a ação do modo escolhido no começo.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _BotaoAtelie(
-          label: 'Criar sala e mostrar QR codes',
-          iconeMaterial: Icons.qr_code_2_rounded,
-          cor: DesenhoColors.vermelho,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  HostRoomScreen(adapter: DesenhoAdapter(config: _config)),
+        if (_modoDeJogo == ModoDeJogo.solo)
+          _BotaoAtelie(
+            label: 'Jogar sozinho (simulado)',
+            icone: _IconeMaoTipo.pincel,
+            cor: DesenhoColors.azul,
+            onPressed: _abrirSolo,
+          )
+        else
+          _BotaoAtelie(
+            label: 'Criar sala e mostrar QR codes',
+            iconeMaterial: Icons.qr_code_2_rounded,
+            cor: DesenhoColors.vermelho,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    HostRoomScreen(adapter: DesenhoAdapter(config: _config)),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 11),
-        _BotaoAtelie(
-          label: 'Jogar sozinho (simulado)',
-          icone: _IconeMaoTipo.pincel,
-          cor: DesenhoColors.azul,
-          onPressed: _abrirSolo,
-        ),
-        const SizedBox(height: 11),
-        _BotaoAtelie(
-          label: 'Entrar na sala pelo QR code',
-          icone: _IconeMaoTipo.seta,
-          cor: DesenhoColors.verde,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const JoinRoomScreen()),
-          ),
-        ),
+        const SizedBox(height: 4),
+        trocarModo,
       ],
     );
   }

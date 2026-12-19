@@ -122,6 +122,7 @@ import 'game_guide.dart';
 import 'host_room_screen.dart';
 import 'join_room_screen.dart';
 import 'motion.dart';
+import 'party_common.dart' show EscolhaModoDeJogo, ModoDeJogo, TrocarModoButton;
 import 'player_avatar.dart';
 import 'sound_control.dart';
 
@@ -890,9 +891,11 @@ Widget _chipCategoria({
   );
 }
 
-/// Tela do **Stop!** dentro do catálogo: criar partida (configuração
-/// do anfitrião por etapas simples), jogar sozinho simulado, entrar
-/// na sala pelo QR code e como jogar — tudo dentro do jogo.
+/// Tela do **Stop!** dentro do catálogo: primeiro a pessoa decide
+/// como quer jogar (sozinho simulado, criar sala ou entrar numa
+/// sala) e só depois configura a partida por etapas simples, já
+/// adaptada ao modo escolhido. Entrar numa sala não configura
+/// nada: vai direto para a leitura do QR code.
 class StopSetupScreen extends StatefulWidget {
   const StopSetupScreen({super.key});
 
@@ -902,6 +905,15 @@ class StopSetupScreen extends StatefulWidget {
 
 class _StopSetupScreenState extends State<StopSetupScreen> {
   static const _etapas = ['Modo', 'Categorias', 'Ritmo', 'Letras', 'Resumo'];
+
+  /// Como a pessoa quer jogar, decidido antes de configurar.
+  /// `null` mostra a tela de escolha; trocar de modo volta para ela
+  /// sem perder a configuração já feita.
+  ModoDeJogo? _modoDeJogo;
+
+  /// Último modo escolhido, para o card dele aparecer marcado ao
+  /// voltar para a tela de escolha.
+  ModoDeJogo? _ultimoModoDeJogo;
 
   int _etapa = 0;
   _ModoStop _modo = _modosStop.first;
@@ -978,7 +990,7 @@ class _StopSetupScreenState extends State<StopSetupScreen> {
     return 'Falta${faltam == 1 ? '' : 'm'} $faltam '
         'categoria${faltam == 1 ? '' : 's'} para começar: escolha '
         'pelo menos $_categoriasPorRodada (uma rodada cheia). '
-        'Na sala, as sugestões da turma também podem completar.';
+        '${_modoDeJogo == ModoDeJogo.solo ? 'As sugestões dos bots também podem completar.' : 'Na sala, as sugestões da turma também podem completar.'}';
   }
 
   @override
@@ -1023,6 +1035,26 @@ class _StopSetupScreenState extends State<StopSetupScreen> {
 
   void _jogarSolo() {
     _abrir(StopSoloSetupScreen(config: _config));
+  }
+
+  /// Primeira decisão, antes de configurar: entrar numa sala vai
+  /// direto para a leitura do QR code; solo e sala seguem para a
+  /// configuração por etapas, preservando o que já foi montado.
+  void _escolherModoDeJogo(ModoDeJogo modo) {
+    if (modo == ModoDeJogo.entrar) {
+      _abrir(const JoinRoomScreen());
+      return;
+    }
+    setState(() {
+      _modoDeJogo = modo;
+      _ultimoModoDeJogo = modo;
+    });
+  }
+
+  /// Volta à escolha do modo sem perder a configuração já feita.
+  void _trocarModoDeJogo() {
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+    setState(() => _modoDeJogo = null);
   }
 
   /// Cria (ou reaproveita) uma categoria da turma: guarda no
@@ -1404,9 +1436,14 @@ class _StopSetupScreenState extends State<StopSetupScreen> {
         const _SecaoTitulo('Monte a lista de categorias'),
         const SizedBox(height: 6),
         Text(
-          'Toque para marcar e desmarcar. Só entra na partida o que '
-          'você escolher — na sala, cada jogador ainda pode sugerir '
-          'uma categoria para você incluir ou não.',
+          _modoDeJogo == ModoDeJogo.solo
+              ? 'Toque para marcar e desmarcar. Só entra na partida o '
+                    'que você escolher — os bots ainda podem sugerir '
+                    'categorias para você incluir ou não.'
+              : 'Toque para marcar e desmarcar. Só entra na partida o '
+                    'que você escolher — na sala, cada jogador ainda '
+                    'pode sugerir uma categoria para você incluir ou '
+                    'não.',
           style: const TextStyle(
             color: StopColors.tintaSuave,
             fontSize: 12.5,
@@ -1773,18 +1810,26 @@ class _StopSetupScreenState extends State<StopSetupScreen> {
           ),
         ],
         const SizedBox(height: 18),
-        _StopButton(
-          label: 'Criar sala e mostrar QR codes',
-          icon: Icons.qr_code_2_rounded,
-          color: StopColors.vermelho,
-          onPressed: _criarSala,
-        ),
-        const SizedBox(height: 10),
-        _StopButton(
-          label: 'Jogar sozinho (simulado)',
-          icon: Icons.smart_toy_rounded,
-          color: StopColors.azul,
-          onPressed: _jogarSolo,
+        if (_modoDeJogo == ModoDeJogo.solo)
+          _StopButton(
+            label: 'Jogar sozinho (simulado)',
+            icon: Icons.smart_toy_rounded,
+            color: StopColors.azul,
+            onPressed: _jogarSolo,
+          )
+        else
+          _StopButton(
+            label: 'Criar sala e mostrar QR codes',
+            icon: Icons.qr_code_2_rounded,
+            color: StopColors.vermelho,
+            onPressed: _criarSala,
+          ),
+        const SizedBox(height: 6),
+        Center(
+          child: TrocarModoButton(
+            onPressed: _trocarModoDeJogo,
+            cor: StopColors.vermelho,
+          ),
         ),
       ],
     );
@@ -1853,6 +1898,22 @@ class _StopSetupScreenState extends State<StopSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_modoDeJogo == null) {
+      final identidade = stopGuide.identidade;
+      return EscolhaModoDeJogo(
+        nomeJogo: stopGuide.title,
+        capa: stopGuide.capa,
+        fundo: identidade.fundo,
+        fundoClaro: identidade.fundoClaro,
+        destaque: identidade.destaque,
+        destaqueSecundario: identidade.destaqueSecundario,
+        papel: identidade.papel,
+        tinta: identidade.tinta,
+        onEscolher: _escolherModoDeJogo,
+        onComoJogar: () => _abrirGuiaStop(context),
+        selecionado: _modoDeJogo ?? _ultimoModoDeJogo,
+      );
+    }
     return Scaffold(
       backgroundColor: StopColors.papel,
       body: _PapelPautado(
@@ -1939,27 +2000,20 @@ class _StopSetupScreenState extends State<StopSetupScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    _StopButton(
-                      label: 'Criar partida · modo ${_modo.nome}',
-                      icon: Icons.play_arrow_rounded,
-                      color: StopColors.vermelho,
-                      onPressed: _criarSala,
-                    ),
-                    const SizedBox(height: 10),
-                    _StopButton(
-                      label: 'Jogar sozinho (simulado)',
-                      icon: Icons.smart_toy_rounded,
-                      color: StopColors.azul,
-                      onPressed: _jogarSolo,
-                    ),
-                    const SizedBox(height: 10),
-                    _StopButton(
-                      label: 'Entrar na sala pelo QR code',
-                      icon: Icons.qr_code_scanner_rounded,
-                      color: StopColors.amarelo,
-                      foreground: StopColors.tinta,
-                      onPressed: () => _abrir(const JoinRoomScreen()),
+                    const SizedBox(height: 14),
+                    Text(
+                      _modoDeJogo == ModoDeJogo.solo
+                          ? 'Você escolheu jogar sozinho: configure a '
+                                'partida e a turma de bots entra com você.'
+                          : 'Você é o anfitrião: configure a partida e '
+                                'depois mostre os QR codes para a turma.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: StopColors.tintaSuave,
+                        fontSize: 13,
+                        height: 1.4,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 24),
                     Row(
@@ -2010,18 +2064,19 @@ class _StopSetupScreenState extends State<StopSetupScreen> {
                     const SizedBox(height: 18),
                     Row(
                       children: [
-                        if (_etapa > 0)
-                          Expanded(
-                            child: _StopButton(
-                              label: 'Voltar',
-                              icon: Icons.arrow_back_rounded,
-                              color: StopColors.turquesa,
-                              foreground: StopColors.branco,
-                              height: 50,
-                              onPressed: () => setState(() => _etapa--),
-                            ),
+                        Expanded(
+                          child: _StopButton(
+                            label: 'Voltar',
+                            icon: Icons.arrow_back_rounded,
+                            color: StopColors.turquesa,
+                            foreground: StopColors.branco,
+                            height: 50,
+                            onPressed: _etapa == 0
+                                ? _trocarModoDeJogo
+                                : () => setState(() => _etapa--),
                           ),
-                        if (_etapa > 0 && _etapa < _etapas.length - 1)
+                        ),
+                        if (_etapa < _etapas.length - 1)
                           const SizedBox(width: 12),
                         if (_etapa < _etapas.length - 1)
                           Expanded(
@@ -2037,9 +2092,13 @@ class _StopSetupScreenState extends State<StopSetupScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Todos na mesma rede Wi-Fi. O anfitrião mostra os '
-                      'QR codes e a turma entra pelo próprio celular.',
+                    Text(
+                      _modoDeJogo == ModoDeJogo.solo
+                          ? 'Sem sala nem QR code: é você contra a turma '
+                                'de bots, neste celular mesmo.'
+                          : 'Todos na mesma rede Wi-Fi. O anfitrião mostra '
+                                'os QR codes e a turma entra pelo próprio '
+                                'celular.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: StopColors.tintaSuave,

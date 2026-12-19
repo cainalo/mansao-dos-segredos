@@ -1273,13 +1273,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
       expect(find.byType(CompleteFraseSetupScreen), findsOneWidget);
       expect(find.byTooltip('Como jogar'), findsOneWidget);
-      await tester.ensureVisible(find.text('Jogar sozinho (simulado)'));
-      await tester.pump(const Duration(milliseconds: 400));
+      // Fluxo invertido: primeiro decide como jogar.
+      expect(find.text('Como você quer jogar?'), findsOneWidget);
       expect(find.text('Jogar sozinho (simulado)'), findsOneWidget);
-      expect(find.text('Jogar rápido · modo Clássico'), findsOneWidget);
-      await tester.ensureVisible(find.text('Entrar na sala pelo QR code'));
+      expect(find.text('Entrar numa sala'), findsOneWidget);
+      await tester.ensureVisible(find.text('Criar sala'));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Entrar na sala pelo QR code'), findsOneWidget);
+      await tester.tap(find.text('Criar sala'));
+      await tester.pump(const Duration(milliseconds: 800));
 
       // Criar sala fica no resumo da montagem da partida.
       for (final etapa in ['Ritmo', 'Regras', 'Resumo']) {

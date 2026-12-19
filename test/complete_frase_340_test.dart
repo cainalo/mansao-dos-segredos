@@ -540,6 +540,8 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 600));
 
+      // Fluxo invertido: decide o modo antes de configurar.
+      await _tapVisible(tester, find.text('Criar sala'));
       await _tapVisible(tester, find.text('Frases criadas pela turma').first);
       expect(find.text('A frase guardada da turma é…'), findsOneWidget);
 

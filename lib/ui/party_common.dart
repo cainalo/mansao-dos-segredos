@@ -1269,3 +1269,307 @@ class _PartySoloSetupState extends State<PartySoloSetup> {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Escolha do modo de jogo (primeira decisão, antes de configurar)
+// ---------------------------------------------------------------------------
+
+/// Como a pessoa quer jogar, decidido ANTES de configurar a
+/// partida (pedido do Cainã, 2026-12-19): primeiro decide, depois
+/// configura. Entrar numa sala não configura nada: vai direto para
+/// a leitura do QR code.
+enum ModoDeJogo { solo, sala, entrar }
+
+/// Tela de abertura de cada jogo: capa, nome e três cards grandes
+/// (jogar sozinho, criar sala, entrar numa sala) nas cores da
+/// identidade do jogo. Só depois da escolha a configuração da
+/// partida aparece, já adaptada ao modo.
+class EscolhaModoDeJogo extends StatelessWidget {
+  const EscolhaModoDeJogo({
+    super.key,
+    required this.nomeJogo,
+    required this.capa,
+    required this.fundo,
+    required this.fundoClaro,
+    required this.destaque,
+    required this.destaqueSecundario,
+    required this.papel,
+    required this.tinta,
+    required this.onEscolher,
+    this.onComoJogar,
+    this.selecionado,
+  });
+
+  final String nomeJogo;
+  final String capa;
+  final Color fundo;
+  final Color fundoClaro;
+  final Color destaque;
+  final Color destaqueSecundario;
+  final Color papel;
+  final Color tinta;
+  final ValueChanged<ModoDeJogo> onEscolher;
+  final VoidCallback? onComoJogar;
+
+  /// Modo já escolhido antes (ao voltar para trocar): o card dele
+  /// aparece marcado, sem perder a configuração já feita.
+  final ModoDeJogo? selecionado;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [fundoClaro, fundo],
+          ),
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Material(
+                      color: papel.withValues(alpha: 0.16),
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color: destaque.withValues(alpha: 0.8),
+                          width: 1.4,
+                        ),
+                      ),
+                      child: IconButton(
+                        tooltip: 'Voltar',
+                        icon: Icon(Icons.arrow_back_rounded, color: papel),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                    ),
+                    const Spacer(),
+                    const BotaoDeSom(tamanho: 38),
+                    if (onComoJogar != null) ...[
+                      const SizedBox(width: 8),
+                      Material(
+                        color: papel.withValues(alpha: 0.16),
+                        shape: CircleBorder(
+                          side: BorderSide(
+                            color: destaque.withValues(alpha: 0.8),
+                            width: 1.4,
+                          ),
+                        ),
+                        child: IconButton(
+                          tooltip: 'Como jogar',
+                          icon: Icon(
+                            Icons.menu_book_rounded,
+                            color: destaqueSecundario,
+                          ),
+                          onPressed: onComoJogar,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 18),
+                TurmoraEntrance(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: tinta, width: 3),
+                      boxShadow: [
+                        BoxShadow(color: destaque, offset: const Offset(6, 6)),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Image.asset(
+                        capa,
+                        height: 190,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        cacheWidth: 1000,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  nomeJogo,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: papel,
+                    fontSize: 34,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.5,
+                    height: 1.05,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Como você quer jogar?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: destaqueSecundario,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Primeiro você decide. Depois configura a partida '
+                  'do seu jeito.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: papel.withValues(alpha: 0.85),
+                    fontSize: 13.5,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _cardModo(
+                  modo: ModoDeJogo.solo,
+                  icone: Icons.smart_toy_rounded,
+                  titulo: 'Jogar sozinho (simulado)',
+                  descricao:
+                      'Você e a turma de bots, para testar e treinar '
+                      'sem precisar de ninguém.',
+                  cor: destaque,
+                ),
+                const SizedBox(height: 14),
+                _cardModo(
+                  modo: ModoDeJogo.sala,
+                  icone: Icons.qr_code_2_rounded,
+                  titulo: 'Criar sala',
+                  descricao:
+                      'Você é o anfitrião: mostra os QR codes e a '
+                      'turma entra, cada um no seu celular.',
+                  cor: destaqueSecundario,
+                ),
+                const SizedBox(height: 14),
+                _cardModo(
+                  modo: ModoDeJogo.entrar,
+                  icone: Icons.qr_code_scanner_rounded,
+                  titulo: 'Entrar numa sala',
+                  descricao:
+                      'Alguém já criou a sala? Aponte a câmera para '
+                      'o QR code e entre direto.',
+                  cor: papel,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cardModo({
+    required ModoDeJogo modo,
+    required IconData icone,
+    required String titulo,
+    required String descricao,
+    required Color cor,
+  }) {
+    final marcado = selecionado == modo;
+    return TurmoraPressable(
+      child: Semantics(
+        button: true,
+        selected: marcado,
+        label: titulo,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: () {
+              ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+              onEscolher(modo);
+            },
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(18, 18, 16, 18),
+              decoration: BoxDecoration(
+                color: papel,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: tinta, width: marcado ? 3.5 : 2.5),
+                boxShadow: [BoxShadow(color: cor, offset: const Offset(5, 5))],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      color: cor,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: tinta, width: 2.5),
+                    ),
+                    child: Icon(icone, color: tinta, size: 30),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          titulo,
+                          style: TextStyle(
+                            color: tinta,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          descricao,
+                          style: TextStyle(
+                            color: tinta.withValues(alpha: 0.72),
+                            fontSize: 13,
+                            height: 1.35,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    marcado
+                        ? Icons.check_circle_rounded
+                        : Icons.arrow_forward_rounded,
+                    color: tinta,
+                    size: 26,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Botão discreto para voltar à escolha do modo sem perder a
+/// configuração já feita.
+class TrocarModoButton extends StatelessWidget {
+  const TrocarModoButton({super.key, required this.onPressed, this.cor});
+
+  final VoidCallback onPressed;
+  final Color? cor;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: onPressed,
+      icon: Icon(Icons.swap_horiz_rounded, size: 18, color: cor),
+      label: Text(
+        'Trocar modo de jogo',
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: cor),
+      ),
+    );
+  }
+}

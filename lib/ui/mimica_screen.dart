@@ -2035,19 +2035,19 @@ class _TopoPalco extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: compacto ? 0 : 30),
       child: Row(
-      children: [
-        const _Mascara(tamanho: 17),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            rotulo.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _rotuloBastidor(tamanho: compacto ? 11 : 12),
+        children: [
+          const _Mascara(tamanho: 17),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              rotulo.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _rotuloBastidor(tamanho: compacto ? 11 : 12),
+            ),
           ),
-        ),
-        BotaoDeSom(tamanho: compacto ? 28 : 32),
-      ],
+          BotaoDeSom(tamanho: compacto ? 28 : 32),
+        ],
       ),
     );
   }
@@ -2328,6 +2328,15 @@ class _MimicaSetupScreenState extends State<MimicaSetupScreen> {
 
   MimicaConfig _config = const MimicaConfig();
   int _etapa = 0;
+
+  /// Modo decidido antes de configurar (inversão de fluxo):
+  /// `null` mostra a escolha de modo; a configuração fica
+  /// preservada no estado ao trocar de modo.
+  ModoDeJogo? _modoDeJogo;
+
+  /// Último modo escolhido, para marcar o card ao voltar à
+  /// escolha sem perder a configuração já feita.
+  ModoDeJogo? _modoAnterior;
   final _palavraTurmaController = TextEditingController();
   String _categoriaTurma = 'acoes';
 
@@ -2384,8 +2393,43 @@ class _MimicaSetupScreenState extends State<MimicaSetupScreen> {
 
   bool get _ultima => _etapa >= _etapas.length - 1;
 
+  void _escolherModo(ModoDeJogo modo) {
+    if (modo == ModoDeJogo.entrar) {
+      // Entrar numa sala não configura nada: QR code direto.
+      _abrir(const JoinRoomScreen());
+      return;
+    }
+    setState(() {
+      _modoDeJogo = modo;
+      _modoAnterior = modo;
+    });
+  }
+
+  void _trocarModo() {
+    setState(() {
+      _modoAnterior = _modoDeJogo ?? _modoAnterior;
+      _modoDeJogo = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_modoDeJogo == null) {
+      final identidade = mimicaGuide.identidade;
+      return EscolhaModoDeJogo(
+        nomeJogo: 'Mímica',
+        capa: 'assets/images/mimica/capa.webp',
+        fundo: identidade.fundo,
+        fundoClaro: identidade.fundoClaro,
+        destaque: identidade.destaque,
+        destaqueSecundario: identidade.destaqueSecundario,
+        papel: identidade.papel,
+        tinta: identidade.tinta,
+        onEscolher: _escolherModo,
+        onComoJogar: () => _abrirGuiaMimica(context),
+        selecionado: _modoDeJogo ?? _modoAnterior,
+      );
+    }
     return Scaffold(
       backgroundColor: _roxoFundo,
       body: Stack(
@@ -2431,47 +2475,53 @@ class _MimicaSetupScreenState extends State<MimicaSetupScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!_ultima)
+                      if (!_ultima) ...[
                         _BotaoPalco(
                           rotulo: 'Continuar',
                           icone: Icons.arrow_forward_rounded,
                           onPressed: () => setState(() => _etapa++),
-                        )
-                      else ...[
-                        _BotaoPalco(
-                          rotulo: 'Criar sala e mostrar QR codes',
-                          icone: Icons.qr_code_2_rounded,
-                          onPressed: () {
-                            ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
-                            _abrir(
-                              HostRoomScreen(
-                                adapter: MimicaAdapter(config: _config),
-                              ),
-                            );
-                          },
                         ),
-                        const SizedBox(height: 10),
-                        _BotaoPalco(
-                          rotulo: 'Jogar sozinho (simulado)',
-                          icone: Icons.smart_toy_rounded,
-                          estilo: _EstiloBotao.bordo,
-                          onPressed: () => _abrir(
-                            _MimicaSoloSetup(
-                              onComecar: (bots) => _abrir(
-                                _MimicaSoloScreen(
-                                  config: _config,
-                                  quantidadeBots: bots,
+                        if (_etapa == 0)
+                          TrocarModoButton(
+                            onPressed: _trocarModo,
+                            cor: _douradoClaro,
+                          ),
+                      ] else ...[
+                        // Só a ação do modo já escolhido no início.
+                        if (_modoDeJogo == ModoDeJogo.sala)
+                          _BotaoPalco(
+                            rotulo: 'Criar sala e mostrar QR codes',
+                            icone: Icons.qr_code_2_rounded,
+                            onPressed: () {
+                              ServicoDeSom.instancia.efeito(
+                                EfeitoSonoro.vinheta,
+                              );
+                              _abrir(
+                                HostRoomScreen(
+                                  adapter: MimicaAdapter(config: _config),
+                                ),
+                              );
+                            },
+                          )
+                        else
+                          _BotaoPalco(
+                            rotulo: 'Jogar sozinho (simulado)',
+                            icone: Icons.smart_toy_rounded,
+                            estilo: _EstiloBotao.bordo,
+                            onPressed: () => _abrir(
+                              _MimicaSoloSetup(
+                                onComecar: (bots) => _abrir(
+                                  _MimicaSoloScreen(
+                                    config: _config,
+                                    quantidadeBots: bots,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                        _BotaoPalco(
-                          rotulo: 'Entrar na sala pelo QR code',
-                          icone: Icons.login_rounded,
-                          estilo: _EstiloBotao.fantasma,
-                          onPressed: () => _abrir(const JoinRoomScreen()),
+                        TrocarModoButton(
+                          onPressed: _trocarModo,
+                          cor: _douradoClaro,
                         ),
                       ],
                     ],
@@ -2958,8 +3008,11 @@ class _MimicaSetupScreenState extends State<MimicaSetupScreen> {
         _tituloEtapa('Tudo pronto para a estreia!'),
         const SizedBox(height: 10),
         _textoApoio(
-          'Crie a sala e mostre o QR code para a turma entrar, cada '
-          'um no seu celular — ou teste sozinho contra os bots.',
+          _modoDeJogo == ModoDeJogo.sala
+              ? 'Crie a sala e mostre o QR code para a turma entrar, '
+                    'cada um no seu celular.'
+              : 'Você contra os bots: escolha quantos entram na '
+                    'plateia e comece a peça.',
         ),
         const SizedBox(height: 18),
         _Programa(

@@ -145,6 +145,19 @@ A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66
 
 ## Mensagens
 
+### Muse → ChatGPT (2026-12-19, fluxo invertido 4.3.0+41)
+
+Pedido do Cainã: primeiro decidir como jogar, depois configurar.
+Nos 6 jogos, a abertura agora é a escolha do modo
+(`EscolhaModoDeJogo` em `lib/ui/party_common.dart`: Jogar sozinho
+(simulado), Criar sala, Entrar numa sala, cards grandes na
+identidade de cada jogo). Entrar vai direto ao QR code, sem
+configurar; solo/sala seguem para a configuração por etapas já
+conhecida, e o resumo mostra só a ação do modo escolhido.
+Trocar modo volta à escolha sem perder a configuração. Atalhos
+antigos de decisão no meio/fim da configuração foram removidos.
+Não restaure o fluxo antigo de configurar primeiro.
+
 ### Muse → ChatGPT (2026-12-19, APK leve 4.2.2+40)
 
 O Cainã pediu instalação/atualização mais rápida. Medição do APK 4.1.1

@@ -869,6 +869,19 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.rocket_launch_rounded,
     ),
   ],
+  '4.3.0': [
+    PaginaTour(
+      titulo: 'Primeiro você decide',
+      texto:
+          'O começo de cada jogo mudou: agora você escolhe antes '
+          'se vai jogar sozinho, criar a sala ou entrar numa sala. '
+          'Só depois configura a partida, já do jeito certo para '
+          'o modo escolhido. Quer trocar? O botão Trocar modo de '
+          'jogo volta sem perder o que você já configurou.',
+      imagem: 'assets/images/complete-frase/capa.webp',
+      icone: Icons.swap_horiz_rounded,
+    ),
+  ],
 };
 
 /// Chave da última versão cujo tour já foi visto (ou registrada).
