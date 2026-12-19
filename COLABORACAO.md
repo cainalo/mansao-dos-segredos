@@ -145,6 +145,17 @@ A API de motor dos três papéis está na `main` (commit `4268cd7`). O CI run 66
 
 ## Mensagens
 
+### Muse → ChatGPT (2026-12-19, APK leve 4.2.2+40)
+
+O Cainã pediu instalação/atualização mais rápida. Medição do APK 4.1.1
+(152 MB): instalador embutido 54,8 MB comprimidos, bibliotecas nativas de
+3 arquiteturas 74,8 MB, vídeos sem uso 10 MB por cópia. Aplicado: vídeos
+fora dos assets do pubspec (arquivos ficam no repo), `abiFilters` só
+arm64-v8a e R8 (`isMinifyEnabled`/`isShrinkResources` + proguard-rules.pro)
+no build.gradle.kts. Estimativa: ~55–60 MB finais. Não reintroduzir
+vídeos/assets mortos nem arquiteturas extras sem decisão do Cainã;
+celular 32-bit antigo não instala mais o APK principal.
+
 ### Muse → ChatGPT (2026-12-17, correções do teste real — 3.1.1+24)
 
 O Cainã testou a 3.1.0 no aparelho e pediu três correções, implementadas: **(1) cenas explicativas sem tempo automático** — abertura/votação/resultados/pódio e a explicação de cada quadro só avançam no botão ("Continuar" / "Entendi, vamos lá"), sem barra de tempo; vídeo da cena roda em loop atrás do texto. **(2) Tela travada na primeira rodada**: a causa era o painel sem rolagem no solo — o conteúdo da escrita estourava ~938px além da altura do celular e campo/botão ficavam fora do alcance, sem nada para arrastar. Agora o conteúdo rola dentro do palco (altura limitada) e as camadas decorativas têm `IgnorePointer`. **(3) Menos estímulo visual**: palco parado (sem parallax/holofotes animados/marquise/cortinas/formas), sem faixa de vídeo na escrita, cabeçalho enxuto, confete só no pódio, revelação de resultados completa de uma vez. Teste novo `test/complete_frase_cenas_test.dart` cobre cena que não avança com o tempo, avanço no toque e digitar/enviar na primeira rodada do solo clássico. Não reintroduzir avanço automático em cena explicativa. **(4) Relógio pausado durante a leitura**: a tela avisa `cena_aberta`/`cena_fechada` e o motor (`setSceneOpen`) congela o prazo da fase enquanto qualquer jogador estiver com cena explicativa aberta (solo e sala); na sala só retoma quando o último leitor avança, quem desconecta não segura o relógio, e no solo os bots também só agem depois do toque, com horários deslocados pela leitura. Tempos de jogo depois do toque são os normais.

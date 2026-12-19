@@ -27,6 +27,15 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // APK enxuto (2026-12-19): só arm64-v8a, a arquitetura de
+        // praticamente todos os celulares atuais. Sem isso o APK universal
+        // carrega bibliotecas nativas de 3 arquiteturas (~75 MB) e ainda
+        // embute uma cópia de si mesmo como instalador offline, dobrando o
+        // peso. applicationId e assinatura intactos: atualiza por cima.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     signingConfigs {
@@ -43,6 +52,14 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("turmoraStable")
+            // Instalação/atualização mais rápida: R8 enxuga o código
+            // Java/Kotlin e remove recursos não usados.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

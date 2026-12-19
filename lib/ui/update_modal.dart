@@ -858,6 +858,17 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.auto_awesome_rounded,
     ),
   ],
+  '4.2.2': [
+    PaginaTour(
+      titulo: 'Atualização bem mais leve',
+      texto:
+          'A Turmora emagreceu: tiramos peso morto do pacote e '
+          'agora baixar e instalar cada atualização é bem mais '
+          'rápido, sem perder nenhum jogo, som ou imagem.',
+      imagem: 'assets/images/stop/capa.webp',
+      icone: Icons.rocket_launch_rounded,
+    ),
+  ],
 };
 
 /// Chave da última versão cujo tour já foi visto (ou registrada).
