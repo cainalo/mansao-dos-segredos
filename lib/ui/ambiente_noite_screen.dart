@@ -49,6 +49,14 @@
 /// Sem [onIniciarJogo] (solo de teste), a fase "jogando" mostra um
 /// botão de simular o resultado, para atravessar a noite inteira
 /// sozinho. Bots votam sozinhos, com um respiro, em cada votação.
+///
+/// **Multiplayer (4.5.0):** com [onAcao], nenhuma ação muta o
+/// modelo local — tudo vira `ambiente_acao` para o anfitrião
+/// aplicar e redistribuir `ambiente_estado`; a tela só desenha o
+/// estado recebido (etapa da configuração e resultado da votação
+/// vêm sincronizados no modelo). Vale para convidado e anfitrião
+/// (o anfitrião aplica na hora, no mesmo objeto). Bots não votam
+/// no multiplayer e a fase "jogando" nunca simula resultado.
 library;
 
 import 'dart:async';
@@ -80,6 +88,10 @@ class AmbienteNoiteScreen extends StatefulWidget {
     this.onMontarPersonagem,
     this.onIniciarJogo,
     this.onMudou,
+    this.onAcao,
+    this.onMostrarQr,
+    this.avisoConexao,
+    this.onReconectar,
     this.aoTocarSom,
     this.sementeBots,
   });
@@ -93,6 +105,19 @@ class AmbienteNoiteScreen extends StatefulWidget {
   /// Chamado a cada mudança de estado (o anfitrião distribui o
   /// JSON para a sala; ver protocolo no modelo).
   final void Function(AmbienteNoite ambiente)? onMudou;
+
+  /// Multiplayer: envia a ação do ambiente ao anfitrião (ou aplica
+  /// no servidor local, se eu sou o anfitrião). Com isto ligado, a
+  /// tela não muta o modelo — espera o `ambiente_estado` voltar.
+  final void Function(Map<String, Object?> acao)? onAcao;
+
+  /// Anfitrião: mostra o QR de entrada/instalação para a turma.
+  final VoidCallback? onMostrarQr;
+
+  /// Aviso de conexão caída (convidado), com reconexão em um toque.
+  final String? avisoConexao;
+  final VoidCallback? onReconectar;
+
   final SomCurtoTurmora? aoTocarSom;
 
   /// Semente dos votos/placares simulados dos bots (testes/prints).
@@ -106,12 +131,11 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
   AmbienteNoite get _a => widget.ambiente;
   String get _eu => widget.jogadorLocalId;
   bool get _souAnfitriao => _a.ehAnfitriao(_eu);
+  bool get _multiplayer => widget.onAcao != null;
   late final math.Random _aleatorio = math.Random(widget.sementeBots);
 
   int _paginaCatalogo = 0;
   int _paginaItens = 0;
-  int _etapaConfig = 0; // 0 geral · 1 itens · 2 resultado dos itens
-  bool _mostrarResultadoJogos = false;
   bool _escolhendoOutroJogo = false;
   Timer? _timerBots;
   bool _jogandoAgora = false;
@@ -120,6 +144,45 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
   void dispose() {
     _timerBots?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(AmbienteNoiteScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Estado novo vindo do anfitrião: reconcilia o estado local
+    // para nenhuma página apontar para fora do conteúdo novo.
+    if (oldWidget.ambiente.fase != widget.ambiente.fase ||
+        oldWidget.ambiente.jogoAtualId != widget.ambiente.jogoAtualId) {
+      _escolhendoOutroJogo = false;
+      _jogandoAgora = false;
+      _paginaCatalogo = 0;
+      _paginaItens = 0;
+      if (_multiplayer) _timerBots?.cancel();
+    }
+    _paginaCatalogo = _paginaCatalogo.clamp(0, catalogoAmbiente.length - 1);
+    final paginasItens = (_a.itensConfig.length / 8).ceil();
+    _paginaItens = paginasItens == 0
+        ? 0
+        : _paginaItens.clamp(0, paginasItens - 1);
+  }
+
+  /// Funil de toda ação do ambiente. Solo: aplica no modelo e
+  /// avisa. Multiplayer: manda `ambiente_acao` e espera o estado
+  /// autoritativo voltar — nada muda localmente antes da hora.
+  void _executar(
+    Map<String, Object?> acao,
+    ResultadoAmbiente Function() local, {
+    VoidCallback? aoOk,
+  }) {
+    final enviar = widget.onAcao;
+    if (enviar != null) {
+      enviar(acao);
+      if (mounted) setState(() {});
+      return;
+    }
+    final resultado = local();
+    if (resultado.ok) aoOk?.call();
+    _avisar(resultado);
   }
 
   void _mudou() {
@@ -140,6 +203,7 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
   /// Bots votam com um respiro depois que a votação abre, para a
   /// pessoa ver a contagem se mexer (e não tudo já pronto).
   void _agendarBots(void Function() votar) {
+    if (_multiplayer) return; // na sala, quem vota é a turma
     _timerBots?.cancel();
     _timerBots = Timer(const Duration(milliseconds: 700), () {
       if (!mounted) return;
@@ -154,18 +218,67 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
       backgroundColor: TurmoraColors.background,
       body: TurmoraBackground(
         child: SafeArea(
-          child: switch (_a.fase) {
-            FaseAmbiente.lobby => _lobby(context),
-            FaseAmbiente.catalogo => _catalogo(context),
-            FaseAmbiente.fila =>
-              _mostrarResultadoJogos
-                  ? _resultadoJogos(context)
-                  : _fila(context),
-            FaseAmbiente.configuracao => _configuracao(context),
-            FaseAmbiente.jogando => _jogando(context),
-            FaseAmbiente.entreJogos => _entreJogos(context),
-            FaseAmbiente.fim => _fim(context),
-          },
+          child: Column(
+            children: [
+              if (widget.avisoConexao != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: _cartao(TurmoraColors.coral),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.wifi_off_rounded,
+                          color: TurmoraColors.ink,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            widget.avisoConexao!,
+                            style: const TextStyle(
+                              color: TurmoraColors.ink,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              height: 1.3,
+                            ),
+                          ),
+                        ),
+                        if (widget.onReconectar != null)
+                          TextButton(
+                            onPressed: widget.onReconectar,
+                            child: const Text(
+                              'Reconectar',
+                              style: TextStyle(
+                                color: TurmoraColors.ink,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: switch (_a.fase) {
+                  FaseAmbiente.lobby => _lobby(context),
+                  FaseAmbiente.catalogo => _catalogo(context),
+                  FaseAmbiente.fila =>
+                    _a.mostrarResultadoJogos
+                        ? _resultadoJogos(context)
+                        : _fila(context),
+                  FaseAmbiente.configuracao => _configuracao(context),
+                  FaseAmbiente.jogando => _jogando(context),
+                  FaseAmbiente.entreJogos => _entreJogos(context),
+                  FaseAmbiente.fim => _fim(context),
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -354,6 +467,14 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
                   const SizedBox(height: 10),
                   _faixaRanking(placar),
                 ],
+                if (widget.onMostrarQr != null) ...[
+                  const SizedBox(height: 12),
+                  _botaoSecundario(
+                    icone: Icons.qr_code_2_rounded,
+                    rotulo: 'Mostrar QR para a turma entrar',
+                    onTap: widget.onMostrarQr!,
+                  ),
+                ],
                 if (widget.onMontarPersonagem != null) ...[
                   const SizedBox(height: 12),
                   _botaoSecundario(
@@ -376,16 +497,18 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
               ? Icons.how_to_vote_rounded
               : Icons.check_rounded,
           onPrincipal: _souAnfitriao
-              ? () {
-                  final r = _a.abrirCatalogo(_eu);
-                  if (r.ok) {
+              ? () => _executar(
+                  {'acao': 'abrir_catalogo'},
+                  () => _a.abrirCatalogo(_eu),
+                  aoOk: () {
                     _paginaCatalogo = 0;
-                    _mostrarResultadoJogos = false;
                     _agendarBots(() => _a.botsVotamJogos(_aleatorio));
-                  }
-                  _avisar(r);
-                }
-              : () => _avisar(_a.marcarPronto(_eu, true)),
+                  },
+                )
+              : () => _executar({
+                  'acao': 'pronto',
+                  'pronto': true,
+                }, () => _a.marcarPronto(_eu, true)),
           onVoltar: widget.onVoltar,
           aoTocarSom: widget.aoTocarSom,
         ),
@@ -679,14 +802,14 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
           iconePrincipal: Icons.how_to_vote_rounded,
           onPrincipal: !jaConfirmei
               ? (meus.length == _a.votosJogosPorPessoa
-                    ? () => _avisar(_a.confirmarVotosJogos(_eu))
+                    ? () => _executar({
+                        'acao': 'confirmar_jogos',
+                      }, () => _a.confirmarVotosJogos(_eu))
                     : null)
               : todosConfirmaram && _souAnfitriao
-              ? () {
-                  final r = _a.fecharVotacaoJogos(_eu);
-                  if (r.ok) _mostrarResultadoJogos = true;
-                  _avisar(r);
-                }
+              ? () => _executar({
+                  'acao': 'fechar_jogos',
+                }, () => _a.fecharVotacaoJogos(_eu))
               : null,
           aoTocarSom: widget.aoTocarSom,
         ),
@@ -833,7 +956,10 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
             child: GestureDetector(
               onTap: jaConfirmei
                   ? null
-                  : () => _avisar(_a.votarJogo(_eu, jogo.id)),
+                  : () => _executar({
+                      'acao': 'votar_jogo',
+                      'jogoId': jogo.id,
+                    }, () => _a.votarJogo(_eu, jogo.id)),
               child: Container(
                 height: 50,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -997,9 +1123,13 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
           ),
         ),
         RodapeTurmora(
-          rotuloPrincipal: 'Ver a fila da noite',
+          rotuloPrincipal: _souAnfitriao
+              ? 'Ver a fila da noite'
+              : 'Esperando o anfitrião',
           iconePrincipal: Icons.queue_music_rounded,
-          onPrincipal: () => setState(() => _mostrarResultadoJogos = false),
+          onPrincipal: _souAnfitriao
+              ? () => _executar({'acao': 'ver_fila'}, () => _a.verFila(_eu))
+              : null,
           aoTocarSom: widget.aoTocarSom,
         ),
       ],
@@ -1018,15 +1148,15 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
     return Opacity(
       opacity: entrou ? 1 : 0.55,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
         decoration: _cartao(
           entrou ? TurmoraColors.paper : TurmoraColors.surface,
         ),
         child: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 30,
+              height: 30,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: entrou ? cor : TurmoraColors.muted,
@@ -1066,7 +1196,7 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
                     borderRadius: BorderRadius.circular(999),
                     child: LinearProgressIndicator(
                       value: votos / maior,
-                      minHeight: 8,
+                      minHeight: 6,
                       backgroundColor: TurmoraColors.ink.withValues(
                         alpha: 0.15,
                       ),
@@ -1151,16 +1281,17 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
               : 'Esperando o anfitrião iniciar',
           iconePrincipal: Icons.play_arrow_rounded,
           onPrincipal: jogoProximo == null
-              ? (_souAnfitriao ? () => _avisar(_a.encerrarNoite(_eu)) : null)
+              ? (_souAnfitriao
+                    ? () => _executar({
+                        'acao': 'encerrar',
+                      }, () => _a.encerrarNoite(_eu))
+                    : null)
               : _souAnfitriao
-              ? () {
-                  final r = _a.iniciarConfiguracao(_eu);
-                  if (r.ok) {
-                    _etapaConfig = 0;
-                    _paginaItens = 0;
-                  }
-                  _avisar(r);
-                }
+              ? () => _executar(
+                  {'acao': 'iniciar_configuracao'},
+                  () => _a.iniciarConfiguracao(_eu),
+                  aoOk: () => _paginaItens = 0,
+                )
               : null,
           aoTocarSom: widget.aoTocarSom,
         ),
@@ -1232,13 +1363,17 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
                     ),
                   ),
                 ),
-                Text(
-                  jogo.subtitulo,
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: identidade.destaque,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    jogo.subtitulo,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: identidade.destaque,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1277,8 +1412,24 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
 
   // --- Configuração compartilhada -----------------------------------
 
+  /// Concordância do rótulo de itens ("categorias" é feminino,
+  /// "temas" é masculino).
+  bool _feminino(String rotulo) => rotulo == 'categorias';
+  String _nos(String rotulo) => _feminino(rotulo) ? 'nas' : 'nos';
+  String _quantos(String rotulo) => _feminino(rotulo) ? 'Quantas' : 'Quantos';
+  String _meus(String rotulo) => _feminino(rotulo) ? 'minhas' : 'meus';
+
+  void _definirGeral(ConfiguracaoGeralAmbiente geral) {
+    _executar({
+      'acao': 'definir_geral',
+      'rodadas': geral.rodadas,
+      'tempoSegundos': geral.tempoSegundos,
+      'modo': geral.modo,
+    }, () => _a.definirConfiguracaoGeral(_eu, geral));
+  }
+
   Widget _configuracao(BuildContext context) {
-    return switch (_etapaConfig) {
+    return switch (_a.etapaConfiguracao) {
       0 => _configGeral(context),
       1 => _configItens(context),
       _ => _configResultado(context),
@@ -1294,8 +1445,8 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
         _cabecalho(
           'CONFIGURAR O ${jogo.nome}',
           _souAnfitriao
-              ? 'Você monta a parte geral. Depois a turma vota nos $rotuloItens.'
-              : 'O anfitrião monta a parte geral. Depois você vota nos $rotuloItens.',
+              ? 'Você monta a parte geral. Depois a turma vota ${_nos(rotuloItens)} $rotuloItens.'
+              : 'O anfitrião monta a parte geral. Depois você vota ${_nos(rotuloItens)} $rotuloItens.',
         ),
         const SizedBox(height: 12),
         Expanded(
@@ -1361,19 +1512,13 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
                   rotulo: 'Rodadas',
                   valor: '${geral.rodadas}',
                   onMenos: _souAnfitriao
-                      ? () => _avisar(
-                          _a.definirConfiguracaoGeral(
-                            _eu,
-                            geral.copyWith(rodadas: geral.rodadas - 1),
-                          ),
+                      ? () => _definirGeral(
+                          geral.copyWith(rodadas: geral.rodadas - 1),
                         )
                       : null,
                   onMais: _souAnfitriao
-                      ? () => _avisar(
-                          _a.definirConfiguracaoGeral(
-                            _eu,
-                            geral.copyWith(rodadas: geral.rodadas + 1),
-                          ),
+                      ? () => _definirGeral(
+                          geral.copyWith(rodadas: geral.rodadas + 1),
                         )
                       : null,
                 ),
@@ -1383,22 +1528,16 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
                   rotulo: 'Tempo por rodada',
                   valor: '${geral.tempoSegundos}s',
                   onMenos: _souAnfitriao
-                      ? () => _avisar(
-                          _a.definirConfiguracaoGeral(
-                            _eu,
-                            geral.copyWith(
-                              tempoSegundos: geral.tempoSegundos - 15,
-                            ),
+                      ? () => _definirGeral(
+                          geral.copyWith(
+                            tempoSegundos: geral.tempoSegundos - 15,
                           ),
                         )
                       : null,
                   onMais: _souAnfitriao
-                      ? () => _avisar(
-                          _a.definirConfiguracaoGeral(
-                            _eu,
-                            geral.copyWith(
-                              tempoSegundos: geral.tempoSegundos + 15,
-                            ),
+                      ? () => _definirGeral(
+                          geral.copyWith(
+                            tempoSegundos: geral.tempoSegundos + 15,
                           ),
                         )
                       : null,
@@ -1406,19 +1545,27 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
                 const SizedBox(height: 10),
                 _linhaStepper(
                   icone: Icons.how_to_vote_rounded,
-                  rotulo: 'Quantos $rotuloItens entram',
+                  rotulo: '${_quantos(rotuloItens)} $rotuloItens entram',
                   valor: '${_a.quantidadeItens}',
                   onMenos: _souAnfitriao
-                      ? () => _avisar(
-                          _a.definirQuantidadeItens(
+                      ? () => _executar(
+                          {
+                            'acao': 'definir_quantidade',
+                            'quantidade': _a.quantidadeItens - 1,
+                          },
+                          () => _a.definirQuantidadeItens(
                             _eu,
                             _a.quantidadeItens - 1,
                           ),
                         )
                       : null,
                   onMais: _souAnfitriao
-                      ? () => _avisar(
-                          _a.definirQuantidadeItens(
+                      ? () => _executar(
+                          {
+                            'acao': 'definir_quantidade',
+                            'quantidade': _a.quantidadeItens + 1,
+                          },
+                          () => _a.definirQuantidadeItens(
                             _eu,
                             _a.quantidadeItens + 1,
                           ),
@@ -1451,11 +1598,29 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
                           rotulo: modo.$2,
                           selecionado: geral.modo == modo.$1,
                           onTap: _souAnfitriao
-                              ? () => _avisar(
-                                  _a.definirConfiguracaoGeral(
-                                    _eu,
-                                    geral.copyWith(modo: modo.$1),
-                                  ),
+                              ? () => _definirGeral(
+                                  // No REMATE o modo é um preset de
+                                  // rodadas/tempo: trocar o chip ajusta
+                                  // os steppers (dá para mexer depois).
+                                  jogo.id == 'ultima-palavra'
+                                      ? switch (modo.$1) {
+                                          'relampago' => geral.copyWith(
+                                            modo: modo.$1,
+                                            rodadas: 3,
+                                            tempoSegundos: 30,
+                                          ),
+                                          'maratona' => geral.copyWith(
+                                            modo: modo.$1,
+                                            rodadas: 12,
+                                            tempoSegundos: 60,
+                                          ),
+                                          _ => geral.copyWith(
+                                            modo: modo.$1,
+                                            rodadas: 5,
+                                            tempoSegundos: 60,
+                                          ),
+                                        }
+                                      : geral.copyWith(modo: modo.$1),
                                 )
                               : null,
                         ),
@@ -1484,20 +1649,90 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 14),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.zero,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: _cartao(
+                        TurmoraColors.surfaceRaised,
+                        borda: TurmoraColors.paper,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _a.jogadores.length == 1
+                                ? 'Quem está na noite'
+                                : 'Quem está na noite (${_a.jogadores.length})',
+                            style: const TextStyle(
+                              color: TurmoraColors.paper,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (final jogador in _a.jogadores.take(
+                                  12,
+                                )) ...[
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _avatar(jogador, 34),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        jogador.id == _eu
+                                            ? '${jogador.nome} (você)'
+                                            : jogador.nome,
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          color: jogador.conectado
+                                              ? TurmoraColors.paper
+                                              : TurmoraColors.muted,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(width: 10),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
         ),
         RodapeTurmora(
-          rotuloPrincipal: 'Votar nos $rotuloItens',
+          rotuloPrincipal: _souAnfitriao
+              ? 'Votar ${_nos(rotuloItens)} $rotuloItens'
+              : 'Esperando o anfitrião liberar a votação',
           iconePrincipal: Icons.arrow_forward_rounded,
-          onPrincipal: () {
-            setState(() {
-              _etapaConfig = 1;
-              _paginaItens = 0;
-            });
-            _agendarBots(() => _a.botsVotamItens(_aleatorio));
-          },
+          onPrincipal: _souAnfitriao
+              ? () => _executar(
+                  {'acao': 'avancar_etapa', 'etapa': 1},
+                  () => _a.avancarEtapaConfiguracao(_eu, 1),
+                  aoOk: () {
+                    _paginaItens = 0;
+                    _agendarBots(() => _a.botsVotamItens(_aleatorio));
+                  },
+                )
+              : null,
           aoTocarSom: widget.aoTocarSom,
         ),
       ],
@@ -1621,11 +1856,14 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
           ),
           const Spacer(),
           RodapeTurmora(
-            rotuloPrincipal: 'Ver o resumo',
-            onPrincipal: () {
-              _a.fecharVotacaoItens(_eu);
-              setState(() => _etapaConfig = 2);
-            },
+            rotuloPrincipal: _souAnfitriao
+                ? 'Ver o resumo'
+                : 'Esperando o anfitrião',
+            onPrincipal: _souAnfitriao
+                ? () => _executar({
+                    'acao': 'fechar_itens',
+                  }, () => _a.fecharVotacaoItens(_eu))
+                : null,
             aoTocarSom: widget.aoTocarSom,
           ),
         ],
@@ -1643,7 +1881,7 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
     return Column(
       children: [
         _cabecalho(
-          'VOTE NOS ${rotuloItens.toUpperCase()}',
+          'VOTE ${_nos(rotuloItens).toUpperCase()} ${rotuloItens.toUpperCase()}',
           jaConfirmei
               ? 'Seu voto travou. Entram os ${_a.quantidadeItens} mais votados.'
               : 'Escolha ${_a.quantidadeItens} $rotuloItens (${meus.length}/${_a.quantidadeItens}). Entram os mais votados.',
@@ -1716,23 +1954,28 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
         ],
         RodapeTurmora(
           rotuloPrincipal: !jaConfirmei
-              ? 'Confirmar meus ${_a.quantidadeItens} $rotuloItens'
+              ? 'Confirmar ${_meus(rotuloItens)} ${_a.quantidadeItens} $rotuloItens'
               : todosConfirmaram && _souAnfitriao
               ? 'Fechar e ver o resultado'
               : 'Esperando a turma confirmar',
           iconePrincipal: Icons.how_to_vote_rounded,
           onPrincipal: !jaConfirmei
               ? (meus.length == _a.quantidadeItens
-                    ? () => _avisar(_a.confirmarVotosItens(_eu))
+                    ? () => _executar({
+                        'acao': 'confirmar_itens',
+                      }, () => _a.confirmarVotosItens(_eu))
                     : null)
               : todosConfirmaram && _souAnfitriao
-              ? () {
-                  final r = _a.fecharVotacaoItens(_eu);
-                  if (r.ok) _etapaConfig = 2;
-                  _avisar(r);
-                }
+              ? () => _executar({
+                  'acao': 'fechar_itens',
+                }, () => _a.fecharVotacaoItens(_eu))
               : null,
-          onVoltar: () => setState(() => _etapaConfig = 0),
+          onVoltar: _souAnfitriao
+              ? () => _executar({
+                  'acao': 'avancar_etapa',
+                  'etapa': 0,
+                }, () => _a.avancarEtapaConfiguracao(_eu, 0))
+              : null,
           aoTocarSom: widget.aoTocarSom,
         ),
       ],
@@ -1749,10 +1992,15 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
       button: true,
       label: '${item.rotulo}${selecionado ? ', escolhido' : ''}, $votos votos',
       child: GestureDetector(
-        onTap: travado ? null : () => _avisar(_a.votarItem(_eu, item.id)),
+        onTap: travado
+            ? null
+            : () => _executar({
+                'acao': 'votar_item',
+                'itemId': item.id,
+              }, () => _a.votarItem(_eu, item.id)),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
           decoration: _cartao(
             selecionado ? TurmoraColors.mint : TurmoraColors.paper,
           ),
@@ -1763,7 +2011,7 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
                     ? Icons.check_circle_rounded
                     : Icons.circle_outlined,
                 color: TurmoraColors.ink,
-                size: 24,
+                size: 18,
               ),
               const SizedBox(width: 9),
               Expanded(
@@ -1829,7 +2077,7 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
       children: [
         _cabecalho(
           '${rotuloItens.toUpperCase()} DA PARTIDA',
-          'Os ${_a.quantidadeItens} mais votados entram no ${jogo.nome}. Contagem de todo mundo, sem segredo.',
+          '${_feminino(rotuloItens) ? 'As' : 'Os'} ${_a.quantidadeItens} mais ${_feminino(rotuloItens) ? 'votadas' : 'votados'} entram no ${jogo.nome}. Contagem de todo mundo, sem segredo.',
         ),
         const SizedBox(height: 12),
         Expanded(
@@ -1879,6 +2127,12 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
   }
 
   Future<void> _comecarJogo() async {
+    if (_multiplayer) {
+      // A sala começa o jogo configurado e distribui a partida;
+      // a tela do jogo toma a frente quando o estado chegar.
+      _executar({'acao': 'comecar_jogo'}, () => _a.comecarJogo(_eu));
+      return;
+    }
     final jogoId = _a.jogoAtualId!;
     final r = _a.comecarJogo(_eu);
     if (!r.ok) {
@@ -1902,8 +2156,7 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
     if (!mounted) return;
     if (pontos == null) {
       // Partida cancelada: volta para a fila com o jogo na frente.
-      _a.fase = FaseAmbiente.fila;
-      _mudou();
+      _avisar(_a.cancelarJogoAtual(_eu));
       return;
     }
     final registro = _a.registrarResultadoJogo(pontos);
@@ -1931,11 +2184,11 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
         ),
         const Spacer(),
         RodapeTurmora(
-          rotuloPrincipal: widget.onIniciarJogo == null
+          rotuloPrincipal: !_multiplayer && widget.onIniciarJogo == null
               ? 'Simular o fim da partida'
               : 'Partida em andamento…',
           iconePrincipal: Icons.flag_rounded,
-          onPrincipal: widget.onIniciarJogo == null
+          onPrincipal: !_multiplayer && widget.onIniciarJogo == null
               ? () {
                   final pontos = {
                     for (final jogador in _a.jogadores)
@@ -1984,7 +2237,10 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
           child: GestureDetector(
             onTap: jaConfirmei
                 ? null
-                : () => _avisar(_a.votarProximo(_eu, passo)),
+                : () => _executar({
+                    'acao': 'votar_proximo',
+                    'passo': passo,
+                  }, () => _a.votarProximo(_eu, passo)),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -2189,14 +2445,14 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
           iconePrincipal: Icons.how_to_vote_rounded,
           onPrincipal: !jaConfirmei
               ? (meus.isNotEmpty
-                    ? () => _avisar(_a.confirmarVotoProximo(_eu))
+                    ? () => _executar({
+                        'acao': 'confirmar_proximo',
+                      }, () => _a.confirmarVotoProximo(_eu))
                     : null)
               : todosConfirmaram && _souAnfitriao
-              ? () {
-                  final r = _a.fecharVotacaoProximo(_eu);
-                  if (r.ok) _mostrarResultadoJogos = false;
-                  _avisar(r);
-                }
+              ? () => _executar({
+                  'acao': 'fechar_proximo',
+                }, () => _a.fecharVotacaoProximo(_eu))
               : null,
           aoTocarSom: widget.aoTocarSom,
         ),
@@ -2265,9 +2521,11 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
       label: 'Pedir ${jogo.nome}',
       child: GestureDetector(
         onTap: () {
-          _a.votarProximo(_eu, passo);
+          _executar({
+            'acao': 'votar_proximo',
+            'passo': passo,
+          }, () => _a.votarProximo(_eu, passo));
           setState(() => _escolhendoOutroJogo = false);
-          _mudou();
         },
         child: Container(
           padding: const EdgeInsets.all(12),
@@ -2347,7 +2605,7 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
       const Color(0xFFFFAB91),
     ];
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       decoration: _cartao(
         jogador.id == _eu ? TurmoraColors.yellow : TurmoraColors.paper,
       ),
@@ -2574,7 +2832,7 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
               : 'Voltar ao início',
           iconePrincipal: Icons.nightlight_round,
           onPrincipal: _souAnfitriao
-              ? () => _avisar(_a.novaNoite(_eu))
+              ? () => _executar({'acao': 'nova_noite'}, () => _a.novaNoite(_eu))
               : widget.onVoltar,
           onVoltar: widget.onVoltar,
           aoTocarSom: widget.aoTocarSom,

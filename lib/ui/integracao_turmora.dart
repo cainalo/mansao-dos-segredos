@@ -1,4 +1,4 @@
-/// Integração final da Turmora 4.4.0: liga as frentes prontas ao
+/// Integração final da Turmora 4.5.0: liga as frentes prontas ao
 /// fluxo real do app, sem mudar mecânica, anonimato nem protocolo.
 ///
 /// O que mora aqui (e só aqui, para as telas de jogo não repetirem
@@ -54,12 +54,14 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../game/ambiente_noite.dart';
 import '../game/missoes_progressao.dart';
 import '../game/ranking_loja.dart';
+import '../multiplayer/ambiente_adapter.dart';
 import '../services/sound_service.dart';
 import 'ambiente_noite_screen.dart';
 import 'brand.dart';
@@ -67,6 +69,7 @@ import 'capa_jogo.dart';
 import 'complete_frase_screen.dart';
 import 'desenho_screen.dart';
 import 'feedback_turmora.dart';
+import 'host_room_screen.dart';
 import 'impostor_screen.dart';
 import 'join_room_screen.dart';
 import 'mimica_screen.dart';
@@ -143,7 +146,39 @@ Future<void> abrirJogoTurmora(
 /// ambiente, a votação da noite).
 Future<void> entrarComQrTurmora(BuildContext context) {
   ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
-  return Navigator.of(context).push(turmoraRoute<void>(const JoinRoomScreen()));
+  var noiteRegistrada = false;
+  return Navigator.of(context).push(
+    turmoraRoute<void>(
+      JoinRoomScreen(
+        aoTocarSom: () => ServicoDeSom.instancia.efeito(EfeitoSonoro.toque),
+        onNoiteAtualizada: (ambiente, meuId) {
+          if (ambiente.fase == FaseAmbiente.fim && !noiteRegistrada) {
+            noiteRegistrada = true;
+            unawaited(_creditarMoedasDaNoite(ambiente, meuId));
+          }
+          if (ambiente.fase == FaseAmbiente.lobby) noiteRegistrada = false;
+        },
+      ),
+    ),
+  );
+}
+
+/// Credita as moedas da noite ao jogador deste aparelho, uma vez
+/// por noite encerrada (o ranking por jogo já foi registrado no
+/// pódio de cada partida).
+Future<void> _creditarMoedasDaNoite(
+  AmbienteNoite ambiente,
+  String meuId,
+) async {
+  final eu = ambiente.jogadorPorId(meuId);
+  if (eu == null || eu.moedasNoite <= 0 || eu.nome.trim().isEmpty) return;
+  try {
+    final store = await RankingLojaStore.carregar();
+    store.garantirPerfil(eu.nome).moedas += eu.moedasNoite;
+    await store.salvar();
+  } catch (_) {
+    // Crédito é bônus: falhar aqui não quebra a noite de ninguém.
+  }
 }
 
 /// Primeira página do jogo com o guia de primeira vez por cima,
@@ -767,21 +802,76 @@ class _LinhaDeGanho extends StatelessWidget {
   }
 }
 
-/// Abre a **noite de jogos** (ambiente): lobby com o personagem,
-/// catálogo com capa/explicação/regras de cada jogo, votação dos
-/// jogos da noite, fila pelos mais votados, configuração
-/// compartilhada com votação de itens e, entre jogos, placar da
-/// noite e voto do próximo passo.
-///
-/// Hoje o ambiente roda **solo com bots marcados** (dá para viver
-/// a noite inteira sozinho, e cada jogo da fila abre de verdade no
-/// modo solo, com o resultado real voltando para o placar da
-/// noite). O ambiente com a turma pelo QR — anfitrião autoridade
-/// distribuindo `ambiente_estado`, convidados mandando
-/// `ambiente_acao`, como especificado em `ambiente_noite.dart` — é
-/// a próxima etapa imediata; até lá, jogar com a turma continua
-/// pela sala de cada jogo (criar/entrar com QR), sem quebrar nada.
+/// Abre a **noite de jogos** (ambiente): uma decisão só — com a
+/// turma pelo QR ou sozinho com bots — e depois o ambiente inteiro:
+/// lobby com personagem, catálogo com capa/explicação/regras,
+/// votação dos jogos, fila pelos mais votados, configuração
+/// compartilhada com votação de itens, jogos da fila acontecendo de
+/// verdade e, entre eles, placar da noite e voto do próximo passo
+/// (revanche incluída). Com a turma, o anfitrião é a autoridade e
+/// distribui `ambiente_estado`; convidados mandam `ambiente_acao`.
 Future<void> abrirNoiteDeJogos(BuildContext context) async {
+  ServicoDeSom.instancia.efeito(EfeitoSonoro.vinheta);
+  final comTurma = await Navigator.of(context)
+      .push<bool>(turmoraRoute<bool>(const _EscolhaDaNoiteScreen()));
+  if (comTurma == null || !context.mounted) return;
+  if (comTurma) {
+    await _abrirNoiteComTurma(context);
+  } else {
+    await _abrirNoiteSolo(context);
+  }
+}
+
+/// Noite com a turma: cria o ambiente na sala/QR que dura a noite
+/// inteira. O anfitrião entra no modelo ao criar a sala; cada
+/// convidado entra pelo QR, monta o personagem e vota no próprio
+/// celular.
+Future<void> _abrirNoiteComTurma(BuildContext context) async {
+  final perfil = await carregarPerfilLocal();
+  final frasesGuardadas = await carregarPromptsFrasesCriadas();
+  if (!context.mounted) return;
+  final nome = perfil.nome.trim().isEmpty ? 'Você' : perfil.nome.trim();
+  final ambiente = AmbienteNoite(
+    anfitriao: JogadorAmbiente(
+      id: 'anfitriao',
+      nome: nome,
+      avatarId: perfil.avatarId,
+      corId: perfil.corId,
+      estilo: perfil.estilo.encode(),
+    ),
+    semente: math.Random().nextInt(1 << 30),
+  );
+  var noiteRegistrada = false;
+  await Navigator.of(context).push(
+    turmoraRoute<void>(
+      HostRoomScreen(
+        adapter: AmbienteNoiteAdapter(
+          ambiente: ambiente,
+          frasesGuardadas: frasesGuardadas,
+          onFraseCriada: (texto, quadroId) =>
+              unawaited(guardarFraseCriadaDaTurma(texto, quadroId)),
+        ),
+        ambienteNoite: true,
+        aoTocarSom: () => ServicoDeSom.instancia.efeito(EfeitoSonoro.toque),
+        onNoiteAtualizada: (atual) {
+          final anfitriao = atual.anfitriao;
+          if (atual.fase == FaseAmbiente.fim &&
+              !noiteRegistrada &&
+              anfitriao != null) {
+            noiteRegistrada = true;
+            unawaited(_creditarMoedasDaNoite(atual, anfitriao.id));
+          }
+          if (atual.fase == FaseAmbiente.lobby) noiteRegistrada = false;
+        },
+      ),
+    ),
+  );
+}
+
+/// Noite solo com bots marcados: dá para viver a noite inteira
+/// sozinho, e cada jogo da fila abre de verdade no modo solo, com
+/// o resultado real voltando para o placar da noite.
+Future<void> _abrirNoiteSolo(BuildContext context) async {
   final perfil = await carregarPerfilLocal();
   if (!context.mounted) return;
   final nome = perfil.nome.trim().isEmpty ? 'Você' : perfil.nome.trim();
@@ -823,6 +913,145 @@ Future<void> abrirNoiteDeJogos(BuildContext context) async {
       ),
     ),
   );
+}
+
+/// Uma decisão só, sem rolagem: noite com a turma pelo QR ou
+/// sozinho com bots para testar.
+class _EscolhaDaNoiteScreen extends StatelessWidget {
+  const _EscolhaDaNoiteScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget opcao({
+      required IconData icone,
+      required String titulo,
+      required String detalhe,
+      required Color cor,
+      required bool comTurma,
+    }) {
+      return Expanded(
+        child: Semantics(
+          button: true,
+          label: titulo,
+          child: GestureDetector(
+            onTap: () {
+              ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+              Navigator.of(context).pop(comTurma);
+            },
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: cor,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: TurmoraColors.ink, width: 3),
+                boxShadow: const [
+                  BoxShadow(color: TurmoraColors.ink, offset: Offset(0, 5)),
+                ],
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icone, size: 52, color: TurmoraColors.ink),
+                  const SizedBox(height: 14),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      titulo,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: TurmoraColors.ink,
+                        fontSize: 27,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    detalhe,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: TurmoraColors.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: TurmoraColors.background,
+      body: TurmoraBackground(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Voltar',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: TurmoraColors.paper,
+                      ),
+                    ),
+                    const Expanded(
+                      child: Text(
+                        'NOITE DE JOGOS',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: TurmoraColors.paper,
+                          fontSize: 25,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 48),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Um ambiente só: a turma monta o personagem, vota nos jogos e nas configurações, e a fila da noite se monta sozinha.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: TurmoraColors.muted,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                opcao(
+                  icone: Icons.qr_code_2_rounded,
+                  titulo: 'Com a turma pelo QR',
+                  detalhe: 'Você cria o ambiente e todo mundo entra pelo QR, cada um no seu celular, no mesmo Wi-Fi.',
+                  cor: TurmoraColors.yellow,
+                  comTurma: true,
+                ),
+                const SizedBox(height: 16),
+                opcao(
+                  icone: Icons.smart_toy_rounded,
+                  titulo: 'Sozinho com bots',
+                  detalhe: 'A noite inteira simulada, para testar e conhecer o fluxo sem precisar da turma.',
+                  cor: TurmoraColors.mint,
+                  comTurma: false,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Abre o jogo da fila de verdade (capa → configuração solo) e

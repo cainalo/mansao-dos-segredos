@@ -20,7 +20,11 @@ class HostServer {
     Uint8List? installerApk,
   }) : _installerApk = installerApk == null
            ? null
-           : Uint8List.fromList(installerApk);
+           : Uint8List.fromList(installerApk) {
+    // Ambiente da noite: o anfitrião já entra no modelo.
+    room.adapter.definirCodigoSala(room.code);
+    room.adapter.sincronizarJogadores(room.players);
+  }
 
   final Room room;
   final int port;
@@ -64,6 +68,9 @@ class HostServer {
       room.syncPhase();
       _broadcastStates();
       _broadcastLobby();
+      if (room.adapter.jogoAmbienteTerminado) {
+        _broadcastAmbienteEstado();
+      }
       _notify();
     };
   }
@@ -84,9 +91,92 @@ class HostServer {
 
   RoomResult hostAct(Map<String, Object?> action) {
     final result = room.act(room.host.id, action);
-    if (result.ok) _broadcastStates();
+    if (result.ok) {
+      _broadcastStates();
+      if (room.adapter.isAmbienteNoite) {
+        _broadcastLobby();
+        _broadcastAmbienteEstado();
+      }
+    }
     _notify();
     return result;
+  }
+
+  /// Esta sala é o ambiente da noite?
+  bool get isAmbiente => room.adapter.isAmbienteNoite;
+
+  /// Ação do anfitrião no ambiente (abrir catálogo, fechar
+  /// votação, começar o jogo da fila, voltar do pódio...).
+  /// Começar um jogo prepara o adaptador configurado, inicia a
+  /// partida na mesma sala e avisa todo mundo
+  /// (`ambiente_iniciar_jogo` + `started` + `state`).
+  RoomResult hostAmbienteAction(Map<String, Object?> action) {
+    final acao = action['acao'];
+    if (acao == 'voltar_ambiente') {
+      final result = room.voltarAoAmbiente(room.host.id);
+      if (result.ok) {
+        _broadcastLobby();
+        _broadcastAmbienteEstado();
+      }
+      _notify();
+      return result;
+    }
+    final result = room.act(room.host.id, {'kind': 'ambiente_acao', ...action});
+    if (!result.ok) {
+      _notify();
+      return result;
+    }
+    if (acao == 'comecar_jogo') {
+      final inicio = room.startAmbienteGame(room.host.id);
+      if (!inicio.ok) {
+        // Não deu para começar (gente de menos etc.): cancela no
+        // ambiente e volta para a fila, sem travar a noite.
+        room.act(room.host.id, {
+          'kind': 'ambiente_acao',
+          'acao': 'cancelar_jogo',
+        });
+        _broadcastLobby();
+        _broadcastAmbienteEstado();
+        _notify();
+        return inicio;
+      }
+      _wireAdapter();
+      final ambiente = room.adapter.ambienteJson ?? const {};
+      _broadcast(
+        ambienteIniciarJogoMessage(
+          jogoId: '${ambiente['jogoAtualId'] ?? ''}',
+          configuracao:
+              (ambiente['configuracaoAtual'] as Map?)?.map(
+                (k, v) => MapEntry(k.toString(), v),
+              ) ??
+              const {},
+          itens: [
+            for (final item in (ambiente['itensSelecionados'] as List? ?? []))
+              if (item is String) item,
+          ],
+        ),
+      );
+      _broadcast(const ProtocolMessage(MsgType.started, {}));
+      _broadcastStates();
+    }
+    _broadcastLobby();
+    _broadcastAmbienteEstado();
+    _notify();
+    return result;
+  }
+
+  /// Redistribui o estado do ambiente (ex.: anfitrião montou o
+  /// personagem e a turma precisa ver).
+  void broadcastAmbiente() {
+    _broadcastLobby();
+    _broadcastAmbienteEstado();
+    _notify();
+  }
+
+  void _broadcastAmbienteEstado() {
+    final ambiente = room.adapter.ambienteJson;
+    if (ambiente == null) return;
+    _broadcast(ambienteEstadoMessage(ambiente));
   }
 
   // --- HTTP ---
@@ -290,6 +380,7 @@ class HostServer {
               }),
             );
             _broadcastLobby();
+            _broadcastAmbienteEstado();
             if (room.phase != RoomPhase.lobby) _sendState(player.id);
             _notify();
           case MsgType.ready:
@@ -303,6 +394,7 @@ class HostServer {
               return;
             }
             _broadcastLobby();
+            _broadcastAmbienteEstado();
             _notify();
           case MsgType.start:
             // Convidados não iniciam: a sala rejeita quem não é anfitrião.
@@ -330,6 +422,42 @@ class HostServer {
               return;
             }
             _broadcastStates();
+            if (room.adapter.isAmbienteNoite) {
+              _broadcastLobby();
+              _broadcastAmbienteEstado();
+            }
+            _notify();
+          case MsgType.ambienteAcao:
+            if (playerId == null) return _sendNotJoined(socket);
+            final acao = message.stringField('acao');
+            if (acao == null) {
+              _send(socket, _error('acao_invalida', 'Ação malformada.'));
+              return;
+            }
+            // Personagem montado dentro do ambiente também atualiza
+            // o perfil da sala (para os jogos mostrarem o novo).
+            if (acao == 'personagem') {
+              room.updateProfile(
+                playerId!,
+                name: message.stringField('nome'),
+                avatarId: message.stringField('avatarId'),
+                corId: message.stringField('corId'),
+                estilo: message.stringField('estilo'),
+              );
+            }
+            final result = room.act(playerId!, {
+              'kind': 'ambiente_acao',
+              ...message.fields,
+            });
+            if (!result.ok) {
+              _send(socket, _error(result.errorCode!, result.errorMessage!));
+              return;
+            }
+            if (acao == 'pronto') {
+              room.setReady(playerId!, message.boolField('pronto') != false);
+            }
+            _broadcastLobby();
+            _broadcastAmbienteEstado();
             _notify();
           case MsgType.ping:
             _send(socket, const ProtocolMessage(MsgType.pong));
@@ -338,6 +466,7 @@ class HostServer {
               room.leave(playerId!);
               _sockets.remove(playerId);
               _broadcastLobby();
+              _broadcastAmbienteEstado();
               _notify();
             }
             socket.close();
@@ -353,6 +482,7 @@ class HostServer {
           _sockets.remove(playerId);
           room.disconnect(playerId!);
           _broadcastLobby();
+          _broadcastAmbienteEstado();
           _notify();
         }
       },

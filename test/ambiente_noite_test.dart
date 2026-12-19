@@ -560,8 +560,7 @@ void main() {
     semRolagem(tester);
     await printDaTela(tester, '05-config-geral');
 
-    final rotuloItens = rotuloItensConfig(primeiro.id);
-    await tester.tap(find.text('Votar nos $rotuloItens'));
+    await tester.tap(find.textContaining('Votar n'));
     await tester.pump(const Duration(milliseconds: 900)); // bots votam
     await assentar(tester);
     // Escolho os primeiros itens (paginando se precisar).
@@ -582,7 +581,7 @@ void main() {
     await printDaTela(tester, '06-votacao-itens');
 
     await tester.tap(
-      find.text('Confirmar meus ${a.quantidadeItens} $rotuloItens'),
+      find.textContaining('Confirmar m'),
     );
     await assentar(tester);
     await tester.tap(find.text('Fechar e ver o resultado'));
@@ -624,11 +623,11 @@ void main() {
     await tester.pumpWidget(app(a));
     await assentar(tester);
     expect(find.text('CONFIGURAR O STOP'), findsOneWidget);
-    expect(find.text('Quantos categorias entram'), findsOneWidget);
-    await tester.tap(find.text('Votar nos categorias'));
+    expect(find.text('Quantas categorias entram'), findsOneWidget);
+    await tester.tap(find.text('Votar nas categorias'));
     await tester.pump(const Duration(milliseconds: 900));
     await assentar(tester);
-    expect(find.text('VOTE NOS CATEGORIAS'), findsOneWidget);
+    expect(find.text('VOTE NAS CATEGORIAS'), findsOneWidget);
     expect(find.text('Nome de pessoa'), findsOneWidget);
     semRolagem(tester);
     await printDaTela(tester, '06b-categorias-stop');
@@ -694,15 +693,10 @@ void main() {
         },
       ),
     );
-    // A tela abre na etapa geral; avanço até começar.
+    // A etapa da configuração é sincronizada no modelo: como a
+    // votação já foi fechada, a tela abre direto no resultado.
     await assentar(tester);
-    final rotuloItens = rotuloItensConfig(a.jogoAtualId!);
-    await tester.tap(find.text('Votar nos $rotuloItens'));
-    await tester.pump(const Duration(milliseconds: 900));
-    await assentar(tester);
-    // Já confirmei pelo modelo: fecho e começo.
-    await tester.tap(find.text('Fechar e ver o resultado'));
-    await assentar(tester);
+    expect(a.etapaConfiguracao, 2);
     final nome = jogoCatalogoPorId(a.jogoAtualId!)!.nome;
     await tester.tap(find.text('Começar o $nome'));
     await tester.pump(const Duration(milliseconds: 900));

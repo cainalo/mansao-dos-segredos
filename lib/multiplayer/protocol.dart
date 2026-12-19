@@ -18,6 +18,17 @@
 /// cliente novo com anfitrião antigo manda o campo e o anfitrião
 /// simplesmente o ignora (só lê os campos que conhece), então o
 /// jogador entra sem o estilo personalizado, sem erro.
+///
+/// Ambiente da noite (4.5.0): a mesma sala/QR sustenta a noite
+/// inteira. Convidado manda `ambiente_acao` (`{acao, ...}`), o
+/// anfitrião aplica no modelo e distribui `ambiente_estado`
+/// (`{ambiente: ...}`) a cada mudança; ao começar um jogo da fila,
+/// manda `ambiente_iniciar_jogo` (`{jogoId, configuracao, itens}`)
+/// seguido do `started`/`state` normais daquele jogo. Cliente
+/// antigo não conhece os tipos novos e os ignora (o `tryDecode`
+/// dele devolve `null`), mas continua entrando na sala, marcando
+/// pronto e jogando cada partida pelos `lobby`/`state` de sempre —
+/// só não vota no ambiente.
 library;
 
 import 'dart:convert';
@@ -86,6 +97,30 @@ ProtocolMessage joinMessage({
   'estilo': sanitizeEstilo(estilo),
 });
 
+/// Ação do convidado no ambiente da noite. [acao] é o nome da
+/// ação (`votar_jogo`, `confirmar_itens`, `personagem`...) e
+/// [campos] os dados dela — o anfitrião valida tudo no modelo.
+ProtocolMessage ambienteAcaoMessage(
+  String acao, [
+  Map<String, Object?> campos = const {},
+]) => ProtocolMessage(MsgType.ambienteAcao, {'acao': acao, ...campos});
+
+/// Estado do ambiente distribuído pelo anfitrião a cada mudança.
+ProtocolMessage ambienteEstadoMessage(Map<String, Object?> ambiente) =>
+    ProtocolMessage(MsgType.ambienteEstado, {'ambiente': ambiente});
+
+/// Aviso de que um jogo da fila vai começar, já configurado pela
+/// votação da turma. O `started`/`state` do jogo vêm logo depois.
+ProtocolMessage ambienteIniciarJogoMessage({
+  required String jogoId,
+  required Map<String, Object?> configuracao,
+  required List<String> itens,
+}) => ProtocolMessage(MsgType.ambienteIniciarJogo, {
+  'jogoId': jogoId,
+  'configuracao': configuracao,
+  'itens': itens,
+});
+
 /// Porta fixa do servidor local do anfitrião.
 const int multiplayerPort = 8765;
 
@@ -128,6 +163,9 @@ abstract final class MsgType {
   static const ping = 'ping';
   static const leave = 'leave';
 
+  /// Ação no ambiente da noite (`{acao: 'votar_jogo', ...}`).
+  static const ambienteAcao = 'ambiente_acao';
+
   // Anfitrião → convidado.
   static const welcome = 'welcome';
   static const lobby = 'lobby';
@@ -136,6 +174,12 @@ abstract final class MsgType {
   static const error = 'error';
   static const pong = 'pong';
 
+  /// Estado completo do ambiente da noite (`{ambiente: {...}}`).
+  static const ambienteEstado = 'ambiente_estado';
+
+  /// Um jogo da fila vai começar (`{jogoId, configuracao, itens}`).
+  static const ambienteIniciarJogo = 'ambiente_iniciar_jogo';
+
   static const known = {
     join,
     ready,
@@ -143,12 +187,15 @@ abstract final class MsgType {
     action,
     ping,
     leave,
+    ambienteAcao,
     welcome,
     lobby,
     started,
     state,
     error,
     pong,
+    ambienteEstado,
+    ambienteIniciarJogo,
   };
 }
 

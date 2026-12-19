@@ -9,13 +9,14 @@ import 'package:flutter/services.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../game/ambiente_noite.dart';
 import '../multiplayer/host_server.dart';
 import '../multiplayer/local_ip.dart';
 import '../multiplayer/protocol.dart';
 import '../multiplayer/room.dart';
+import 'ambiente_noite_screen.dart';
 import 'brand.dart';
-import 'integracao_turmora.dart'
-    show aplicarEquipados, carregarPerfilLocal;
+import 'integracao_turmora.dart' show aplicarEquipados, carregarPerfilLocal;
 import 'complete_frase_screen.dart';
 import 'desenho_screen.dart';
 import 'impostor_screen.dart';
@@ -82,10 +83,27 @@ Widget _gameView({
 }
 
 class HostRoomScreen extends StatefulWidget {
-  const HostRoomScreen({super.key, required this.adapter});
+  const HostRoomScreen({
+    super.key,
+    required this.adapter,
+    this.ambienteNoite = false,
+    this.onNoiteAtualizada,
+    this.aoTocarSom,
+  });
 
-  /// Jogo que a sala vai rodar (hoje, o Complete a frase).
+  /// Jogo que a sala vai rodar — ou o adaptador do ambiente da
+  /// noite, quando [ambienteNoite] está ligado.
   final GameAdapter adapter;
+
+  /// Ambiente da noite com a turma: a sala dura a noite inteira
+  /// (lobby → votação → fila → jogos → placar), um QR só.
+  final bool ambienteNoite;
+
+  /// Avisa a integração a cada mudança da noite (registrar
+  /// ranking/moedas no fim, uma vez só).
+  final void Function(AmbienteNoite ambiente)? onNoiteAtualizada;
+
+  final void Function()? aoTocarSom;
 
   @override
   State<HostRoomScreen> createState() => _HostRoomScreenState();
@@ -229,9 +247,123 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
     setState(() {});
   }
 
+  AmbienteNoite _ambienteDe(HostServer server) =>
+      AmbienteNoite.fromJson(server.room.adapter.ambienteJson ?? const {}) ??
+      AmbienteNoite(
+        anfitriao: JogadorAmbiente(
+          id: server.room.host.id,
+          nome: server.room.host.name,
+          avatarId: server.room.host.avatarId,
+          corId: server.room.host.corId,
+          estilo: server.room.host.estilo,
+        ),
+        semente: 1,
+      );
+
+  void _acaoAmbiente(HostServer server, Map<String, Object?> acao) {
+    final result = server.hostAmbienteAction(acao);
+    if (!result.ok && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.errorMessage!)));
+    }
+    widget.onNoiteAtualizada?.call(_ambienteDe(server));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _montarPersonagemAmbiente(HostServer server) async {
+    await _personalizar();
+    if (!mounted) return;
+    server.room.updateProfile(
+      server.room.host.id,
+      name: _profile.nome,
+      avatarId: _profile.avatarId,
+      corId: _profile.corId,
+      estilo: _profile.estilo.encode(),
+    );
+    server.broadcastAmbiente();
+    setState(() {});
+  }
+
+  void _mostrarQr(HostServer server) {
+    final room = server.room;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: TurmoraColors.background,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(19, 4, 19, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'A turma entra por aqui',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: TurmoraColors.paper,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Mesmo Wi-Fi para todo mundo. Quem já tem a Turmora entra pelo QR de entrada; quem ainda não tem, instala pelo QR de instalação.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: TurmoraColors.muted,
+                  fontSize: 13.5,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _RoomCodeChip(code: room.code),
+              const SizedBox(height: 14),
+              if (_hostIp.isEmpty)
+                const _HostAddressNotice()
+              else
+                _QrCard(
+                  joinData: joinUrl(
+                    host: _hostIp,
+                    code: room.code,
+                    port: server.actualPort,
+                  ),
+                  installData: installUrl(
+                    host: _hostIp,
+                    code: room.code,
+                    port: server.actualPort,
+                  ),
+                  hostIp: _hostIp,
+                  code: room.code,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final server = _server;
+    // Ambiente da noite entre jogos: a tela do ambiente em tela
+    // inteira (sem rolagem), conduzindo votação/fila/placar.
+    if (server != null &&
+        widget.ambienteNoite &&
+        server.room.phase == RoomPhase.lobby) {
+      return Theme(
+        data: turmoraTheme(),
+        child: AmbienteNoiteScreen(
+          ambiente: _ambienteDe(server),
+          jogadorLocalId: server.room.host.id,
+          onVoltar: () => Navigator.of(context).pop(),
+          onMontarPersonagem: () => _montarPersonagemAmbiente(server),
+          onAcao: (acao) => _acaoAmbiente(server, acao),
+          onMostrarQr: () => _mostrarQr(server),
+          aoTocarSom: widget.aoTocarSom,
+        ),
+      );
+    }
     // Partida em tela inteira: sem cabeçalho, padding nem moldura —
     // só o jogo e um X discreto sobreposto.
     if (server != null && server.room.phase != RoomPhase.lobby) {
@@ -257,6 +389,25 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
                   },
                 ),
               ),
+              if (widget.ambienteNoite &&
+                  server.room.adapter.jogoAmbienteTerminado)
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: FilledButton.icon(
+                        onPressed: () =>
+                            _acaoAmbiente(server, {'acao': 'voltar_ambiente'}),
+                        icon: const Icon(Icons.nightlight_round, size: 19),
+                        label: const Text(
+                          'Voltar ao ambiente da noite',
+                          style: TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               SafeArea(
                 child: Align(
                   alignment: Alignment.topLeft,
@@ -341,9 +492,9 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 12),
-        const Text(
-          'Criar sala',
-          style: TextStyle(
+        Text(
+          widget.ambienteNoite ? 'Criar a noite de jogos' : 'Criar sala',
+          style: const TextStyle(
             color: TurmoraColors.paper,
             fontSize: 31,
             fontWeight: FontWeight.w900,
@@ -351,8 +502,10 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
           ),
         ),
         const SizedBox(height: 9),
-        const Text(
-          'Seu celular organiza a partida. Os amigos entram pelo QR code, na mesma rede Wi-Fi, e cada um joga no próprio aparelho.',
+        Text(
+          widget.ambienteNoite
+              ? 'Seu celular organiza a noite inteira. A turma entra pelo QR code, monta o personagem, vota nos jogos e nas configurações — cada um no próprio aparelho, na mesma rede Wi-Fi.'
+              : 'Seu celular organiza a partida. Os amigos entram pelo QR code, na mesma rede Wi-Fi, e cada um joga no próprio aparelho.',
           style: TextStyle(
             color: TurmoraColors.muted,
             height: 1.45,
@@ -424,7 +577,11 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
         ),
         const SizedBox(height: 18),
         TurmoraActionButton(
-          label: _starting ? 'Abrindo a sala…' : 'Criar sala e mostrar QR code',
+          label: _starting
+              ? 'Abrindo…'
+              : widget.ambienteNoite
+              ? 'Criar o ambiente e mostrar QR code'
+              : 'Criar sala e mostrar QR code',
           icon: Icons.qr_code_2,
           onPressed: _starting ? null : _createRoom,
         ),

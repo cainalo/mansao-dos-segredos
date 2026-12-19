@@ -8,11 +8,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../game/ambiente_noite.dart';
 import '../multiplayer/guest_client.dart';
 import '../multiplayer/protocol.dart';
+import 'ambiente_noite_screen.dart';
 import 'brand.dart';
-import 'integracao_turmora.dart'
-    show aplicarEquipados, carregarPerfilLocal;
+import 'integracao_turmora.dart' show aplicarEquipados, carregarPerfilLocal;
 import 'complete_frase_screen.dart';
 import 'desenho_screen.dart';
 import 'impostor_screen.dart';
@@ -79,7 +80,13 @@ Widget _gameView({
 }
 
 class JoinRoomScreen extends StatefulWidget {
-  const JoinRoomScreen({super.key});
+  const JoinRoomScreen({super.key, this.onNoiteAtualizada, this.aoTocarSom});
+
+  /// Avisa a integração a cada estado do ambiente da noite
+  /// (registrar ranking/moedas no fim, uma vez só).
+  final void Function(AmbienteNoite ambiente, String meuId)? onNoiteAtualizada;
+
+  final void Function()? aoTocarSom;
 
   @override
   State<JoinRoomScreen> createState() => _JoinRoomScreenState();
@@ -98,6 +105,9 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   Map<String, Object?>? _view;
   String? _error;
   bool _started = false;
+
+  /// Ambiente da noite: estado autoritativo vindo do anfitrião.
+  AmbienteNoite? _ambiente;
 
   /// Perfil salvo do convidado (personagem, cor e apelido).
   PlayerProfile _profile = const PlayerProfile();
@@ -143,6 +153,33 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
         });
       }
     }
+  }
+
+  void _aplicarAmbiente(Map<String, Object?>? json, GuestClient client) {
+    if (json == null) return;
+    final ambiente = AmbienteNoite.fromJson(json);
+    if (ambiente == null) return;
+    setState(() {
+      _ambiente = ambiente;
+      // Voltou do jogo para a noite: limpa a partida da tela.
+      if (ambiente.fase != FaseAmbiente.jogando) {
+        _view = null;
+        _started = false;
+      }
+    });
+    final meuId = client.playerId;
+    if (meuId != null) widget.onNoiteAtualizada?.call(ambiente, meuId);
+  }
+
+  Future<void> _montarPersonagemAmbiente(GuestClient client) async {
+    await _personalizar();
+    if (!mounted) return;
+    client.atualizarPersonagem(
+      nome: _profile.nome,
+      avatarId: _profile.avatarId,
+      corId: _profile.corId,
+      estilo: _profile.estilo.encode(),
+    );
   }
 
   @override
@@ -206,6 +243,16 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
           setState(() => _error = null);
         case MsgType.lobby:
           setState(() => _lobby = message.fields);
+          if (message.fields['isAmbiente'] == true) {
+            _aplicarAmbiente(message.mapField('ambiente'), client);
+          }
+        case MsgType.ambienteEstado:
+          _aplicarAmbiente(message.mapField('ambiente'), client);
+        case MsgType.ambienteIniciarJogo:
+          setState(() {
+            _started = true;
+            _view = null;
+          });
         case MsgType.started:
           setState(() => _started = true);
         case MsgType.state:
@@ -216,7 +263,7 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
         case MsgType.error:
           final text = message.stringField('message');
           setState(() => _error = text);
-          if (_started && text != null && mounted) {
+          if ((_started || _ambiente != null) && text != null && mounted) {
             ScaffoldMessenger.of(context)
                 .showSnackBar(SnackBar(content: Text(text)));
           }
@@ -239,6 +286,7 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
       _lobby = null;
       _view = null;
       _started = false;
+      _ambiente = null;
     });
     await client.connect();
   }
@@ -247,6 +295,32 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   Widget build(BuildContext context) {
     final client = _client;
     final inRoom = client != null && _lobby != null;
+    // Ambiente da noite entre jogos: votação/fila/placar em tela
+    // inteira, estado vindo do anfitrião.
+    final ambiente = _ambiente;
+    if (client != null &&
+        ambiente != null &&
+        client.playerId != null &&
+        ambiente.fase != FaseAmbiente.jogando) {
+      return Theme(
+        data: turmoraTheme(),
+        child: AmbienteNoiteScreen(
+          ambiente: ambiente,
+          jogadorLocalId: client.playerId!,
+          onVoltar: () => Navigator.of(context).pop(),
+          onMontarPersonagem: () => _montarPersonagemAmbiente(client),
+          onAcao: (acao) {
+            final campos = Map<String, Object?>.of(acao)..remove('acao');
+            client.sendAmbienteAction('${acao['acao']}', campos);
+          },
+          avisoConexao: _connection == GuestConnection.disconnected
+              ? 'A conexão caiu. Seu lugar na noite continua reservado.'
+              : null,
+          onReconectar: () => client.reconnect(),
+          aoTocarSom: widget.aoTocarSom,
+        ),
+      );
+    }
     // Partida em tela inteira: sem cabeçalho, padding nem moldura —
     // só o jogo, um X discreto e, se cair, o aviso de reconexão.
     if (client != null && _started && _view != null) {
@@ -270,6 +344,40 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                   left: 16,
                   right: 16,
                   child: _reconnectCard(client),
+                ),
+              if (_ambiente != null &&
+                  (_view?['fase'] == 'podio' ||
+                      _view?['fase'] == 'final' ||
+                      _view?['encerrado'] == true))
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: TurmoraColors.paper,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: TurmoraColors.ink,
+                            width: 2,
+                          ),
+                        ),
+                        child: const Text(
+                          'O anfitrião volta todo mundo ao ambiente',
+                          style: TextStyle(
+                            color: TurmoraColors.ink,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               SafeArea(
                 child: Align(
@@ -406,6 +514,9 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
           setState(() {
             _client = null;
             _lobby = null;
+            _ambiente = null;
+            _view = null;
+            _started = false;
           });
         },
       ),

@@ -150,8 +150,8 @@ const List<JogoCatalogoAmbiente> catalogoAmbiente = [
     nome: 'STOP',
     subtitulo: 'categorias com a letra',
     chamada: 'Preencha tudo antes que alguém grite.',
-    jogadores: '1 a 12 jogadores',
-    minJogadores: 1,
+    jogadores: '3 a 12 jogadores',
+    minJogadores: 3,
     maxJogadores: 12,
   ),
   JogoCatalogoAmbiente(
@@ -234,100 +234,88 @@ class ItemConfigAmbiente {
 }
 
 /// Itens de configuração padrão de cada jogo, para a votação da
-/// turma. O STOP é o exemplo do pedido (categorias); os outros
-/// seguem o mesmo formato (quadros, temas, climas...). A
-/// integração pode trocar a lista (ex.: categorias da turma
-/// salvas) chamando [AmbienteNoite.abrirVotacaoItens] com a dela.
+/// turma. Os ids são os **reais** de cada banco/configuração
+/// (categorias do STOP, categorias temáticas do REMATE, categorias
+/// de temas/palavras/identidades dos outros), para a integração
+/// traduzir a votação direto para o setup daquele jogo sem tabela
+/// de tradução. A integração pode trocar a lista (ex.: categorias
+/// da turma salvas) ao iniciar a configuração.
 List<ItemConfigAmbiente> itensConfigPadrao(String jogoId) => switch (jogoId) {
   'stop' => const [
-    ItemConfigAmbiente(id: 'nome', rotulo: 'Nome de pessoa'),
-    ItemConfigAmbiente(id: 'cidade', rotulo: 'Cidade ou país'),
+    ItemConfigAmbiente(id: 'nome_de_pessoa', rotulo: 'Nome de pessoa'),
+    ItemConfigAmbiente(id: 'cidade', rotulo: 'Cidade'),
+    ItemConfigAmbiente(id: 'pais', rotulo: 'País'),
     ItemConfigAmbiente(id: 'animal', rotulo: 'Animal'),
     ItemConfigAmbiente(id: 'comida', rotulo: 'Comida'),
+    ItemConfigAmbiente(id: 'fruta', rotulo: 'Fruta'),
+    ItemConfigAmbiente(id: 'objeto_da_casa', rotulo: 'Objeto da casa'),
     ItemConfigAmbiente(id: 'profissao', rotulo: 'Profissão'),
     ItemConfigAmbiente(id: 'filme', rotulo: 'Filme ou série'),
-    ItemConfigAmbiente(id: 'objeto', rotulo: 'Objeto da casa'),
+    ItemConfigAmbiente(id: 'musica', rotulo: 'Música'),
+    ItemConfigAmbiente(id: 'marca', rotulo: 'Marca famosa'),
     ItemConfigAmbiente(id: 'cor', rotulo: 'Cor'),
     ItemConfigAmbiente(id: 'esporte', rotulo: 'Esporte'),
-    ItemConfigAmbiente(id: 'musica', rotulo: 'Música ou banda'),
-    ItemConfigAmbiente(id: 'fruta', rotulo: 'Fruta ou verdura'),
-    ItemConfigAmbiente(id: 'marca', rotulo: 'Marca famosa'),
-    ItemConfigAmbiente(id: 'personagem', rotulo: 'Personagem'),
-    ItemConfigAmbiente(id: 'lugar', rotulo: 'Lugar para ir'),
+    ItemConfigAmbiente(id: 'personagem_famoso', rotulo: 'Personagem famoso'),
   ],
+  // REMATE: categorias temáticas reais do banco de frases
+  // (`fraseCategorias`); o modo/clima é a parte geral do anfitrião.
   'ultima-palavra' => const [
+    ItemConfigAmbiente(id: 'Cotidiano', rotulo: 'Cotidiano'),
+    ItemConfigAmbiente(id: 'Escola e trabalho', rotulo: 'Escola e trabalho'),
+    ItemConfigAmbiente(id: 'Família', rotulo: 'Família'),
+    ItemConfigAmbiente(id: 'Animais', rotulo: 'Animais'),
+    ItemConfigAmbiente(id: 'Comida', rotulo: 'Comida'),
+    ItemConfigAmbiente(id: 'Tecnologia', rotulo: 'Tecnologia'),
+    ItemConfigAmbiente(id: 'Viagem e natureza', rotulo: 'Viagem e natureza'),
     ItemConfigAmbiente(
-      id: 'classico',
-      rotulo: 'Clássico',
-      detalhe: 'clima misto',
+      id: 'Esporte e brincadeiras',
+      rotulo: 'Esporte e brincadeiras',
     ),
-    ItemConfigAmbiente(
-      id: 'familia',
-      rotulo: 'Família',
-      detalhe: 'sem polêmica',
-    ),
-    ItemConfigAmbiente(
-      id: 'polemica',
-      rotulo: 'Polêmica leve',
-      detalhe: 'opinião boba',
-    ),
-    ItemConfigAmbiente(
-      id: 'relampago',
-      rotulo: 'Relâmpago',
-      detalhe: 'pouco tempo',
-    ),
-    ItemConfigAmbiente(
-      id: 'maratona',
-      rotulo: 'Maratona',
-      detalhe: 'muitas rodadas',
-    ),
-    ItemConfigAmbiente(
-      id: 'nomes',
-      rotulo: 'Com nomes',
-      detalhe: 'brinca com a turma',
-    ),
+    ItemConfigAmbiente(id: 'Romance', rotulo: 'Romance'),
+    ItemConfigAmbiente(id: 'Polêmicas leves', rotulo: 'Polêmicas leves'),
   ],
   'desenho' => const [
     ItemConfigAmbiente(id: 'animais', rotulo: 'Animais'),
-    ItemConfigAmbiente(id: 'comida', rotulo: 'Comida maluca'),
-    ItemConfigAmbiente(id: 'casa', rotulo: 'Coisas da casa'),
-    ItemConfigAmbiente(id: 'filmes', rotulo: 'Filmes e séries'),
+    ItemConfigAmbiente(id: 'objetos', rotulo: 'Objetos'),
+    ItemConfigAmbiente(id: 'cenas', rotulo: 'Cenas absurdas'),
     ItemConfigAmbiente(id: 'profissoes', rotulo: 'Profissões'),
-    ItemConfigAmbiente(id: 'natureza', rotulo: 'Natureza'),
-    ItemConfigAmbiente(id: 'esporte', rotulo: 'Esporte'),
-    ItemConfigAmbiente(id: 'absurdo', rotulo: 'Absurdo total'),
+    ItemConfigAmbiente(id: 'comidas', rotulo: 'Comidas'),
+    ItemConfigAmbiente(id: 'lugares', rotulo: 'Lugares'),
+    ItemConfigAmbiente(id: 'acoes', rotulo: 'Ações'),
   ],
   'impostor' => const [
-    ItemConfigAmbiente(id: 'lugares', rotulo: 'Lugares'),
-    ItemConfigAmbiente(id: 'comida', rotulo: 'Comida'),
-    ItemConfigAmbiente(id: 'objetos', rotulo: 'Objetos'),
-    ItemConfigAmbiente(id: 'profissoes', rotulo: 'Profissões'),
     ItemConfigAmbiente(id: 'animais', rotulo: 'Animais'),
-    ItemConfigAmbiente(id: 'filmes', rotulo: 'Filmes'),
-    ItemConfigAmbiente(id: 'escola', rotulo: 'Escola e trabalho'),
+    ItemConfigAmbiente(id: 'comidas', rotulo: 'Comidas'),
+    ItemConfigAmbiente(id: 'lugares', rotulo: 'Lugares'),
+    ItemConfigAmbiente(id: 'profissoes', rotulo: 'Profissões'),
+    ItemConfigAmbiente(id: 'casa', rotulo: 'Casa'),
+    ItemConfigAmbiente(id: 'cinema', rotulo: 'Cinema'),
+    ItemConfigAmbiente(id: 'corpo', rotulo: 'Corpo'),
+    ItemConfigAmbiente(id: 'escola', rotulo: 'Escola'),
+    ItemConfigAmbiente(id: 'esportes', rotulo: 'Esportes'),
     ItemConfigAmbiente(id: 'festa', rotulo: 'Festa'),
+    ItemConfigAmbiente(id: 'natureza', rotulo: 'Natureza'),
+    ItemConfigAmbiente(id: 'praia', rotulo: 'Praia'),
+    ItemConfigAmbiente(id: 'tecnologia', rotulo: 'Tecnologia'),
+    ItemConfigAmbiente(id: 'transporte', rotulo: 'Transporte'),
   ],
   'mimica' => const [
-    ItemConfigAmbiente(id: 'acoes', rotulo: 'Ações do dia a dia'),
     ItemConfigAmbiente(id: 'animais', rotulo: 'Animais'),
     ItemConfigAmbiente(id: 'profissoes', rotulo: 'Profissões'),
-    ItemConfigAmbiente(id: 'filmes', rotulo: 'Filmes e séries'),
-    ItemConfigAmbiente(id: 'esporte', rotulo: 'Esporte'),
+    ItemConfigAmbiente(id: 'acoes', rotulo: 'Ações'),
     ItemConfigAmbiente(id: 'objetos', rotulo: 'Objetos'),
-    ItemConfigAmbiente(id: 'sentimentos', rotulo: 'Sentimentos'),
-    ItemConfigAmbiente(id: 'absurdo', rotulo: 'Absurdo total'),
+    ItemConfigAmbiente(id: 'esportes', rotulo: 'Esportes'),
+    ItemConfigAmbiente(id: 'comidas', rotulo: 'Comidas'),
+    ItemConfigAmbiente(id: 'lugares', rotulo: 'Lugares'),
+    ItemConfigAmbiente(id: 'personagens', rotulo: 'Personagens'),
   ],
   'quem-sou-eu' => const [
-    ItemConfigAmbiente(id: 'famosos', rotulo: 'Famosos'),
-    ItemConfigAmbiente(id: 'personagens', rotulo: 'Personagens'),
-    ItemConfigAmbiente(id: 'profissoes', rotulo: 'Profissões'),
     ItemConfigAmbiente(id: 'animais', rotulo: 'Animais'),
-    ItemConfigAmbiente(id: 'historicos', rotulo: 'Figuras históricas'),
-    ItemConfigAmbiente(
-      id: 'turma',
-      rotulo: 'Alguém da turma',
-      detalhe: 'com cuidado',
-    ),
+    ItemConfigAmbiente(id: 'profissoes', rotulo: 'Profissões'),
+    ItemConfigAmbiente(id: 'contos', rotulo: 'Contos e folclore'),
+    ItemConfigAmbiente(id: 'historicas', rotulo: 'Figuras históricas'),
+    ItemConfigAmbiente(id: 'objetos', rotulo: 'Objetos e comidas'),
+    ItemConfigAmbiente(id: 'natureza', rotulo: 'Natureza'),
   ],
   _ => const [],
 };
@@ -336,14 +324,39 @@ List<ItemConfigAmbiente> itensConfigPadrao(String jogoId) => switch (jogoId) {
 /// mudar: é ele quem define a quantidade da votação).
 int quantidadeItensPadrao(String jogoId) => switch (jogoId) {
   'stop' => 8,
-  'ultima-palavra' => 2,
+  'ultima-palavra' => 3,
+  'impostor' || 'mimica' => 4,
   _ => 3,
 };
 
+/// Configuração geral padrão de cada jogo: a noite padrão é a
+/// partida padrão daquele jogo (STOP escreve em 90s, FARSANTE dá
+/// 45s de pista, CORPO FALA são 2 voltas de 90s...), não um
+/// genérico 5/60 para todos.
+ConfiguracaoGeralAmbiente configuracaoPadraoAmbiente(String jogoId) =>
+    switch (jogoId) {
+      'stop' || 'desenho' => const ConfiguracaoGeralAmbiente(
+        rodadas: 5,
+        tempoSegundos: 90,
+      ),
+      'impostor' => const ConfiguracaoGeralAmbiente(
+        rodadas: 5,
+        tempoSegundos: 45,
+      ),
+      'mimica' || 'quem-sou-eu' => const ConfiguracaoGeralAmbiente(
+        rodadas: 2,
+        tempoSegundos: 90,
+      ),
+      _ => const ConfiguracaoGeralAmbiente(),
+    };
+
 /// Rótulo da votação de itens de cada jogo ("categorias" etc.).
 String rotuloItensConfig(String jogoId) => switch (jogoId) {
-  'stop' => 'categorias',
-  'ultima-palavra' => 'climas',
+  'stop' ||
+  'ultima-palavra' ||
+  'impostor' ||
+  'mimica' ||
+  'quem-sou-eu' => 'categorias',
   _ => 'temas',
 };
 
@@ -780,6 +793,10 @@ class AmbienteNoite {
   /// Contagem final da votação de jogos (transparência).
   Map<String, int> contagemJogos = {};
 
+  /// A turma está vendo o resultado da votação de jogos (antes da
+  /// fila)? Sincronizado: o anfitrião avança e todos veem juntos.
+  bool mostrarResultadoJogos = false;
+
   /// Jogo sendo configurado/jogado agora.
   String? jogoAtualId;
 
@@ -791,6 +808,12 @@ class AmbienteNoite {
   List<ItemConfigAmbiente> itensConfig = [];
   int quantidadeItens = 0;
   UrnaAmbiente? urnaItens;
+
+  /// Etapa da configuração compartilhada: 0 geral do anfitrião,
+  /// 1 votação de itens da turma, 2 resultado dos itens.
+  /// Sincronizada no JSON para todos os celulares estarem na
+  /// mesma página (o anfitrião avança).
+  int etapaConfiguracao = 0;
 
   /// Resultado transparente da votação de itens.
   Map<String, int> contagemItens = {};
@@ -929,6 +952,7 @@ class AmbienteNoite {
       votosPorPessoa: votosJogosPorPessoa,
     );
     contagemJogos = {};
+    mostrarResultadoJogos = false;
     fase = FaseAmbiente.catalogo;
     return const ResultadoAmbiente.ok();
   }
@@ -983,7 +1007,20 @@ class AmbienteNoite {
       semente: semente,
       rodada: _rodadaVotacao,
     );
+    mostrarResultadoJogos = true;
     fase = FaseAmbiente.fila;
+    return const ResultadoAmbiente.ok();
+  }
+
+  /// Anfitrião sai do resultado da votação para a fila (todos os
+  /// celulares acompanham pelo estado sincronizado).
+  ResultadoAmbiente verFila(String quemPede) {
+    if (!ehAnfitriao(quemPede)) {
+      return const ResultadoAmbiente.recusado(
+        'O anfitrião avança para a fila.',
+      );
+    }
+    mostrarResultadoJogos = false;
     return const ResultadoAmbiente.ok();
   }
 
@@ -1018,7 +1055,7 @@ class AmbienteNoite {
       );
     }
     jogoAtualId = proximo;
-    configuracaoAtual = geral ?? const ConfiguracaoGeralAmbiente();
+    configuracaoAtual = geral ?? configuracaoPadraoAmbiente(proximo);
     itensConfig = itens ?? itensConfigPadrao(proximo);
     quantidadeItens = (quantidade ?? quantidadeItensPadrao(proximo)).clamp(
       1,
@@ -1033,6 +1070,7 @@ class AmbienteNoite {
           );
     contagemItens = {};
     itensSelecionados = [];
+    etapaConfiguracao = 0;
     urnaProximo = null;
     fase = FaseAmbiente.configuracao;
     return const ResultadoAmbiente.ok();
@@ -1079,6 +1117,24 @@ class AmbienteNoite {
     return const ResultadoAmbiente.ok();
   }
 
+  /// Anfitrião avança a página da configuração (geral → itens →
+  /// resultado). A turma acompanha pelo estado sincronizado; na
+  /// etapa dos itens, cada um vota no próprio celular.
+  ResultadoAmbiente avancarEtapaConfiguracao(String quemPede, int etapa) {
+    if (!ehAnfitriao(quemPede)) {
+      return const ResultadoAmbiente.recusado(
+        'O anfitrião avança a configuração.',
+      );
+    }
+    if (fase != FaseAmbiente.configuracao) {
+      return const ResultadoAmbiente.recusado(
+        'Não há jogo em configuração agora.',
+      );
+    }
+    etapaConfiguracao = etapa.clamp(0, 2);
+    return const ResultadoAmbiente.ok();
+  }
+
   ResultadoAmbiente votarItem(String jogadorId, String itemId) {
     if (fase != FaseAmbiente.configuracao || urnaItens == null) {
       return const ResultadoAmbiente.recusado(
@@ -1119,6 +1175,7 @@ class AmbienteNoite {
     if (urnaItens == null) {
       itensSelecionados = [];
       contagemItens = {};
+      etapaConfiguracao = 2;
       return const ResultadoAmbiente.ok();
     }
     if (urnaItens!.confirmados.isEmpty) {
@@ -1132,6 +1189,7 @@ class AmbienteNoite {
       semente: semente,
       rodada: _rodadaVotacao,
     );
+    etapaConfiguracao = 2;
     return const ResultadoAmbiente.ok();
   }
 
@@ -1154,6 +1212,33 @@ class AmbienteNoite {
       );
     }
     fase = FaseAmbiente.jogando;
+    return const ResultadoAmbiente.ok();
+  }
+
+  /// Jogo cancelado antes de terminar (anfitrião voltou sem
+  /// concluir): volta para a fila com o jogo na frente, sem
+  /// registrar pontos.
+  ResultadoAmbiente cancelarJogoAtual(String quemPede) {
+    if (!ehAnfitriao(quemPede)) {
+      return const ResultadoAmbiente.recusado('Só o anfitrião cancela o jogo.');
+    }
+    if (fase != FaseAmbiente.jogando) {
+      return const ResultadoAmbiente.recusado('Nenhum jogo em andamento.');
+    }
+    fase = FaseAmbiente.fila;
+    mostrarResultadoJogos = false;
+    return const ResultadoAmbiente.ok();
+  }
+
+  /// Presença na sala: caiu/reconectou sem sair da noite (votos e
+  /// placar ficam; quem está fora não segura as confirmações).
+  ResultadoAmbiente definirConectado(String jogadorId, bool conectado) {
+    final jogador = jogadorPorId(jogadorId);
+    if (jogador == null) {
+      return const ResultadoAmbiente.recusado('Jogador não está no ambiente.');
+    }
+    jogador.conectado = conectado;
+    if (!conectado) jogador.pronto = false;
     return const ResultadoAmbiente.ok();
   }
 
@@ -1364,6 +1449,8 @@ class AmbienteNoite {
     contagemJogos = {};
     contagemItens = {};
     itensSelecionados = [];
+    etapaConfiguracao = 0;
+    mostrarResultadoJogos = false;
     passoVencedor = null;
     for (final jogador in jogadores) {
       jogador.moedasNoite = 0;
@@ -1492,10 +1579,12 @@ class AmbienteNoite {
     'urnaJogos': urnaJogos?.toJson(),
     'fila': fila,
     'contagemJogos': contagemJogos,
+    'mostrarResultadoJogos': mostrarResultadoJogos,
     'jogoAtualId': jogoAtualId,
     'configuracaoAtual': configuracaoAtual.toJson(),
     'itensConfig': [for (final i in itensConfig) i.toJson()],
     'quantidadeItens': quantidadeItens,
+    'etapaConfiguracao': etapaConfiguracao,
     'urnaItens': urnaItens?.toJson(),
     'contagemItens': contagemItens,
     'itensSelecionados': itensSelecionados,
@@ -1546,6 +1635,7 @@ class AmbienteNoite {
     ambiente.urnaJogos = UrnaAmbiente.fromJson(json['urnaJogos']);
     ambiente.fila = textos(json['fila']);
     ambiente.contagemJogos = contagem(json['contagemJogos']);
+    ambiente.mostrarResultadoJogos = json['mostrarResultadoJogos'] == true;
     final jogoAtual = json['jogoAtualId'];
     ambiente.jogoAtualId = jogoAtual is String && jogoAtual.isNotEmpty
         ? jogoAtual
@@ -1559,6 +1649,10 @@ class AmbienteNoite {
         for (final i in itensJson) ?ItemConfigAmbiente.fromJson(i),
     ];
     ambiente.quantidadeItens = inteiro(json['quantidadeItens'], 0);
+    ambiente.etapaConfiguracao = inteiro(
+      json['etapaConfiguracao'],
+      0,
+    ).clamp(0, 2);
     ambiente.urnaItens = UrnaAmbiente.fromJson(json['urnaItens']);
     ambiente.contagemItens = contagem(json['contagemItens']);
     ambiente.itensSelecionados = textos(json['itensSelecionados']);
@@ -1635,10 +1729,10 @@ const List<PerfilBotAmbiente> perfisBotAmbiente = [
     preferenciaItens: {
       'comida': 5,
       'filme': 4,
-      'personagem': 4,
-      'classico': 4,
-      'nomes': 5,
-      'absurdo': 4,
+      'personagem_famoso': 4,
+      'Comida': 5,
+      'Cotidiano': 4,
+      'cenas': 4,
       'animais': 3,
     },
   ),
@@ -1664,7 +1758,7 @@ const List<PerfilBotAmbiente> perfisBotAmbiente = [
       'marca': 4,
       'lugares': 4,
       'objetos': 3,
-      'relampago': 5,
+      'Tecnologia': 4,
     },
   ),
   PerfilBotAmbiente(
@@ -1686,10 +1780,10 @@ const List<PerfilBotAmbiente> perfisBotAmbiente = [
       'animal': 5,
       'fruta': 4,
       'cor': 4,
-      'familia': 5,
+      'Família': 5,
       'animais': 5,
       'natureza': 4,
-      'famosos': 3,
+      'contos': 3,
     },
   ),
   PerfilBotAmbiente(
@@ -1708,10 +1802,10 @@ const List<PerfilBotAmbiente> perfisBotAmbiente = [
       'stop': 0.5,
     },
     preferenciaItens: {
-      'personagem': 5,
+      'personagem_famoso': 5,
       'filme': 5,
-      'historicos': 4,
-      'polemica': 4,
+      'historicas': 4,
+      'Polêmicas leves': 4,
       'lugares': 3,
       'profissoes': 3,
     },
@@ -1732,12 +1826,12 @@ const List<PerfilBotAmbiente> perfisBotAmbiente = [
       'stop': 1,
     },
     preferenciaItens: {
-      'objeto': 5,
+      'objeto_da_casa': 5,
       'comida': 4,
-      'absurdo': 6,
+      'cenas': 6,
       'acoes': 4,
       'animais': 4,
-      'maratona': 3,
+      'Romance': 3,
     },
   ),
 ];

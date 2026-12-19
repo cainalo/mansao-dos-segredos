@@ -276,3 +276,23 @@ jogo. Depois: resto da auditoria de rolagem (escrita STOP, pistas
 Impostor, feed Mímica e demais pontos), filtros horizontais do
 ranking/loja paginados, cadeado/preço no editor nas opções de
 loja, limpeza de arquivos antigos do repositório.
+
+## Ambiente multiplayer 4.5.0 (2026-12-19, local, sem push)
+
+Ambiente da noite ligado ao multiplayer por QR: uma sala/QR dura a
+noite inteira (`AmbienteNoiteAdapter` em
+`lib/multiplayer/ambiente_adapter.dart`); anfitrião autoridade,
+convidado manda `ambiente_acao`, anfitrião distribui
+`ambiente_estado` e `ambiente_iniciar_jogo`. Turma entra pelo QR,
+monta personagem dentro do ambiente, navega capas/regras, vota
+jogos, fila pelos mais votados, configuração compartilhada votada
+traduzida para o setup real de cada jogo (ex.: 8 categorias do
+STOP), placar da noite, revanche/próximo por votação, reconexão
+com o mesmo token sem perder votos/pontos, entrada entre jogos e
+cliente antigo sem quebrar a sala. Solo com bots continua.
+Versão 4.5.0+43 com tour.
+
+Próximos: resto da auditoria de rolagem, filtros horizontais do
+ranking/loja paginados, cadeado/preço no editor, limpeza de
+arquivos antigos, Quiz da turma e Cidade Dorme um de cada vez
+após o teste dele.

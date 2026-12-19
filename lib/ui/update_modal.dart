@@ -882,6 +882,54 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.swap_horiz_rounded,
     ),
   ],
+  // 4.5.0: a noite de jogos com a turma pelo QR, de verdade entre
+  // aparelhos — um QR só para a noite inteira.
+  '4.5.0': [
+    PaginaTour(
+      titulo: 'Noite de jogos com a turma',
+      texto:
+          'Agora a noite acontece entre celulares de verdade: toque '
+          'em Criar noite de jogos, escolha Com a turma pelo QR e '
+          'mostre o código. Todo mundo entra no mesmo Wi-Fi, monta '
+          'o personagem e já está dentro do ambiente — um QR só '
+          'para a noite inteira, sem criar sala de novo a cada jogo.',
+      imagem: 'assets/images/desenho/capa.webp',
+      icone: Icons.qr_code_2_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Vocês votam, o app monta a fila',
+      texto:
+          'Dentro do ambiente, cada um navega pelos jogos vendo '
+          'capa, explicação e regras, e vota nos favoritos no '
+          'próprio celular. O app monta a fila da noite com os '
+          'mais votados e mostra a contagem de todo mundo, sem '
+          'segredo.',
+      imagem: 'assets/images/impostor/capa.webp',
+      icone: Icons.how_to_vote_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Configuração votada pela turma',
+      texto:
+          'Antes de cada jogo, o anfitrião monta a parte geral '
+          '(rodadas, tempo, modo) e a turma vota nos itens: no '
+          'STOP, por exemplo, são 8 categorias — cada um escolhe '
+          '8 e entram as 8 mais votadas, direto na partida.',
+      imagem: 'assets/images/stop/capa.webp',
+      icone: Icons.tune_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Placar da noite e revanche votada',
+      texto:
+          'Entre um jogo e outro, todo mundo volta ao ambiente '
+          'para ver o placar acumulado da noite e votar no '
+          'próximo passo: próximo da fila, revanche, outro jogo '
+          'ou encerrar com pódio e moedas. Se a conexão de '
+          'alguém cair, é só reconectar: o lugar, os votos e os '
+          'pontos continuam lá.',
+      imagem: 'assets/images/mimica/capa.webp',
+      icone: Icons.nightlight_round,
+    ),
+  ],
   // 4.4.0: nomes criativos, capa de cada jogo, home nova sem
   // rolagem, ranking/loja/coleção, missões do dia e a noite de
   // jogos (ambiente) em destaque.

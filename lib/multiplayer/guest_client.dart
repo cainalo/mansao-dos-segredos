@@ -24,13 +24,14 @@ class GuestClient {
        estilo = sanitizeEstilo(estilo);
 
   final JoinTarget target;
-  final String name;
+  String name;
 
   /// Personagem, cor e estilo do perfil, enviados no `join` (e de
   /// novo na reconexão, para a sala manter o perfil atual).
-  final String avatarId;
-  final String corId;
-  final String estilo;
+  /// Mudam quando a pessoa monta o personagem dentro do ambiente.
+  String avatarId;
+  String corId;
+  String estilo;
 
   /// Token de reconexão recebido no `welcome` (guardado pelo app).
   String? token;
@@ -111,6 +112,32 @@ class GuestClient {
 
   void sendAction(Map<String, Object?> action) =>
       _send(ProtocolMessage(MsgType.action, {'action': action}));
+
+  /// Ação no ambiente da noite (`votar_jogo`, `confirmar_itens`...).
+  void sendAmbienteAction(
+    String acao, [
+    Map<String, Object?> campos = const {},
+  ]) => _send(ambienteAcaoMessage(acao, campos));
+
+  /// Montou o personagem dentro do ambiente: guarda localmente
+  /// (para a reconexão) e avisa a sala na hora.
+  void atualizarPersonagem({
+    required String nome,
+    required String avatarId,
+    required String corId,
+    required String estilo,
+  }) {
+    name = nome;
+    this.avatarId = normalizeProfileId(avatarId, fallback: this.avatarId);
+    this.corId = normalizeProfileId(corId, fallback: this.corId);
+    this.estilo = sanitizeEstilo(estilo);
+    sendAmbienteAction('personagem', {
+      'nome': name,
+      'avatarId': this.avatarId,
+      'corId': this.corId,
+      'estilo': this.estilo,
+    });
+  }
 
   Future<void> leave() async {
     _closedByUser = true;

@@ -111,6 +111,32 @@ abstract class GameAdapter {
   /// nada — o lobby genérico basta.
   Map<String, Object?> lobbyViewFor(String playerId) => const {};
 
+  // --- Ambiente da noite (sala que dura a noite inteira) ---------
+
+  /// Esta sala é o ambiente da noite (vários jogos na mesma sala)?
+  bool get isAmbienteNoite => false;
+
+  /// Estado do ambiente para distribuir (`ambiente_estado`).
+  Map<String, Object?>? get ambienteJson => null;
+
+  /// A sala avisa a lista atual (entrada, saída, presença, perfil)
+  /// para o ambiente espelhar os jogadores.
+  void sincronizarJogadores(List<RoomPlayer> players) {}
+
+  /// Aplica uma ação do ambiente (`ambiente_acao`). Devolve erro
+  /// legível ou `null` se ok.
+  String? aplicarAmbienteAcao(String playerId, Map<String, Object?> action) =>
+      'Esta sala não é um ambiente da noite.';
+
+  /// Código da sala, para o ambiente mostrar no lobby.
+  void definirCodigoSala(String codigo) {}
+
+  /// O jogo da fila terminou e espera voltar ao ambiente?
+  bool get jogoAmbienteTerminado => false;
+
+  /// Registra o resultado do jogo terminado e volta ao ambiente.
+  String? concluirJogoAmbiente() => 'Nenhum jogo para concluir.';
+
   /// Motivo legível para a partida ainda não poder começar mesmo
   /// com todo mundo pronto (ex.: Stop sem categorias suficientes
   /// escolhidas pelo anfitrião). `null` = pode começar.
@@ -242,6 +268,7 @@ class Room {
             player.estilo = sanitizeEstilo(estilo);
           }
           adapter.setConnected(player.id, true);
+          adapter.sincronizarJogadores(_players);
           syncPhase();
           return RoomResult.ok(player);
         }
@@ -255,7 +282,11 @@ class Room {
         'Digite um nome de 1 a 24 caracteres.',
       );
     }
-    if (phase != RoomPhase.lobby) {
+    // No ambiente da noite, quem chega entre jogos (catálogo,
+    // configuração, entre-jogos, pódio) entra direto para a
+    // próxima votação; só durante um jogo é que espera.
+    if (phase == RoomPhase.playing ||
+        (phase != RoomPhase.lobby && !adapter.isAmbienteNoite)) {
       return const RoomResult.error(
         'partida_iniciada',
         'A partida já começou. Peça ao anfitrião para abrir uma nova sala.',
@@ -286,6 +317,38 @@ class Room {
       estilo: estilo,
     );
     _players.add(player);
+    adapter.sincronizarJogadores(_players);
+    return RoomResult.ok(player);
+  }
+
+  /// Atualiza nome/personagem/cor/estilo de um jogador já na sala
+  /// (montar o personagem dentro do ambiente, sem reconectar).
+  RoomResult updateProfile(
+    String playerId, {
+    String? name,
+    String? avatarId,
+    String? corId,
+    String? estilo,
+  }) {
+    final player = playerById(playerId);
+    if (player == null) {
+      return const RoomResult.error(
+        'jogador_desconhecido',
+        'Jogador não está na sala.',
+      );
+    }
+    final trimmed = name?.trim();
+    if (trimmed != null && trimmed.isNotEmpty && trimmed.length <= 24) {
+      player.name = trimmed;
+    }
+    if (avatarId != null && avatarId.trim().isNotEmpty) {
+      player.avatarId = normalizeProfileId(avatarId, fallback: player.avatarId);
+    }
+    if (corId != null && corId.trim().isNotEmpty) {
+      player.corId = normalizeProfileId(corId, fallback: player.corId);
+    }
+    if (estilo != null) player.estilo = sanitizeEstilo(estilo);
+    adapter.sincronizarJogadores(_players);
     return RoomResult.ok(player);
   }
 
@@ -297,13 +360,15 @@ class Room {
         'Jogador não está na sala.',
       );
     }
-    if (phase != RoomPhase.lobby) {
+    if (phase == RoomPhase.playing ||
+        (phase != RoomPhase.lobby && !adapter.isAmbienteNoite)) {
       return const RoomResult.error(
         'partida_iniciada',
         'A partida já começou.',
       );
     }
     player.ready = player.isHost ? true : ready;
+    adapter.sincronizarJogadores(_players);
     return RoomResult.ok(player);
   }
 
@@ -342,6 +407,77 @@ class Room {
     return RoomResult.ok(host);
   }
 
+  /// Começa o jogo da fila no ambiente da noite: o adaptador do
+  /// ambiente já preparou o jogo configurado pela votação; aqui a
+  /// sala valida gente suficiente e inicia com os conectados.
+  /// Prontidão do lobby não trava: quem votou na configuração já
+  /// está na noite.
+  RoomResult startAmbienteGame(String requesterId) {
+    if (!adapter.isAmbienteNoite) {
+      return const RoomResult.error(
+        'sem_ambiente',
+        'Esta sala não é um ambiente da noite.',
+      );
+    }
+    if (requesterId != _hostId) {
+      return const RoomResult.error(
+        'so_anfitriao',
+        'Só o anfitrião começa o jogo da fila.',
+      );
+    }
+    if (phase == RoomPhase.playing) {
+      return const RoomResult.error(
+        'partida_iniciada',
+        'Já há um jogo acontecendo.',
+      );
+    }
+    final conectados = _players.where((p) => p.connected).toList();
+    if (conectados.length < adapter.minPlayers) {
+      return RoomResult.error(
+        'jogadores_insuficientes',
+        'Este jogo precisa de pelo menos ${adapter.minPlayers} '
+            'jogadores conectados (agora são ${conectados.length}).',
+      );
+    }
+    final motivo = adapter.motivoNaoComecar;
+    if (motivo != null) {
+      return RoomResult.error('nao_pode_comecar', motivo);
+    }
+    phase = RoomPhase.playing;
+    adapter.start(conectados);
+    adapter.sincronizarJogadores(_players);
+    return RoomResult.ok(host);
+  }
+
+  /// Volta do pódio de um jogo para o ambiente: registra o
+  /// resultado no placar da noite e reabre a sala para a votação
+  /// do próximo passo (e para quem chegar pelo QR).
+  RoomResult voltarAoAmbiente(String requesterId) {
+    if (!adapter.isAmbienteNoite) {
+      return const RoomResult.error(
+        'sem_ambiente',
+        'Esta sala não é um ambiente da noite.',
+      );
+    }
+    if (requesterId != _hostId) {
+      return const RoomResult.error(
+        'so_anfitriao',
+        'Só o anfitrião volta ao ambiente.',
+      );
+    }
+    if (!adapter.jogoAmbienteTerminado) {
+      return const RoomResult.error(
+        'jogo_nao_terminou',
+        'O jogo ainda não terminou.',
+      );
+    }
+    final erro = adapter.concluirJogoAmbiente();
+    if (erro != null) return RoomResult.error('acao_invalida', erro);
+    phase = RoomPhase.lobby;
+    adapter.sincronizarJogadores(_players);
+    return RoomResult.ok(host);
+  }
+
   /// Ação de um jogador durante a partida, roteada ao adaptador.
   ///
   /// Com a partida encerrada, ações ainda são aceitas para o adaptador
@@ -364,6 +500,7 @@ class Room {
     }
     final error = adapter.handleAction(playerId, action);
     if (error != null) return RoomResult.error('acao_invalida', error);
+    adapter.sincronizarJogadores(_players);
     syncPhase();
     return RoomResult.ok(player);
   }
@@ -387,6 +524,7 @@ class Room {
       player.connected = false;
       if (phase == RoomPhase.lobby) player.ready = false;
       adapter.setConnected(player.id, false);
+      adapter.sincronizarJogadores(_players);
       syncPhase();
     }
   }
@@ -397,11 +535,14 @@ class Room {
   void leave(String playerId) {
     final player = playerById(playerId);
     if (player == null || player.isHost) return;
-    if (phase == RoomPhase.lobby) {
+    if (phase == RoomPhase.lobby ||
+        (phase == RoomPhase.finished && adapter.isAmbienteNoite)) {
       _players.remove(player);
+      adapter.sincronizarJogadores(_players);
     } else {
       player.connected = false;
       adapter.setConnected(player.id, false);
+      adapter.sincronizarJogadores(_players);
       syncPhase();
     }
   }
@@ -420,6 +561,8 @@ class Room {
     'motivoNaoComecar': adapter.motivoNaoComecar,
     'players': [for (final p in _players) p.toLobbyJson()],
     'extraJogo': adapter.lobbyViewFor(playerId ?? _hostId),
+    'isAmbiente': adapter.isAmbienteNoite,
+    if (adapter.ambienteJson != null) 'ambiente': adapter.ambienteJson,
   };
 }
 
@@ -495,6 +638,29 @@ class _ProfileEnrichingAdapter extends GameAdapter {
     }
     return view;
   }
+
+  @override
+  bool get isAmbienteNoite => _inner.isAmbienteNoite;
+
+  @override
+  Map<String, Object?>? get ambienteJson => _inner.ambienteJson;
+
+  @override
+  void sincronizarJogadores(List<RoomPlayer> players) =>
+      _inner.sincronizarJogadores(players);
+
+  @override
+  String? aplicarAmbienteAcao(String playerId, Map<String, Object?> action) =>
+      _inner.aplicarAmbienteAcao(playerId, action);
+
+  @override
+  void definirCodigoSala(String codigo) => _inner.definirCodigoSala(codigo);
+
+  @override
+  bool get jogoAmbienteTerminado => _inner.jogoAmbienteTerminado;
+
+  @override
+  String? concluirJogoAmbiente() => _inner.concluirJogoAmbiente();
 
   @override
   String? handleAction(String playerId, Map<String, Object?> action) =>
