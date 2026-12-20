@@ -286,60 +286,40 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
 
   void _mostrarQr(HostServer server) {
     final room = server.room;
+    // Folha em tela quase cheia e sem rolagem: o QR precisa caber
+    // inteiro e legível em pé e deitado (captura do Cainã em
+    // 2026-12-19 mostrou o QR cortado na folha curta anterior).
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: TurmoraColors.background,
       showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(19, 4, 19, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'A turma entra por aqui',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: TurmoraColors.paper,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Mesmo Wi-Fi para todo mundo. Quem já tem a Turmora entra pelo QR de entrada; quem ainda não tem, instala pelo QR de instalação.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: TurmoraColors.muted,
-                  fontSize: 13.5,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 14),
-              _RoomCodeChip(code: room.code),
-              const SizedBox(height: 14),
-              if (_hostIp.isEmpty)
-                const _HostAddressNotice()
-              else
-                _QrCard(
-                  joinData: joinUrl(
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        final tamanho = MediaQuery.sizeOf(sheetContext);
+        final deitado = tamanho.width > tamanho.height;
+        return SizedBox(
+          height: tamanho.height * (deitado ? 0.96 : 0.94),
+          child: QrSalaFolha(
+            code: room.code,
+            joinData: _hostIp.isEmpty
+                ? null
+                : joinUrl(
                     host: _hostIp,
                     code: room.code,
                     port: server.actualPort,
                   ),
-                  installData: installUrl(
+            installData: _hostIp.isEmpty
+                ? null
+                : installUrl(
                     host: _hostIp,
                     code: room.code,
                     port: server.actualPort,
                   ),
-                  hostIp: _hostIp,
-                  code: room.code,
-                ),
-            ],
+            hostIp: _hostIp,
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -678,6 +658,103 @@ class _HostRoomScreenState extends State<HostRoomScreen> {
   }
 }
 
+/// Folha do QR da sala (ambiente da noite): título, código da
+/// sala, abas Entrar/Instalar e o QR inteiro, sem rolagem e sem
+/// corte em pé ou deitado. O lado do QR sai da altura real
+/// disponível — poucos elementos, sem letrinha miúda.
+class QrSalaFolha extends StatelessWidget {
+  const QrSalaFolha({
+    super.key,
+    required this.code,
+    required this.joinData,
+    required this.installData,
+    required this.hostIp,
+  });
+
+  final String code;
+  final String? joinData;
+  final String? installData;
+  final String hostIp;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(19, 2, 19, 16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final deitado = constraints.maxWidth > constraints.maxHeight;
+            // Altura fixa do card além do QR: padding do painel
+            // (28) + abas (50) + respiro (12) + moldura branca (24).
+            const fixoCard = 114.0;
+            // Em pé, título + código + respiros ocupam ~110 acima
+            // do card; deitado eles ficam ao lado.
+            final qrPorAltura =
+                constraints.maxHeight - fixoCard - 16 - (deitado ? 0 : 110);
+            final qrPorLargura = deitado
+                ? constraints.maxWidth * 0.52 - 52
+                : constraints.maxWidth - 52;
+            final qrSize =
+                (qrPorAltura < qrPorLargura ? qrPorAltura : qrPorLargura).clamp(
+                  140.0,
+                  320.0,
+                );
+            final card = joinData == null || installData == null
+                ? const _HostAddressNotice()
+                : _QrCard(
+                    joinData: joinData!,
+                    installData: installData!,
+                    hostIp: hostIp,
+                    code: code,
+                    qrSize: qrSize,
+                    compacto: true,
+                  );
+            const titulo = Text(
+              'A turma entra por aqui',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: TurmoraColors.paper,
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+              ),
+            );
+            if (deitado) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        titulo,
+                        const SizedBox(height: 14),
+                        _RoomCodeChip(code: code),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 18),
+                  card,
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                titulo,
+                const SizedBox(height: 12),
+                _RoomCodeChip(code: code),
+                const SizedBox(height: 12),
+                Expanded(child: Center(child: card)),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 class _HostAddressNotice extends StatelessWidget {
   const _HostAddressNotice();
 
@@ -731,16 +808,6 @@ class _RoomCodeChipState extends State<_RoomCodeChip> {
             ),
             child: Row(
               children: [
-                const Text(
-                  'CÓDIGO DA SALA',
-                  style: TextStyle(
-                    color: TurmoraColors.muted,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.3,
-                  ),
-                ),
-                const SizedBox(width: 12),
                 Text(
                   widget.code,
                   style: const TextStyle(
@@ -787,12 +854,21 @@ class _QrCard extends StatefulWidget {
     required this.installData,
     required this.hostIp,
     required this.code,
+    this.qrSize = 190,
+    this.compacto = false,
   });
 
   final String joinData;
   final String installData;
   final String hostIp;
   final String code;
+
+  /// Lado do QR em pontos lógicos. Na folha do ambiente ele é
+  /// calculado pela altura real da tela, para nunca cortar.
+  final double qrSize;
+
+  /// Sem texto explicativo embaixo do QR: só abas e código.
+  final bool compacto;
 
   @override
   State<_QrCard> createState() => _QrCardState();
@@ -805,85 +881,96 @@ class _QrCardState extends State<_QrCard> {
   Widget build(BuildContext context) {
     final accent = _installing ? TurmoraColors.mint : TurmoraColors.yellow;
     return TurmoraPanel(
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.055),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: TurmoraColors.border),
+      padding: EdgeInsets.all(widget.compacto ? 14 : 20),
+      child: SizedBox(
+        // Largura amarrada ao QR: as abas não estouram a folha.
+        width: widget.compacto ? widget.qrSize + 24 : null,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: widget.compacto
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.055),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: TurmoraColors.border),
+              ),
+              child: Row(
+                children: [
+                  _QrModeTab(
+                    label: 'Entrar na sala',
+                    icon: Icons.qr_code_scanner,
+                    selected: !_installing,
+                    accent: TurmoraColors.yellow,
+                    onTap: () => setState(() => _installing = false),
+                  ),
+                  _QrModeTab(
+                    label: 'Instalar o app',
+                    icon: Icons.install_mobile,
+                    selected: _installing,
+                    accent: TurmoraColors.mint,
+                    onTap: () => setState(() => _installing = true),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              children: [
-                _QrModeTab(
-                  label: 'Entrar na sala',
-                  icon: Icons.qr_code_scanner,
-                  selected: !_installing,
-                  accent: TurmoraColors.yellow,
-                  onTap: () => setState(() => _installing = false),
-                ),
-                _QrModeTab(
-                  label: 'Instalar o app',
-                  icon: Icons.install_mobile,
-                  selected: _installing,
-                  accent: TurmoraColors.mint,
-                  onTap: () => setState(() => _installing = true),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          TurmoraAnimatedSwap(
-            alignment: Alignment.center,
-            child: Column(
-              key: ValueKey<bool>(_installing),
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(19),
-                    border: Border.all(
-                      color: accent.withValues(alpha: 0.65),
-                      width: 2,
+            SizedBox(height: widget.compacto ? 12 : 16),
+            TurmoraAnimatedSwap(
+              alignment: Alignment.center,
+              child: Column(
+                key: ValueKey<bool>(_installing),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(19),
+                      border: Border.all(
+                        color: accent.withValues(alpha: 0.65),
+                        width: 2,
+                      ),
+                    ),
+                    child: QrImageView(
+                      data: _installing ? widget.installData : widget.joinData,
+                      version: QrVersions.auto,
+                      size: widget.qrSize,
+                      backgroundColor: Colors.white,
                     ),
                   ),
-                  child: QrImageView(
-                    data: _installing ? widget.installData : widget.joinData,
-                    version: QrVersions.auto,
-                    size: 190,
-                    backgroundColor: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  _installing
-                      ? 'Quem ainda não tem a Turmora'
-                      : 'Quem já tem a Turmora',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: TurmoraColors.paper,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 15,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  _installing
-                      ? 'Aponte a câmera do celular para abrir a página de instalação servida por este aparelho e baixar o app pela rede local. Depois de instalar, volte aqui e use “Entrar na sala”.'
-                      : 'Abra a Turmora, toque em “Entrar na sala” e aponte para este código. IP ${widget.hostIp} · código ${widget.code}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: TurmoraColors.muted,
-                    fontSize: 12.5,
-                    height: 1.45,
-                  ),
-                ),
-              ],
+                  if (!widget.compacto) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      _installing
+                          ? 'Quem ainda não tem a Turmora'
+                          : 'Quem já tem a Turmora',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: TurmoraColors.paper,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      _installing
+                          ? 'Aponte a câmera do celular para abrir a página de instalação servida por este aparelho e baixar o app pela rede local. Depois de instalar, volte aqui e use “Entrar na sala”.'
+                          : 'Abra a Turmora, toque em “Entrar na sala” e aponte para este código. IP ${widget.hostIp} · código ${widget.code}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: TurmoraColors.muted,
+                        fontSize: 12.5,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

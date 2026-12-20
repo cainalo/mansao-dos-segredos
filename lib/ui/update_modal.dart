@@ -882,6 +882,19 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.swap_horiz_rounded,
     ),
   ],
+  // 4.5.2: QR da sala inteiro na folha do ambiente, sem corte.
+  '4.5.2': [
+    PaginaTour(
+      titulo: 'QR inteiro, sem corte',
+      texto:
+          'Na noite de jogos, a folha do QR agora ocupa a tela '
+          'quase toda: código da sala, botões de entrar ou '
+          'instalar e o QR completo e grande para a turma '
+          'escanear, em pé ou deitado.',
+      imagem: 'assets/images/desenho/capa.webp',
+      icone: Icons.qr_code_2_rounded,
+    ),
+  ],
   // 4.5.1: iniciar na noite começa a partida direto, sem cair
   // na configuração do jogo.
   '4.5.1': [
