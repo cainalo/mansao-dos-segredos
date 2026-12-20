@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'install_server.dart';
 import 'protocol.dart';
 import 'room.dart';
 
@@ -194,25 +195,18 @@ class HostServer {
         return;
       }
       if (request.uri.path == '/download') {
-        await _serveInstaller(request);
+        await serveTurmoraInstaller(request, _installerApk);
         return;
       }
       if (request.uri.path == '/' ||
           request.uri.path == '/install' ||
           request.uri.path == '/join') {
-        request.response.headers.contentType = ContentType(
-          'text',
-          'html',
-          charset: 'utf-8',
+        await serveTurmoraInstallPage(
+          request,
+          hasInstallerApk: hasInstallerApk,
+          code: room.code,
+          installation: request.uri.path != '/join',
         );
-        request.response.headers.set(
-          HttpHeaders.cacheControlHeader,
-          'no-store',
-        );
-        request.response.write(
-          _landingPage(installation: request.uri.path != '/join'),
-        );
-        await request.response.close();
         return;
       }
       request.response.statusCode = HttpStatus.notFound;
@@ -225,115 +219,6 @@ class HostServer {
         await request.response.close();
       } catch (_) {}
     }
-  }
-
-  Future<void> _serveInstaller(HttpRequest request) async {
-    final apk = _installerApk;
-    if (apk == null || apk.isEmpty) {
-      request.response.statusCode = HttpStatus.serviceUnavailable;
-      request.response.headers.contentType = ContentType.text;
-      request.response.write(
-        'O pacote de instalação offline não está disponível neste build.',
-      );
-      await request.response.close();
-      return;
-    }
-
-    request.response.headers.contentType = ContentType(
-      'application',
-      'vnd.android.package-archive',
-    );
-    request.response.headers.set(
-      'content-disposition',
-      'attachment; filename="Turmora.apk"',
-    );
-    request.response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
-    request.response.headers.set(HttpHeaders.contentLengthHeader, apk.length);
-    request.response.add(apk);
-    await request.response.close();
-  }
-
-  String _landingPage({required bool installation}) {
-    final code = room.code;
-    final downloadUrl = '/download?code=${Uri.encodeQueryComponent(code)}';
-    final installUrl = '/install?code=${Uri.encodeQueryComponent(code)}';
-    final heading = installation ? 'Instale a Turmora' : 'Entre na sala';
-    final intro = installation
-        ? 'O aplicativo está sendo compartilhado diretamente pelo celular do anfitrião. Não é necessário acessar a internet.'
-        : 'Você recebeu um convite para jogar. Use o código abaixo para entrar na sala pelo aplicativo Turmora.';
-    final primaryAction = installation
-        ? hasInstallerApk
-              ? '''
-  <a href="$downloadUrl" class="button">Baixar APK da Turmora</a>
-  <p class="muted small">Download direto deste celular, pela rede Wi-Fi local.</p>'''
-              : '''
-  <p class="notice">Este build não contém o pacote de instalação offline. Atualize o aplicativo do anfitrião para habilitar o download local.</p>'''
-        : '''
-  <p class="muted">Abra a Turmora e use “Entrar na sala” para escanear o QR de entrada.</p>
-  <a href="$installUrl" class="secondary">Precisa instalar a Turmora?</a>''';
-    final instructions = installation
-        ? '''
-  <ol>
-    <li>Toque em “Baixar APK da Turmora”.</li>
-    <li>Quando o download terminar, abra o arquivo Turmora.apk.</li>
-    <li>Autorize a instalação desta fonte, caso o Android solicite, e conclua.</li>
-    <li>Abra a Turmora e escaneie o QR “Entrar na sala” que está no celular do anfitrião.</li>
-  </ol>'''
-        : '''
-  <ol>
-    <li>Abra o aplicativo Turmora.</li>
-    <li>Toque em “Entrar na sala” e escaneie o QR de entrada.</li>
-    <li>Confira se o código exibido no aplicativo é o mesmo abaixo.</li>
-  </ol>''';
-
-    return '''
-<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#120d2b">
-<title>Turmora · $heading</title>
-<style>
-  *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;
-       background:radial-gradient(circle at 90% 5%,#3196ff35,transparent 28rem),
-       radial-gradient(circle at 5% 100%,#ff586f28,transparent 28rem),#120d2b;
-       color:#fff8eb;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
-  main{width:min(100%,470px);padding:28px;border-radius:28px;
-       background:#2a2050ee;border:1px solid #ffffff30;box-shadow:0 24px 65px #0006;
-       text-align:center}
-  .mark{width:62px;height:62px;margin:0 auto 14px;border-radius:19px;
-        display:grid;place-items:center;background:#211744;color:#ffc83d;font-size:32px}
-  h1{font-size:25px;margin:0;letter-spacing:.04em}
-  .muted{color:#c8c0dd;line-height:1.55;font-size:14px}
-  .small{font-size:12px}
-  .code-label{margin:24px 0 7px;color:#c8c0dd;font-size:12px;text-transform:uppercase;
-              letter-spacing:.12em;font-weight:800}
-  .code{margin:0 0 18px;padding:17px;border-radius:18px;background:#ffffff0c;
-        border:1px solid #ffffff25;font-size:34px;letter-spacing:.3em;font-weight:900}
-  .button{display:block;padding:17px 18px;margin:20px 0 10px;border-radius:16px;
-          color:#21183e;background:#ffc83d;text-decoration:none;font-weight:900;font-size:16px}
-  .secondary{display:inline-block;margin-top:10px;color:#ffc83d;font-weight:800}
-  .notice{padding:14px;border-radius:14px;background:#ffca3a18;border:1px solid #ffc83d66;
-          color:#ffe5a0;font-size:13px;line-height:1.5}
-  ol{text-align:left;color:#c8c0dd;line-height:1.75;font-size:13px;padding-left:23px}
-  footer{margin-top:24px;color:#a9a0c4;font-size:11px}
-</style>
-</head>
-<body>
-<main>
-  <div class="mark">✦</div>
-  <h1>TURMORA</h1>
-  <p class="muted">$intro</p>
-  <p class="code-label">Código da sala</p>
-  <div class="code">$code</div>
-  $primaryAction
-  $instructions
-  <footer>Todos os participantes precisam estar na mesma rede Wi-Fi.</footer>
-</main>
-</body>
-</html>''';
   }
 
   // --- WebSocket ---

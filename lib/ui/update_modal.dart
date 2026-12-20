@@ -882,6 +882,19 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.swap_horiz_rounded,
     ),
   ],
+  // 4.5.3: BAIXAR APP abre a página própria local, nunca GitHub.
+  '4.5.3': [
+    PaginaTour(
+      titulo: 'Baixar direto daqui',
+      texto:
+          'O botão BAIXAR APP agora mostra um QR para a página '
+          'própria da Turmora, servida pelo seu celular no mesmo '
+          'Wi-Fi. Celular ou tablet escaneia, baixa e instala '
+          'sem cair em página externa.',
+      imagem: 'assets/images/desenho/capa.webp',
+      icone: Icons.install_mobile_rounded,
+    ),
+  ],
   // 4.5.2: QR da sala inteiro na folha do ambiente, sem corte.
   '4.5.2': [
     PaginaTour(

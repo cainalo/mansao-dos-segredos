@@ -20,12 +20,17 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../game/missoes_progressao.dart';
 import '../game/ranking_loja.dart';
+import '../multiplayer/install_server.dart';
+import '../multiplayer/local_ip.dart';
+import '../multiplayer/protocol.dart';
 import '../services/app_update_service.dart';
 import '../services/sound_service.dart';
 import 'brand.dart';
@@ -260,76 +265,62 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
     );
   }
 
-  static const String _downloadPageUrl =
-      'https://github.com/cainalo/mansao-dos-segredos/releases/latest';
+  bool _abrindoQrDownload = false;
 
-  void _showDownloadQr() {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: TurmoraColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'BAIXAR A TURMORA',
-                style: TextStyle(
-                  color: TurmoraColors.yellow,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.7,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Compartilhe o aplicativo',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: TurmoraColors.paper,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 7),
-              const Text(
-                'A pessoa aponta a câmera para este código e abre a página da versão mais recente.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: TurmoraColors.muted,
-                  fontSize: 11,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 17),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: QrImageView(
-                  data: _downloadPageUrl,
-                  size: 218,
-                  backgroundColor: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  icon: const Icon(Icons.check_rounded),
-                  label: const Text('Fechar'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  /// BAIXAR APP: o QR aponta para a página própria da Turmora,
+  /// servida por este celular na Wi-Fi (`/install` + `/download`
+  /// com o APK embutido). Nunca para GitHub ou página externa:
+  /// sem rede local ou sem APK embutido, avisa e não mostra QR.
+  Future<void> _showDownloadQr() async {
+    if (_abrindoQrDownload) return;
+    setState(() => _abrindoQrDownload = true);
+    TurmoraInstallServer? server;
+    try {
+      final ipFuture = detectLocalIp();
+      Uint8List? installerApk;
+      try {
+        final data = await rootBundle.load('assets/installer/Turmora.apk');
+        installerApk = data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        );
+      } catch (_) {
+        installerApk = null;
+      }
+      final ip = await ipFuture;
+      if (!mounted) return;
+      if (ip == null ||
+          ip.isEmpty ||
+          installerApk == null ||
+          installerApk.isEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) =>
+              const BaixarTurmoraDialog(installData: null),
+        );
+        return;
+      }
+      server = TurmoraInstallServer(installerApk: installerApk);
+      await server.start();
+      if (!mounted) return;
+      final installData = installUrl(host: ip, port: server.actualPort);
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) =>
+            BaixarTurmoraDialog(installData: installData),
+      );
+    } catch (_) {
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) =>
+              const BaixarTurmoraDialog(installData: null),
+        );
+      }
+    } finally {
+      await server?.stop();
+      if (mounted) setState(() => _abrindoQrDownload = false);
+    }
   }
 
   Future<void> _checkForUpdates() async {
@@ -603,7 +594,7 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
         TurmoraPressable(
           scale: 0.94,
           child: GestureDetector(
-            onTap: _showDownloadQr,
+            onTap: _abrindoQrDownload ? null : _showDownloadQr,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
@@ -1473,6 +1464,133 @@ class _GameCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Diálogo do botão BAIXAR APP. [installData] é sempre o endereço
+/// local da página própria (`http://IP:porta/install`), servida por
+/// este celular; nulo mostra só o aviso, sem QR externo de reserva.
+class BaixarTurmoraDialog extends StatelessWidget {
+  const BaixarTurmoraDialog({super.key, required this.installData});
+
+  final String? installData;
+
+  @override
+  Widget build(BuildContext context) {
+    final tamanho = MediaQuery.sizeOf(context);
+    final deitado = tamanho.width > tamanho.height;
+    final qrSize = deitado
+        ? (tamanho.height - 132).clamp(150.0, 300.0)
+        : (tamanho.shortestSide - 148).clamp(180.0, 300.0);
+    final textos = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'BAIXAR A TURMORA',
+          style: TextStyle(
+            color: TurmoraColors.yellow,
+            fontSize: 10,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.7,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          installData == null
+              ? 'Conecte no Wi-Fi para compartilhar'
+              : 'Compartilhe o aplicativo',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: TurmoraColors.paper,
+            fontSize: 21,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 7),
+        Text(
+          installData == null
+              ? 'Não consegui abrir a página de instalação neste '
+                    'celular. Confira se o Wi-Fi está ligado e '
+                    'tente de novo — a Turmora baixa direto '
+                    'daqui, sem sair da rede local.'
+              : 'No mesmo Wi-Fi, a pessoa aponta a câmera do '
+                    'celular ou do tablet para este código e '
+                    'abre a página da Turmora servida por este '
+                    'aparelho.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: TurmoraColors.muted,
+            fontSize: 12,
+            height: 1.45,
+          ),
+        ),
+      ],
+    );
+    final qr = installData == null
+        ? null
+        : SizedBox(
+            width: qrSize + 24,
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Container(
+                width: qrSize + 24,
+                height: qrSize + 24,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: QrImageView(
+                  data: installData!,
+                  version: QrVersions.auto,
+                  size: qrSize,
+                  backgroundColor: Colors.white,
+                ),
+              ),
+            ),
+          );
+    final fechar = SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).pop(),
+        icon: const Icon(Icons.check_rounded),
+        label: const Text('Fechar'),
+      ),
+    );
+    return Dialog(
+      backgroundColor: TurmoraColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: deitado ? 720 : 460),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+          child: deitado && qr != null
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [textos, const SizedBox(height: 16), fechar],
+                      ),
+                    ),
+                    const SizedBox(width: 22),
+                    qr,
+                  ],
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    textos,
+                    if (qr != null) ...[const SizedBox(height: 17), qr],
+                    const SizedBox(height: 14),
+                    fechar,
+                  ],
+                ),
         ),
       ),
     );

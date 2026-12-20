@@ -128,7 +128,7 @@ const int multiplayerPort = 8765;
 /// e o APK incluído no próprio aplicativo. Tudo funciona na rede Wi-Fi local.
 String installUrl({
   required String host,
-  required String code,
+  String? code,
   int port = multiplayerPort,
 }) => _roomUrl(host: host, code: code, path: '/install', port: port);
 
@@ -142,7 +142,7 @@ String joinUrl({
 
 String _roomUrl({
   required String host,
-  required String code,
+  required String? code,
   required String path,
   required int port,
 }) => Uri(
@@ -150,7 +150,9 @@ String _roomUrl({
   host: host,
   port: port,
   path: path,
-  queryParameters: {'code': code.toUpperCase()},
+  queryParameters: code == null || code.trim().isEmpty
+      ? null
+      : {'code': code.trim().toUpperCase()},
 ).toString();
 
 /// Tipos de mensagem do protocolo.
