@@ -1338,7 +1338,12 @@ class _GameCard extends StatelessWidget {
                 if (jogo == JogoTurmora.remate)
                   ArteCapaJogo(jogo: jogo)
                 else
-                  Image.asset(jogo.guia.capa, fit: BoxFit.cover),
+                  Image.asset(
+                    jogo.guia.capa,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, erro, pilha) =>
+                        ColoredBox(color: identidade.fundo),
+                  ),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(

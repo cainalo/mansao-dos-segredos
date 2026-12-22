@@ -980,6 +980,11 @@ class _GameGuideSheetState extends State<_GameGuideSheet> {
                         height: 240,
                         width: double.infinity,
                         fit: BoxFit.cover,
+                        errorBuilder: (context, erro, pilha) => SizedBox(
+                          height: 240,
+                          width: double.infinity,
+                          child: ColoredBox(color: identidade.fundo),
+                        ),
                       ),
                     Positioned.fill(
                       child: DecoratedBox(

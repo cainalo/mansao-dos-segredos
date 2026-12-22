@@ -1,0 +1,1 @@
+As cartas do DEVANEIO sao materializadas de ../cartas-b64/ pelo teste materializar_devaneio_test.dart no CI.

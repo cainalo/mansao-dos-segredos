@@ -1,0 +1,1 @@
+A capa do DEVANEIO e materializada de cartas-b64/capa.webp.b64 pelo teste materializar_devaneio_test.dart no CI.

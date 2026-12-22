@@ -244,6 +244,10 @@ class DevaneioCartaArte extends StatelessWidget {
                 fit: BoxFit.cover,
                 filterQuality: FilterQuality.medium,
                 semanticLabel: 'Carta ilustrada do DEVANEIO',
+                // No checkout limpo as cartas ainda não foram
+                // materializadas do base64; o APK sempre as traz.
+                errorBuilder: (context, erro, pilha) =>
+                    const ColoredBox(color: _tinta),
               ),
               if (selo != null) Positioned(right: 5, top: 5, child: selo!),
             ],
