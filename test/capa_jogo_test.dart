@@ -200,13 +200,14 @@ void main() {
       expect(JogoTurmora.porSlug('mimica'), JogoTurmora.corpoFala);
       expect(JogoTurmora.porSlug('quem-sou-eu'), JogoTurmora.codinome);
       expect(JogoTurmora.porSlug('devaneio'), JogoTurmora.devaneio);
+      expect(JogoTurmora.porSlug('golpe'), JogoTurmora.golpe);
       expect(JogoTurmora.porSlug('quiz'), isNull);
     });
 
     test('nomes e subtítulos são os decididos em 2026-12-19', () {
       expect(
         [for (final jogo in JogoTurmora.values) jogo.nome],
-        ['REMATE', 'STOP', 'RABISCO', 'FARSANTE', 'CORPO FALA', 'CODINOME', 'DEVANEIO'],
+        ['REMATE', 'STOP', 'RABISCO', 'FARSANTE', 'CORPO FALA', 'CODINOME', 'DEVANEIO', 'GOLPE'],
       );
       expect(
         [for (final jogo in JogoTurmora.values) jogo.subtitulo],
@@ -218,6 +219,7 @@ void main() {
           'mímica e palpite',
           'descubra quem você é',
           'dica, carta e sonho',
+          'blefe, moedas e poder',
         ],
       );
     });

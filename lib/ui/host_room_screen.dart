@@ -19,6 +19,7 @@ import 'brand.dart';
 import 'integracao_turmora.dart' show aplicarEquipados, carregarPerfilLocal;
 import 'complete_frase_screen.dart';
 import 'devaneio_screen.dart';
+import 'golpe_screen.dart';
 import 'desenho_screen.dart';
 import 'impostor_screen.dart';
 import 'mimica_screen.dart';
@@ -69,6 +70,14 @@ Widget _gameView({
   }
   if (view['gameId'] == 'devaneio') {
     return DevaneioView(
+      view: view,
+      isHost: isHost,
+      topInset: topInset,
+      onAction: onAction,
+    );
+  }
+  if (view['gameId'] == 'golpe') {
+    return GolpeView(
       view: view,
       isHost: isHost,
       topInset: topInset,

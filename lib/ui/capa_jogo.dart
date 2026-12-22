@@ -54,10 +54,11 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'brand.dart';
 import 'game_guide.dart';
 import 'motion.dart';
 
-/// Os sete jogos da Turmora, na ordem do catálogo da home.
+/// Os oito jogos da Turmora, na ordem do catálogo da home.
 enum JogoTurmora {
   remate,
   stop,
@@ -65,7 +66,8 @@ enum JogoTurmora {
   farsante,
   corpoFala,
   codinome,
-  devaneio;
+  devaneio,
+  golpe;
 
   /// Guia (nome, subtítulo e identidade) do jogo — fonte única dos
   /// nomes criativos decididos em 2026-12-19.
@@ -77,6 +79,7 @@ enum JogoTurmora {
     JogoTurmora.corpoFala => mimicaGuide,
     JogoTurmora.codinome => quemSouEuGuide,
     JogoTurmora.devaneio => devaneioGuide,
+    JogoTurmora.golpe => golpeGuide,
   };
 
   /// Nome criativo grande da capa (ex.: REMATE).
@@ -97,6 +100,7 @@ enum JogoTurmora {
     JogoTurmora.corpoFala => 'Sem falar uma palavra, faça a turma adivinhar.',
     JogoTurmora.codinome => 'Todo mundo sabe quem você é. Menos você.',
     JogoTurmora.devaneio => 'Uma dica, um sonho, uma carta escondida.',
+    JogoTurmora.golpe => 'Diga quem você é. Se tiver coragem.',
   };
 
   /// Quantidade de jogadores, como no guia.
@@ -108,10 +112,11 @@ enum JogoTurmora {
     JogoTurmora.corpoFala => '3 a 12 jogadores',
     JogoTurmora.codinome => '3 a 12 jogadores',
     JogoTurmora.devaneio => '3 a 12 jogadores',
+    JogoTurmora.golpe => '3 a 10 jogadores',
   };
 
   /// Jogo pelo slug do guia/sala (`complete-a-frase` também vale
-  /// para o REMATE); `null` se o slug não for de um dos seis.
+  /// para o REMATE); `null` se o slug não for de um dos oito.
   static JogoTurmora? porSlug(String slug) {
     final guia = gameGuideBySlug(slug);
     if (guia == null) return null;
@@ -188,7 +193,21 @@ class CapaJogoScreen extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Arte do mundo do jogo, vetorial, tela cheia.
+              // Fundo caverna da casca com véu na cor do jogo e a
+              // arte vetorial do mundo dele por cima.
+              const TurmoraFundoCaverna(),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      identidade.fundo.withValues(alpha: 0.45),
+                      identidade.fundo.withValues(alpha: 0.72),
+                    ],
+                  ),
+                ),
+              ),
               CustomPaint(painter: _CenaCapaPainter(jogo)),
               SafeArea(
                 child: LayoutBuilder(
@@ -462,6 +481,25 @@ class CapaJogoScreen extends StatelessWidget {
               color: identidade.destaque.withValues(alpha: 0.85),
               offset: Offset(0, tamanho * 0.04),
               blurRadius: tamanho * 0.16,
+            ),
+          ],
+        ),
+      ),
+      // Cédula antiga: serifado dourado espaçado com sombra funda.
+      JogoTurmora.golpe => Text(
+        jogo.nome,
+        maxLines: 1,
+        textAlign: TextAlign.center,
+        style: base.copyWith(
+          fontFamily: 'serif',
+          fontFamilyFallback: const ['Georgia', 'Times New Roman'],
+          color: identidade.destaque,
+          letterSpacing: tamanho * 0.14,
+          shadows: [
+            Shadow(
+              color: Colors.black.withValues(alpha: 0.7),
+              offset: Offset(0, tamanho * 0.05),
+              blurRadius: tamanho * 0.1,
             ),
           ],
         ),
@@ -858,7 +896,39 @@ class _CenaCapaPainter extends CustomPainter {
         _cenaCodinome(canvas, size, id);
       case JogoTurmora.devaneio:
         _cenaDevaneio(canvas, size, id);
+      case JogoTurmora.golpe:
+        _cenaGolpe(canvas, size, id);
     }
+  }
+
+  /// Cofre de palácio: arcos de vitral, poeira dourada e a porta
+  /// redonda enorme atrás da mesa.
+  void _cenaGolpe(Canvas canvas, Size size, GuiaIdentidade id) {
+    final random = math.Random(41);
+    for (var i = 0; i < 90; i++) {
+      canvas.drawCircle(
+        Offset(
+          random.nextDouble() * size.width,
+          random.nextDouble() * size.height,
+        ),
+        0.8 + random.nextDouble() * 1.8,
+        _tinta(id.destaque, 0.35),
+      );
+    }
+    final centro = Offset(size.width * 0.5, size.height * 0.42);
+    final raio = size.width * 0.34;
+    canvas.drawCircle(centro, raio, _tinta(id.fundoClaro, 0.55));
+    canvas.drawCircle(centro, raio, _traco(id.destaque, 5));
+    canvas.drawCircle(centro, raio * 0.78, _traco(id.destaque, 2.5));
+    for (var i = 0; i < 12; i++) {
+      final angulo = i * math.pi / 6;
+      canvas.drawLine(
+        centro + Offset(math.cos(angulo), math.sin(angulo)) * raio * 0.82,
+        centro + Offset(math.cos(angulo), math.sin(angulo)) * raio * 0.96,
+        _traco(id.destaque, 4),
+      );
+    }
+    canvas.drawCircle(centro, raio * 0.2, _tinta(id.destaque, 0.85));
   }
 
   /// Arquipélago de sonhos: estrelas, lua crescente e ilhas
@@ -1160,7 +1230,37 @@ class _EmblemaPainter extends CustomPainter {
         _emblemaCodinome(canvas, size, id);
       case JogoTurmora.devaneio:
         _emblemaDevaneio(canvas, size, id);
+      case JogoTurmora.golpe:
+        _emblemaGolpe(canvas, size, id);
     }
+  }
+
+  /// Duas cédulas de influência e a moeda do golpe.
+  void _emblemaGolpe(Canvas canvas, Size size, GuiaIdentidade id) {
+    final c = size.center(Offset.zero);
+    final u = size.width / 200;
+    for (final (deslocamento, giro) in [
+      (Offset(-40 * u, 18 * u), -0.2),
+      (Offset(40 * u, 18 * u), 0.2),
+    ]) {
+      canvas.save();
+      canvas.translate(c.dx + deslocamento.dx, c.dy + deslocamento.dy);
+      canvas.rotate(giro);
+      final carta = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: 88 * u, height: 124 * u),
+        Radius.circular(9 * u),
+      );
+      canvas.drawRRect(carta.shift(Offset(5 * u, 6 * u)), _tinta(id.tinta));
+      canvas.drawRRect(carta, _tinta(id.papel));
+      canvas.drawRRect(carta, _traco(id.destaque, 4 * u));
+      canvas.drawCircle(Offset.zero, 24 * u, _traco(id.fundoClaro, 3 * u));
+      canvas.drawCircle(Offset.zero, 10 * u, _tinta(id.destaque));
+      canvas.restore();
+    }
+    final moeda = c + Offset(0, -62 * u);
+    canvas.drawCircle(moeda, 30 * u, _tinta(id.destaque));
+    canvas.drawCircle(moeda, 30 * u, _traco(id.tinta, 3 * u));
+    canvas.drawCircle(moeda, 21 * u, _traco(id.tinta, 2 * u));
   }
 
   /// Cartas de sonho em leque sob a lua crescente.

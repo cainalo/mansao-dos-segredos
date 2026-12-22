@@ -53,13 +53,7 @@ Map<String, Object?> _visaoFim() => {
       'avatarId': 'coruja',
       'corId': 'roxo',
     },
-    {
-      'id': 'bot2',
-      'nome': 'Luca',
-      'pontos': 100,
-      'posicao': 3,
-      'robo': true,
-    },
+    {'id': 'bot2', 'nome': 'Luca', 'pontos': 100, 'posicao': 3, 'robo': true},
   ],
   'minhaEstatistica': {'usouPronta': false, 'respostasProprias': 4},
 };
@@ -148,27 +142,26 @@ void main() {
   });
 
   group('home 4.4.0', () {
-    testWidgets('sem rolagem, noite em destaque e entradas visíveis', (
+    testWidgets('casca arrastando de lado, noite e entradas visíveis', (
       tester,
     ) async {
       _tamanho(tester, const Size(480, 915));
       await tester.pumpWidget(const MaterialApp(home: TurmoraHomeScreen()));
       await _pump(tester);
 
-      expect(find.byType(Scrollable), findsNothing);
-      expect(find.text('Criar noite de jogos'), findsOneWidget);
+      // Casca 4.8.0: páginas principais arrastam para o lado
+      // (PageView horizontal), sem rolagem vertical na página de
+      // jogos; noite/ranking/missões/perfil são páginas da casca.
+      expect(find.byType(PageView), findsOneWidget);
+      expect(find.text('Jogos da turma'), findsOneWidget);
       expect(find.text('Jogar sozinho'), findsOneWidget);
       expect(find.text('Entrar com QR'), findsOneWidget);
-      expect(find.text('Ranking'), findsOneWidget);
-      expect(find.text('Loja'), findsOneWidget);
-      expect(find.text('Coleção'), findsOneWidget);
-      expect(find.text('Missões'), findsOneWidget);
-      expect(find.text('SEU PERSONAGEM'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Seu personagem')), findsWidgets);
       for (final jogo in JogoTurmora.values) {
         expect(find.text(jogo.nome), findsOneWidget);
         expect(find.text(jogo.subtitulo), findsOneWidget);
       }
-      expect(find.text('1 a 12 jogadores'), findsNWidgets(7));
+      expect(find.text('1 a 12 jogadores'), findsNWidgets(8));
       expect(tester.takeException(), isNull);
     });
 

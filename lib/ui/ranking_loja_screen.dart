@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/ranking_loja.dart';
 import 'brand.dart';
 import 'player_avatar.dart';
+import 'turmora_shell.dart';
 
 /// Aba inicial das telas de ranking/loja/coleção.
 enum RankingLojaAba { ranking, loja, colecao }
@@ -36,6 +37,10 @@ class RankingLojaScreen extends StatefulWidget {
     /// Store já carregado (testes/prints); sem ele, a tela carrega do
     /// aparelho sozinha.
     this.store,
+
+    /// Dentro da casca principal (página arrastável): sem fundo
+    /// próprio nem botão voltar — a casca já mostra os dois.
+    this.embutido = false,
   });
 
   final String nomeJogador;
@@ -47,6 +52,7 @@ class RankingLojaScreen extends StatefulWidget {
   final String estiloEncode;
   final RankingLojaAba abaInicial;
   final RankingLojaStore? store;
+  final bool embutido;
 
   @override
   State<RankingLojaScreen> createState() => _RankingLojaScreenState();
@@ -58,6 +64,7 @@ class _RankingLojaScreenState extends State<RankingLojaScreen> {
   String? _jogoFiltro; // null = ranking geral
   ItemCategoria? _categoriaFiltro; // null = todas
   int _pagina = 0;
+  bool _filtrosAbertos = false;
 
   @override
   void initState() {
@@ -103,35 +110,41 @@ class _RankingLojaScreenState extends State<RankingLojaScreen> {
   @override
   Widget build(BuildContext context) {
     final store = _store;
-    return Scaffold(
-      body: TurmoraBackground(
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            child: Column(
-              children: [
-                _cabecalho(),
-                const SizedBox(height: 12),
-                _abas(),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: store == null
-                      ? const Center(
-                          child: CircularProgressIndicator(
-                            color: TurmoraColors.yellow,
-                          ),
-                        )
-                      : switch (_aba) {
-                          RankingLojaAba.ranking => _abaRanking(store),
-                          RankingLojaAba.loja => _abaLoja(store),
-                          RankingLojaAba.colecao => _abaColecao(store),
-                        },
-                ),
-              ],
-            ),
-          ),
-        ),
+    final conteudo = Padding(
+      // Embutido na casca: respiro interno para o conteúdo passar
+      // por baixo do topo/barra sem corte; sozinho, respiro curto.
+      padding: EdgeInsets.fromLTRB(
+        16,
+        widget.embutido ? respiroTopoCasca(context) : 4,
+        16,
+        widget.embutido ? respiroBaseCasca(context) : 8,
       ),
+      child: Column(
+        children: [
+          _cabecalho(),
+          const SizedBox(height: 12),
+          _abas(),
+          const SizedBox(height: 12),
+          Expanded(
+            child: store == null
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: TurmoraColors.yellow,
+                    ),
+                  )
+                : switch (_aba) {
+                    RankingLojaAba.ranking => _abaRanking(store),
+                    RankingLojaAba.loja => _abaLoja(store),
+                    RankingLojaAba.colecao => _abaColecao(store),
+                  },
+          ),
+        ],
+      ),
+    );
+    if (widget.embutido) return conteudo;
+    return Scaffold(
+      backgroundColor: TurmoraColors.background,
+      body: TurmoraBackground(child: SafeArea(child: conteudo)),
     );
   }
 
@@ -139,11 +152,13 @@ class _RankingLojaScreenState extends State<RankingLojaScreen> {
     final eu = _eu;
     return Row(
       children: [
-        _BotaoRedondo(
-          icone: Icons.arrow_back_rounded,
-          onTap: () => Navigator.of(context).maybePop(),
-        ),
-        const SizedBox(width: 12),
+        if (!widget.embutido) ...[
+          _BotaoRedondo(
+            icone: Icons.arrow_back_rounded,
+            onTap: () => Navigator.of(context).maybePop(),
+          ),
+          const SizedBox(width: 12),
+        ],
         PlayerAvatar(
           avatarId: widget.avatarId,
           corId: widget.corId,
@@ -342,7 +357,7 @@ class _RankingLojaScreenState extends State<RankingLojaScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: TurmoraColors.surface.withValues(alpha: 0.88),
+        color: Colors.white.withValues(alpha: 0.055),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: souEu ? TurmoraColors.yellow : TurmoraColors.border,
@@ -536,7 +551,7 @@ class _RankingLojaScreenState extends State<RankingLojaScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
       decoration: BoxDecoration(
-        color: TurmoraColors.surface.withValues(alpha: 0.88),
+        color: Colors.white.withValues(alpha: 0.055),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: TurmoraColors.border),
       ),
@@ -604,7 +619,7 @@ class _RankingLojaScreenState extends State<RankingLojaScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       decoration: BoxDecoration(
-        color: TurmoraColors.surface.withValues(alpha: 0.88),
+        color: Colors.white.withValues(alpha: 0.055),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: TurmoraColors.border),
       ),
@@ -728,7 +743,7 @@ class _RankingLojaScreenState extends State<RankingLojaScreen> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
         decoration: BoxDecoration(
-          color: TurmoraColors.surface.withValues(alpha: 0.92),
+          color: Colors.white.withValues(alpha: 0.055),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: equipado
@@ -1027,15 +1042,58 @@ class _RankingLojaScreenState extends State<RankingLojaScreen> {
 
   // ---------- Peças comuns ----------
 
+  /// Filtros escondidos atrás do botão redondo à esquerda,
+  /// simétrico à ação redonda à direita (limpar), perto da base
+  /// do conteúdo — linguagem da casca.
   Widget _linhaFiltros(List<Widget> chips) {
-    return SizedBox(
-      height: 38,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: chips.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, indice) => chips[indice],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            TurmoraBotaoRedondo(
+              icone: Icons.tune_rounded,
+              cor: TurmoraColors.yellow,
+              tamanho: 46,
+              tooltip: 'Filtros',
+              onTap: () => setState(() => _filtrosAbertos = !_filtrosAbertos),
+            ),
+            const Spacer(),
+            TurmoraBotaoRedondo(
+              icone: Icons.filter_alt_off_rounded,
+              cor: TurmoraColors.coral,
+              tamanho: 46,
+              tooltip: 'Limpar filtros',
+              onTap: () => setState(() {
+                _jogoFiltro = null;
+                _categoriaFiltro = null;
+                _pagina = 0;
+              }),
+            ),
+          ],
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: _filtrosAbertos
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < chips.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          chips[i],
+                        ],
+                      ],
+                    ),
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
     );
   }
 
@@ -1226,7 +1284,7 @@ class _SaldoMoedas extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: TurmoraColors.surface.withValues(alpha: 0.9),
+        color: Colors.white.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: TurmoraColors.yellow.withValues(alpha: 0.7)),
         boxShadow: [
@@ -1270,7 +1328,7 @@ class _BotaoRedondo extends StatelessWidget {
         height: 42,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: TurmoraColors.surface.withValues(alpha: 0.9),
+          color: Colors.white.withValues(alpha: 0.07),
           shape: BoxShape.circle,
           border: Border.all(color: TurmoraColors.border),
         ),

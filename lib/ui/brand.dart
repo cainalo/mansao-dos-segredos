@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'motion.dart';
 
 abstract final class TurmoraColors {
-  static const background = Color(0xFF120D2B);
-  static const backgroundLight = Color(0xFF211744);
-  static const surface = Color(0xFF2A2050);
-  static const surfaceRaised = Color(0xFF34285E);
+  // Caverna escura suave (linguagem do Dabar): fundo quase preto
+  // azulado, superfícies de vidro translúcido por cima.
+  static const background = Color(0xFF0B0E14);
+  static const backgroundLight = Color(0xFF161B26);
+  static const surface = Color(0xFF1B2230);
+  static const surfaceRaised = Color(0xFF232D3F);
   static const paper = Color(0xFFFFF8EB);
   static const ink = Color(0xFF21183E);
   static const muted = Color(0xFFC8C0DD);
@@ -48,7 +50,7 @@ ThemeData turmoraTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: TurmoraColors.surface.withValues(alpha: 0.84),
+      fillColor: Colors.white.withValues(alpha: 0.06),
       hintStyle: const TextStyle(color: TurmoraColors.muted),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       border: OutlineInputBorder(
@@ -66,11 +68,53 @@ ThemeData turmoraTheme() {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: TurmoraColors.surfaceRaised,
+      backgroundColor: const Color(0xE61B2230),
       contentTextStyle: const TextStyle(color: TurmoraColors.paper),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
   );
+}
+
+/// Fundo caverna fixo (imagem gerada) com véu escuro suave para
+/// o conteúdo respirar. Atravessa as páginas principais e as
+/// telas dos jogos: ao arrastar/trocar, só os elementos mudam.
+class TurmoraFundoCaverna extends StatelessWidget {
+  const TurmoraFundoCaverna({super.key, this.intensidade = 1});
+
+  final double intensidade;
+
+  static const String asset = 'assets/images/turmora/fundo-caverna.webp';
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: TurmoraColors.background),
+        Image.asset(
+          asset,
+          fit: BoxFit.cover,
+          alignment: Alignment.center,
+          errorBuilder: (context, erro, pilha) =>
+              const ColoredBox(color: TurmoraColors.background),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.black.withValues(alpha: 0.42 * intensidade),
+                Colors.black.withValues(alpha: 0.18 * intensidade),
+                Colors.black.withValues(alpha: 0.52 * intensidade),
+              ],
+              stops: const [0, 0.45, 1],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class TurmoraBackground extends StatelessWidget {
@@ -81,73 +125,9 @@ class TurmoraBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       fit: StackFit.expand,
-      children: [
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                TurmoraColors.backgroundLight,
-                TurmoraColors.background,
-                Color(0xFF0D1025),
-              ],
-            ),
-          ),
-        ),
-        const Positioned(
-          top: -110,
-          right: -75,
-          child: _GlowCircle(color: TurmoraColors.blue, size: 260),
-        ),
-        const Positioned(
-          bottom: -145,
-          left: -90,
-          child: _GlowCircle(color: TurmoraColors.coral, size: 300),
-        ),
-        Positioned.fill(child: CustomPaint(painter: _TurmoraPatternPainter())),
-        child,
-      ],
+      children: [const TurmoraFundoCaverna(), child],
     );
   }
-}
-
-class _GlowCircle extends StatelessWidget {
-  const _GlowCircle({required this.color, required this.size});
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [color.withValues(alpha: 0.18), Colors.transparent],
-        ),
-      ),
-    ),
-  );
-}
-
-class _TurmoraPatternPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.035)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    for (var x = -40.0; x < size.width + 80; x += 46) {
-      for (var y = 10.0; y < size.height + 40; y += 46) {
-        canvas.drawCircle(Offset(x, y), 1.6, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class TurmoraLogo extends StatelessWidget {
@@ -167,10 +147,19 @@ class TurmoraLogo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          width: markSize,
-          height: markSize,
-          child: CustomPaint(painter: TurmoraMarkPainter()),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(markSize * 0.24),
+          child: Image.asset(
+            'assets/images/turmora/logo-redemoinho.webp',
+            width: markSize,
+            height: markSize,
+            fit: BoxFit.cover,
+            errorBuilder: (context, erro, pilha) => SizedBox(
+              width: markSize,
+              height: markSize,
+              child: CustomPaint(painter: TurmoraMarkPainter()),
+            ),
+          ),
         ),
         SizedBox(width: compact ? 9 : 13),
         Column(
@@ -275,9 +264,12 @@ class TurmoraPanel extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: TurmoraColors.surface.withValues(alpha: 0.9),
+        color: Colors.white.withValues(alpha: 0.055),
         borderRadius: BorderRadius.circular(23),
-        border: Border.all(color: TurmoraColors.border),
+        border: Border.all(
+          color: TurmoraColors.yellow.withValues(alpha: 0.55),
+          width: 1.3,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.2),

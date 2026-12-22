@@ -1,4 +1,4 @@
-/// Botão flutuante de som e folha de ajustes do programa (volume,
+/// Botão flutuante de som e folha de configurações do programa (volume,
 /// mudo, música do Complete a frase e efeitos das fases).
 library;
 
@@ -80,10 +80,14 @@ class _FolhaDeSom extends StatelessWidget {
   Widget build(BuildContext context) {
     final som = ServicoDeSom.instancia;
     return Container(
-      decoration: const BoxDecoration(
-        color: TurmoraColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(27)),
-        border: Border(top: BorderSide(color: TurmoraColors.border)),
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      decoration: BoxDecoration(
+        color: const Color(0xE612141C),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: TurmoraColors.yellow.withValues(alpha: 0.8),
+          width: 1.4,
+        ),
       ),
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
       child: SafeArea(
@@ -114,7 +118,7 @@ class _FolhaDeSom extends StatelessWidget {
                   ),
                 ),
                 const Text(
-                  'SOM DO PROGRAMA',
+                  'CONFIGURAÇÕES',
                   style: TextStyle(
                     color: TurmoraColors.yellow,
                     fontSize: 9,
@@ -124,7 +128,7 @@ class _FolhaDeSom extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Trilha e efeitos',
+                  'Som do programa',
                   style: TextStyle(
                     color: TurmoraColors.paper,
                     fontSize: 22,

@@ -1060,6 +1060,7 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
     'mimica' => Icons.accessibility_new_rounded,
     'quem-sou-eu' => Icons.badge_rounded,
     'devaneio' => Icons.nightlight_round,
+    'golpe' => Icons.account_balance_rounded,
     _ => Icons.sports_esports_rounded,
   };
 

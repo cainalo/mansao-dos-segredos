@@ -746,6 +746,88 @@ const GameGuide devaneioGuide = GameGuide(
       'jogo, impossível demais deixa o narrador sem ponto.',
 );
 
+/// Guia do GOLPE — Coup com os nomes em português da edição
+/// brasileira e as expansões configuráveis (substituições de
+/// elenco e A Reforma), retratos gerados dos 10 personagens.
+const GameGuide golpeGuide = GameGuide(
+  slug: 'golpe',
+  title: 'GOLPE',
+  subtitle: 'blefe, moedas e poder',
+  capa: 'assets/images/golpe/capa.webp',
+  // Corte esmeralda e dourada sobre a caverna da casca.
+  identidade: GuiaIdentidade(
+    fundo: Color(0xFF06231A),
+    fundoClaro: Color(0xFF0E4D38),
+    destaque: Color(0xFFF2C14E),
+    destaqueSecundario: Color(0xFF2EC4A6),
+    papel: Color(0xFFFFF6E0),
+    tinta: Color(0xFF12241C),
+    acentos: [
+      Color(0xFFF2C14E),
+      Color(0xFF2EC4A6),
+      Color(0xFFB8324A),
+      Color(0xFF7A5CFF),
+      Color(0xFFFFF6E0),
+      Color(0xFF1B1B22),
+    ],
+  ),
+  objective:
+      'Você tem duas influências secretas e 2 moedas. Blefe '
+      'sobre quem você é, derrube as influências dos outros e '
+      'seja o último de pé na Corte.',
+  steps: [
+    'De 3 a 10 pessoas, cada uma no seu celular — ou sozinho '
+        'contra bots que blefam, contestam e bloqueiam.',
+    'Na sua vez: Renda +1, Ajuda Externa +2 ou Golpe de Estado '
+        'por 7 moedas derrubando uma influência de alguém.',
+    'Ou alegue um personagem: Duque taxa +3, Assassino paga 3 '
+        'e assassina, Capitão extorque 2, Embaixador troca '
+        'cartas com a Corte e Condessa bloqueia Assassinato. '
+        'Você não precisa ter a carta!',
+    'A turma pode contestar qualquer alegação ou bloqueio: '
+        'blefe perde influência; verdade faz quem contestou '
+        'perder e a carta revelada troca com a Corte.',
+    'Ajuda Externa, Assassinato e Extorsão podem ser '
+        'bloqueados alegando o personagem certo — e o bloqueio '
+        'também pode ser contestado.',
+    'Com 10 moedas ou mais, o Golpe de Estado é obrigatório. '
+        'Perdeu as duas influências, saiu. O último com '
+        'influência vence.',
+  ],
+  sections: [
+    (
+      title: 'Expansões',
+      icon: Icons.extension_rounded,
+      body:
+          'Na configuração, troque o Duque por Especulador '
+          '(Apostar) ou Burocrata (Cooperar) e o Embaixador por '
+          'Inquisidor (Examinar), Bobo da Corte (Desordem) ou '
+          'Socialista (Compartilhar).',
+    ),
+    (
+      title: 'A Reforma',
+      icon: Icons.account_balance_rounded,
+      body:
+          'Católicos e Protestantes alternados e o Asilo: mesma '
+          'religião não ataca nem bloqueia a Ajuda Externa do '
+          'outro. Conversão paga ao Asilo; Corrupção alega não '
+          'ter o Duque/substituto e leva o Asilo.',
+    ),
+    (
+      title: 'Na noite de jogos',
+      icon: Icons.nights_stay_rounded,
+      body:
+          'O GOLPE entra na votação da noite como qualquer outro '
+          'jogo: a turma vota nas expansões e o anfitrião monta '
+          'o ritmo.',
+    ),
+  ],
+  win: 'Vence o último jogador com influência na Corte.',
+  tip:
+      'Conte as cartas reveladas: se os três Duques já '
+      'apareceram, quem taxar está blefando. Conteste!',
+);
+
 /// Guias exibidos no app, na ordem do catálogo.
 const List<GameGuide> turmoraGameGuides = [
   completeFraseGuide,
@@ -755,6 +837,7 @@ const List<GameGuide> turmoraGameGuides = [
   mimicaGuide,
   quemSouEuGuide,
   devaneioGuide,
+  golpeGuide,
 ];
 
 /// Busca o guia pelo slug; retorna null se o jogo não tiver guia.
@@ -1107,14 +1190,21 @@ class _GameGuideSheetState extends State<_GameGuideSheet> {
     final ultima = _pagina >= paginas.length - 1;
     return Container(
       height: MediaQuery.sizeOf(context).height * 0.80,
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: background,
+          colors: [
+            Color.lerp(background.first, Colors.black, 0.35)!,
+            Color.lerp(background.last, Colors.black, 0.45)!,
+          ],
         ),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-        border: Border(top: BorderSide(color: identidade.destaque, width: 3)),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(
+          color: identidade.destaque.withValues(alpha: 0.9),
+          width: 1.4,
+        ),
       ),
       padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + bottom),
       child: Column(

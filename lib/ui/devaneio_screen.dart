@@ -15,8 +15,9 @@
 /// Regras que o visual respeita: explicação de cada rodada em
 /// tela inteira só avança no toque e espera todo mundo confirmar;
 /// tempo só respondendo (dica, escolha, votação); enviou, travou;
-/// nenhuma rolagem vertical — mão e mesa cabem inteiras, em pé
-/// para explicar/dicar/escolher e deitado para votar/revelar.
+/// nenhuma rolagem vertical e **sempre em pé** (pedido do Cainã):
+/// mão, mesa da votação e revelação são carrosséis de cartas
+/// grandes que passam para o lado, com espiada das vizinhas.
 library;
 
 import 'dart:async';
@@ -356,62 +357,156 @@ class _CardSonho extends StatelessWidget {
   }
 }
 
-/// Grade de cartas que cabe inteira sem rolagem: calcula o tamanho
-/// da carta pelo espaço real (colunas fixas, linhas pelo total).
-class _GradeCartas extends StatelessWidget {
-  const _GradeCartas({
+/// Carrossel de cartas grandes: uma carta central ocupando a
+/// tela, espiada das vizinhas nas bordas, arrastar para o lado
+/// (ou tocar numa vizinha / nas setas) para passar. A carta
+/// central é a selecionada — [onCentral] avisa a cada parada,
+/// inclusive a inicial.
+class _CarrosselCartas extends StatefulWidget {
+  const _CarrosselCartas({
+    super.key,
     required this.total,
-    required this.colunas,
     required this.item,
+    this.indiceInicial = 0,
+    this.onCentral,
   });
 
   final int total;
-  final int colunas;
-  final Widget Function(int indice, double largura, double altura) item;
+  final Widget Function(int indice, bool central) item;
+  final int indiceInicial;
+  final ValueChanged<int>? onCentral;
+
+  @override
+  State<_CarrosselCartas> createState() => _CarrosselCartasState();
+}
+
+class _CarrosselCartasState extends State<_CarrosselCartas> {
+  late int _atual = widget.total == 0
+      ? 0
+      : widget.indiceInicial.clamp(0, widget.total - 1);
+  late final PageController _controller = PageController(
+    viewportFraction: 0.80,
+    initialPage: _atual,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // Sincroniza a seleção com a carta central inicial.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.total > 0) widget.onCentral?.call(_atual);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _irPara(int indice) {
+    if (widget.total == 0) return;
+    _controller.animateToPage(
+      indice.clamp(0, widget.total - 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _aoParar(int indice) {
+    if (indice == _atual) return;
+    ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+    setState(() => _atual = indice);
+    widget.onCentral?.call(indice);
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (total == 0) return const SizedBox.shrink();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const espaco = 10.0;
-        final linhas = (total / colunas).ceil();
-        var largura = (constraints.maxWidth - espaco * (colunas - 1)) / colunas;
-        var altura = largura / 0.72;
-        final alturaMaxima =
-            (constraints.maxHeight - espaco * (linhas - 1)) / linhas;
-        if (altura > alturaMaxima) {
-          altura = alturaMaxima;
-          largura = altura * 0.72;
-        }
-        // Linhas fixas: o Wrap refluía quando a carta encolhia
-        // pela altura e juntava cartas demais numa linha só.
-        return Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var linha = 0; linha < linhas; linha++) ...[
-              if (linha > 0) const SizedBox(height: espaco),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (
-                    var i = linha * colunas;
-                    i < total && i < (linha + 1) * colunas;
-                    i++
-                  ) ...[
-                    if (i > linha * colunas) const SizedBox(width: espaco),
-                    SizedBox(
-                      width: largura,
-                      height: altura,
-                      child: item(i, largura, altura),
+    if (widget.total == 0) return const SizedBox.shrink();
+    return Column(
+      children: [
+        Expanded(
+          child: PageView.builder(
+            controller: _controller,
+            onPageChanged: _aoParar,
+            itemCount: widget.total,
+            itemBuilder: (context, i) {
+              final central = i == _atual;
+              return GestureDetector(
+                onTap: () {
+                  if (central) {
+                    ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+                    widget.onCentral?.call(i);
+                  } else {
+                    _irPara(i);
+                  }
+                },
+                child: AnimatedOpacity(
+                  opacity: central ? 1 : 0.65,
+                  duration: const Duration(milliseconds: 220),
+                  child: AnimatedScale(
+                    scale: central ? 1 : 0.92,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 6,
+                      ),
+                      child: widget.item(i, central),
                     ),
-                  ],
-                ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                tooltip: 'Carta anterior',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.chevron_left_rounded, color: _lavanda),
+                onPressed: _atual > 0 ? () => _irPara(_atual - 1) : null,
+              ),
+              Text(
+                '${_atual + 1} de ${widget.total}',
+                style: _textoSonho(
+                  tamanho: 12.5,
+                  cor: _luaClara,
+                  peso: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(width: 10),
+              for (var i = 0; i < widget.total; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                  width: i == _atual ? 18 : 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: i == _atual ? _lua : _creme.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              const SizedBox(width: 10),
+              const Icon(Icons.swipe_rounded, size: 16, color: _lavanda),
+              IconButton(
+                tooltip: 'Próxima carta',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.chevron_right_rounded, color: _lavanda),
+                onPressed: _atual < widget.total - 1
+                    ? () => _irPara(_atual + 1)
+                    : null,
               ),
             ],
-          ],
-        );
-      },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1131,8 +1226,6 @@ class _DevaneioViewState extends State<DevaneioView> {
   int _ultimoSegundo = -1;
 
   String get _fase => pvStr(widget.view['fase'], 'aguardando');
-  bool get _deitada =>
-      _fase == 'votacao' || _fase == 'revelacao' || _fase == 'fim';
 
   @override
   void initState() {
@@ -1161,7 +1254,8 @@ class _DevaneioViewState extends State<DevaneioView> {
   }
 
   void _aplicarFase() {
-    partyAplicarOrientacao(_deitada);
+    // Só vertical, em todas as fases (pedido do Cainã).
+    partyAplicarOrientacao(false);
     if (_fase == _faseSom) return;
     final anterior = _faseSom;
     _faseSom = _fase;
@@ -1228,7 +1322,6 @@ class _DevaneioViewState extends State<DevaneioView> {
               ),
             ),
           ),
-          PartyAvisoGirar(querDeitada: _deitada),
         ],
       ),
     );
@@ -1301,7 +1394,7 @@ class _DevaneioViewState extends State<DevaneioView> {
       euConfirmei: pvBool(widget.view['euConfirmei']),
       rotulo: rotulo,
       cor: _turquesa,
-      compacto: _deitada,
+      compacto: false,
       onConfirmar: () => _agir('confirmar'),
     );
   }
@@ -1319,7 +1412,6 @@ class _DevaneioViewState extends State<DevaneioView> {
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final deitada = constraints.maxWidth > constraints.maxHeight;
               final conteudo = <Widget>[
                 Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1328,7 +1420,7 @@ class _DevaneioViewState extends State<DevaneioView> {
                       avatarId: pvAvatarId(narrador),
                       corId: pvCorId(narrador),
                       estilo: pvEstilo(narrador),
-                      size: deitada ? 64 : 76,
+                      size: 76,
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -1379,21 +1471,18 @@ class _DevaneioViewState extends State<DevaneioView> {
                   ),
                 ),
               ];
-              return deitada
-                  ? Row(
-                      children: [
-                        Expanded(child: conteudo[0]),
-                        const SizedBox(width: 16),
-                        Expanded(flex: 2, child: conteudo[1]),
-                      ],
-                    )
-                  : Column(
-                      children: [
-                        Expanded(child: conteudo[0]),
-                        const SizedBox(height: 14),
-                        Expanded(flex: 2, child: conteudo[1]),
-                      ],
-                    );
+              return Column(
+                children: [
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(width: 330, child: conteudo[0]),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Expanded(flex: 2, child: conteudo[1]),
+                ],
+              );
             },
           ),
         ),
@@ -1461,20 +1550,15 @@ class _DevaneioViewState extends State<DevaneioView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _topo('${pvStr(view['narradorNome'])} está sonhando a dica…'),
-          const Spacer(),
-          const Center(
-            child: Icon(Icons.nightlight_round, color: _lua, size: 76),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           Text(
-            'Enquanto isso, olhe sua mão e imagine quais cartas '
-            'poderiam virar isca.',
+            'Enquanto isso, passe suas cartas para o lado e imagine '
+            'quais poderiam virar isca.',
             textAlign: TextAlign.center,
-            style: _textoSonho(cor: _lavanda, tamanho: 15),
+            style: _textoSonho(cor: _lavanda, tamanho: 14),
           ),
-          const SizedBox(height: 20),
-          SizedBox(height: 150, child: _minhaMao(selecionavel: false)),
-          const Spacer(),
+          const SizedBox(height: 10),
+          Expanded(child: _minhaMao(selecionavel: false)),
         ],
       );
     }
@@ -1534,29 +1618,31 @@ class _DevaneioViewState extends State<DevaneioView> {
   }
 
   Widget _minhaMao({required bool selecionavel}) {
-    final mao = pvMapList(widget.view['minhaMao']);
-    final colunas = mao.length > 6 ? 4 : 3;
-    return _GradeCartas(
-      total: mao.length,
-      colunas: colunas,
-      item: (i, largura, altura) {
-        final carta = _cartaDaVisao(mao[i]);
-        if (carta == null) return const SizedBox.shrink();
-        final selecionada = _cartaSelecionada == carta.id;
-        return GestureDetector(
-          onTap: selecionavel
-              ? () {
-                  ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
-                  setState(() => _cartaSelecionada = carta.id);
-                }
-              : null,
-          child: AnimatedScale(
-            scale: selecionada ? 1.05 : 1,
-            duration: const Duration(milliseconds: 180),
-            child: DevaneioCartaArte(carta: carta, selecionada: selecionada),
-          ),
-        );
-      },
+    final cartas = [
+      for (final entrada in pvMapList(widget.view['minhaMao']))
+        ?_cartaDaVisao(entrada),
+    ];
+    final indiceInicial = cartas.indexWhere((c) => c.id == _cartaSelecionada);
+    return _CarrosselCartas(
+      key: ValueKey(
+        'mao-$_fase-${pvInt(widget.view['rodada'])}-'
+        '${cartas.map((c) => c.id).join(',')}',
+      ),
+      total: cartas.length,
+      indiceInicial: indiceInicial < 0 ? 0 : indiceInicial,
+      onCentral: selecionavel
+          ? (i) {
+              if (_cartaSelecionada != cartas[i].id) {
+                setState(() => _cartaSelecionada = cartas[i].id);
+              }
+            }
+          : null,
+      item: (i, central) => Center(
+        child: AspectRatio(
+          aspectRatio: 0.64,
+          child: DevaneioCartaArte(carta: cartas[i], selecionada: central),
+        ),
+      ),
     );
   }
 
@@ -1658,83 +1744,98 @@ class _DevaneioViewState extends State<DevaneioView> {
     final minhaCarta = view['minhaCartaId'] is num
         ? (view['minhaCartaId'] as num).round()
         : null;
-    final mesa = pvMapList(view['mesa']);
+    final cartas = [
+      for (final entrada in pvMapList(view['mesa']))
+        ?_cartaDaVisao(entrada['carta']),
+    ];
+    // Começa no voto já dado, ou na primeira carta votável
+    // (nunca na própria); dá para passar por todas, inclusive a sua.
+    var indiceInicial = cartas.indexWhere((c) => c.id == meuVoto);
+    if (indiceInicial < 0) {
+      indiceInicial = cartas.indexWhere((c) => c.id != minhaCarta);
+    }
+    if (indiceInicial < 0) indiceInicial = 0;
+    final podeVotar = !souNarrador && meuVoto == null;
+    final centralEhMinha =
+        _cartaSelecionada != null && _cartaSelecionada == minhaCarta;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _topo(
-                souNarrador
-                    ? 'A turma procura a sua carta…'
-                    : meuVoto != null
-                    ? 'Voto enviado! Aguardando…'
-                    : 'Qual é a carta do narrador?',
-              ),
-            ),
-            const SizedBox(width: 14),
-            SizedBox(width: 300, child: _bannerDica()),
-          ],
+        _topo(
+          souNarrador
+              ? 'A turma procura a sua carta…'
+              : meuVoto != null
+              ? 'Voto enviado! Aguardando…'
+              : 'Qual é a carta do narrador?',
         ),
         const SizedBox(height: 10),
+        _bannerDica(),
+        const SizedBox(height: 8),
         Expanded(
-          child: _GradeCartas(
-            total: mesa.length,
-            colunas: mesa.length <= 4
-                ? mesa.length
-                : (mesa.length <= 8 ? 4 : 6),
-            item: (i, largura, altura) {
-              final carta = _cartaDaVisao(mesa[i]['carta']);
-              if (carta == null) return const SizedBox.shrink();
+          child: _CarrosselCartas(
+            key: ValueKey(
+              'mesa-votacao-${pvInt(view['rodada'])}-'
+              '${cartas.map((c) => c.id).join(',')}',
+            ),
+            total: cartas.length,
+            indiceInicial: indiceInicial,
+            onCentral: podeVotar
+                ? (i) {
+                    if (_cartaSelecionada != cartas[i].id) {
+                      setState(() => _cartaSelecionada = cartas[i].id);
+                    }
+                  }
+                : null,
+            item: (i, central) {
+              final carta = cartas[i];
               final ehMinha = carta.id == minhaCarta;
               final votada = carta.id == meuVoto;
-              final selecionada = carta.id == _cartaSelecionada || votada;
-              return GestureDetector(
-                onTap: souNarrador || meuVoto != null || ehMinha
-                    ? null
-                    : () {
-                        ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
-                        setState(() => _cartaSelecionada = carta.id);
-                      },
-                child: DevaneioCartaArte(
-                  carta: carta,
-                  selecionada: selecionada,
-                  apagada: ehMinha,
-                  selo: ehMinha
-                      ? _selo('SUA', _turquesa)
-                      : votada
-                      ? _selo('VOTO', _lua)
-                      : null,
+              return Center(
+                child: AspectRatio(
+                  aspectRatio: 0.64,
+                  child: DevaneioCartaArte(
+                    carta: carta,
+                    selecionada: central || votada,
+                    apagada: ehMinha && !central,
+                    selo: ehMinha
+                        ? _selo('SUA', _turquesa)
+                        : votada
+                        ? _selo('VOTO', _lua)
+                        : null,
+                  ),
                 ),
               );
             },
           ),
         ),
-        if (!souNarrador && meuVoto == null) ...[
-          const SizedBox(height: 10),
-          Center(
-            child: SizedBox(
-              width: 320,
-              child: _BotaoSonho(
-                rotulo: 'Votar nesta carta',
-                icone: Icons.how_to_vote_rounded,
-                compacto: true,
-                onPressed: _cartaSelecionada == null
-                    ? null
-                    : () => _agir('votar', {'cartaId': _cartaSelecionada}),
-              ),
-            ),
+        const SizedBox(height: 10),
+        if (podeVotar)
+          _BotaoSonho(
+            rotulo: centralEhMinha
+                ? 'Sua carta — passe para outra'
+                : 'Votar nesta carta',
+            icone: centralEhMinha
+                ? Icons.swipe_rounded
+                : Icons.how_to_vote_rounded,
+            onPressed: _cartaSelecionada == null || centralEhMinha
+                ? null
+                : () => _agir('votar', {'cartaId': _cartaSelecionada}),
+          )
+        else
+          Text(
+            souNarrador
+                ? 'Passe as cartas para o lado e veja as iscas da turma.'
+                : 'Passe as cartas para o lado enquanto a turma vota.',
+            textAlign: TextAlign.center,
+            style: _textoSonho(cor: _lavanda, tamanho: 13.5),
           ),
-        ],
       ],
     );
   }
 
   Widget _selo(String texto, Color cor) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
         color: cor,
         borderRadius: BorderRadius.circular(999),
@@ -1744,7 +1845,7 @@ class _DevaneioViewState extends State<DevaneioView> {
         texto,
         style: const TextStyle(
           color: _tinta,
-          fontSize: 10,
+          fontSize: 12.5,
           fontWeight: FontWeight.w900,
           letterSpacing: 0.8,
         ),
@@ -1765,142 +1866,140 @@ class _DevaneioViewState extends State<DevaneioView> {
         'Ninguém achou! $narradorNome não pontua e os outros ganham +2.',
       _ => 'Alguns acharam: $narradorNome e quem acertou ganham +3.',
     };
-    return Row(
+    final indiceNarrador = mesa.indexWhere((e) => pvBool(e['ehDoNarrador']));
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _topo('A carta do narrador era…'),
+        const SizedBox(height: 10),
+        _bannerDica(),
+        const SizedBox(height: 8),
         Expanded(
-          flex: 3,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _topo('A carta do narrador era…'),
-              const SizedBox(height: 8),
-              Expanded(
-                child: _GradeCartas(
-                  total: mesa.length,
-                  colunas: mesa.length <= 4
-                      ? mesa.length
-                      : (mesa.length <= 8 ? 4 : 6),
-                  item: (i, largura, altura) {
-                    final entrada = mesa[i];
-                    final carta = _cartaDaVisao(entrada['carta']);
-                    if (carta == null) return const SizedBox.shrink();
-                    final ehNarrador = pvBool(entrada['ehDoNarrador']);
-                    final dono = _jogador(pvStr(entrada['donoId']));
-                    final votos = pvStrList(entrada['votos']);
-                    return Column(
-                      children: [
-                        Expanded(
-                          child: DevaneioCartaArte(
-                            carta: carta,
-                            selecionada: ehNarrador,
-                            selo: ehNarrador ? _selo('NARRADOR', _lua) : null,
-                          ),
+          child: _CarrosselCartas(
+            key: ValueKey(
+              'mesa-revelacao-${pvInt(view['rodada'])}-${mesa.length}',
+            ),
+            total: mesa.length,
+            indiceInicial: indiceNarrador < 0 ? 0 : indiceNarrador,
+            item: (i, central) {
+              final entrada = mesa[i];
+              final carta = _cartaDaVisao(entrada['carta']);
+              if (carta == null) return const SizedBox.shrink();
+              final ehNarrador = pvBool(entrada['ehDoNarrador']);
+              final dono = _jogador(pvStr(entrada['donoId']));
+              final votos = pvStrList(entrada['votos']);
+              return Column(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: AspectRatio(
+                        aspectRatio: 0.64,
+                        child: DevaneioCartaArte(
+                          carta: carta,
+                          selecionada: ehNarrador || central,
+                          selo: ehNarrador ? _selo('NARRADOR', _lua) : null,
                         ),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            PlayerAvatar(
-                              avatarId: pvAvatarId(dono),
-                              corId: pvCorId(dono),
-                              estilo: pvEstilo(dono),
-                              size: 22,
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                pvStr(entrada['donoNome']),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: _textoSonho(
-                                  tamanho: 11.5,
-                                  peso: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            if (votos.isNotEmpty) ...[
-                              const SizedBox(width: 6),
-                              const Icon(
-                                Icons.how_to_vote_rounded,
-                                color: _lua,
-                                size: 15,
-                              ),
-                              Text(
-                                '${votos.length}',
-                                style: _textoSonho(
-                                  tamanho: 11.5,
-                                  cor: _luaClara,
-                                  peso: FontWeight.w900,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        SizedBox(
-          width: 250,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _bannerDica(),
-              const SizedBox(height: 7),
-              _CardSonho(
-                child: Text(
-                  resumo,
-                  style: _textoSonho(cor: _tinta, tamanho: 12.5),
-                ),
-              ),
-              const SizedBox(height: 7),
-              // Top 3 compacto: o placar inteiro com 12 jogadores
-              // estourava o painel; o completo aparece no pódio.
-              for (final entrada in pvMapList(view['placar']).take(3))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.emoji_events_rounded,
-                        size: 15,
-                        color: _lua,
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      PlayerAvatar(
+                        avatarId: pvAvatarId(dono),
+                        corId: pvCorId(dono),
+                        estilo: pvEstilo(dono),
+                        size: 28,
+                      ),
+                      const SizedBox(width: 7),
+                      Flexible(
                         child: Text(
-                          pvStr(entrada['nome']),
+                          ehNarrador
+                              ? '${pvStr(entrada['donoNome'])} · narrador'
+                              : pvStr(entrada['donoNome']),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: _textoSonho(
-                            tamanho: 13,
-                            peso: FontWeight.w800,
+                            tamanho: 14.5,
+                            peso: FontWeight.w900,
                           ),
                         ),
                       ),
+                      const SizedBox(width: 10),
+                      Icon(
+                        Icons.how_to_vote_rounded,
+                        color: votos.isEmpty ? _lavanda : _lua,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 4),
                       Text(
-                        '${pvInt(entrada['pontos'])} pts',
+                        votos.length == 1 ? '1 voto' : '${votos.length} votos',
                         style: _textoSonho(
-                          tamanho: 13,
-                          cor: _luaClara,
+                          tamanho: 13.5,
+                          cor: votos.isEmpty ? _lavanda : _luaClara,
                           peso: FontWeight.w900,
                         ),
                       ),
                     ],
                   ),
-                ),
-              const Spacer(),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
+        _CardSonho(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          child: Column(
+            children: [
+              Text(
+                resumo,
+                textAlign: TextAlign.center,
+                style: _textoSonho(cor: _tinta, tamanho: 13),
+              ),
               const SizedBox(height: 8),
-              _confirmarBar('Próxima rodada', compacto: true),
+              // Top 3 numa linha: o placar inteiro aparece no pódio.
+              Row(
+                children: [
+                  for (final entrada in pvMapList(view['placar']).take(3))
+                    Expanded(
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.emoji_events_rounded,
+                            size: 16,
+                            color: _indigo,
+                          ),
+                          Text(
+                            pvStr(entrada['nome']),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: _textoSonho(
+                              cor: _tinta,
+                              tamanho: 12.5,
+                              peso: FontWeight.w900,
+                            ),
+                          ),
+                          Text(
+                            '${pvInt(entrada['pontos'])} pts',
+                            style: _textoSonho(
+                              cor: _indigo,
+                              tamanho: 12,
+                              peso: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
+        const SizedBox(height: 10),
+        _confirmarBar('Próxima rodada', compacto: true),
       ],
     );
   }
@@ -1911,77 +2010,64 @@ class _DevaneioViewState extends State<DevaneioView> {
     final placar = pvMapList(view['placar']);
     final vencedor = placar.isEmpty ? const <String, Object?>{} : placar.first;
     final euVenci = pvStr(vencedor['id']) == pvStr(view['meuId']);
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.nightlight_round, color: _lua, size: 64),
-              const SizedBox(height: 12),
-              Text(
-                euVenci ? 'Você sonhou melhor!' : 'Fim do devaneio!',
-                textAlign: TextAlign.center,
-                style: _tituloSonho(tamanho: 30, respiro: 0.4),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                euVenci
-                    ? 'A turma que se cuide na revanche.'
-                    : '${pvStr(vencedor['nome'])} venceu com '
-                          '${pvInt(vencedor['pontos'])} pontos.',
-                textAlign: TextAlign.center,
-                style: _textoSonho(cor: _lavanda, tamanho: 15),
-              ),
-              const SizedBox(height: 22),
-              if (widget.isHost)
-                SizedBox(
-                  width: 280,
-                  child: _BotaoSonho(
-                    rotulo: 'Revanche!',
-                    icone: Icons.replay_rounded,
-                    cor: _coral,
-                    corTexto: _creme,
-                    onPressed: () => _agir('revanche'),
-                  ),
-                )
-              else
-                Text(
-                  'Esperando o anfitrião decidir a revanche…',
-                  style: _textoSonho(cor: _lavanda, tamanho: 13.5),
-                ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: 280,
-                child: _BotaoSonho(
-                  rotulo: 'Voltar',
-                  icone: Icons.home_rounded,
-                  cor: _creme.withValues(alpha: 0.16),
-                  corTexto: _creme,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-              ),
-            ],
-          ),
+        const Icon(Icons.nightlight_round, color: _lua, size: 52),
+        const SizedBox(height: 8),
+        Text(
+          euVenci ? 'Você sonhou melhor!' : 'Fim do devaneio!',
+          textAlign: TextAlign.center,
+          style: _tituloSonho(tamanho: 29, respiro: 0.4),
         ),
-        const SizedBox(width: 18),
-        SizedBox(
-          width: 300,
+        const SizedBox(height: 6),
+        Text(
+          euVenci
+              ? 'A turma que se cuide na revanche.'
+              : '${pvStr(vencedor['nome'])} venceu com '
+                    '${pvInt(vencedor['pontos'])} pontos.',
+          textAlign: TextAlign.center,
+          style: _textoSonho(cor: _lavanda, tamanho: 15),
+        ),
+        const SizedBox(height: 14),
+        Expanded(
           child: Center(
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: SizedBox(
-                width: 300,
+                width: 354,
                 child: PartyPlacar(
                   placar: placar,
                   meuId: pvStr(view['meuId']),
                   mostrarRodada: false,
-                  compacto: true,
+                  compacto: placar.length > 8,
                 ),
               ),
             ),
           ),
+        ),
+        const SizedBox(height: 14),
+        if (widget.isHost)
+          _BotaoSonho(
+            rotulo: 'Revanche!',
+            icone: Icons.replay_rounded,
+            cor: _coral,
+            corTexto: _creme,
+            onPressed: () => _agir('revanche'),
+          )
+        else
+          Text(
+            'Esperando o anfitrião decidir a revanche…',
+            textAlign: TextAlign.center,
+            style: _textoSonho(cor: _lavanda, tamanho: 13.5),
+          ),
+        const SizedBox(height: 10),
+        _BotaoSonho(
+          rotulo: 'Voltar',
+          icone: Icons.home_rounded,
+          cor: _creme.withValues(alpha: 0.16),
+          corTexto: _creme,
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
       ],
     );

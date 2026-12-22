@@ -11,6 +11,7 @@ import 'package:mansao_dos_segredos/ui/capa_jogo.dart';
 import 'package:mansao_dos_segredos/ui/complete_frase_screen.dart';
 import 'package:mansao_dos_segredos/ui/desenho_screen.dart';
 import 'package:mansao_dos_segredos/ui/devaneio_screen.dart';
+import 'package:mansao_dos_segredos/ui/golpe_screen.dart';
 import 'package:mansao_dos_segredos/ui/impostor_screen.dart';
 import 'package:mansao_dos_segredos/ui/integracao_turmora.dart';
 import 'package:mansao_dos_segredos/ui/mimica_screen.dart';
@@ -36,6 +37,7 @@ void main() {
       JogoTurmora.corpoFala: MimicaSoloScreen,
       JogoTurmora.codinome: QuemSouEuSoloScreen,
       JogoTurmora.devaneio: DevaneioSoloScreen,
+      JogoTurmora.golpe: GolpeSoloScreen,
     };
     final setups = <Type>{
       CompleteFraseSetupScreen,
@@ -47,6 +49,7 @@ void main() {
       MimicaSetupScreen,
       QuemSouEuSetupScreen,
       DevaneioSetupScreen,
+      GolpeSetupScreen,
     };
     for (final jogo in JogoTurmora.values) {
       final tela = telaPartidaSoloDaNoite(

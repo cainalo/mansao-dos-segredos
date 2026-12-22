@@ -1255,16 +1255,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
 
-      // Catálogo: perfil + card do jogo atual.
-      expect(find.text('JOGOS DA TURMA'), findsOneWidget);
-      expect(find.text('SEU PERSONAGEM'), findsOneWidget);
+      // Casca 4.8.0: página de jogos, perfil flutuante e card.
+      expect(find.text('Jogos da turma'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Seu personagem')), findsWidgets);
       expect(find.text('REMATE'), findsOneWidget);
-      // Ambiente em destaque + solo + QR (arquitetura 4.4.0).
-      expect(find.text('Criar noite de jogos'), findsOneWidget);
+      // Noite é página da casca (ícone na barra inferior); solo +
+      // QR ficam na página de jogos.
+      expect(find.byIcon(Icons.groups_rounded), findsWidgets);
       expect(find.text('Jogar sozinho'), findsOneWidget);
       expect(find.text('Entrar com QR'), findsOneWidget);
       expect(find.text('Criar sala e mostrar QR codes'), findsNothing);
-      expect(find.byTooltip('Como jogar'), findsNWidgets(7)); // um por jogo
+      expect(find.byTooltip('Como jogar'), findsNWidgets(8)); // um por jogo
 
       // Tocar no card abre a capa; toque entra (guia 1ª vez por cima).
       await tester.tap(find.text('REMATE'));

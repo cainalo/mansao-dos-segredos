@@ -2056,9 +2056,13 @@ Future<PlayerProfile?> showPlayerProfileSheet(
   return showModalBottomSheet<PlayerProfile>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: TurmoraColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    backgroundColor: const Color(0xF212141C),
+    shape: RoundedRectangleBorder(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      side: BorderSide(
+        color: TurmoraColors.mint.withValues(alpha: 0.8),
+        width: 1.4,
+      ),
     ),
     builder: (sheetContext) {
       final tela = MediaQuery.sizeOf(sheetContext);

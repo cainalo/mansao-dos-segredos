@@ -24,6 +24,7 @@ import '../data/stop_categories.dart';
 import '../game/ambiente_noite.dart';
 import '../game/complete_frase_engine.dart';
 import '../game/devaneio_engine.dart';
+import '../game/golpe_engine.dart';
 import '../game/desenho_engine.dart';
 import '../game/impostor_engine.dart';
 import '../game/mimica_engine.dart';
@@ -31,6 +32,7 @@ import '../game/quem_sou_eu_engine.dart';
 import '../game/stop_engine.dart';
 import 'complete_frase_adapter.dart';
 import 'devaneio_adapter.dart';
+import 'golpe_adapter.dart';
 import 'desenho_adapter.dart';
 import 'impostor_adapter.dart';
 import 'mimica_adapter.dart';
@@ -190,6 +192,37 @@ DevaneioConfig configDevaneioNoite(
   },
 );
 
+/// Expansões votadas da noite viram a configuração do GOLPE:
+/// `reforma` liga A Reforma; Especulador/Burocrata substituem o
+/// Duque e Inquisidor/Bobo da Corte/Socialista substituem o
+/// Embaixador (se dois do mesmo slot forem votados, vale o
+/// primeiro da lista de itens votados).
+GolpeConfig configGolpeNoite(
+  ConfiguracaoGeralAmbiente geral,
+  List<String> itens,
+) {
+  String slot(List<String> opcoes, String padrao) {
+    for (final item in itens) {
+      if (opcoes.contains(item)) return item;
+    }
+    return padrao;
+  }
+
+  return GolpeConfig(
+    segundosResposta: _maisPerto(geral.tempoSegundos.clamp(10, 300), const [
+      15,
+      25,
+      40,
+    ]),
+    slotDuque: slot(const ['especulador', 'burocrata'], 'duque'),
+    slotEmbaixador: slot(
+      const ['inquisidor', 'bobo', 'socialista'],
+      'embaixador',
+    ),
+    reforma: itens.contains('reforma'),
+  );
+}
+
 /// Adaptador real de cada jogo já configurado pela votação.
 GameAdapter criarAdaptadorJogoNoite(
   String jogoId,
@@ -209,11 +242,12 @@ GameAdapter criarAdaptadorJogoNoite(
   'mimica' => MimicaAdapter(config: configCorpoFalaNoite(geral, itens)),
   'quem-sou-eu' => QuemSouEuAdapter(config: configCodinomeNoite(geral, itens)),
   'devaneio' => DevaneioAdapter(config: configDevaneioNoite(geral, itens)),
+  'golpe' => GolpeAdapter(config: configGolpeNoite(geral, itens)),
   _ => throw ArgumentError('Jogo desconhecido no ambiente: $jogoId'),
 };
 
 /// Pontos finais por jogador a partir da visão do pódio de um jogo
-/// (`placar` com `id` + `pontos`, como todos os sete expõem).
+/// (`placar` com `id` + `pontos`, como todos os oito expõem).
 Map<String, int> pontosFinaisDaVisao(Map<String, Object?> view) {
   final pontos = <String, int>{};
   final placar = view['placar'];

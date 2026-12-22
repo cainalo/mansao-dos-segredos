@@ -1,21 +1,14 @@
-/// Tela inicial da Turmora (integração 4.4.0 + ambiente da noite).
+/// Tela inicial da Turmora na casca nova (linguagem do Dabar):
+/// fundo caverna fixo, topo flutuante só com personagem | logo |
+/// configurações, páginas principais arrastando para o lado — Jogos,
+/// Noite, Ranking/Loja, Missões e Perfil — e barra inferior
+/// flutuante só de ícones, com som ao arrastar e ao tocar.
 ///
-/// Primeiros 10 segundos, sem rolagem vertical e nada escondido:
-///
-/// * topo: personagem (avatar com itens equipados da loja), nome,
-///   título equipado, moedas e sequência de dias;
-/// * **Criar noite de jogos** em destaque — a experiência em grupo
-///   desde o início (ambiente: entrar, montar personagem, navegar
-///   pelos jogos, votar, fila da noite, configuração votada);
-/// * Jogar sozinho e Entrar com QR logo abaixo;
-/// * os 7 jogos em grade que cabe inteira (REMATE, STOP, RABISCO,
-///   FARSANTE, CORPO FALA, CODINOME, DEVANEIO — nome + subtítulo),
-///   tocar abre a capa do jogo e o toque seguinte entra;
-/// * Ranking, Loja, Coleção e Missões do dia visíveis, com selo
-///   quando há moeda de missão para resgatar.
-///
-/// O fluxo antigo (card → capa → escolha de modo → configurar)
-/// continua funcionando; ele só não é mais o único caminho.
+/// Primeiros 10 segundos na página de Jogos: os 8 jogos em cards
+/// grandes que rolam com a página, Jogar sozinho e Entrar com
+/// QR; a noite de
+/// jogos tem página própria em destaque. Tocar num jogo abre a
+/// capa e o toque seguinte entra.
 library;
 
 import 'dart:async';
@@ -43,6 +36,7 @@ import 'party_common.dart' show ModoDeJogo;
 import 'player_avatar.dart';
 import 'ranking_loja_screen.dart';
 import 'sound_control.dart';
+import 'turmora_shell.dart';
 import 'update_modal.dart';
 
 class TurmoraApp extends StatelessWidget {
@@ -178,60 +172,43 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
 
   void _jogarSozinho() {
     ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Container(
-        decoration: const BoxDecoration(
-          color: TurmoraColors.backgroundLight,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-          border: Border(
-            top: BorderSide(color: TurmoraColors.yellow, width: 3),
+    mostrarFolhaTurmora<void>(
+      context,
+      titulo: 'Jogar sozinho',
+      icone: Icons.smart_toy_rounded,
+      cor: TurmoraColors.mint,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Escolha o jogo: os bots entram na mesa com você.',
+            style: TextStyle(
+              color: TurmoraColors.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Jogar sozinho',
-              style: TextStyle(
-                color: TurmoraColors.paper,
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Escolha o jogo: os bots entram na mesa com você.',
-              style: TextStyle(
-                color: TurmoraColors.muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 16),
-            for (final jogo in JogoTurmora.values) ...[
-              _LinhaEscolhaJogo(
-                jogo: jogo,
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  unawaited(
-                    _open(
-                      () => abrirJogoTurmora(
-                        context,
-                        jogo,
-                        modoInicial: ModoDeJogo.solo,
-                      ),
+          const SizedBox(height: 16),
+          for (final jogo in JogoTurmora.values) ...[
+            _LinhaEscolhaJogo(
+              jogo: jogo,
+              onTap: () {
+                Navigator.of(context).pop();
+                unawaited(
+                  _open(
+                    () => abrirJogoTurmora(
+                      context,
+                      jogo,
+                      modoInicial: ModoDeJogo.solo,
                     ),
-                  );
-                },
-              ),
-              const SizedBox(height: 9),
-            ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 9),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -564,68 +541,210 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: TurmoraColors.background,
-      body: TurmoraBackground(
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final deitada = constraints.maxWidth > constraints.maxHeight;
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                child: deitada ? _conteudoDeitado() : _conteudoEmPe(),
-              );
-            },
+    return TurmoraCasca(
+      perfil: Semantics(
+        button: true,
+        label: 'Seu personagem. Toque para personalizar',
+        child: GestureDetector(
+          onTap: _personalizar,
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.07),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: corDoJogador(_profileExibicao.corId)
+                    .withValues(alpha: 0.9),
+                width: 1.4,
+              ),
+            ),
+            child: PlayerAvatar(
+              avatarId: _profileExibicao.avatarId,
+              corId: _profileExibicao.corId,
+              size: 40,
+              estilo: _profileExibicao.estilo,
+            ),
           ),
         ),
+      ),
+      // Topo só com três elementos: perfil | logo | configurações.
+      // Som mora dentro das configurações; baixar pelo QR fica na
+      // página da Noite.
+      acoesTopo: TurmoraBotaoRedondo(
+        icone: Icons.settings_rounded,
+        cor: TurmoraColors.mint,
+        tamanho: 46,
+        tooltip: 'Configurações',
+        onTap: () => mostrarFolhaDeSom(context),
+      ),
+      paginas: [
+        TurmoraPaginaCasca(
+          icone: Icons.sports_esports_rounded,
+          rotulo: 'Jogos',
+          cor: TurmoraColors.yellow,
+          conteudo: _paginaJogos(),
+        ),
+        TurmoraPaginaCasca(
+          icone: Icons.groups_rounded,
+          rotulo: 'Noite de jogos',
+          cor: TurmoraColors.coral,
+          conteudo: _paginaNoite(),
+        ),
+        TurmoraPaginaCasca(
+          icone: Icons.emoji_events_rounded,
+          rotulo: 'Ranking e loja',
+          cor: TurmoraColors.yellow,
+          conteudo: RankingLojaScreen(
+            nomeJogador: _profile.nome.trim().isEmpty
+                ? 'Você'
+                : _profile.nome.trim(),
+            avatarId: _profile.avatarId,
+            corId: _profile.corId,
+            estiloEncode: _profile.estilo.encode(),
+            embutido: true,
+          ),
+        ),
+        TurmoraPaginaCasca(
+          icone: Icons.flag_rounded,
+          rotulo: 'Missões',
+          cor: TurmoraColors.blue,
+          selo: _moedasMissoesResgataveis > 0
+              ? '+$_moedasMissoesResgataveis'
+              : null,
+          conteudo: MissoesScreen(perfil: _profileExibicao, embutido: true),
+        ),
+        TurmoraPaginaCasca(
+          icone: Icons.person_rounded,
+          rotulo: 'Perfil',
+          cor: TurmoraColors.mint,
+          conteudo: _paginaPerfil(),
+        ),
+      ],
+    );
+  }
+
+  /// Página de jogos: cards grandes, um por linha em pé (dois
+  /// deitada), no estilo dos cards do Dabar — vidro transparente
+  /// com borda fina na cor do jogo. A página inteira rola:
+  /// título e botões sobem junto e os cards passam por baixo da
+  /// casca flutuante.
+  Widget _paginaJogos() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final deitada = constraints.maxWidth > constraints.maxHeight;
+        return ListView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            respiroTopoCasca(context),
+            16,
+            respiroBaseCasca(context),
+          ),
+          children: [
+            AnimatedSize(
+              duration: TurmoraMotion.swap,
+              curve: TurmoraMotion.curve,
+              alignment: Alignment.topCenter,
+              child: _updatePanel(),
+            ),
+            if (deitada)
+              Row(
+                children: [
+                  const Expanded(child: TurmoraTituloPagina('Jogos da turma')),
+                  SizedBox(width: 420, child: _botoesSoloEntrar()),
+                ],
+              )
+            else ...[
+              const TurmoraTituloPagina('Jogos da turma'),
+              _botoesSoloEntrar(),
+            ],
+            const SizedBox(height: 14),
+            _listaJogos(colunas: deitada ? 2 : 1, deitada: deitada),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _paginaNoite() {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        respiroTopoCasca(context),
+        16,
+        respiroBaseCasca(context),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const TurmoraTituloPagina('Noite de jogos'),
+          Expanded(child: _botaoNoite()),
+          const SizedBox(height: 12),
+          _botoesSoloEntrar(),
+          const SizedBox(height: 12),
+          TurmoraVidroCard(
+            cor: TurmoraColors.mint,
+            onTap: _abrindoQrDownload ? null : _showDownloadQr,
+            child: const Row(
+              children: [
+                Icon(Icons.qr_code_2_rounded, color: TurmoraColors.mint),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Baixar a Turmora no celular da turma, pelo QR '
+                    'deste aparelho no mesmo Wi-Fi.',
+                    textAlign: TextAlign.justify,
+                    style: TextStyle(
+                      color: TurmoraColors.paper,
+                      fontSize: 13.5,
+                      height: 1.4,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _cabecalho() {
-    return Row(
-      children: [
-        const Flexible(
-          child: TurmoraLogo(markSize: 40, showTagline: false, compact: true),
-        ),
-        const SizedBox(width: 8),
-        const BotaoDeSom(),
-        const SizedBox(width: 8),
-        TurmoraPressable(
-          scale: 0.94,
-          child: GestureDetector(
-            onTap: _abrindoQrDownload ? null : _showDownloadQr,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: TurmoraColors.border),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.qr_code_2_rounded,
-                    color: TurmoraColors.mint,
-                    size: 14,
-                  ),
-                  SizedBox(width: 7),
-                  Text(
-                    'BAIXAR APP',
-                    style: TextStyle(
-                      color: TurmoraColors.paper,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                ],
+  Widget _paginaPerfil() {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        respiroTopoCasca(context),
+        16,
+        respiroBaseCasca(context),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const TurmoraTituloPagina('Seu personagem'),
+          _faixaPersonagem(),
+          const SizedBox(height: 14),
+          _entradas(),
+          const SizedBox(height: 14),
+          TurmoraVidroCard(
+            cor: TurmoraColors.yellow,
+            child: Text(
+              _tituloEquipado == null
+                  ? 'Jogue, complete missões e equipe títulos, '
+                        'avatares e molduras da loja.'
+                  : 'Título equipado: $_tituloEquipado. '
+                        'Sequência de $_sequencia '
+                        '${_sequencia == 1 ? 'dia' : 'dias'}.',
+              textAlign: TextAlign.justify,
+              style: const TextStyle(
+                color: TurmoraColors.paper,
+                fontSize: 14,
+                height: 1.45,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -783,61 +902,66 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
                   BoxShadow(color: TurmoraColors.ink, offset: Offset(0, 5)),
                 ],
               ),
-              child: Row(
-                children: [
-                  Container(
-                    width: compacto ? 44 : 52,
-                    height: compacto ? 44 : 52,
-                    decoration: BoxDecoration(
-                      color: TurmoraColors.ink,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(
-                      Icons.groups_rounded,
-                      color: TurmoraColors.yellow,
-                      size: compacto ? 26 : 30,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Criar noite de jogos',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: TurmoraColors.ink,
-                            fontSize: compacto ? 19 : 21,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.3,
-                            height: 1.05,
-                          ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final alto = !compacto && constraints.maxHeight > 240;
+                  return Row(
+                    children: [
+                      Container(
+                        width: alto ? 80 : (compacto ? 44 : 52),
+                        height: alto ? 80 : (compacto ? 44 : 52),
+                        decoration: BoxDecoration(
+                          color: TurmoraColors.ink,
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'A turma entra, monta o personagem, vota nos '
-                          'jogos e o app monta a fila da noite.',
-                          maxLines: compacto ? 2 : 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: const Color(0xCC21183E),
-                            fontSize: compacto ? 12 : 12.5,
-                            fontWeight: FontWeight.w700,
-                            height: 1.3,
-                          ),
+                        child: Icon(
+                          Icons.groups_rounded,
+                          color: TurmoraColors.yellow,
+                          size: alto ? 54 : (compacto ? 26 : 30),
                         ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: TurmoraColors.ink,
-                    size: 26,
-                  ),
-                ],
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Criar noite de jogos',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: TurmoraColors.ink,
+                                fontSize: alto ? 26 : (compacto ? 19 : 21),
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.3,
+                                height: 1.05,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'A turma entra, monta o personagem, vota nos '
+                              'jogos e o app monta a fila da noite.',
+                              maxLines: compacto ? 2 : 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: const Color(0xCC21183E),
+                                fontSize: compacto ? 12 : 12.5,
+                                fontWeight: FontWeight.w700,
+                                height: 1.3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        color: TurmoraColors.ink,
+                        size: 26,
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -918,15 +1042,15 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
     );
   }
 
-  Widget _gradeJogos({required int colunas}) {
+  /// Cards grandes dos jogos, com altura própria — quem rola é
+  /// a página, então nada fica espremido para caber na tela.
+  Widget _listaJogos({required int colunas, required bool deitada}) {
+    const respiro = 14.0;
+    final altura = deitada ? 208.0 : 252.0;
     return LayoutBuilder(
       builder: (context, constraints) {
-        const respiro = 11.0;
-        final linhas = (JogoTurmora.values.length / colunas).ceil();
         final largura =
             (constraints.maxWidth - respiro * (colunas - 1)) / colunas;
-        final altura =
-            (constraints.maxHeight - respiro * (linhas - 1)) / linhas;
         return Wrap(
           spacing: respiro,
           runSpacing: respiro,
@@ -951,108 +1075,6 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
           ],
         );
       },
-    );
-  }
-
-  Widget _conteudoEmPe() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _cabecalho(),
-        AnimatedSize(
-          duration: TurmoraMotion.swap,
-          curve: TurmoraMotion.curve,
-          alignment: Alignment.topCenter,
-          child: _updatePanel(),
-        ),
-        const SizedBox(height: 12),
-        _faixaPersonagem(),
-        const SizedBox(height: 12),
-        _botaoNoite(),
-        const SizedBox(height: 10),
-        _botoesSoloEntrar(),
-        const SizedBox(height: 14),
-        const _SectionLabel(text: 'JOGOS DA TURMA'),
-        const SizedBox(height: 9),
-        Expanded(child: _gradeJogos(colunas: 2)),
-        const SizedBox(height: 12),
-        _entradas(),
-      ],
-    );
-  }
-
-  Widget _conteudoDeitado() {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          flex: 5,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _cabecalho(),
-              AnimatedSize(
-                duration: TurmoraMotion.swap,
-                curve: TurmoraMotion.curve,
-                alignment: Alignment.topCenter,
-                child: _updatePanel(),
-              ),
-              const SizedBox(height: 10),
-              _faixaPersonagem(),
-              const SizedBox(height: 10),
-              Expanded(child: _botaoNoite(compacto: true)),
-              const SizedBox(height: 10),
-              _botoesSoloEntrar(),
-              const SizedBox(height: 10),
-              _entradas(),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          flex: 6,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _SectionLabel(text: 'JOGOS DA TURMA'),
-              const SizedBox(height: 9),
-              Expanded(child: _gradeJogos(colunas: 3)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 25,
-          height: 3,
-          decoration: BoxDecoration(
-            color: TurmoraColors.yellow,
-            borderRadius: BorderRadius.circular(99),
-          ),
-        ),
-        const SizedBox(width: 9),
-        Text(
-          text,
-          style: const TextStyle(
-            color: TurmoraColors.yellow,
-            fontSize: 10,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 2.1,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -1080,7 +1102,7 @@ class _BotaoSecundarioHome extends StatelessWidget {
         button: true,
         label: '$rotulo, $detalhe',
         child: Material(
-          color: TurmoraColors.surface,
+          color: Colors.white.withValues(alpha: 0.055),
           borderRadius: BorderRadius.circular(18),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
@@ -1155,7 +1177,7 @@ class _EntradaHome extends StatelessWidget {
         button: true,
         label: selo == null ? rotulo : '$rotulo, $selo moedas para resgatar',
         child: Material(
-          color: TurmoraColors.surface,
+          color: Colors.white.withValues(alpha: 0.055),
           borderRadius: BorderRadius.circular(18),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
@@ -1288,10 +1310,11 @@ class _LinhaEscolhaJogo extends StatelessWidget {
   }
 }
 
-/// Card de um jogo na grade da home: a capa ocupa o card inteiro
-/// (o REMATE usa a arte vetorial do mural, sem imagem antiga) e só
-/// aparecem nome criativo, subtítulo e jogadores. Tocar abre a
-/// capa do jogo; o botãozinho abre o guia sem entrar.
+/// Card grande de um jogo na home, no estilo dos cards do
+/// Dabar: vidro transparente com borda fina chamativa na cor do
+/// jogo, a capa ocupando a parte de cima e nome, subtítulo e
+/// jogadores embaixo, sobre o vidro. Tocar abre a capa do jogo;
+/// o botãozinho redondo abre o guia sem entrar.
 class _GameCard extends StatelessWidget {
   const _GameCard({
     required this.jogo,
@@ -1306,158 +1329,126 @@ class _GameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final identidade = jogo.guia.identidade;
-    return TurmoraPressable(
-      child: Semantics(
-        button: true,
-        label: '${jogo.nome}, ${jogo.subtitulo}, 1 a 12 jogadores',
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: identidade.destaque.withValues(alpha: 0.85),
-              width: 1.6,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: identidade.destaque.withValues(alpha: 0.3),
-                blurRadius: 16,
-                offset: const Offset(0, 8),
-              ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.28),
-                blurRadius: 16,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(21),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (jogo == JogoTurmora.remate)
-                  ArteCapaJogo(jogo: jogo)
-                else
-                  Image.asset(
-                    jogo.guia.capa,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, erro, pilha) =>
-                        ColoredBox(color: identidade.fundo),
-                  ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        identidade.fundo.withValues(alpha: 0.9),
-                      ],
-                      stops: const [0.35, 1],
-                    ),
-                  ),
-                ),
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: onTap,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 26,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: identidade.destaqueSecundario,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              jogo.nome,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                color: TurmoraColors.paper,
-                                fontSize: 19,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.3,
-                                shadows: [
-                                  Shadow(
-                                    color: Color(0x99000000),
-                                    offset: Offset(0, 1),
-                                    blurRadius: 6,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Text(
-                            jogo.subtitulo,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: TurmoraColors.paper.withValues(alpha: 0.9),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              shadows: const [
-                                Shadow(
-                                  color: Color(0x99000000),
-                                  offset: Offset(0, 1),
-                                  blurRadius: 5,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.groups_rounded,
-                                  size: 12,
-                                  color: identidade.destaqueSecundario,
-                                ),
-                                const SizedBox(width: 5),
-                                const Text(
-                                  '1 a 12 jogadores',
-                                  style: TextStyle(
-                                    color: TurmoraColors.paper,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+    return Semantics(
+      button: true,
+      label: '${jogo.nome}, ${jogo.subtitulo}, 1 a 12 jogadores',
+      child: TurmoraVidroCard(
+        cor: identidade.destaque,
+        raio: 24,
+        padding: EdgeInsets.zero,
+        sombra: false,
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ClipRect(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (jogo == JogoTurmora.remate)
+                      ArteCapaJogo(jogo: jogo)
+                    else
+                      Image.asset(
+                        jogo.guia.capa,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, erro, pilha) =>
+                            ColoredBox(color: identidade.fundo),
+                      ),
+                    // Véu na cor do jogo só no pé da capa, para a
+                    // arte encontrar o vidro sem corte seco.
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            identidade.fundo.withValues(alpha: 0.55),
+                          ],
+                          stops: const [0.62, 1],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: Material(
-                    color: identidade.fundo.withValues(alpha: 0.62),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 10, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 5,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: identidade.destaqueSecundario,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          jogo.nome,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: TurmoraColors.paper,
+                            fontSize: 25,
+                            height: 1.05,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          jogo.subtitulo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: TurmoraColors.paper.withValues(alpha: 0.88),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.groups_rounded,
+                              size: 15,
+                              color: identidade.destaqueSecundario,
+                            ),
+                            const SizedBox(width: 5),
+                            const Text(
+                              '1 a 12 jogadores',
+                              style: TextStyle(
+                                color: TurmoraColors.paper,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Material(
+                    color: Colors.white.withValues(alpha: 0.07),
                     shape: CircleBorder(
                       side: BorderSide(
-                        color: identidade.destaque.withValues(alpha: 0.9),
+                        color: identidade.destaque.withValues(alpha: 0.85),
                         width: 1.4,
                       ),
                     ),
                     child: IconButton(
                       tooltip: 'Como jogar',
-                      visualDensity: VisualDensity.compact,
-                      iconSize: 18,
+                      iconSize: 22,
                       icon: Icon(
                         Icons.menu_book_rounded,
                         color: identidade.destaqueSecundario,
@@ -1465,10 +1456,10 @@ class _GameCard extends StatelessWidget {
                       onPressed: onComoJogar,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -1567,7 +1558,7 @@ class BaixarTurmoraDialog extends StatelessWidget {
       ),
     );
     return Dialog(
-      backgroundColor: TurmoraColors.surface,
+      backgroundColor: const Color(0xE612141C),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: deitado ? 720 : 460),

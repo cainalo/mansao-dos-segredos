@@ -559,7 +559,14 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
-      expect(find.byType(Scrollable), findsNothing);
+      // Sem rolagem vertical: o único Scrollable permitido é o
+      // carrossel horizontal de cartas grandes (passando para o
+      // lado, tela sempre em pé).
+      for (final scrollable in tester.widgetList<Scrollable>(
+        find.byType(Scrollable),
+      )) {
+        expect(scrollable.axisDirection, AxisDirection.right);
+      }
       expect(
         tester.takeException(),
         isNull,
@@ -567,8 +574,7 @@ void main() {
       );
     }
 
-    testWidgets('explicação, dica e escolha em pé; votação e revelação '
-        'deitadas', (tester) async {
+    testWidgets('tudo em pé: explicação, dica, escolha, votação e revelação', (tester) async {
       final session = DevaneioSoloSession(quantidadeBots: 5, seed: 4);
       // Explicação em pé (celular comum e baixo).
       await pumpView(tester, session.view, const Size(390, 844));
@@ -577,18 +583,19 @@ void main() {
       session.action('confirmar');
       session.avancarTempo(const Duration(seconds: 8));
       await pumpView(tester, session.view, const Size(390, 844));
-      // Força votação e revelação pelo motor para conferir o deitado.
+      // Força votação e revelação pelo motor, sempre em pé
+      // (DEVANEIO só vertical, cartas grandes passando de lado).
       final game = _ateVotacao(jogadores: 12, seed: 9);
       final votante = game.jogadores.firstWhere((j) => j.id != game.narradorId);
       await pumpView(
         tester,
         game.viewFor(votante.id, _agora),
-        const Size(844, 390),
+        const Size(390, 844),
       );
       await pumpView(
         tester,
         game.viewFor(votante.id, _agora),
-        const Size(800, 360),
+        const Size(360, 640),
       );
       for (final j in game.jogadores) {
         if (j.id != game.narradorId) {
@@ -602,12 +609,12 @@ void main() {
       await pumpView(
         tester,
         game.viewFor(votante.id, _agora),
-        const Size(844, 390),
+        const Size(390, 844),
       );
       await pumpView(
         tester,
         game.viewFor(votante.id, _agora),
-        const Size(915, 412),
+        const Size(412, 915),
       );
     });
 

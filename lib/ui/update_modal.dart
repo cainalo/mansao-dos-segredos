@@ -882,6 +882,61 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.swap_horiz_rounded,
     ),
   ],
+  // 4.8.0: casca nova estilo Dabar + GOLPE refeito (Coup +
+  // expansões e A Reforma).
+  '4.8.0': [
+    PaginaTour(
+      titulo: 'A Turmora de cara nova',
+      texto:
+          'Fundo de caverna, topo e barra flutuando em vidro e '
+          'páginas arrastando para o lado: Jogos, Noite, '
+          'Ranking, Missões e Perfil. Cada jogo continua com a '
+          'cor e a identidade dele.',
+      imagem: 'assets/images/golpe/capa.webp',
+      icone: Icons.swipe_rounded,
+    ),
+    PaginaTour(
+      titulo: 'GOLPE com expansões',
+      texto:
+          'Duque, Assassino, Capitão, Embaixador e Condessa — '
+          'e, na configuração, Especulador, Burocrata, '
+          'Inquisidor, Bobo da Corte, Socialista e A Reforma '
+          'com religiões e Asilo.',
+      imagem: 'assets/images/golpe/capa.webp',
+      icone: Icons.extension_rounded,
+    ),
+  ],
+  // 4.7.0: GOLPE, blefe, moedas e poder.
+  '4.7.0': [
+    PaginaTour(
+      titulo: 'Chegou o GOLPE!',
+      texto:
+          'O oitavo jogo da Turmora: blefe, moedas e poder. Você '
+          'tem duas influências secretas e pode alegar qualquer '
+          'personagem — Duque, Assassino, Capitão, Embaixador '
+          'e Condessa — tenha ele ou não.',
+      imagem: 'assets/images/golpe/capa.webp',
+      icone: Icons.account_balance_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Conteste quem blefar',
+      texto:
+          'A turma pode contestar a alegação ou bloquear a ação. '
+          'Quem perde a contestação perde uma influência. Com '
+          '7 moedas, o Golpe de Estado derruba sem contestação.',
+      imagem: 'assets/images/golpe/capa.webp',
+      icone: Icons.theater_comedy_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Sozinho, na sala e na noite',
+      texto:
+          'Jogue sozinho contra bots que blefam e contestam de '
+          'verdade, crie uma sala pelo QR ou vote no GOLPE na '
+          'noite de jogos — lá a turma vota nas expansões.',
+      imagem: 'assets/images/golpe/capa.webp',
+      icone: Icons.groups_rounded,
+    ),
+  ],
   // 4.6.0: DEVANEIO, o jogo de dica e cartas ilustradas.
   '4.6.0': [
     PaginaTour(

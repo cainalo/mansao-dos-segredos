@@ -1,6 +1,8 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member
-/// Prints do DEVANEIO (4.6.0) para conferência visual de cada
-/// tela, em pé e deitada. Rode com --update-goldens; os PNGs saem
+/// Prints do DEVANEIO para conferência visual de cada tela,
+/// sempre em pé (390x844): mão e votação são carrosséis de
+/// cartas grandes passando para o lado. Rode com
+/// --update-goldens; os PNGs saem
 /// em ~/workspace/mansao-dos-segredos-apk/prints-dixit/.
 library;
 
@@ -163,18 +165,12 @@ void main() {
     );
   });
 
-  testWidgets('capa em pé e deitada', (tester) async {
+  testWidgets('capa em pé', (tester) async {
     await printTela(
       tester,
       '01-capa-em-pe',
       CapaJogoScreen(jogo: JogoTurmora.devaneio, onEntrar: () {}),
       const Size(390, 844),
-    );
-    await printTela(
-      tester,
-      '02-capa-deitada',
-      CapaJogoScreen(jogo: JogoTurmora.devaneio, onEntrar: () {}),
-      const Size(844, 390),
     );
   });
 
@@ -304,19 +300,30 @@ void main() {
     );
   });
 
-  testWidgets('votação e revelação deitadas (12 jogadores)', (tester) async {
+  testWidgets('votação e revelação verticais (12 jogadores)', (tester) async {
     final game = _jogo(jogadores: 12, seed: 9);
     _ateVotacao(game);
     final votante = game.jogadores.firstWhere((j) => j.id != game.narradorId);
     await printTela(
       tester,
-      '10-votacao-deitada',
+      '10-votacao',
       DevaneioView(
         view: game.viewFor(votante.id, _agora),
         isHost: false,
         onAction: (_) {},
       ),
-      const Size(844, 390),
+      const Size(390, 844),
+    );
+    // Passa uma carta para o lado: central muda, vizinhas espiam.
+    await tester.drag(find.byType(PageView), const Offset(-320, 0));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        '../../../mansao-dos-segredos-apk/prints-dixit/10b-votacao-passando.png',
+      ),
     );
     var i = 0;
     for (final j in game.jogadores) {
@@ -341,17 +348,17 @@ void main() {
     }
     await printTela(
       tester,
-      '11-revelacao-deitada',
+      '11-revelacao',
       DevaneioView(
         view: game.viewFor(votante.id, _agora),
         isHost: false,
         onAction: (_) {},
       ),
-      const Size(844, 390),
+      const Size(390, 844),
     );
   });
 
-  testWidgets('pódio deitado', (tester) async {
+  testWidgets('pódio vertical', (tester) async {
     final game = DevaneioGame(
       config: const DevaneioConfig(metaPontos: 20, rodadasMaximas: 4),
       jogadores: [
@@ -376,13 +383,26 @@ void main() {
     game.fase = 'fim';
     await printTela(
       tester,
-      '12-podio-deitado',
+      '12-podio',
       DevaneioView(
         view: game.viewFor('p0', _agora),
         isHost: true,
         onAction: (_) {},
       ),
-      const Size(844, 390),
+      const Size(390, 844),
     );
+    // Fecha a folha de celebração para conferir o pódio/placar.
+    if (find.text('Continuar').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Continuar'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(
+          '../../../mansao-dos-segredos-apk/prints-dixit/12b-podio-placar.png',
+        ),
+      );
+    }
   });
 }

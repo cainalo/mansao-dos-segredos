@@ -184,8 +184,8 @@ void main() {
       expect(find.text('REMATE'), findsOneWidget);
       expect(find.text('STOP'), findsOneWidget);
       // Os dois cards mostram só nome + jogadores.
-      expect(find.text('1 a 12 jogadores'), findsNWidgets(7));
-      expect(find.byTooltip('Como jogar'), findsNWidgets(7));
+      expect(find.text('1 a 12 jogadores'), findsNWidgets(8));
+      expect(find.byTooltip('Como jogar'), findsNWidgets(8));
     });
 
     testWidgets('como jogar do Stop abre o guia sem entrar no jogo', (
@@ -425,7 +425,7 @@ void main() {
       expect(guide!.title, 'STOP');
       expect(guide.subtitle, 'categorias com a letra');
       expect(guide.capa, 'assets/images/stop/capa.webp');
-      expect(turmoraGameGuides.length, 7);
+      expect(turmoraGameGuides.length, 8);
     });
   });
 

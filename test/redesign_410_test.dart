@@ -93,8 +93,8 @@ void main() {
       for (final nome in ['RABISCO', 'FARSANTE', 'CORPO FALA', 'CODINOME']) {
         expect(find.text(nome), findsOneWidget, reason: nome);
       }
-      expect(find.text('1 a 12 jogadores'), findsNWidgets(7));
-      expect(find.byTooltip('Como jogar'), findsNWidgets(7));
+      expect(find.text('1 a 12 jogadores'), findsNWidgets(8));
+      expect(find.byTooltip('Como jogar'), findsNWidgets(8));
       // Capas novas dos 4 jogos ocupando os cards.
       for (final capa in [
         'assets/images/desenho/capa.webp',
@@ -183,9 +183,9 @@ void main() {
       );
     });
 
-    test('versão do pubspec é 4.6.0+47, maior que 4.5.3+46', () {
+    test('versão do pubspec é 4.8.0+49, maior que 4.6.0+47', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
-      expect(pubspec, contains('version: 4.6.0+47'));
+      expect(pubspec, contains('version: 4.8.0+49'));
     });
   });
 }

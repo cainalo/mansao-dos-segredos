@@ -19,6 +19,7 @@ import 'brand.dart';
 import 'feedback_turmora.dart';
 import 'integracao_turmora.dart';
 import 'player_avatar.dart';
+import 'turmora_shell.dart';
 
 class MissoesScreen extends StatefulWidget {
   const MissoesScreen({
@@ -28,11 +29,15 @@ class MissoesScreen extends StatefulWidget {
     /// Stores já carregados (testes/prints); sem eles, a tela
     /// carrega do aparelho sozinha.
     this.progressao,
+    this.embutido = false,
   });
 
   /// Perfil local (já com equipados, para o avatar do topo).
   final PlayerProfile perfil;
   final ProgressaoStore? progressao;
+
+  /// Dentro da casca principal: sem fundo próprio nem voltar.
+  final bool embutido;
 
   @override
   State<MissoesScreen> createState() => _MissoesScreenState();
@@ -93,22 +98,25 @@ class _MissoesScreenState extends State<MissoesScreen> {
   @override
   Widget build(BuildContext context) {
     final store = _store;
+    final conteudo = Padding(
+      // Embutido na casca: respiro interno para o conteúdo passar
+      // por baixo do topo/barra sem corte; sozinho, respiro curto.
+      padding: EdgeInsets.fromLTRB(
+        16,
+        widget.embutido ? respiroTopoCasca(context) : 4,
+        16,
+        widget.embutido ? respiroBaseCasca(context) : 8,
+      ),
+      child: store == null
+          ? const Center(
+              child: CircularProgressIndicator(color: TurmoraColors.yellow),
+            )
+          : _conteudo(store),
+    );
+    if (widget.embutido) return conteudo;
     return Scaffold(
       backgroundColor: TurmoraColors.background,
-      body: TurmoraBackground(
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            child: store == null
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      color: TurmoraColors.yellow,
-                    ),
-                  )
-                : _conteudo(store),
-          ),
-        ),
-      ),
+      body: TurmoraBackground(child: SafeArea(child: conteudo)),
     );
   }
 
@@ -123,12 +131,14 @@ class _MissoesScreenState extends State<MissoesScreen> {
       children: [
         Row(
           children: [
-            _BotaoRedondo(
-              icone: Icons.arrow_back_rounded,
-              rotulo: 'Voltar',
-              onTap: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(width: 12),
+            if (!widget.embutido) ...[
+              _BotaoRedondo(
+                icone: Icons.arrow_back_rounded,
+                rotulo: 'Voltar',
+                onTap: () => Navigator.of(context).pop(),
+              ),
+              const SizedBox(width: 12),
+            ],
             PlayerAvatar(
               avatarId: widget.perfil.avatarId,
               corId: widget.perfil.corId,
@@ -372,7 +382,7 @@ class _CartaoMissao extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       decoration: BoxDecoration(
-        color: TurmoraColors.surface,
+        color: Colors.white.withValues(alpha: 0.055),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: item.concluida ? cor : Colors.white.withValues(alpha: 0.14),
@@ -498,10 +508,7 @@ class _CartaoMissao extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: TurmoraColors.ink,
-                      width: 2,
-                    ),
+                    border: Border.all(color: TurmoraColors.ink, width: 2),
                   ),
                   child: const Text(
                     'Resgatar',
@@ -557,7 +564,7 @@ class _CartaoTitulo extends StatelessWidget {
           ? 'Título ${titulo.nome}${equipado ? ', equipado' : ''}'
           : 'Título trancado: ${titulo.descricao}',
       child: Material(
-        color: TurmoraColors.surface,
+        color: Colors.white.withValues(alpha: 0.055),
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),

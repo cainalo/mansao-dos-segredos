@@ -51,3 +51,12 @@ app.*.map.json
 /assets/images/devaneio/cartas/carta-*.webp
 /assets/images/devaneio/capa.webp
 /assets/audio/devaneio_*.ogg
+
+# Midias GOLPE/Turmora materializadas dos .b64 versionados
+/assets/images/golpe/capa.webp
+/assets/images/golpe/papeis/*.webp
+/assets/images/turmora/fundo-caverna.webp
+/assets/audio/golpe_*.ogg
+
+/assets/images/turmora/logo-redemoinho.webp
+/android/app/src/main/res/drawable/turmora_logo_foreground.png

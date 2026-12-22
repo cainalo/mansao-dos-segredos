@@ -1,11 +1,13 @@
 /// Componentes visuais compartilhados dos jogos de festa da
 /// Turmora (Desenho, Impostor, Mímica, Quem sou eu?).
 ///
-/// Padrão do Cainã (2026-12-17): tela inteira, cards coloridos com
-/// borda e sombra dura, títulos com personalidade, uma decisão por
-/// vez, explicação por etapas avançando só no toque, tempo só na
-/// hora de responder e o resto esperando todo mundo confirmar.
-/// Telas deitadas cabem inteiras sem rolagem nem corte.
+/// Padrão do Cainã: tela inteira sobre o fundo caverna fixo,
+/// cards transparentes de vidro com borda fina chamativa na cor
+/// do jogo (identidade colorida preservada), títulos centrados
+/// com personalidade, uma decisão por vez, explicação por etapas
+/// avançando só no toque, tempo só na hora de responder e o
+/// resto esperando todo mundo confirmar. Telas deitadas cabem
+/// inteiras sem rolagem nem corte.
 library;
 
 import 'package:flutter/services.dart' show DeviceOrientation, SystemChrome;
@@ -162,7 +164,7 @@ class PartyAvisoGirar extends StatelessWidget {
 BoxShadow partySombraDura(Color cor, [double deslocamento = 4]) =>
     BoxShadow(color: cor, offset: Offset(deslocamento, deslocamento));
 
-/// Card colorido com borda grossa e sombra dura (identidade da casa).
+/// Card de vidro transparente com borda fina chamativa na cor do jogo.
 class PartyCard extends StatelessWidget {
   const PartyCard({
     super.key,
@@ -184,10 +186,16 @@ class PartyCard extends StatelessWidget {
     final card = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: cor,
+        color: cor.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borda, width: 2.5),
-        boxShadow: [partySombraDura(borda)],
+        border: Border.all(color: cor.withValues(alpha: 0.85), width: 1.4),
+        boxShadow: [
+          BoxShadow(
+            color: cor.withValues(alpha: 0.16),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: child,
     );
@@ -287,6 +295,7 @@ class PartyTitulo extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       texto,
+      textAlign: TextAlign.center,
       style: TextStyle(
         color: cor,
         fontSize: tamanho,
@@ -334,13 +343,15 @@ class PartyEscolha extends StatelessWidget {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: id == selecionada ? cor : TurmoraColors.surface,
+                  color: id == selecionada
+                      ? cor
+                      : Colors.white.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: id == selecionada
                         ? TurmoraColors.ink
-                        : TurmoraColors.border,
-                    width: 2.5,
+                        : cor.withValues(alpha: 0.7),
+                    width: id == selecionada ? 2.5 : 1.3,
                   ),
                   boxShadow: id == selecionada
                       ? [partySombraDura(TurmoraColors.ink, 3)]
@@ -391,9 +402,9 @@ class PartyInterruptor extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 13, 12, 13),
         decoration: BoxDecoration(
-          color: TurmoraColors.surface,
+          color: Colors.white.withValues(alpha: 0.055),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: TurmoraColors.border, width: 1.5),
+          border: Border.all(color: cor.withValues(alpha: 0.7), width: 1.3),
         ),
         child: Row(
           children: [
@@ -892,95 +903,122 @@ class _PartyExplicacaoState extends State<PartyExplicacao> {
     final ultimo = _passo == widget.passos.length - 1;
     return Material(
       color: TurmoraColors.background,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 26),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const TurmoraFundoCaverna(),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 18, 24, 26),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Text(
-                      widget.titulo.toUpperCase(),
-                      style: TextStyle(
-                        color: widget.cor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.6,
-                      ),
-                    ),
-                  ),
-                  const BotaoDeSom(tamanho: 32),
-                ],
-              ),
-              const Spacer(),
-              TurmoraAnimatedSwap(
-                child: KeyedSubtree(
-                  key: ValueKey(_passo),
-                  child: Column(
+                  Row(
                     children: [
-                      Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(
-                          color: widget.cor,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: TurmoraColors.ink,
-                            width: 3,
+                      Expanded(
+                        child: Text(
+                          widget.titulo.toUpperCase(),
+                          style: TextStyle(
+                            color: widget.cor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.6,
                           ),
-                          boxShadow: [partySombraDura(TurmoraColors.ink, 5)],
-                        ),
-                        child: Icon(
-                          passo.icone,
-                          size: 48,
-                          color: TurmoraColors.ink,
                         ),
                       ),
-                      const SizedBox(height: 26),
-                      PartyTitulo(passo.titulo, tamanho: 29),
-                      const SizedBox(height: 12),
-                      Text(
-                        passo.texto,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: TurmoraColors.muted,
-                          fontSize: 16.5,
-                          height: 1.45,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      const BotaoDeSom(tamanho: 32),
                     ],
                   ),
-                ),
-              ),
-              const Spacer(),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < widget.passos.length; i++)
-                    Container(
-                      width: i == _passo ? 22 : 8,
-                      height: 8,
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      decoration: BoxDecoration(
-                        color: i == _passo ? widget.cor : TurmoraColors.surface,
-                        borderRadius: BorderRadius.circular(99),
+                  Expanded(
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: 342,
+                          child: TurmoraAnimatedSwap(
+                            child: KeyedSubtree(
+                              key: ValueKey(_passo),
+                              child: Column(
+                                children: [
+                                  Container(
+                                    width: 96,
+                                    height: 96,
+                                    decoration: BoxDecoration(
+                                      color: widget.cor.withValues(alpha: 0.18),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: widget.cor.withValues(
+                                          alpha: 0.95,
+                                        ),
+                                        width: 1.8,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: widget.cor.withValues(
+                                            alpha: 0.35,
+                                          ),
+                                          blurRadius: 24,
+                                          offset: const Offset(0, 8),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Icon(
+                                      passo.icone,
+                                      size: 48,
+                                      color: widget.cor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 26),
+                                  PartyTitulo(passo.titulo, tamanho: 29),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    passo.texto,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: TurmoraColors.muted,
+                                      fontSize: 16.5,
+                                      height: 1.45,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < widget.passos.length; i++)
+                        Container(
+                          width: i == _passo ? 22 : 8,
+                          height: 8,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            color: i == _passo
+                                ? widget.cor
+                                : TurmoraColors.surface,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  PartyButton(
+                    label: ultimo ? widget.rotuloFinal : 'Continuar',
+                    icone: Icons.arrow_forward_rounded,
+                    cor: widget.cor,
+                    onPressed: _avancar,
+                  ),
                 ],
               ),
-              const SizedBox(height: 20),
-              PartyButton(
-                label: ultimo ? widget.rotuloFinal : 'Continuar',
-                icone: Icons.arrow_forward_rounded,
-                cor: widget.cor,
-                onPressed: _avancar,
-              ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -1048,7 +1086,7 @@ class PartySetupShell extends StatelessWidget {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0x66120D2B), Color(0xE6120D2B)],
+                          colors: [Color(0x660B0E14), Color(0xE60B0E14)],
                           stops: [0.3, 1],
                         ),
                       ),

@@ -997,12 +997,12 @@ class _ComemoracaoTurmoraState extends State<ComemoracaoTurmora>
   }
 }
 
-/// Os sete jogos da Turmora, com nome criativo, subtítulo descritivo
+/// Os oito jogos da Turmora, com nome criativo, subtítulo descritivo
 /// e as cores-assinatura espelhadas da identidade de cada jogo.
 ///
 /// Nome próprio (`JogoGuiaTurmora`) para não colidir com o
 /// `JogoTurmora` das capas (`capa_jogo.dart`) quando uma tela importa
-/// os dois arquivos; os valores são os mesmos sete jogos.
+/// os dois arquivos; os valores são os mesmos oito jogos.
 enum JogoGuiaTurmora {
   remate(
     id: 'remate',
@@ -1059,6 +1059,14 @@ enum JogoGuiaTurmora {
     corDestaque: Color(0xFFF6C453),
     corPapel: Color(0xFFFFF3DC),
     corTinta: Color(0xFF221243),
+  ),
+  golpe(
+    id: 'golpe',
+    nome: 'GOLPE',
+    subtitulo: 'blefe, moedas e poder',
+    corDestaque: Color(0xFFF2C14E),
+    corPapel: Color(0xFFFFF6E0),
+    corTinta: Color(0xFF12241C),
   );
 
   const JogoGuiaTurmora({
@@ -1091,6 +1099,7 @@ enum JogoGuiaTurmora {
     'corpo-fala' || 'mimica' => JogoGuiaTurmora.corpoFala,
     'codinome' || 'quem-sou-eu' => JogoGuiaTurmora.codinome,
     'devaneio' => JogoGuiaTurmora.devaneio,
+    'golpe' => JogoGuiaTurmora.golpe,
     _ => null,
   };
 }
@@ -1276,6 +1285,29 @@ const Map<JogoGuiaTurmora, List<CartaoGuiaTurmora>> guiaPrimeiraVezTurmora = {
           'Todo mundo ou ninguém: o narrador fica sem ponto.',
     ),
   ],
+  JogoGuiaTurmora.golpe: [
+    CartaoGuiaTurmora(
+      icone: Icons.style_rounded,
+      titulo: 'Dois papéis secretos',
+      texto:
+          'Você recebe duas influências escondidas e moedas. '
+          'Perdeu as duas, saiu da mesa.',
+    ),
+    CartaoGuiaTurmora(
+      icone: Icons.theater_comedy_rounded,
+      titulo: 'Alegue — ou blefe',
+      texto:
+          'Especule, roube, derrube: você pode alegar qualquer '
+          'papel, tenha ele ou não. A turma pode contestar.',
+    ),
+    CartaoGuiaTurmora(
+      icone: Icons.account_balance_rounded,
+      titulo: 'Sete moedas, um golpe',
+      texto:
+          'Junte 7 moedas e derrube uma influência sem contestação. '
+          'Com 10, o golpe é obrigatório.',
+    ),
+  ],
 };
 
 /// Marca de "já viu o guia" por jogo, no `SharedPreferences`.
@@ -1318,7 +1350,7 @@ abstract final class PrimeiraVezTurmora {
     await preferencias.remove(chave(jogo));
   }
 
-  /// Apaga as marcas dos sete jogos.
+  /// Apaga as marcas dos oito jogos.
   static Future<void> limparTodos({SharedPreferences? prefs}) async {
     final preferencias = prefs ?? await SharedPreferences.getInstance();
     for (final jogo in JogoGuiaTurmora.values) {

@@ -16,6 +16,7 @@ import 'brand.dart';
 import 'integracao_turmora.dart' show aplicarEquipados, carregarPerfilLocal;
 import 'complete_frase_screen.dart';
 import 'devaneio_screen.dart';
+import 'golpe_screen.dart';
 import 'desenho_screen.dart';
 import 'impostor_screen.dart';
 import 'mimica_screen.dart';
@@ -66,6 +67,14 @@ Widget _gameView({
   }
   if (view['gameId'] == 'devaneio') {
     return DevaneioView(
+      view: view,
+      isHost: isHost,
+      topInset: topInset,
+      onAction: onAction,
+    );
+  }
+  if (view['gameId'] == 'golpe') {
+    return GolpeView(
       view: view,
       isHost: isHost,
       topInset: topInset,
@@ -730,7 +739,7 @@ class _ScannerScreenState extends State<_ScannerScreen> {
                     vertical: 11,
                   ),
                   decoration: BoxDecoration(
-                    color: TurmoraColors.surface.withValues(alpha: 0.94),
+                    color: Colors.white.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                       color: TurmoraColors.mint.withValues(alpha: 0.7),
