@@ -1,5 +1,46 @@
 # Turmora — Documento de Design
 
+## Casca geral na linguagem do Dabar (2026-12-22, 4.8.0)
+
+A Turmora geral (home/jogos, noite/ambiente, ranking/loja,
+missões, perfil/personagem, configurações/som, guia,
+capa/modo/configuração/resumo via `party_common`, lobby/host/
+join/QR e atualização) usa a mesma linguagem visual do Dabar,
+sem copiar marca nem conteúdo dele: fundo escuro de caverna fixo
+atravessando as páginas principais (`TurmoraFundoCaverna` em
+`lib/ui/brand.dart`, imagem gerada versionada em base64 como as
+demais mídias), casca sempre visível sem barra superior fixa
+(perfil/personagem à esquerda, logo Turmora no centro,
+som/configurações à direita, flutuando em vidro translúcido com
+degradê atrás), barra inferior flutuante translúcida só de
+ícones um pouco acima da base, páginas principais arrastando
+para o lado (`PageView` em `lib/ui/turmora_shell.dart`) com som
+ao arrastar e ao tocar na barra, conteúdo rolando por baixo do
+topo e da base com degradê, título da página rolando/recolhendo,
+filtros escondidos atrás de botão redondo à esquerda simétrico
+à ação redonda da direita perto da barra inferior, cards
+transparentes de vidro com borda fina chamativa na cor do
+jogo/seção, simetria, textos centrados/justificados, poucos
+elementos por página, sem letrinha miúda e modais como folha
+escura flutuante com medalhão e título centrados
+(`mostrarFolhaTurmora`). A identidade colorida própria de cada
+jogo é preservada (capa, guia e telas de jogo mantêm a cor do
+jogo sobre a caverna); as regras da Turmora continuam: sem
+rolagem vertical nas telas de jogo salvo listas/páginas gerais,
+vertical para escrita/cartas, horizontal para
+confrontos/votação, DEVANEIO só vertical com cartas grandes
+passando para o lado, tempo só ao responder, enviar trava e
+explicação avança no toque. Não restaurar o catálogo de 25.
+
+## GOLPE: Coup + expansões (2026-12-22, 4.8.0)
+
+GOLPE é exatamente Coup com os nomes em português da edição
+brasileira e expansões originais configuráveis (substituições
+de elenco e A Reforma), conforme o ROADMAP. Personagens com
+retratos gerados próprios (10), capa composta com os cinco da
+base, cartas em pé com placa de nome/poder sobre o fundo
+caverna com véu esmeralda do jogo.
+
 ## Direção vigente: um jogo de cada vez (Cainã, 2026-12-17)
 
 O Cainã decidiu **excluir todos os jogos e focar em um de cada vez**.

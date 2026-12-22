@@ -305,3 +305,29 @@ Próximos: resto da auditoria de rolagem, filtros horizontais do
 ranking/loja paginados, cadeado/preço no editor, limpeza de
 arquivos antigos, Quiz da turma e Cidade Dorme um de cada vez
 após o teste dele.
+
+## GOLPE 4.8.0 (2026-12-22, local, aguardando aprovação)
+
+Oitavo jogo refeito exatamente como Coup com os nomes da edição
+brasileira (Duque, Assassino, Capitão, Embaixador, Condessa;
+Renda, Ajuda Externa, Taxar, Assassinar, Extorquir, Trocar,
+Golpe de Estado), sem twist de reputação e sem papel inventado,
+mais expansões configuráveis antes da partida (solo, sala QR e
+votação/configuração da noite): slot do Duque pode ser
+Especulador (Apostar) ou Burocrata (Cooperar); slot do
+Embaixador pode ser Inquisidor (Trocar 1/1 ou Examinar), Bobo
+da Corte (Desordem) ou Socialista (Compartilhar); e A Reforma
+liga/desliga (Católico/Protestante alternando, Asilo, Conversão,
+Corrupção). 3-10 jogadores, Corte com 3 cópias por papel até 6,
+4 com 7-8 e 5 com 9-10; imagens geradas dos 10 personagens e da
+capa, trilhas próprias. Junto, a Turmora geral ganhou a casca na
+linguagem do Dabar (fundo caverna fixo, topo flutuante
+perfil/logo/som, barra inferior flutuante só de ícones, páginas
+arrastando para o lado com som, cards de vidro com borda fina na
+cor do jogo/seção, folhas escuras flutuantes), preservando a
+identidade colorida de cada jogo e o DEVANEIO só vertical. Fila de jogos de
+cartas aprovada pelo Cainã na ordem pesquisada, um por vez completo,
+sempre gerando imagens necessárias e na vertical: ESTOURO, BANQUETE,
+MAIS UMA, RECADO, PAVIO, ESPINHO, PASSO, BICHO SOLTO, FOGOS, TÚNEL,
+MISSÃO. DEVANEIO só vertical com carrossel de cartas grandes na mão
+e na votação (pedido de 2026-12-22).

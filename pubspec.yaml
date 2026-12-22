@@ -3,7 +3,7 @@ description: "Turmora — jogos da turma, cada um no seu celular."
 publish_to: 'none'
 # 3.0.0: virada de escopo (2026-12-17) — o catálogo de 25 jogos saiu e
 # o app foca em um jogo de cada vez, começando pelo Complete a frase.
-version: 4.6.0+47
+version: 4.8.0+49
 environment:
   sdk: ^3.14.2
 
@@ -38,6 +38,9 @@ flutter:
     - assets/images/quem-sou-eu/
     - assets/images/devaneio/
     - assets/images/devaneio/cartas/
+    - assets/images/golpe/
+    - assets/images/golpe/papeis/
+    - assets/images/turmora/
     # Vídeos do apresentador fora do APK (2026-12-19): o apresentador saiu
     # do jogo e nenhum código usa esses arquivos; eram ~10 MB por cópia
     # (o APK embute um instalador, então custavam o dobro). Arquivos
