@@ -1398,7 +1398,7 @@ class EscolhaModoDeJogo extends StatelessWidget {
         child: SafeArea(
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1456,7 +1456,7 @@ class EscolhaModoDeJogo extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                       child: Image.asset(
                         capa,
-                        height: 190,
+                        height: 118,
                         width: double.infinity,
                         fit: BoxFit.cover,
                         cacheWidth: 1000,

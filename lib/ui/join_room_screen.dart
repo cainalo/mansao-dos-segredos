@@ -15,6 +15,7 @@ import 'ambiente_noite_screen.dart';
 import 'brand.dart';
 import 'integracao_turmora.dart' show aplicarEquipados, carregarPerfilLocal;
 import 'complete_frase_screen.dart';
+import 'devaneio_screen.dart';
 import 'desenho_screen.dart';
 import 'impostor_screen.dart';
 import 'mimica_screen.dart';
@@ -57,6 +58,14 @@ Widget _gameView({
   }
   if (view['gameId'] == 'mimica') {
     return MimicaView(
+      view: view,
+      isHost: isHost,
+      topInset: topInset,
+      onAction: onAction,
+    );
+  }
+  if (view['gameId'] == 'devaneio') {
+    return DevaneioView(
       view: view,
       isHost: isHost,
       topInset: topInset,

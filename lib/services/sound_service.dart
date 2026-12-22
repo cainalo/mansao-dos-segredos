@@ -428,6 +428,7 @@ class ServicoDeSom {
   static const String jogoImpostor = 'impostor';
   static const String jogoMimica = 'mimica';
   static const String jogoQuemSouEu = 'quem-sou-eu';
+  static const String jogoDevaneio = 'devaneio';
 
   /// Registro de trilhas por jogo e momento (caminhos dentro de
   /// `assets/`). Jogo novo entra aqui com os momentos que usa; não é
@@ -469,6 +470,12 @@ class ServicoDeSom {
       MomentoSonoro.votacao: 'audio/quem_sou_eu_votacao.ogg',
       MomentoSonoro.revelacao: 'audio/quem_sou_eu_revelacao.ogg',
       MomentoSonoro.podio: 'audio/quem_sou_eu_podio.ogg',
+    },
+    jogoDevaneio: {
+      MomentoSonoro.escrita: 'audio/devaneio_escrita.ogg',
+      MomentoSonoro.votacao: 'audio/devaneio_votacao.ogg',
+      MomentoSonoro.revelacao: 'audio/devaneio_revelacao.ogg',
+      MomentoSonoro.podio: 'audio/devaneio_podio.ogg',
     },
   };
 

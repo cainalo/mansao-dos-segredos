@@ -882,6 +882,40 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.swap_horiz_rounded,
     ),
   ],
+  // 4.6.0: DEVANEIO, o jogo de dica e cartas ilustradas.
+  '4.6.0': [
+    PaginaTour(
+      titulo: 'Chegou o DEVANEIO!',
+      texto:
+          'O sétimo jogo da Turmora: dica, carta e sonho. O '
+          'narrador escolhe uma carta ilustrada da mão e inventa '
+          'uma dica para ela. Cada um põe uma carta isca que '
+          'combina com a dica, tudo embaralha na mesa e a turma '
+          'vota em qual é a carta do narrador.',
+      imagem: 'assets/images/devaneio/capa.webp',
+      icone: Icons.nightlight_round,
+    ),
+    PaginaTour(
+      titulo: 'Nem óbvia, nem impossível',
+      texto:
+          'Se alguns acharem a carta, narrador e acertadores '
+          'ganham +3. Se todo mundo ou ninguém achar, o '
+          'narrador não pontua e os outros ganham +2. Voto na '
+          'sua isca vale +1. Dica boa é a que alguns acham!',
+      imagem: 'assets/images/devaneio/capa.webp',
+      icone: Icons.auto_awesome_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Sozinho, na sala e na noite',
+      texto:
+          'Jogue sozinho contra bots que dão dica e votam de '
+          'verdade, crie uma sala pelo QR ou vote no DEVANEIO '
+          'na noite de jogos — lá a turma vota nos mundos do '
+          'baralho: céu, mar, floresta, deserto, cidade e gelo.',
+      imagem: 'assets/images/devaneio/capa.webp',
+      icone: Icons.groups_rounded,
+    ),
+  ],
   // 4.5.3: BAIXAR APP abre a página própria local, nunca GitHub.
   '4.5.3': [
     PaginaTour(

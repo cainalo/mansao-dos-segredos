@@ -103,7 +103,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ranking_loja.dart' show nomeDoJogo;
 
-/// Jogos que as missões/títulos conhecem pelo nome (os 6 atuais).
+/// Jogos que as missões/títulos conhecem pelo nome (os 7 atuais).
 /// Id fora da lista é aceito no registro e conta para as missões
 /// genéricas; só não vira missão "jogue X" nem título de jogo.
 const List<String> jogosProgressao = [
@@ -113,6 +113,7 @@ const List<String> jogosProgressao = [
   'impostor',
   'mimica',
   'quem-sou-eu',
+  'devaneio',
 ];
 
 /// Tipo de missão: diz de qual contador do dia sai o progresso.
@@ -270,7 +271,7 @@ const List<TituloProgressao> catalogoTitulos = [
   TituloProgressao(
     id: 'poliglota-da-bagunca',
     nome: 'Poliglota da Bagunça',
-    descricao: 'Jogue todos os 6 jogos da Turmora.',
+    descricao: 'Jogue todos os 7 jogos da Turmora.',
   ),
   TituloProgressao(
     id: 'morador-do-podio',

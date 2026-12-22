@@ -57,14 +57,15 @@ import 'package:material_ui/material_ui.dart';
 import 'game_guide.dart';
 import 'motion.dart';
 
-/// Os seis jogos da Turmora, na ordem do catálogo da home.
+/// Os sete jogos da Turmora, na ordem do catálogo da home.
 enum JogoTurmora {
   remate,
   stop,
   rabisco,
   farsante,
   corpoFala,
-  codinome;
+  codinome,
+  devaneio;
 
   /// Guia (nome, subtítulo e identidade) do jogo — fonte única dos
   /// nomes criativos decididos em 2026-12-19.
@@ -75,6 +76,7 @@ enum JogoTurmora {
     JogoTurmora.farsante => impostorGuide,
     JogoTurmora.corpoFala => mimicaGuide,
     JogoTurmora.codinome => quemSouEuGuide,
+    JogoTurmora.devaneio => devaneioGuide,
   };
 
   /// Nome criativo grande da capa (ex.: REMATE).
@@ -94,6 +96,7 @@ enum JogoTurmora {
     JogoTurmora.farsante => 'Todo mundo sabe a palavra. Menos um.',
     JogoTurmora.corpoFala => 'Sem falar uma palavra, faça a turma adivinhar.',
     JogoTurmora.codinome => 'Todo mundo sabe quem você é. Menos você.',
+    JogoTurmora.devaneio => 'Uma dica, um sonho, uma carta escondida.',
   };
 
   /// Quantidade de jogadores, como no guia.
@@ -104,6 +107,7 @@ enum JogoTurmora {
     JogoTurmora.farsante => '4 a 12 jogadores',
     JogoTurmora.corpoFala => '3 a 12 jogadores',
     JogoTurmora.codinome => '3 a 12 jogadores',
+    JogoTurmora.devaneio => '3 a 12 jogadores',
   };
 
   /// Jogo pelo slug do guia/sala (`complete-a-frase` também vale
@@ -440,6 +444,24 @@ class CapaJogoScreen extends StatelessWidget {
               color: Colors.black.withValues(alpha: 0.55),
               offset: Offset(0, tamanho * 0.05),
               blurRadius: tamanho * 0.12,
+            ),
+          ],
+        ),
+      ),
+      // Livro de sonhos: serifado espaçado com brilho de lua.
+      JogoTurmora.devaneio => Text(
+        jogo.nome,
+        maxLines: 1,
+        textAlign: TextAlign.center,
+        style: base.copyWith(
+          fontFamily: 'serif',
+          fontFamilyFallback: const ['Georgia', 'Times New Roman'],
+          letterSpacing: tamanho * 0.12,
+          shadows: [
+            Shadow(
+              color: identidade.destaque.withValues(alpha: 0.85),
+              offset: Offset(0, tamanho * 0.04),
+              blurRadius: tamanho * 0.16,
             ),
           ],
         ),
@@ -834,6 +856,61 @@ class _CenaCapaPainter extends CustomPainter {
         _cenaCorpoFala(canvas, size, id);
       case JogoTurmora.codinome:
         _cenaCodinome(canvas, size, id);
+      case JogoTurmora.devaneio:
+        _cenaDevaneio(canvas, size, id);
+    }
+  }
+
+  /// Arquipélago de sonhos: estrelas, lua crescente e ilhas
+  /// flutuantes com cachoeira nas bordas.
+  void _cenaDevaneio(Canvas canvas, Size size, GuiaIdentidade id) {
+    final random = math.Random(23);
+    for (var i = 0; i < 110; i++) {
+      canvas.drawCircle(
+        Offset(
+          random.nextDouble() * size.width,
+          random.nextDouble() * size.height * 0.85,
+        ),
+        0.8 + random.nextDouble() * 1.7,
+        _tinta(id.papel, 0.55),
+      );
+    }
+    final lua = Offset(size.width * 0.87, size.height * 0.12);
+    canvas.drawCircle(lua, 40, _tinta(id.destaque, 0.22));
+    canvas.drawCircle(lua, 28, _tinta(id.destaque));
+    canvas.drawCircle(lua + const Offset(13, -7), 23, _tinta(id.fundoClaro));
+    for (final (x, y, largura) in [
+      (0.07, 0.3, 64.0),
+      (0.95, 0.52, 52.0),
+      (0.1, 0.8, 44.0),
+      (0.92, 0.88, 58.0),
+    ]) {
+      final topo = Offset(size.width * x, size.height * y);
+      final caminho = Path()
+        ..moveTo(topo.dx - largura / 2, topo.dy)
+        ..quadraticBezierTo(
+          topo.dx,
+          topo.dy - 13,
+          topo.dx + largura / 2,
+          topo.dy,
+        )
+        ..lineTo(topo.dx + largura * 0.15, topo.dy + largura * 0.75)
+        ..lineTo(topo.dx - largura * 0.12, topo.dy + largura * 0.5)
+        ..close();
+      canvas.drawPath(caminho, _tinta(id.acento(3), 0.5));
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: topo + const Offset(0, -2),
+          width: largura,
+          height: 13,
+        ),
+        _tinta(const Color(0xFF248A56), 0.55),
+      );
+      canvas.drawLine(
+        topo + const Offset(0, 4),
+        topo + Offset(0, largura * 1.2),
+        _traco(id.acento(2), 3.5, 0.45),
+      );
     }
   }
 
@@ -1081,7 +1158,63 @@ class _EmblemaPainter extends CustomPainter {
         _emblemaCorpoFala(canvas, size, id);
       case JogoTurmora.codinome:
         _emblemaCodinome(canvas, size, id);
+      case JogoTurmora.devaneio:
+        _emblemaDevaneio(canvas, size, id);
     }
+  }
+
+  /// Cartas de sonho em leque sob a lua crescente.
+  void _emblemaDevaneio(Canvas canvas, Size size, GuiaIdentidade id) {
+    final c = size.center(Offset.zero);
+    final u = size.width / 200;
+    for (final (deslocamento, giro, acento) in [
+      (Offset(-42 * u, 22 * u), -0.24, 2),
+      (Offset(42 * u, 22 * u), 0.24, 1),
+      (Offset(0, 8 * u), 0.0, 0),
+    ]) {
+      canvas.save();
+      canvas.translate(c.dx + deslocamento.dx, c.dy + deslocamento.dy);
+      canvas.rotate(giro);
+      final carta = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: 92 * u, height: 128 * u),
+        Radius.circular(10 * u),
+      );
+      canvas.drawRRect(carta.shift(Offset(5 * u, 6 * u)), _tinta(id.tinta));
+      canvas.drawRRect(carta, _tinta(id.acento(acento)));
+      canvas.drawRRect(carta, _traco(id.tinta, 4 * u));
+      final ilha = Path()
+        ..moveTo(-30 * u, 8 * u)
+        ..lineTo(-4 * u, 8 * u)
+        ..lineTo(4 * u, 46 * u)
+        ..lineTo(-14 * u, 26 * u)
+        ..close();
+      canvas.drawPath(ilha, _tinta(id.tinta, 0.8));
+      final ilhaClara = Path()
+        ..moveTo(-4 * u, 8 * u)
+        ..lineTo(30 * u, 8 * u)
+        ..lineTo(14 * u, 28 * u)
+        ..lineTo(4 * u, 46 * u)
+        ..close();
+      canvas.drawPath(ilhaClara, _tinta(id.tinta, 0.45));
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(0, 6 * u),
+          width: 64 * u,
+          height: 13 * u,
+        ),
+        _tinta(const Color(0xFF248A56)),
+      );
+      canvas.drawCircle(Offset(18 * u, -38 * u), 13 * u, _tinta(id.papel));
+      canvas.drawCircle(
+        Offset(24 * u, -42 * u),
+        11 * u,
+        _tinta(id.acento(acento)),
+      );
+      canvas.restore();
+    }
+    final lua = c + Offset(0, -78 * u);
+    canvas.drawCircle(lua, 26 * u, _tinta(id.destaque));
+    canvas.drawCircle(lua + Offset(11 * u, -6 * u), 21 * u, _tinta(id.fundo));
   }
 
   /// Balão de fala de cartaz com "...!" sobre cartazes do mural.

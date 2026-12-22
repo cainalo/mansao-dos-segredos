@@ -23,12 +23,14 @@ import '../data/complete_frase_phrases.dart';
 import '../data/stop_categories.dart';
 import '../game/ambiente_noite.dart';
 import '../game/complete_frase_engine.dart';
+import '../game/devaneio_engine.dart';
 import '../game/desenho_engine.dart';
 import '../game/impostor_engine.dart';
 import '../game/mimica_engine.dart';
 import '../game/quem_sou_eu_engine.dart';
 import '../game/stop_engine.dart';
 import 'complete_frase_adapter.dart';
+import 'devaneio_adapter.dart';
 import 'desenho_adapter.dart';
 import 'impostor_adapter.dart';
 import 'mimica_adapter.dart';
@@ -165,6 +167,29 @@ QuemSouEuConfig configCodinomeNoite(
   },
 );
 
+DevaneioConfig configDevaneioNoite(
+  ConfiguracaoGeralAmbiente geral,
+  List<String> itens,
+) => DevaneioConfig(
+  metaPontos: switch (geral.modo) {
+    'relampago' => 20,
+    'maratona' => 40,
+    _ => 30,
+  },
+  rodadasMaximas: geral.rodadas.clamp(4, 24),
+  segundosResposta: _maisPerto(geral.tempoSegundos.clamp(15, 300), const [
+    45,
+    60,
+    90,
+  ]),
+  mundos: itens,
+  modoDica: switch (geral.modo) {
+    'familia' => 'uma_palavra',
+    'polemica' => 'frase',
+    _ => 'livre',
+  },
+);
+
 /// Adaptador real de cada jogo já configurado pela votação.
 GameAdapter criarAdaptadorJogoNoite(
   String jogoId,
@@ -183,11 +208,12 @@ GameAdapter criarAdaptadorJogoNoite(
   'impostor' => ImpostorAdapter(config: configFarsanteNoite(geral, itens)),
   'mimica' => MimicaAdapter(config: configCorpoFalaNoite(geral, itens)),
   'quem-sou-eu' => QuemSouEuAdapter(config: configCodinomeNoite(geral, itens)),
+  'devaneio' => DevaneioAdapter(config: configDevaneioNoite(geral, itens)),
   _ => throw ArgumentError('Jogo desconhecido no ambiente: $jogoId'),
 };
 
 /// Pontos finais por jogador a partir da visão do pódio de um jogo
-/// (`placar` com `id` + `pontos`, como todos os seis expõem).
+/// (`placar` com `id` + `pontos`, como todos os sete expõem).
 Map<String, int> pontosFinaisDaVisao(Map<String, Object?> view) {
   final pontos = <String, int>{};
   final placar = view['placar'];

@@ -160,7 +160,7 @@ void main() {
       // semente — ninguém ganha sempre.
       expect(quartos.length, greaterThan(1));
       expect(
-        quartos.difference({'ultima-palavra', 'impostor', 'quem-sou-eu'}),
+        quartos.difference({'ultima-palavra', 'impostor', 'quem-sou-eu', 'devaneio'}),
         isEmpty,
       );
     });
@@ -346,9 +346,9 @@ void main() {
         }
         expect(a.urnaJogos!.confirmou('bot-rafa'), isTrue);
       }
-      // Aleatório daria ~40/80 (3 de 6 jogos); favorito passa de 70%.
-      expect(stopDoRafa, greaterThan(56));
-      expect(remateDaLuna, greaterThan(56));
+      // Aleatório daria ~34/80 (3 de 7 jogos); favorito passa bem disso.
+      expect(stopDoRafa, greaterThan(50));
+      expect(remateDaLuna, greaterThan(50));
     });
 
     test('bots não votam encerrar com a fila cheia', () {

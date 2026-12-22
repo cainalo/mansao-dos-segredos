@@ -1059,6 +1059,7 @@ class _AmbienteNoiteScreenState extends State<AmbienteNoiteScreen> {
     'impostor' => Icons.theater_comedy_rounded,
     'mimica' => Icons.accessibility_new_rounded,
     'quem-sou-eu' => Icons.badge_rounded,
+    'devaneio' => Icons.nightlight_round,
     _ => Icons.sports_esports_rounded,
   };
 

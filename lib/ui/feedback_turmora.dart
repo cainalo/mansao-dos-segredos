@@ -997,12 +997,12 @@ class _ComemoracaoTurmoraState extends State<ComemoracaoTurmora>
   }
 }
 
-/// Os seis jogos da Turmora, com nome criativo, subtítulo descritivo
+/// Os sete jogos da Turmora, com nome criativo, subtítulo descritivo
 /// e as cores-assinatura espelhadas da identidade de cada jogo.
 ///
 /// Nome próprio (`JogoGuiaTurmora`) para não colidir com o
 /// `JogoTurmora` das capas (`capa_jogo.dart`) quando uma tela importa
-/// os dois arquivos; os valores são os mesmos seis jogos.
+/// os dois arquivos; os valores são os mesmos sete jogos.
 enum JogoGuiaTurmora {
   remate(
     id: 'remate',
@@ -1051,6 +1051,14 @@ enum JogoGuiaTurmora {
     corDestaque: Color(0xFFE9B44C),
     corPapel: Color(0xFFF6E7C8),
     corTinta: Color(0xFF20304A),
+  ),
+  devaneio(
+    id: 'devaneio',
+    nome: 'DEVANEIO',
+    subtitulo: 'dica, carta e sonho',
+    corDestaque: Color(0xFFF6C453),
+    corPapel: Color(0xFFFFF3DC),
+    corTinta: Color(0xFF221243),
   );
 
   const JogoGuiaTurmora({
@@ -1082,6 +1090,7 @@ enum JogoGuiaTurmora {
     'farsante' || 'impostor' => JogoGuiaTurmora.farsante,
     'corpo-fala' || 'mimica' => JogoGuiaTurmora.corpoFala,
     'codinome' || 'quem-sou-eu' => JogoGuiaTurmora.codinome,
+    'devaneio' => JogoGuiaTurmora.devaneio,
     _ => null,
   };
 }
@@ -1244,6 +1253,29 @@ const Map<JogoGuiaTurmora, List<CartaoGuiaTurmora>> guiaPrimeiraVezTurmora = {
           'verdade? Depois afunile.',
     ),
   ],
+  JogoGuiaTurmora.devaneio: [
+    CartaoGuiaTurmora(
+      icone: Icons.auto_awesome_rounded,
+      titulo: 'O narrador dá a dica',
+      texto:
+          'Ele escolhe uma carta ilustrada da mão e inventa uma '
+          'dica para ela: palavra, frase ou verso.',
+    ),
+    CartaoGuiaTurmora(
+      icone: Icons.style_rounded,
+      titulo: 'Cada um põe uma isca',
+      texto:
+          'Escolha da sua mão a carta que melhor combina com a '
+          'dica. As cartas vão para a mesa embaralhadas, sem dono.',
+    ),
+    CartaoGuiaTurmora(
+      icone: Icons.nightlight_round,
+      titulo: 'Nem óbvia, nem impossível',
+      texto:
+          'Se alguns acharem, narrador e acertadores ganham +3. '
+          'Todo mundo ou ninguém: o narrador fica sem ponto.',
+    ),
+  ],
 };
 
 /// Marca de "já viu o guia" por jogo, no `SharedPreferences`.
@@ -1286,7 +1318,7 @@ abstract final class PrimeiraVezTurmora {
     await preferencias.remove(chave(jogo));
   }
 
-  /// Apaga as marcas dos seis jogos.
+  /// Apaga as marcas dos sete jogos.
   static Future<void> limparTodos({SharedPreferences? prefs}) async {
     final preferencias = prefs ?? await SharedPreferences.getInstance();
     for (final jogo in JogoGuiaTurmora.values) {

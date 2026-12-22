@@ -87,6 +87,7 @@ const Map<String, String> jogosRanking = {
   'impostor': 'FARSANTE',
   'mimica': 'CORPO FALA',
   'quem-sou-eu': 'CODINOME',
+  'devaneio': 'DEVANEIO',
   'quiz': 'Quiz da turma',
   'cidade-dorme': 'Cidade Dorme',
 };

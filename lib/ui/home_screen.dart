@@ -8,8 +8,8 @@
 ///   desde o início (ambiente: entrar, montar personagem, navegar
 ///   pelos jogos, votar, fila da noite, configuração votada);
 /// * Jogar sozinho e Entrar com QR logo abaixo;
-/// * os 6 jogos em grade que cabe inteira (REMATE, STOP, RABISCO,
-///   FARSANTE, CORPO FALA, CODINOME — nome criativo + subtítulo),
+/// * os 7 jogos em grade que cabe inteira (REMATE, STOP, RABISCO,
+///   FARSANTE, CORPO FALA, CODINOME, DEVANEIO — nome + subtítulo),
 ///   tocar abre a capa do jogo e o toque seguinte entra;
 /// * Ranking, Loja, Coleção e Missões do dia visíveis, com selo
 ///   quando há moeda de missão para resgatar.
@@ -1357,7 +1357,7 @@ class _GameCard extends StatelessWidget {
                   child: InkWell(
                     onTap: onTap,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(13, 10, 13, 11),
+                      padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.end,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1370,7 +1370,7 @@ class _GameCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(99),
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 4),
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
@@ -1379,7 +1379,7 @@ class _GameCard extends StatelessWidget {
                               maxLines: 1,
                               style: const TextStyle(
                                 color: TurmoraColors.paper,
-                                fontSize: 21,
+                                fontSize: 19,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: -0.3,
                                 shadows: [
@@ -1398,7 +1398,7 @@ class _GameCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: TurmoraColors.paper.withValues(alpha: 0.9),
-                              fontSize: 11.5,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               shadows: const [
                                 Shadow(
@@ -1409,7 +1409,7 @@ class _GameCard extends StatelessWidget {
                               ],
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
@@ -1418,7 +1418,7 @@ class _GameCard extends StatelessWidget {
                               children: [
                                 Icon(
                                   Icons.groups_rounded,
-                                  size: 13,
+                                  size: 12,
                                   color: identidade.destaqueSecundario,
                                 ),
                                 const SizedBox(width: 5),
@@ -1426,7 +1426,7 @@ class _GameCard extends StatelessWidget {
                                   '1 a 12 jogadores',
                                   style: TextStyle(
                                     color: TurmoraColors.paper,
-                                    fontSize: 11.5,
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),

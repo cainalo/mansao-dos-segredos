@@ -168,7 +168,7 @@ void main() {
         expect(find.text(jogo.nome), findsOneWidget);
         expect(find.text(jogo.subtitulo), findsOneWidget);
       }
-      expect(find.text('1 a 12 jogadores'), findsNWidgets(6));
+      expect(find.text('1 a 12 jogadores'), findsNWidgets(7));
       expect(tester.takeException(), isNull);
     });
 

@@ -133,7 +133,7 @@ class JogoCatalogoAmbiente {
   final int maxJogadores;
 }
 
-/// Catálogo da noite: os seis jogos atuais da Turmora, na ordem da
+/// Catálogo da noite: os sete jogos atuais da Turmora, na ordem da
 /// home. Nome/chamada/jogadores espelham `JogoTurmora` (capa_jogo).
 const List<JogoCatalogoAmbiente> catalogoAmbiente = [
   JogoCatalogoAmbiente(
@@ -190,9 +190,18 @@ const List<JogoCatalogoAmbiente> catalogoAmbiente = [
     minJogadores: 3,
     maxJogadores: 12,
   ),
+  JogoCatalogoAmbiente(
+    id: 'devaneio',
+    nome: 'DEVANEIO',
+    subtitulo: 'dica, carta e sonho',
+    chamada: 'Uma dica, um sonho, uma carta escondida.',
+    jogadores: '3 a 12 jogadores',
+    minJogadores: 3,
+    maxJogadores: 12,
+  ),
 ];
 
-/// Jogo do catálogo pelo id; `null` se não for um dos seis.
+/// Jogo do catálogo pelo id; `null` se não for um dos sete.
 JogoCatalogoAmbiente? jogoCatalogoPorId(String id) {
   for (final jogo in catalogoAmbiente) {
     if (jogo.id == id) return jogo;
@@ -317,6 +326,14 @@ List<ItemConfigAmbiente> itensConfigPadrao(String jogoId) => switch (jogoId) {
     ItemConfigAmbiente(id: 'objetos', rotulo: 'Objetos e comidas'),
     ItemConfigAmbiente(id: 'natureza', rotulo: 'Natureza'),
   ],
+  'devaneio' => const [
+    ItemConfigAmbiente(id: 'ceu', rotulo: 'Céu e nuvens'),
+    ItemConfigAmbiente(id: 'mar', rotulo: 'Mar profundo'),
+    ItemConfigAmbiente(id: 'floresta', rotulo: 'Floresta viva'),
+    ItemConfigAmbiente(id: 'deserto', rotulo: 'Deserto dourado'),
+    ItemConfigAmbiente(id: 'cidade', rotulo: 'Cidade sonhada'),
+    ItemConfigAmbiente(id: 'gelo', rotulo: 'Reino de gelo'),
+  ],
   _ => const [],
 };
 
@@ -325,7 +342,7 @@ List<ItemConfigAmbiente> itensConfigPadrao(String jogoId) => switch (jogoId) {
 int quantidadeItensPadrao(String jogoId) => switch (jogoId) {
   'stop' => 8,
   'ultima-palavra' => 3,
-  'impostor' || 'mimica' => 4,
+  'impostor' || 'mimica' || 'devaneio' => 4,
   _ => 3,
 };
 
@@ -333,22 +350,19 @@ int quantidadeItensPadrao(String jogoId) => switch (jogoId) {
 /// partida padrão daquele jogo (STOP escreve em 90s, FARSANTE dá
 /// 45s de pista, CORPO FALA são 2 voltas de 90s...), não um
 /// genérico 5/60 para todos.
-ConfiguracaoGeralAmbiente configuracaoPadraoAmbiente(String jogoId) =>
-    switch (jogoId) {
-      'stop' || 'desenho' => const ConfiguracaoGeralAmbiente(
-        rodadas: 5,
-        tempoSegundos: 90,
-      ),
-      'impostor' => const ConfiguracaoGeralAmbiente(
-        rodadas: 5,
-        tempoSegundos: 45,
-      ),
-      'mimica' || 'quem-sou-eu' => const ConfiguracaoGeralAmbiente(
-        rodadas: 2,
-        tempoSegundos: 90,
-      ),
-      _ => const ConfiguracaoGeralAmbiente(),
-    };
+ConfiguracaoGeralAmbiente configuracaoPadraoAmbiente(
+  String jogoId,
+) => switch (jogoId) {
+  'stop' ||
+  'desenho' => const ConfiguracaoGeralAmbiente(rodadas: 5, tempoSegundos: 90),
+  'impostor' => const ConfiguracaoGeralAmbiente(rodadas: 5, tempoSegundos: 45),
+  'mimica' || 'quem-sou-eu' => const ConfiguracaoGeralAmbiente(
+    rodadas: 2,
+    tempoSegundos: 90,
+  ),
+  'devaneio' => const ConfiguracaoGeralAmbiente(rodadas: 12, tempoSegundos: 60),
+  _ => const ConfiguracaoGeralAmbiente(),
+};
 
 /// Rótulo da votação de itens de cada jogo ("categorias" etc.).
 String rotuloItensConfig(String jogoId) => switch (jogoId) {
@@ -357,6 +371,7 @@ String rotuloItensConfig(String jogoId) => switch (jogoId) {
   'impostor' ||
   'mimica' ||
   'quem-sou-eu' => 'categorias',
+  'devaneio' => 'mundos',
   _ => 'temas',
 };
 
@@ -1728,8 +1743,11 @@ const List<PerfilBotAmbiente> perfisBotAmbiente = [
       'stop': 1,
       'impostor': 2,
       'quem-sou-eu': 2,
+      'devaneio': 5,
     },
     preferenciaItens: {
+      'ceu': 5,
+      'mar': 4,
       'comida': 5,
       'filme': 4,
       'personagem_famoso': 4,
@@ -1753,6 +1771,7 @@ const List<PerfilBotAmbiente> perfisBotAmbiente = [
       'ultima-palavra': 2,
       'desenho': 1,
       'mimica': 1,
+      'devaneio': 2,
     },
     preferenciaItens: {
       'cidade': 5,
@@ -1778,6 +1797,7 @@ const List<PerfilBotAmbiente> perfisBotAmbiente = [
       'mimica': 3,
       'stop': 1,
       'impostor': 0.4,
+      'devaneio': 6,
     },
     preferenciaItens: {
       'animal': 5,
@@ -1803,6 +1823,7 @@ const List<PerfilBotAmbiente> perfisBotAmbiente = [
       'ultima-palavra': 3,
       'desenho': 2,
       'stop': 0.5,
+      'devaneio': 5,
     },
     preferenciaItens: {
       'personagem_famoso': 5,
@@ -1827,8 +1848,10 @@ const List<PerfilBotAmbiente> perfisBotAmbiente = [
       'impostor': 2,
       'quem-sou-eu': 2,
       'stop': 1,
+      'devaneio': 4,
     },
     preferenciaItens: {
+      'floresta': 4,
       'objeto_da_casa': 5,
       'comida': 4,
       'cenas': 6,

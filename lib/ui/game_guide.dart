@@ -669,6 +669,83 @@ const GameGuide quemSouEuGuide = GameGuide(
       'vivo? humano? de verdade? Só depois afunila.',
 );
 
+/// Guia do DEVANEIO (dica, carta e sonho), pedido do Cainã em
+/// 2026-12-22: jogo de cartas ilustradas inspirado no clássico de
+/// dica e adivinhação, com 192 cartas próprias geradas por IA a
+/// pedido do Cainã — nenhuma arte de terceiros.
+const GameGuide devaneioGuide = GameGuide(
+  slug: 'devaneio',
+  title: 'DEVANEIO',
+  subtitle: 'dica, carta e sonho',
+  capa: 'assets/images/devaneio/capa.webp',
+  // Arquipélago de sonhos: noite índigo, lua dourada, coral e turquesa.
+  identidade: GuiaIdentidade(
+    fundo: Color(0xFF141033),
+    fundoClaro: Color(0xFF2A1B5E),
+    destaque: Color(0xFFF6C453),
+    destaqueSecundario: Color(0xFFFF7A66),
+    papel: Color(0xFFFFF3DC),
+    tinta: Color(0xFF221243),
+    acentos: [
+      Color(0xFFF6C453),
+      Color(0xFFFF7A66),
+      Color(0xFF2EC4B6),
+      Color(0xFFB8A9E8),
+      Color(0xFF7ED957),
+      Color(0xFFFF8FAB),
+    ],
+  ),
+  objective:
+      'O narrador dá uma dica para a carta dele. Ache essa carta '
+      'no meio das iscas da turma — sem deixar todo mundo achar.',
+  steps: [
+    'De 3 a 12 pessoas, cada uma no seu celular — ou sozinho '
+        'contra bots que dão dica, escolhem isca e votam pelas '
+        'etiquetas das cartas.',
+    'Cada jogador tem uma mão de cartas ilustradas: cenas de '
+        'sonho com ilhas flutuantes, baleias, portas suspensas e '
+        'luas douradas, desenhadas pelo próprio app.',
+    'Na rodada, o narrador escolhe uma carta da mão e dá uma '
+        'dica: uma palavra, uma frase ou um verso. O relógio só '
+        'corre respondendo.',
+    'Cada outro jogador escolhe da própria mão a carta que '
+        'melhor combina com a dica e envia — enviou, travou. '
+        'Essas são as iscas.',
+    'As cartas vão para a mesa embaralhadas, sem dono, com o '
+        'celular deitado. Cada um vota na que acha ser a do '
+        'narrador; não vale votar na própria.',
+    'Revelação: donos e votos aparecem. Se alguns acharam, '
+        'narrador e acertadores ganham +3. Se todo mundo ou '
+        'ninguém achou, o narrador não pontua e os outros '
+        'ganham +2. Voto na sua isca vale +1.',
+  ],
+  sections: [
+    (
+      title: 'Configurações do anfitrião',
+      icon: Icons.tune_rounded,
+      body:
+          'Meta de pontos, teto de rodadas, tempo para responder, '
+          'tamanho da mão, mundos do baralho (céu, mar, floresta, '
+          'deserto, cidade e gelo) e o modo da dica: livre, uma '
+          'palavra só ou frase poética.',
+    ),
+    (
+      title: 'Na noite de jogos',
+      icon: Icons.nights_stay_rounded,
+      body:
+          'O DEVANEIO entra na votação da noite como qualquer '
+          'outro jogo: a turma vota nos mundos do baralho e o '
+          'anfitrião monta meta e ritmo.',
+    ),
+  ],
+  win:
+      'Vence quem bater a meta de pontos primeiro — ou quem '
+      'tiver mais ao fim das rodadas.',
+  tip:
+      'Dica boa é a que alguns acham: óbvia demais entrega o '
+      'jogo, impossível demais deixa o narrador sem ponto.',
+);
+
 /// Guias exibidos no app, na ordem do catálogo.
 const List<GameGuide> turmoraGameGuides = [
   completeFraseGuide,
@@ -677,6 +754,7 @@ const List<GameGuide> turmoraGameGuides = [
   impostorGuide,
   mimicaGuide,
   quemSouEuGuide,
+  devaneioGuide,
 ];
 
 /// Busca o guia pelo slug; retorna null se o jogo não tiver guia.

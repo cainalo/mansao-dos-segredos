@@ -13,8 +13,16 @@ preto/vermelho/dourado, Mímica teatro bordô/dourado, Quem sou eu?
 arquivo verde-gaveta #177E70), cards limpos da home e guia "Como
 jogar" nas cores de cada jogo, trilhas regeneradas com identidade
 sonora própria (lápis/papel, coração/vinil, orquestra/aplausos,
-carimbos/gaveta) em canal de mídia, e tour de atualização da 4.1.0. Próximos da fila: Quiz da turma e Cidade Dorme,
-um de cada vez, após ele testar e aprovar os atuais. O histórico do
+carimbos/gaveta) em canal de mídia, e tour de atualização da 4.1.0. Na
+**4.6.0+47** (2026-12-22, pedido direto do Cainã, que supera a fila
+nesta frente) entrou o sétimo jogo, **DEVANEIO** (dica, carta e
+sonho): narrador dá dica para uma carta ilustrada, os
+outros põem carta isca, a mesa embaralha e todos votam na carta do
+narrador, com a pontuação clássica adaptada (alguns acham: narrador
+e acertadores +3; todos/ninguém: narrador 0 e demais +2; voto na
+isca +1). Baralho original de 192 cartas com imagens geradas por IA concretas/surrealistas, cada uma com cena e estilo próprios (6 mundos votáveis), sem arte de terceiros; exceção registrada à preferência geral por vetor. Próximos da fila: Quiz
+da turma e Cidade Dorme, um de cada vez, após ele testar e aprovar
+os atuais. O histórico do
 git preserva o removido; a auditoria dos 25 jogos fica registrada em
 `AUDITORIA_JOGOS.md`, `BALANCEAMENTO.md` e `GUIAS_REVISAO.md`.
 
@@ -49,6 +57,7 @@ pequeno junto** do nome. Mapa nome antigo → nome exibido (subtítulo):
 | Impostor | **FARSANTE** | quem está blefando? |
 | Mímica | **CORPO FALA** | mímica e palpite |
 | Quem sou eu? | **CODINOME** | descubra quem você é |
+| (novo, 2026-12-22) | **DEVANEIO** | dica, carta e sonho |
 
 Regras para quem mexer daqui em diante:
 
