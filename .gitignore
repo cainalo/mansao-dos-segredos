@@ -49,3 +49,5 @@ app.*.map.json
 
 # Cartas DEVANEIO materializadas dos .b64 versionados
 /assets/images/devaneio/cartas/carta-*.webp
+/assets/images/devaneio/capa.webp
+/assets/audio/devaneio_*.ogg
