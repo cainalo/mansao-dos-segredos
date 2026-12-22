@@ -183,9 +183,9 @@ void main() {
       );
     });
 
-    test('versão do pubspec é 4.8.0+49, maior que 4.6.0+47', () {
+    test('versão do pubspec é 4.8.1+50, maior que 4.6.0+47', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
-      expect(pubspec, contains('version: 4.8.0+49'));
+      expect(pubspec, contains('version: 4.8.1+50'));
     });
   });
 }
