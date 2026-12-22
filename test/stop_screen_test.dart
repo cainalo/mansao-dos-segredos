@@ -200,6 +200,10 @@ void main() {
       // Mímica, Quem sou eu — o "Como jogar" do Stop é o segundo.
       await tester.ensureVisible(find.byTooltip('Como jogar').at(1));
       await tester.pump(const Duration(milliseconds: 400));
+      // O card para sob a casca flutuante; rola um pouco de volta
+      // para o botão do guia ficar tocável.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 160));
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byTooltip('Como jogar').at(1));
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
