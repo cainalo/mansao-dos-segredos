@@ -778,18 +778,23 @@ const GameGuide golpeGuide = GameGuide(
   steps: [
     'De 3 a 10 pessoas, cada uma no seu celular — ou sozinho '
         'contra bots que blefam, contestam e bloqueiam.',
-    'Na sua vez: Renda +1, Ajuda Externa +2 ou Golpe de Estado '
-        'por 7 moedas derrubando uma influência de alguém.',
-    'Ou alegue um personagem: Duque taxa +3, Assassino paga 3 '
-        'e assassina, Capitão extorque 2, Embaixador troca '
-        'cartas com a Corte e Condessa bloqueia Assassinato. '
-        'Você não precisa ter a carta!',
-    'A turma pode contestar qualquer alegação ou bloqueio: '
-        'blefe perde influência; verdade faz quem contestou '
-        'perder e a carta revelada troca com a Corte.',
-    'Ajuda Externa, Assassinato e Extorsão podem ser '
-        'bloqueados alegando o personagem certo — e o bloqueio '
-        'também pode ser contestado.',
+    'Na sua vez, as ações normais ficam diretas: Renda +1, '
+        'Ajuda Externa +2 ou Golpe de Estado por 7 moedas '
+        'derrubando uma influência de alguém.',
+    'Para ação de personagem, toque em Usar uma carta, '
+        'escolha a carta que vai alegar e depois a ação dela: '
+        'Duque taxa +3, Assassino paga 3 e assassina, Capitão '
+        'extorque 2, Embaixador troca cartas com a Corte e '
+        'Condessa só bloqueia Assassinato. Você não precisa '
+        'ter a carta: pode blefar!',
+    'Sem tempo: primeiro vem a fase de contestação — todos '
+        'contestam ou passam. Blefe perde influência; verdade '
+        'faz quem contestou perder e a carta revelada troca '
+        'com a Corte.',
+    'Depois vem a fase de bloqueio: Ajuda Externa, '
+        'Assassinato e Extorsão podem ser bloqueados alegando '
+        'o personagem certo — e o bloqueio também pode ser '
+        'contestado, com todos contestando ou passando.',
     'Com 10 moedas ou mais, o Golpe de Estado é obrigatório. '
         'Perdeu as duas influências, saiu. O último com '
         'influência vence.',
@@ -818,8 +823,8 @@ const GameGuide golpeGuide = GameGuide(
       icon: Icons.nights_stay_rounded,
       body:
           'O GOLPE entra na votação da noite como qualquer outro '
-          'jogo: a turma vota nas expansões e o anfitrião monta '
-          'o ritmo.',
+          'jogo: a turma vota nas expansões. Sem relógio: cada '
+          'fase espera todo mundo responder.',
     ),
   ],
   win: 'Vence o último jogador com influência na Corte.',

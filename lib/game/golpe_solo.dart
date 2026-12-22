@@ -17,8 +17,8 @@
 ///   melhores e guarda na memória a carta examinada por algumas
 ///   rodadas.
 ///
-/// Explicação e resultado esperam confirmação: bots confirmam
-/// escalonados, humano pelo botão. Tempo só respondendo.
+/// Sem tempo: cada fase espera todos responderem. Bots agem
+/// escalonados no ritmo deles; o humano, quando quiser.
 library;
 
 import 'dart:math';
@@ -172,7 +172,8 @@ class GolpeSoloSession {
         for (final jogador in jogadores) {
           if (!jogador.ehBot || jogador.id == _game.atorId) continue;
           if (_game.eliminado(jogador.id)) continue;
-          // Tempo para a pessoa pensar antes de os bots resolverem.
+          // Contestação e depois bloqueio: cada bot responde na
+          // sua vez; a fase só fecha quando todos responderem.
           agenda(jogador.id, 'janela', 2.2, 3.6);
         }
       case 'janela_bloqueio':
@@ -525,7 +526,9 @@ class GolpeSoloSession {
         return;
       }
     }
-    _game.handleAction(botId, {'kind': 'passar'}, _agora);
+    if (view['possoPassar'] == true) {
+      _game.handleAction(botId, {'kind': 'passar'}, _agora);
+    }
   }
 
   void _botRespondeBloqueio(String botId) {

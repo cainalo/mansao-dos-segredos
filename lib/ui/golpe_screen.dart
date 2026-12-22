@@ -1,6 +1,6 @@
 /// **GOLPE** — Coup com os nomes da edição brasileira e as
 /// expansões configuráveis: configuração do anfitrião por etapas
-/// (expansões, A Reforma, ritmo, resumo), partida em tela inteira
+/// (expansões, A Reforma, mesa, resumo), partida em tela inteira
 /// e modo solo simulado.
 ///
 /// Direção visual própria sobre a casca geral: fundo caverna fixo
@@ -9,9 +9,10 @@
 /// (`assets/images/golpe/papeis/<papel>.webp`, sem texto na
 /// imagem; nome e poder vão na placa da carta).
 ///
-/// Regras que o visual respeita: explicação em tela inteira só
-/// avança no toque e espera todo mundo confirmar; tempo só na
-/// hora de decidir; declarou, travou; nenhuma rolagem vertical
+/// Regras que o visual respeita: SEM TEMPO — explicação espera
+/// todo mundo confirmar, turno espera a ação, contestação
+/// espera todos contestarem ou passarem e bloqueio espera quem
+/// pode bloquear; declarou, travou; nenhuma rolagem vertical
 /// na mesa — rivais, cartas e ações cabem inteiros, em pé para
 /// decidir e deitado no pódio. Religiões e Asilo aparecem na
 /// mesa quando A Reforma está ligada.
@@ -505,6 +506,10 @@ class GolpeCartaPapel extends StatelessWidget {
               Image.asset(
                 _imagemPapel(papelId),
                 fit: BoxFit.cover,
+                // Os retratos são bem altos (512×1280) e o rosto fica
+                // no topo: alinhar por cima, senão o recorte central
+                // do cover corta a cabeça do personagem.
+                alignment: Alignment.topCenter,
                 filterQuality: FilterQuality.medium,
                 semanticLabel: 'Carta do papel $nome',
                 errorBuilder: (context, erro, pilha) => CustomPaint(
@@ -1055,7 +1060,7 @@ class GolpeSetupScreen extends StatefulWidget {
 }
 
 class _GolpeSetupScreenState extends State<GolpeSetupScreen> {
-  static const _etapas = ['Expansões', 'A Reforma', 'Ritmo', 'Resumo'];
+  static const _etapas = ['Expansões', 'A Reforma', 'Mesa', 'Resumo'];
   late GolpeConfig _config = widget.configInicial ?? const GolpeConfig();
   int _etapa = 0;
   int _bots = 3;
@@ -1494,18 +1499,30 @@ class _GolpeSetupScreenState extends State<GolpeSetupScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _pergunta(
-          'Ritmo da mesa',
-          'O relógio só corre decidindo: declarar, contestar, '
-              'bloquear ou passar. Explicação e resultado esperam '
-              'todo mundo confirmar.',
+          'Mesa sem tempo',
+          'Nenhuma fase tem relógio: o turno espera a ação, a '
+              'contestação espera todos contestarem ou passarem '
+              'e o bloqueio espera quem pode bloquear.',
         ),
-        Text('Tempo para decidir', style: _textoCofre(peso: FontWeight.w900)),
-        const SizedBox(height: 10),
-        _opcoes(
-          const [('15', '15s · pressão'), ('25', '25s'), ('40', '40s · calma')],
-          '${_config.segundosResposta}',
-          (id) => setState(
-            () => _config = _config.copyWith(segundosResposta: int.parse(id)),
+        _CardCofre(
+          cor: _jade,
+          child: Row(
+            children: [
+              const Icon(
+                Icons.hourglass_disabled_rounded,
+                color: _jade,
+                size: 34,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  'Ação, depois contestação, depois bloqueio e '
+                  'contestação do bloqueio. Só avança quando '
+                  'todos responderem.',
+                  style: _textoCofre(tamanho: 13.5),
+                ),
+              ),
+            ],
           ),
         ),
         const Spacer(),
@@ -1557,10 +1574,7 @@ class _GolpeSetupScreenState extends State<GolpeSetupScreen> {
                     : 'desligada',
               ),
               _linhaResumo('Começo', '2 influências e 2 moedas'),
-              _linhaResumo(
-                'Tempo',
-                '${_config.segundosResposta}s para decidir',
-              ),
+              _linhaResumo('Tempo', 'sem tempo — fases esperam todos'),
               _linhaResumo(
                 'Mesa',
                 _modo == ModoDeJogo.sala
@@ -1737,6 +1751,12 @@ class _GolpeViewState extends State<GolpeView> {
   String? _acaoSelecionada;
   String? _alvoSelecionado;
 
+  /// Passo local da decisão do turno: `acoes` (só as normais,
+  /// sem carta), `cartas` (todas as cartas em jogo para alegar,
+  /// inclusive blefando) ou `carta` (ações da carta escolhida).
+  String _etapaTurno = 'acoes';
+  String? _papelEscolhido;
+
   /// Seleção local das pendências (carta a revelar / cartas a manter).
   int? _cartaParaPerder;
   int? _devolverAlvoSelecionado;
@@ -1744,7 +1764,6 @@ class _GolpeViewState extends State<GolpeView> {
 
   String _faseSom = '';
   String _chaveSelecao = '';
-  int _ultimoSegundo = -1;
   bool _fimCelebrado = false;
 
   Map<String, Object?> get _view => widget.view;
@@ -1795,22 +1814,11 @@ class _GolpeViewState extends State<GolpeView> {
       _chaveSelecao = chave;
       _acaoSelecionada = null;
       _alvoSelecionado = null;
+      _etapaTurno = 'acoes';
+      _papelEscolhido = null;
       _cartaParaPerder = null;
       _devolverAlvoSelecionado = null;
       _manterSelecionadas.clear();
-    }
-    final segundos = pvInt(_view['segundosRestantes']);
-    final decidindo =
-        _fase == 'turno' ||
-        _fase == 'janela' ||
-        _fase == 'janela_bloqueio' ||
-        _fase == 'pendencia';
-    if (decidindo &&
-        segundos > 0 &&
-        segundos <= 5 &&
-        segundos != _ultimoSegundo) {
-      _ultimoSegundo = segundos;
-      ServicoDeSom.instancia.efeito(EfeitoSonoro.contagem, volumeRelativo: 0.8);
     }
   }
 
@@ -1894,8 +1902,6 @@ class _GolpeViewState extends State<GolpeView> {
 
   // ------------------------------------------------------------ Topo
   Widget _topo(String rotulo) {
-    final segundos = pvInt(_view['segundosRestantes']);
-    final total = pvInt(_view['tempoDaFase']);
     final eu = _jogador(_meuId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1940,10 +1946,6 @@ class _GolpeViewState extends State<GolpeView> {
           overflow: TextOverflow.ellipsis,
           style: _tituloCofre(tamanho: 22, respiro: 0.3),
         ),
-        if (total > 0) ...[
-          const SizedBox(height: 7),
-          PartyCronometro(segundos: segundos, total: total, cor: _ouro),
-        ],
       ],
     );
   }
@@ -2007,8 +2009,10 @@ class _GolpeViewState extends State<GolpeView> {
                         _passo(
                           Icons.campaign_rounded,
                           'Declare, mesmo blefando',
-                          'Na sua vez, declare uma ação alegando um '
-                              'papel — tendo ele ou não. Declarou, travou.',
+                          'Na sua vez, use uma ação normal ou toque '
+                              'em Usar uma carta, escolha a carta e a '
+                              'ação dela — tendo a carta ou blefando. '
+                              'Declarou, travou.',
                         ),
                         _passo(
                           Icons.gavel_rounded,
@@ -2169,8 +2173,11 @@ class _GolpeViewState extends State<GolpeView> {
   Widget _mesa() {
     final titulo = switch (_fase) {
       'turno' => _tituloTurno(),
-      'janela' => 'Alguém contesta?',
-      'janela_bloqueio' => 'Bloqueio na mesa!',
+      'janela' =>
+        pvStr(_view['etapaJanela']) == 'bloqueio'
+            ? 'Fase de bloqueio'
+            : 'Fase de contestação',
+      'janela_bloqueio' => 'Contestação do bloqueio',
       'pendencia' => _tituloPendencia(),
       _ => 'GOLPE',
     };
@@ -2645,9 +2652,17 @@ class _GolpeViewState extends State<GolpeView> {
     if (acoes.isEmpty) {
       return _esperando('Nenhuma ação liberada agora…');
     }
-    final selecionada = _acaoSelecionada == null
-        ? null
-        : golpeAcaoPorId(_acaoSelecionada!);
+    // Ações normais não alegam carta nenhuma. As de carta só
+    // aparecem depois de tocar em “Usar uma carta” e escolher
+    // qual carta vai alegar — tendo ela na mão ou blefando.
+    final normais = [
+      for (final acao in acoes)
+        if (acao.papelAlegado.isEmpty) acao,
+    ];
+    final selecionada =
+        _acaoSelecionada != null && possiveis.contains(_acaoSelecionada)
+        ? golpeAcaoPorId(_acaoSelecionada!)
+        : null;
     final escolhendoAlvo =
         selecionada != null &&
         (selecionada.precisaAlvo || selecionada.id == 'conversao');
@@ -2670,30 +2685,33 @@ class _GolpeViewState extends State<GolpeView> {
               if (_alvoSelecionado != null) 'alvoId': _alvoSelecionado,
             }),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          escolhendoAlvo
-              ? '${selecionada.nome}: quem é o alvo?'
-              : 'Declare uma ação — papel alegado pode ser blefe.',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: _textoCofre(
-            tamanho: 12.5,
-            cor: _marfim.withValues(alpha: 0.75),
-            peso: FontWeight.w800,
+
+    if (escolhendoAlvo) {
+      final veioDeCarta = selecionada.papelAlegado.isNotEmpty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            veioDeCarta
+                ? '${golpeNomePapel(selecionada.papelAlegado)} · '
+                      '${selecionada.nome}: quem é o alvo?'
+                : '${selecionada.nome}: quem é o alvo?',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: _textoCofre(
+              tamanho: 12.5,
+              cor: _marfim.withValues(alpha: 0.8),
+              peso: FontWeight.w800,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Expanded(child: escolhendoAlvo ? _gradeAlvos() : _gradeAcoes(acoes)),
-        const SizedBox(height: 8),
-        if (escolhendoAlvo)
+          const SizedBox(height: 8),
+          Expanded(child: _gradeAlvos()),
+          const SizedBox(height: 8),
           Row(
             children: [
               _BotaoCofre(
-                rotulo: 'Trocar ação',
+                rotulo: veioDeCarta ? 'Voltar à carta' : 'Ações normais',
                 icone: Icons.arrow_back_rounded,
                 cor: _marfim.withValues(alpha: 0.16),
                 corTexto: _marfim,
@@ -2701,20 +2719,368 @@ class _GolpeViewState extends State<GolpeView> {
                 onPressed: () => setState(() {
                   _acaoSelecionada = null;
                   _alvoSelecionado = null;
+                  _etapaTurno = veioDeCarta ? 'carta' : 'acoes';
                 }),
               ),
               const SizedBox(width: 10),
               Expanded(child: declarar),
             ],
-          )
-        else
-          declarar,
+          ),
+        ],
+      );
+    }
+
+    if (_etapaTurno == 'cartas') {
+      return _escolhaCartaParaUsar();
+    }
+    if (_etapaTurno == 'carta' && _papelEscolhido != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: _acoesDaCarta(_papelEscolhido!, possiveis)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _BotaoCofre(
+                rotulo: 'Cartas',
+                icone: Icons.arrow_back_rounded,
+                cor: _marfim.withValues(alpha: 0.16),
+                corTexto: _marfim,
+                compacto: true,
+                onPressed: () => setState(() {
+                  _acaoSelecionada = null;
+                  _alvoSelecionado = null;
+                  _etapaTurno = 'cartas';
+                }),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: declarar),
+            ],
+          ),
+        ],
+      );
+    }
+
+    final golpeObrigatorio =
+        possiveis.length == 1 && possiveis.first == 'golpe';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          golpeObrigatorio
+              ? 'Com 10 ou mais moedas, o Golpe de Estado é obrigatório.'
+              : 'Ações normais — sem usar carta nenhuma.',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: _textoCofre(
+            tamanho: 12.5,
+            cor: _marfim.withValues(alpha: 0.8),
+            peso: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(child: _gradeAcoes(normais)),
+        if (!golpeObrigatorio) ...[
+          const SizedBox(height: 8),
+          _BotaoCofre(
+            rotulo: 'Usar uma carta',
+            icone: Icons.style_rounded,
+            cor: _jade,
+            corTexto: _marfim,
+            onPressed: () => setState(() {
+              _acaoSelecionada = null;
+              _alvoSelecionado = null;
+              _papelEscolhido = null;
+              _etapaTurno = 'cartas';
+            }),
+          ),
+        ],
+        const SizedBox(height: 8),
+        declarar,
       ],
     );
   }
 
-  /// Grade das ações declaraveis (2 colunas em pé, 4 deitado),
-  /// cabendo inteira no espaço da decisão.
+  /// Todas as cartas em jogo para alegar, não só as da mão:
+  /// escolher uma que você não tem é blefe, e faz parte.
+  Widget _escolhaCartaParaUsar() {
+    var papeis = pvStrList(_view['papeisEmJogo']);
+    if (papeis.isEmpty) {
+      final config = pvMap(_view['configuracao']);
+      papeis = [
+        pvStr(config['slotDuque'], 'duque'),
+        'assassino',
+        'capitao',
+        pvStr(config['slotEmbaixador'], 'embaixador'),
+        'condessa',
+      ];
+    }
+    final minhas = pvStrList(_view['minhasCartas']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Qual carta você vai alegar?',
+          textAlign: TextAlign.center,
+          style: _tituloCofre(tamanho: 19, respiro: 0.2),
+        ),
+        Text(
+          'Pode escolher qualquer uma — mesmo blefando.',
+          textAlign: TextAlign.center,
+          style: _textoCofre(
+            tamanho: 12,
+            cor: _ouroClaro,
+            peso: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final deitada = constraints.maxWidth > 520;
+              final linhas = deitada
+                  ? [papeis]
+                  : [papeis.take(3).toList(), papeis.skip(3).toList()];
+              const espaco = 9.0;
+              final maiorLinha = linhas.fold<int>(
+                1,
+                (maior, linha) => math.max(maior, linha.length),
+              );
+              final larguraPorEspaco =
+                  (constraints.maxWidth - espaco * (maiorLinha - 1)) /
+                  maiorLinha;
+              final alturaPorEspaco =
+                  (constraints.maxHeight - espaco * (linhas.length - 1)) /
+                  linhas.length;
+              final altura = math.min(alturaPorEspaco, larguraPorEspaco / 0.72);
+              final largura = altura * 0.72;
+              return Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var l = 0; l < linhas.length; l++) ...[
+                    if (l > 0) const SizedBox(height: espaco),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < linhas[l].length; i++) ...[
+                          if (i > 0) const SizedBox(width: espaco),
+                          SizedBox(
+                            width: largura,
+                            height: altura,
+                            child: _cartaParaAlegar(
+                              linhas[l][i],
+                              tenho: minhas.contains(linhas[l][i]),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        _BotaoCofre(
+          rotulo: 'Voltar às ações normais',
+          icone: Icons.arrow_back_rounded,
+          cor: _marfim.withValues(alpha: 0.16),
+          corTexto: _marfim,
+          compacto: true,
+          onPressed: () => setState(() {
+            _acaoSelecionada = null;
+            _alvoSelecionado = null;
+            _papelEscolhido = null;
+            _etapaTurno = 'acoes';
+          }),
+        ),
+      ],
+    );
+  }
+
+  Widget _cartaParaAlegar(String papelId, {required bool tenho}) {
+    return Semantics(
+      button: true,
+      label: 'Usar carta ${golpeNomePapel(papelId)}',
+      child: TurmoraPressable(
+        scale: 0.96,
+        child: GestureDetector(
+          key: ValueKey('golpe-carta-$papelId'),
+          onTap: () {
+            ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+            setState(() {
+              _papelEscolhido = papelId;
+              _acaoSelecionada = null;
+              _alvoSelecionado = null;
+              _etapaTurno = 'carta';
+            });
+          },
+          child: GolpeCartaPapel(
+            papelId: papelId,
+            selo: _seloTexto(tenho ? 'SUA' : 'BLEFE', tenho ? _jade : _ouro),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A carta escolhida bem grande, com as ações dela ao lado
+  /// para clicar. Condessa não tem ação de turno: só bloqueia.
+  Widget _acoesDaCarta(String papelId, List<String> possiveis) {
+    final papel = golpePapelPorId(papelId);
+    final minhas = pvStrList(_view['minhasCartas']);
+    final tenho = minhas.contains(papelId);
+    final acoes = [
+      for (final acao in golpeAcoes)
+        if (acao.papelAlegado == papelId) acao,
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final larguraCarta = math.min(
+          constraints.maxWidth * 0.34,
+          constraints.maxHeight * 0.72,
+        );
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: SizedBox(
+                width: larguraCarta,
+                height: larguraCarta / 0.72,
+                child: GolpeCartaPapel(
+                  papelId: papelId,
+                  selecionada: true,
+                  selo: _seloTexto(
+                    tenho ? 'SUA' : 'BLEFE',
+                    tenho ? _jade : _ouro,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    tenho
+                        ? 'Você alega ser ${golpeNomePapel(papelId)}'
+                        : 'Blefe: você alega ser ${golpeNomePapel(papelId)}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: _tituloCofre(tamanho: 18, respiro: 0.2),
+                  ),
+                  if (papel != null && papel.bloqueia.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.shield_rounded,
+                          color: _ouroClaro,
+                          size: 17,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Bloqueia ${papel.bloqueia}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _textoCofre(
+                              tamanho: 12,
+                              cor: _ouroClaro,
+                              peso: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  if (acoes.isEmpty)
+                    Expanded(
+                      child: Center(
+                        child: SizedBox(
+                          height: 150,
+                          child: _CardCofre(
+                            cor: _ouro,
+                            child: Center(
+                              child: Text(
+                                'Sem ação no seu turno.\n'
+                                'A ${golpeNomePapel(papelId)} só entra '
+                                'bloqueando ${papel?.bloqueia ?? ''}.',
+                                textAlign: TextAlign.center,
+                                style: _textoCofre(
+                                  tamanho: 13.5,
+                                  peso: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (var i = 0; i < acoes.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 8),
+                            SizedBox(
+                              height: acoes.length > 1 ? 72 : 84,
+                              child: _botaoAcao(
+                                acoes[i],
+                                habilitada: possiveis.contains(acoes[i].id),
+                                motivoIndisponivel:
+                                    possiveis.contains(acoes[i].id)
+                                    ? null
+                                    : _motivoAcaoIndisponivel(acoes[i]),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  String _resumoCurtoAcao(GolpeAcao acao) => switch (acao.id) {
+    'renda' => '+1 moeda · ninguém bloqueia',
+    'ajuda' => '+2 moedas · pode ser bloqueada',
+    'golpe' => 'O alvo perde uma influência',
+    'conversao' => 'Paga ao Asilo e converte',
+    'corrupcao' => 'Leva as moedas do Asilo',
+    'taxar' => '+3 moedas',
+    'apostar' => 'Pega moedas iguais às suas, até 5',
+    'cooperar' => 'Pega 3 e dá 1 a outro jogador',
+    'assassinar' => 'O alvo perde uma influência',
+    'extorquir' => 'Tira 2 moedas do alvo',
+    'trocar' => 'Compra 2 da Corte e devolve 2',
+    'trocar_inquisidor' => 'Compra 1 da Corte e devolve 1',
+    'examinar' => 'Veja uma carta do alvo',
+    'desordem' => 'Mistura cartas suas, do alvo e da Corte',
+    'compartilhar' => 'Todos dão 1 moeda ou 1 carta',
+    _ => acao.resumo,
+  };
+
+  String _motivoAcaoIndisponivel(GolpeAcao acao) {
+    final moedas = pvInt(_jogador(_meuId)['moedas']);
+    if (acao.custo > moedas) return 'faltam moedas';
+    if (acao.precisaAlvo) return 'sem alvo válido agora';
+    return 'indisponível agora';
+  }
+
+  /// Grade das ações normais (2 colunas em pé, 4 deitado),
+  /// cabendo inteira no espaço da decisão. Se sobrar uma ação
+  /// sozinha na última linha, ela ocupa a largura toda.
   Widget _gradeAcoes(List<GolpeAcao> acoes) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -2725,29 +3091,34 @@ class _GolpeViewState extends State<GolpeView> {
             (constraints.maxWidth - espaco * (colunas - 1)) / colunas;
         final altura = math.min(
           (constraints.maxHeight - espaco * (linhas - 1)) / linhas,
-          72.0,
+          linhas <= 2 ? 92.0 : 72.0,
         );
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             for (var linha = 0; linha < linhas; linha++) ...[
               if (linha > 0) const SizedBox(height: espaco),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (
-                    var i = linha * colunas;
-                    i < acoes.length && i < (linha + 1) * colunas;
-                    i++
-                  ) ...[
-                    if (i > linha * colunas) const SizedBox(width: espaco),
-                    SizedBox(
-                      width: largura,
-                      height: altura,
-                      child: _botaoAcao(acoes[i]),
-                    ),
-                  ],
-                ],
+              Builder(
+                builder: (context) {
+                  final daLinha = acoes
+                      .skip(linha * colunas)
+                      .take(colunas)
+                      .toList();
+                  final sozinha = daLinha.length == 1 && acoes.length > 1;
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < daLinha.length; i++) ...[
+                        if (i > 0) const SizedBox(width: espaco),
+                        SizedBox(
+                          width: sozinha ? constraints.maxWidth : largura,
+                          height: altura,
+                          child: _botaoAcao(daLinha[i]),
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
             ],
           ],
@@ -2887,99 +3258,107 @@ class _GolpeViewState extends State<GolpeView> {
     );
   }
 
-  Widget _botaoAcao(GolpeAcao acao) {
+  Widget _botaoAcao(
+    GolpeAcao acao, {
+    bool habilitada = true,
+    String? motivoIndisponivel,
+  }) {
     final selecionada = _acaoSelecionada == acao.id;
     final papelId = acao.papelAlegado.isEmpty ? null : acao.papelAlegado;
     final ehGolpe = acao.id == 'golpe';
     return TurmoraPressable(
       scale: 0.96,
       child: GestureDetector(
-        onTap: () {
-          ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
-          setState(() {
-            _acaoSelecionada = acao.id;
-            if (!acao.precisaAlvo && acao.id != 'conversao') {
-              _alvoSelecionado = null;
-            }
-          });
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: selecionada
-                ? (ehGolpe ? _vinho : _ouro).withValues(alpha: 0.3)
-                : Colors.white.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
+        key: ValueKey('golpe-acao-${acao.id}'),
+        onTap: habilitada
+            ? () {
+                ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
+                setState(() {
+                  _acaoSelecionada = acao.id;
+                  if (!acao.precisaAlvo && acao.id != 'conversao') {
+                    _alvoSelecionado = null;
+                  }
+                });
+              }
+            : null,
+        child: Opacity(
+          opacity: habilitada ? 1 : 0.48,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
               color: selecionada
-                  ? (ehGolpe ? _vinhoClaro : _ouro)
-                  : _jade.withValues(alpha: 0.75),
-              width: selecionada ? 2 : 1.3,
+                  ? (ehGolpe ? _vinho : _ouro).withValues(alpha: 0.3)
+                  : Colors.white.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selecionada
+                    ? (ehGolpe ? _vinhoClaro : _ouro)
+                    : _jade.withValues(alpha: 0.75),
+                width: selecionada ? 2 : 1.3,
+              ),
             ),
-          ),
-          child: Row(
-            children: [
-              if (papelId != null)
-                GolpeSeloPapel(papelId: papelId, tamanho: 30)
-              else
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: ehGolpe ? _vinho : _esmeralda,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: _ouro, width: 1.8),
+            child: Row(
+              children: [
+                if (papelId != null)
+                  GolpeSeloPapel(papelId: papelId, tamanho: 30)
+                else
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: ehGolpe ? _vinho : _esmeralda,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: _ouro, width: 1.8),
+                    ),
+                    child: Icon(_iconeAcao(acao.id), color: _marfim, size: 19),
                   ),
-                  child: Icon(_iconeAcao(acao.id), color: _marfim, size: 19),
-                ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            acao.nome,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: _textoCofre(
-                              tamanho: 14.5,
-                              cor: _marfim,
-                              peso: FontWeight.w900,
-                              altura: 1.1,
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              acao.nome,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _textoCofre(
+                                tamanho: 14.5,
+                                cor: _marfim,
+                                peso: FontWeight.w900,
+                                altura: 1.1,
+                              ),
                             ),
                           ),
-                        ),
-                        if (acao.custo > 0) ...[
-                          const SizedBox(width: 6),
-                          _Moedas(quantidade: acao.custo, tamanho: 20),
+                          if (acao.custo > 0) ...[
+                            const SizedBox(width: 6),
+                            _Moedas(quantidade: acao.custo, tamanho: 20),
+                          ],
                         ],
-                      ],
-                    ),
-                    Text(
-                      papelId == null
-                          ? acao.resumo
-                          : 'alega ${golpeNomePapel(papelId)} · ${acao.resumo}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _textoCofre(
-                        tamanho: 11,
-                        cor: selecionada && ehGolpe
-                            ? _marfim.withValues(alpha: 0.85)
-                            : _tinta.withValues(alpha: 0.68),
-                        peso: FontWeight.w700,
-                        altura: 1.15,
                       ),
-                    ),
-                  ],
+                      Text(
+                        motivoIndisponivel == null
+                            ? _resumoCurtoAcao(acao)
+                            : '${_resumoCurtoAcao(acao)} · $motivoIndisponivel',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: _textoCofre(
+                          tamanho: 11,
+                          cor: _marfim.withValues(alpha: 0.72),
+                          peso: FontWeight.w700,
+                          altura: 1.15,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (selecionada)
-                Icon(Icons.check_circle_rounded, color: _ouroClaro, size: 20),
-            ],
+                if (selecionada)
+                  Icon(Icons.check_circle_rounded, color: _ouroClaro, size: 20),
+              ],
+            ),
           ),
         ),
       ),
@@ -2987,8 +3366,9 @@ class _GolpeViewState extends State<GolpeView> {
   }
 
   // ---------------------------------------------------------- Janela
-  /// Janela de contestação (ação) e de bloqueio: Contestar,
-  /// Bloquear com o papel e Passar bem grandes e claros. Quem já
+  /// Fases em sequência, sem tempo: contestação (todos
+  /// contestam ou passam), depois bloqueio (só quem pode
+  /// bloquear decide) e contestação do bloqueio. Quem já
   /// passou, quem declarou ou quem caiu só assiste.
   Widget _decisaoJanela({required bool bloqueio}) {
     if (_euEliminado) {
@@ -3005,8 +3385,10 @@ class _GolpeViewState extends State<GolpeView> {
     if (bloqueio ? souBloqueador : souAtor) {
       return _esperando(
         bloqueio
-            ? 'Seu bloqueio está na mesa. Alguém duvida de você?'
-            : 'Sua jogada está na mesa. Alguém duvida de você?',
+            ? 'Seu bloqueio está na mesa. Todos contestam ou passam…'
+            : pvStr(_view['etapaJanela']) == 'bloqueio'
+            ? 'Contestação fechada. Quem pode bloquear decide…'
+            : 'Sua jogada está na mesa. Todos contestam ou passam…',
         icone: Icons.hourglass_top_rounded,
       );
     }
@@ -3021,6 +3403,12 @@ class _GolpeViewState extends State<GolpeView> {
         ? const <String>[]
         : pvStrList(_view['possoBloquearCom']);
     if (!possoContestar && bloquearCom.isEmpty) {
+      if (!pvBool(_view['possoPassar'])) {
+        return _esperando(
+          'Nesta fase quem decide é quem pode bloquear…',
+          icone: Icons.shield_rounded,
+        );
+      }
       // Sem contestação nem bloqueio possíveis: só resta passar —
       // mas o botão continua explícito (passar também é decisão).
       return Column(
@@ -3086,7 +3474,9 @@ class _GolpeViewState extends State<GolpeView> {
           const SizedBox(height: 10),
         ],
         _BotaoCofre(
-          rotulo: 'Passar (acredito)',
+          rotulo: bloquearCom.isNotEmpty
+              ? 'Passar (não bloquear)'
+              : 'Passar (não contestar)',
           icone: Icons.thumb_up_alt_rounded,
           cor: _marfim.withValues(alpha: 0.16),
           corTexto: _marfim,

@@ -1,5 +1,6 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member
-/// Prints do GOLPE (4.8.0: Coup + expansões + A Reforma) para conferência visual de cada tela,
+/// Prints do GOLPE (Coup + expansões + A Reforma, sem tempo:
+/// contestação → bloqueio) para conferência visual de cada tela,
 /// em pé e deitada. Rode com --update-goldens; os PNGs saem em
 /// ~/workspace/mansao-dos-segredos-apk/prints-golpe/.
 library;
@@ -131,7 +132,9 @@ void main() {
     }
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('../../../mansao-dos-segredos-apk/prints-golpe/$nome.png'),
+      matchesGoldenFile(
+        '../../../mansao-dos-segredos-apk/prints-golpe/$nome.png',
+      ),
     );
   }
 
@@ -201,15 +204,46 @@ void main() {
     );
     _confirmarTodos(game);
     final ator = game.atorId!;
+    game.estadoDe(ator)!.cartas
+      ..clear()
+      ..addAll(['capitao', 'condessa']);
+    game.estadoDe(ator)!.moedas = 7;
     await printTela(
       tester,
       '06-mesa-ator',
       GolpeView(
+        key: const ValueKey('mesa-acoes-normais'),
         view: game.viewFor(ator, _agora),
         isHost: ator == 'p0',
         onAction: (_) {},
       ),
       const Size(390, 844),
+    );
+    await tester.tap(find.text('Usar uma carta'));
+    await tester.pump(const Duration(milliseconds: 350));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        '../../../mansao-dos-segredos-apk/prints-golpe/06b-usar-uma-carta.png',
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('golpe-carta-duque')));
+    await tester.pump(const Duration(milliseconds: 350));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        '../../../mansao-dos-segredos-apk/prints-golpe/06c-carta-duque-blefe.png',
+      ),
+    );
+    await tester.tap(find.text('Cartas'));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.byKey(const ValueKey('golpe-carta-condessa')));
+    await tester.pump(const Duration(milliseconds: 350));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        '../../../mansao-dos-segredos-apk/prints-golpe/06d-carta-condessa.png',
+      ),
     );
     final outro = game.jogadores.firstWhere((j) => j.id != ator);
     await printTela(
@@ -223,6 +257,63 @@ void main() {
       const Size(390, 844),
     );
   });
+
+  testWidgets(
+    'fases sem tempo: contestação, bloqueio e contestação do bloqueio',
+    (tester) async {
+      final game = _jogo();
+      _confirmarTodos(game);
+      final ator = game.atorId!;
+      final alvo = game.jogadores.firstWhere((j) => j.id != ator).id;
+      game.estadoDe(ator)!.moedas = 5;
+      game.handleAction(ator, {
+        'kind': 'agir',
+        'acao': 'assassinar',
+        'alvoId': alvo,
+      }, _agora);
+      await printTela(
+        tester,
+        '08-fase-contestacao',
+        GolpeView(
+          view: game.viewFor(alvo, _agora),
+          isHost: false,
+          onAction: (_) {},
+        ),
+        const Size(390, 844),
+      );
+      for (final j in game.jogadores) {
+        if (j.id != ator) {
+          game.handleAction(j.id, {'kind': 'passar'}, _agora);
+        }
+      }
+      await printTela(
+        tester,
+        '08b-fase-bloqueio',
+        GolpeView(
+          key: const ValueKey('fase-bloqueio'),
+          view: game.viewFor(alvo, _agora),
+          isHost: false,
+          onAction: (_) {},
+        ),
+        const Size(390, 844),
+      );
+      game.handleAction(alvo, {
+        'kind': 'bloquear',
+        'papel': 'condessa',
+      }, _agora);
+      await printTela(
+        tester,
+        '08c-contestacao-bloqueio',
+        GolpeView(
+          key: const ValueKey('contestacao-bloqueio'),
+          view: game.viewFor(ator, _agora),
+          isHost: ator == 'p0',
+          onAction: (_) {},
+        ),
+        const Size(390, 844),
+      );
+    },
+  );
 
   testWidgets('janela de contestação', (tester) async {
     final game = _jogo();
@@ -259,11 +350,11 @@ void main() {
     _confirmarTodos(game);
     final ator = game.atorId!;
     // Conversão enche o Asilo para o print mostrar o pote.
-    game.handleAction(
-      ator,
-      {'kind': 'agir', 'acao': 'conversao', 'alvoId': ator},
-      _agora,
-    );
+    game.handleAction(ator, {
+      'kind': 'agir',
+      'acao': 'conversao',
+      'alvoId': ator,
+    }, _agora);
     final ator2 = game.atorId!;
     await printTela(
       tester,
@@ -298,6 +389,14 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile(
         '../../../mansao-dos-segredos-apk/prints-golpe/14-config-reforma.png',
+      ),
+    );
+    await tester.tap(find.text('Continuar'));
+    await tester.pump(const Duration(milliseconds: 350));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        '../../../mansao-dos-segredos-apk/prints-golpe/15-config-mesa-sem-tempo.png',
       ),
     );
   });

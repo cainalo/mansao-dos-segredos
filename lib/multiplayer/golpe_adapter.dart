@@ -1,11 +1,11 @@
 /// Adaptador do **GOLPE** para a sala multiplayer.
 ///
 /// Liga o motor puro ([GolpeGame]) ao contrato [GameAdapter]:
-/// o anfitrião é a autoridade e um relógio interno de 250 ms
-/// resolve as etapas de responder vencidas (turno, janelas e
-/// pendência) e avisa a sala a cada segundo ou virada de estado.
-/// Explicação e resultado não têm relógio — esperam confirmação
-/// (regra da casa); desconectado/eliminado não trava.
+/// o anfitrião é a autoridade. SEM TEMPO: nenhuma fase avança
+/// por relógio — turno espera a ação, contestação espera todos
+/// contestarem ou passarem, bloqueio espera quem pode bloquear,
+/// e cada pendência espera o dono. Desconectado/eliminado não
+/// trava.
 ///
 /// Ações de rede: `confirmar`, `agir` (`acao`, `alvoId?`),
 /// `passar`, `contestar`, `bloquear` (`papel`),
@@ -18,7 +18,6 @@
 /// anfitrião) e `revanche` (anfitrião, no fim).
 library;
 
-import 'dart:async';
 import 'dart:math';
 
 import '../game/golpe_engine.dart';
@@ -38,9 +37,6 @@ class GolpeAdapter extends GameAdapter {
   final DateTime Function() _clock;
 
   GolpeGame? _game;
-  Timer? _timer;
-  int _lastSeconds = -1;
-  String _lastKey = '';
 
   @override
   String get gameId => 'golpe';
@@ -61,7 +57,6 @@ class GolpeAdapter extends GameAdapter {
 
   @override
   void start(List<RoomPlayer> players) {
-    _timer?.cancel();
     final host = players.firstWhere(
       (p) => p.isHost,
       orElse: () => players.first,
@@ -86,40 +81,8 @@ class GolpeAdapter extends GameAdapter {
       if (!player.connected) _game!.setConnected(player.id, false, now);
     }
     _game!.start(now);
-    _lastSeconds = -1;
-    _lastKey = '';
-    _startClock();
   }
 
-  void _startClock() {
-    _timer?.cancel();
-    _timer = Timer.periodic(
-      const Duration(milliseconds: 250),
-      (_) => _onTick(),
-    );
-  }
-
-  String _stateKey(GolpeGame game) =>
-      '${game.chaveEstado}-${game.confirmados.join(',')}-'
-      '${game.passaram.join(',')}';
-
-  void _onTick() {
-    final game = _game;
-    if (game == null) return;
-    final now = _clock();
-    final changed = game.tick(now);
-    final seconds = game.secondsLeft(now);
-    final key = _stateKey(game);
-    if (changed || seconds != _lastSeconds || key != _lastKey) {
-      _lastSeconds = seconds;
-      _lastKey = key;
-      onStateChanged?.call();
-    }
-    if (game.isFinished) {
-      _timer?.cancel();
-      _timer = null;
-    }
-  }
 
   @override
   void setConnected(String playerId, bool connected) {
@@ -127,8 +90,6 @@ class GolpeAdapter extends GameAdapter {
     if (game == null) return;
     final now = _clock();
     if (!game.setConnected(playerId, connected, now)) return;
-    _lastSeconds = game.secondsLeft(now);
-    _lastKey = _stateKey(game);
     onStateChanged?.call();
   }
 
@@ -151,6 +112,8 @@ class GolpeAdapter extends GameAdapter {
         'euConfirmei': false,
         'segundosRestantes': 0,
         'tempoDaFase': 0,
+        'etapaJanela': '',
+        'passaram': const <String>[],
         'possoAgir': false,
         'acoesPossiveis': const [],
         'alvosPossiveis': const [],
@@ -179,20 +142,12 @@ class GolpeAdapter extends GameAdapter {
     final now = _clock();
     final erro = game.handleAction(playerId, action, now);
     if (erro != null) return erro;
-    if ((action['kind'] == 'revanche' || action['kind'] == 'jogar_de_novo') &&
-        !game.isFinished) {
-      _startClock();
-    }
-    _lastSeconds = game.secondsLeft(now);
-    _lastKey = _stateKey(game);
     onStateChanged?.call();
     return null;
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
-    _timer = null;
     onStateChanged = null;
   }
 }

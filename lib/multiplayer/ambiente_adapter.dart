@@ -208,17 +208,14 @@ GolpeConfig configGolpeNoite(
     return padrao;
   }
 
+  // GOLPE não tem tempo: o tempo votado da noite não se aplica.
   return GolpeConfig(
-    segundosResposta: _maisPerto(geral.tempoSegundos.clamp(10, 300), const [
-      15,
-      25,
-      40,
-    ]),
     slotDuque: slot(const ['especulador', 'burocrata'], 'duque'),
-    slotEmbaixador: slot(
-      const ['inquisidor', 'bobo', 'socialista'],
-      'embaixador',
-    ),
+    slotEmbaixador: slot(const [
+      'inquisidor',
+      'bobo',
+      'socialista',
+    ], 'embaixador'),
     reforma: itens.contains('reforma'),
   );
 }

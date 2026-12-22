@@ -53,11 +53,14 @@
 ///   perde uma e as cartas mostradas embaralham na Corte e são
 ///   substituídas.
 ///
-/// Fluxo: explicação (sem relógio, todos confirmam) → turno →
-/// janela de contestação/bloqueio → janela do bloqueio →
-/// pendências (perder influência, trocar, examinar, desordem,
-/// compartilhar) → próximo turno. Tempo só respondendo; enviou,
-/// travou; desconectado não trava a mesa (conta como passou,
+/// Fluxo SEM TEMPO: explicação (todos confirmam) → turno (o
+/// jogador realiza a ação, sem relógio) → fase de contestação
+/// (todos contestam ou passam) → fase de bloqueio (só quem pode
+/// bloquear decide bloquear ou passar) → contestação do
+/// bloqueio, se houver → pendências (perder influência, trocar,
+/// examinar, desordem, compartilhar), cada uma esperando o dono
+/// → próximo turno. Nenhuma fase avança por tempo; enviou,
+/// travou. Desconectado não trava a mesa (conta como passou,
 /// ator que cai faz Renda/Golpe de Estado automático e
 /// pendência de quem caiu se resolve sozinha).
 ///
@@ -81,16 +84,14 @@ import 'party_common.dart';
 /// por QR ou votação/configuração da noite).
 class GolpeConfig {
   const GolpeConfig({
-    this.segundosResposta = 25,
     this.slotDuque = 'duque',
     this.slotEmbaixador = 'embaixador',
     this.reforma = false,
     this.religiaoInicial = 'catolico',
   });
 
-  /// Tempo de cada etapa de responder: 15, 25 ou 40 segundos.
-  final int segundosResposta;
-
+  /// Sem tempo: nenhuma fase do GOLPE tem relógio. Cada fase
+  /// espera o jogador agir, contestar/passar ou bloquear/passar.
   /// `duque`, `especulador` ou `burocrata`.
   final String slotDuque;
 
@@ -105,13 +106,11 @@ class GolpeConfig {
   final String religiaoInicial;
 
   GolpeConfig copyWith({
-    int? segundosResposta,
     String? slotDuque,
     String? slotEmbaixador,
     bool? reforma,
     String? religiaoInicial,
   }) => GolpeConfig(
-    segundosResposta: segundosResposta ?? this.segundosResposta,
     slotDuque: slotDuque ?? this.slotDuque,
     slotEmbaixador: slotEmbaixador ?? this.slotEmbaixador,
     reforma: reforma ?? this.reforma,
@@ -119,9 +118,6 @@ class GolpeConfig {
   );
 
   GolpeConfig sanitized() => GolpeConfig(
-    segundosResposta: const [15, 25, 40].contains(segundosResposta)
-        ? segundosResposta
-        : 25,
     slotDuque: golpeOpcoesSlotDuque.contains(slotDuque) ? slotDuque : 'duque',
     slotEmbaixador: golpeOpcoesSlotEmbaixador.contains(slotEmbaixador)
         ? slotEmbaixador
@@ -135,7 +131,6 @@ class GolpeConfig {
   Map<String, Object?> toJson() {
     final s = sanitized();
     return {
-      'segundosResposta': s.segundosResposta,
       'slotDuque': s.slotDuque,
       'slotEmbaixador': s.slotEmbaixador,
       'reforma': s.reforma,
@@ -144,12 +139,10 @@ class GolpeConfig {
   }
 
   factory GolpeConfig.fromJson(Map<String, Object?> json) {
-    int inteiro(String chave, int padrao) =>
-        json[chave] is num ? (json[chave] as num).round() : padrao;
     String texto(String chave, String padrao) =>
         json[chave] is String ? json[chave] as String : padrao;
+    // 'segundosResposta' de versões antigas é ignorado: sem tempo.
     return GolpeConfig(
-      segundosResposta: inteiro('segundosResposta', 25),
       slotDuque: texto('slotDuque', 'duque'),
       slotEmbaixador: texto('slotEmbaixador', 'embaixador'),
       reforma: json['reforma'] == true,
@@ -163,7 +156,7 @@ class GolpeConfig {
       golpeNomePapel(slotDuque),
       golpeNomePapel(slotEmbaixador),
       if (reforma) 'A Reforma',
-      '${segundosResposta}s para decidir',
+      'sem tempo',
     ];
     return partes.join(' · ');
   }
@@ -252,7 +245,7 @@ class GolpeGame {
 
   /// Janela reaberta depois de contestação vencida pelo ator:
   /// só bloqueio, sem contestar de novo.
-  bool _janelaSoBloqueio = false;
+  bool _etapaBloqueio = false;
 
   final Set<String> _passaram = {};
   final Set<String> _confirmados = {};
@@ -282,7 +275,6 @@ class GolpeGame {
   String? _vencedorId;
   final List<String> _ordemEliminacao = [];
   Map<String, int> _pontosRodada = {};
-  DateTime? _prazo;
 
   bool get isFinished => fase == 'fim';
   bool get isStarted => fase != 'aguardando';
@@ -306,9 +298,11 @@ class GolpeGame {
   int get cartasNoMonte => _corte.length;
 
   String get chaveEstado =>
-      '$fase-$rodada-$atorId-${_acao?.tipo}-${_acao?.alvoId}-'
-      '${_bloqueio?.jogadorId}-${_pendencia?.tipo}-${_pendencia?.jogadorId}-'
-      '${_filaPendencias.length}-${_historico.length}-$_asilo';
+      '$fase-${_etapaBloqueio ? 'bloqueio' : 'contestacao'}-$rodada-$atorId-'
+      '${_acao?.tipo}-${_acao?.alvoId}-${_bloqueio?.jogadorId}-'
+      '${_pendencia?.tipo}-${_pendencia?.jogadorId}-'
+      '${_filaPendencias.length}-${_historico.length}-$_asilo-'
+      '${_passaram.join(',')}';
 
   _Pendencia? get _pendencia =>
       _filaPendencias.isEmpty ? null : _filaPendencias.first;
@@ -377,7 +371,7 @@ class GolpeGame {
     _acao = null;
     _bloqueio = null;
     _filaPendencias.clear();
-    _janelaSoBloqueio = false;
+    _etapaBloqueio = false;
     _passaram.clear();
     _confirmados.clear();
     _opcoesTroca = [];
@@ -395,15 +389,10 @@ class GolpeGame {
     _ordemEliminacao.clear();
     _pontosRodada = {};
     fase = 'explicacao';
-    _prazo = null;
   }
 
-  int secondsLeft(DateTime agora) {
-    final prazo = _prazo;
-    if (prazo == null) return 0;
-    final resto = prazo.difference(agora).inSeconds;
-    return resto < 0 ? 0 : resto;
-  }
+  /// Sem tempo: sempre 0 (compatibilidade com adaptadores).
+  int secondsLeft(DateTime agora) => 0;
 
   void _registrar(String texto, {bool resultado = false}) {
     _historico.add(texto);
@@ -411,31 +400,14 @@ class GolpeGame {
     if (resultado) _ultimoResultado = texto;
   }
 
-  void _abrirEtapaCronometrada(String novaFase, DateTime agora) {
+  void _abrirEtapa(String novaFase) {
     fase = novaFase;
-    _prazo = agora.add(Duration(seconds: config.segundosResposta));
   }
 
-  bool tick(DateTime agora) {
-    var mudou = _resolverAutomaticos(agora);
-    final prazo = _prazo;
-    if (prazo == null || agora.isBefore(prazo)) return mudou;
-    switch (fase) {
-      case 'turno':
-        _acaoAutomaticaDoTurno(agora);
-      case 'janela':
-        _executarAcao(agora);
-      case 'janela_bloqueio':
-        _cancelarAcao(agora, 'Ninguém contestou o bloqueio: a ação caiu.');
-      case 'pendencia':
-        _escolhaAutomatica(agora);
-      default:
-        return mudou;
-    }
-    mudou = true;
-    _resolverAutomaticos(agora);
-    return mudou;
-  }
+  /// Sem tempo: o tick nunca avança fase por relógio. Só resolve
+  /// o que já está decidido (todos passaram/confirmaram ou quem
+  /// devia responder desconectou).
+  bool tick(DateTime agora) => _resolverAutomaticos(agora);
 
   bool setConnected(String playerId, bool connected, DateTime agora) {
     final jogador = _jogador(playerId);
@@ -460,13 +432,12 @@ class GolpeGame {
       case 'explicacao':
         if (_todosConfirmaram()) {
           _confirmados.clear();
-          _abrirEtapaCronometrada('turno', agora);
+          _abrirEtapa('turno');
           return true;
         }
       case 'resultado':
         if (_todosConfirmaram()) {
           fase = 'fim';
-          _prazo = null;
           return true;
         }
       case 'turno':
@@ -481,7 +452,7 @@ class GolpeGame {
             .toList();
         if (elegiveis.isEmpty ||
             elegiveis.every((id) => _passaram.contains(id))) {
-          _executarAcao(agora);
+          _fecharJanela(agora);
           return true;
         }
       case 'janela_bloqueio':
@@ -495,7 +466,10 @@ class GolpeGame {
         }
       case 'pendencia':
         final dono = _pendencia?.jogadorId;
-        if (dono != null && _jogador(dono)?.conectado == false) {
+        // Sem tempo, mas pendência de quem caiu/desconectou não
+        // trava a mesa (ex.: segunda perda de quem já foi eliminado).
+        if (dono != null &&
+            (_jogador(dono)?.conectado == false || !_vivo(dono))) {
           _escolhaAutomatica(agora);
           return true;
         }
@@ -534,6 +508,9 @@ class GolpeGame {
 
   // --- Elegibilidade ----------------------------------------------
 
+  /// Quem responde na janela agora: na contestação, todos os
+  /// vivos menos o ator (contestam ou passam); no bloqueio, só
+  /// quem pode bloquear (bloqueia ou passa).
   List<String> _elegiveisJanela() {
     final acao = _acao;
     if (acao == null) return const [];
@@ -541,7 +518,7 @@ class GolpeGame {
       for (final j in jogadores)
         if (j.id != acao.atorId &&
             _vivo(j.id) &&
-            (!_janelaSoBloqueio || _papeisBloqueio(j.id).isNotEmpty))
+            (!_etapaBloqueio || _papeisBloqueioPossiveis(j.id).isNotEmpty))
           j.id,
     ];
   }
@@ -563,7 +540,7 @@ class GolpeGame {
     if (acao == null) return false;
     switch (fase) {
       case 'janela':
-        return !_janelaSoBloqueio &&
+        return !_etapaBloqueio &&
             jogadorId != acao.atorId &&
             (acao.papelAlegado != null || acao.tipo == 'corrupcao');
       case 'janela_bloqueio':
@@ -582,10 +559,18 @@ class GolpeGame {
     };
   }
 
-  /// Papéis com que este jogador pode bloquear agora.
+  /// Papéis com que este jogador pode bloquear agora — só na
+  /// fase de bloqueio, depois de a contestação fechar.
   List<String> _papeisBloqueio(String jogadorId) {
-    if (fase != 'janela' || !_vivo(jogadorId)) return const [];
+    if (fase != 'janela' || !_etapaBloqueio) return const [];
     if (_passaram.contains(jogadorId)) return const [];
+    return _papeisBloqueioPossiveis(jogadorId);
+  }
+
+  /// Papéis de bloqueio possíveis para a ação atual, sem olhar a
+  /// etapa (para montar a lista de quem responde no bloqueio).
+  List<String> _papeisBloqueioPossiveis(String jogadorId) {
+    if (!_vivo(jogadorId)) return const [];
     final acao = _acao;
     if (acao == null || jogadorId == acao.atorId) return const [];
     switch (acao.tipo) {
@@ -663,7 +648,7 @@ class GolpeGame {
     _acao = null;
     _bloqueio = null;
     _filaPendencias.clear();
-    _janelaSoBloqueio = false;
+    _etapaBloqueio = false;
     _passaram.clear();
     _opcoesTroca = [];
     _examinado = null;
@@ -674,7 +659,7 @@ class GolpeGame {
     _compartilharJuntada = null;
     _boloCompartilhar = [];
     _corrupcaoMostradas = [];
-    _abrirEtapaCronometrada('turno', agora);
+    _abrirEtapa('turno');
   }
 
   void _proximoTurno(DateTime agora) {
@@ -720,7 +705,6 @@ class GolpeGame {
     _opcoesTroca = [];
     _examinado = null;
     fase = 'resultado';
-    _prazo = null;
     if (_vencedorId != null) {
       _registrar('${_nome(_vencedorId)} venceu o GOLPE!', resultado: true);
     }
@@ -742,7 +726,7 @@ class GolpeGame {
       if (alvos.isNotEmpty) {
         _estados[ator]!.moedas -= 7;
         _acao = _AcaoAtual(tipo: 'golpe', atorId: ator, alvoId: alvos.first);
-        _registrar('${_nome(ator)} demorou e o Golpe de Estado saiu sozinho.');
+        _registrar('${_nome(ator)} caiu e o Golpe de Estado saiu sozinho.');
         _executarAcao(agora);
         return;
       }
@@ -755,10 +739,34 @@ class GolpeGame {
     _proximoTurno(agora);
   }
 
+  /// Abre a janela na fase certa: contestação primeiro (todos
+  /// contestam ou passam); ação incontestável mas bloqueável
+  /// (Ajuda Externa) vai direto ao bloqueio. [soBloqueio] é a
+  /// volta depois de uma contestação verdadeira.
   void _abrirJanela(DateTime agora, {bool soBloqueio = false}) {
-    _janelaSoBloqueio = soBloqueio;
+    final acao = _acao;
+    final contestavel =
+        acao != null && (acao.papelAlegado != null || acao.tipo == 'corrupcao');
+    _etapaBloqueio = soBloqueio || !contestavel;
     _passaram.clear();
-    _abrirEtapaCronometrada('janela', agora);
+    _abrirEtapa('janela');
+  }
+
+  /// Todos responderam na janela: se era contestação e ainda
+  /// cabe bloqueio, abre a fase de bloqueio; senão a ação
+  /// acontece.
+  void _fecharJanela(DateTime agora) {
+    final acao = _acao;
+    if (!_etapaBloqueio &&
+        acao != null &&
+        _acaoBloqueavel(acao.tipo) &&
+        _vivos.any(
+          (id) => id != acao.atorId && _papeisBloqueioPossiveis(id).isNotEmpty,
+        )) {
+      _abrirJanela(agora, soBloqueio: true);
+      return;
+    }
+    _executarAcao(agora);
   }
 
   /// Enfileira pendências e abre a fase; quando a fila esvaziar,
@@ -773,7 +781,7 @@ class GolpeGame {
       ..addAll(pendencias);
     _aposPendencia = apos;
     _passaram.clear();
-    _abrirEtapaCronometrada('pendencia', agora);
+    _abrirEtapa('pendencia');
   }
 
   /// A ação declarada acontece (janela resolvida a favor dela).
@@ -1112,7 +1120,7 @@ class GolpeGame {
       return;
     }
     if (_filaPendencias.isNotEmpty) {
-      _abrirEtapaCronometrada('pendencia', agora);
+      _abrirEtapa('pendencia');
       return;
     }
     switch (_aposPendencia) {
@@ -1128,7 +1136,8 @@ class GolpeGame {
         final temBloqueador =
             bloqueavel &&
             _vivos.any(
-              (id) => id != acao.atorId && _papeisBloqueioNaJanela(id, acao),
+              (id) =>
+                  id != acao.atorId && _papeisBloqueioPossiveis(id).isNotEmpty,
             );
         if (temBloqueador) {
           _abrirJanela(agora, soBloqueio: true);
@@ -1138,17 +1147,6 @@ class GolpeGame {
       case _AposPendencia.proximoTurno:
         _proximoTurno(agora);
     }
-  }
-
-  /// Bloqueio possível fora da fase de janela (para decidir se a
-  /// janela só de bloqueio abre).
-  bool _papeisBloqueioNaJanela(String jogadorId, _AcaoAtual acao) {
-    if (jogadorId == acao.atorId || !_vivo(jogadorId)) return false;
-    return switch (acao.tipo) {
-      'ajuda' => !_reformaBarraAlvo(jogadorId, acao.atorId),
-      'assassinar' || 'extorquir' || 'desordem' => jogadorId == acao.alvoId,
-      _ => false,
-    };
   }
 
   void _perderInfluencia(String jogadorId, int indice, DateTime agora) {
@@ -1183,7 +1181,7 @@ class GolpeGame {
     return pior;
   }
 
-  /// Escolha automática da pendência (tempo estourado, dono caiu
+  /// Escolha automática da pendência (dono caiu
   /// ou emergência do anfitrião) — nunca trava a mesa.
   void _escolhaAutomatica(DateTime agora) {
     final pendencia = _pendencia;
@@ -1289,7 +1287,7 @@ class GolpeGame {
     _filaPendencias
       ..removeAt(0)
       ..insert(0, _Pendencia('examinar_decidir', acao.atorId));
-    _abrirEtapaCronometrada('pendencia', agora);
+    _abrirEtapa('pendencia');
   }
 
   void _aplicarExaminarDecidir(String atorId, bool forcar, DateTime agora) {
@@ -1329,7 +1327,7 @@ class GolpeGame {
     _filaPendencias
       ..removeAt(0)
       ..insert(0, _Pendencia('desordem_trocar', acao.atorId));
-    _abrirEtapaCronometrada('pendencia', agora);
+    _abrirEtapa('pendencia');
   }
 
   /// [manter] índices nas opções; [devolverAlvo] índice (fora dos
@@ -1418,7 +1416,7 @@ class GolpeGame {
     _filaPendencias
       ..removeAt(0)
       ..insert(0, _Pendencia('compartilhar_ficar', atorId));
-    _abrirEtapaCronometrada('pendencia', agora);
+    _abrirEtapa('pendencia');
   }
 
   void _aplicarCompartilharFicar(String atorId, int indice, DateTime agora) {
@@ -1524,7 +1522,7 @@ class GolpeGame {
         _registrar(
           '${_nome(playerId)} bloqueou alegando ${golpeNomePapel(papel)}!',
         );
-        _abrirEtapaCronometrada('janela_bloqueio', agora);
+        _abrirEtapa('janela_bloqueio');
         return null;
       case 'perder_influencia':
         final erro = _pendenciaDe(
@@ -1666,18 +1664,17 @@ class GolpeGame {
         switch (fase) {
           case 'explicacao':
             _confirmados.clear();
-            _abrirEtapaCronometrada('turno', agora);
+            _abrirEtapa('turno');
           case 'turno':
             _acaoAutomaticaDoTurno(agora);
           case 'janela':
-            _executarAcao(agora);
+            _fecharJanela(agora);
           case 'janela_bloqueio':
             _cancelarAcao(agora, 'O bloqueio valeu: a ação caiu.');
           case 'pendencia':
             _escolhaAutomatica(agora);
           case 'resultado':
             fase = 'fim';
-            _prazo = null;
           default:
             return 'Nada para avançar agora.';
         }
@@ -1835,8 +1832,14 @@ class GolpeGame {
           : {'jogadorId': _bloqueio!.jogadorId, 'papel': _bloqueio!.papel},
       'confirmados': confirmados,
       'euConfirmei': _confirmados.contains(playerId),
-      'segundosRestantes': secondsLeft(agora),
-      'tempoDaFase': _prazo == null ? 0 : config.segundosResposta,
+      'segundosRestantes': 0,
+      'tempoDaFase': 0,
+      'etapaJanela': switch (fase) {
+        'janela' => _etapaBloqueio ? 'bloqueio' : 'contestacao',
+        'janela_bloqueio' => 'contestacao_bloqueio',
+        _ => '',
+      },
+      'passaram': passaram,
       'possoAgir': fase == 'turno' && playerId == atorId && _vivo(playerId),
       'acoesPossiveis': acoes,
       'alvosPossiveis': fase == 'turno' && playerId == atorId

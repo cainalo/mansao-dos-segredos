@@ -57,10 +57,14 @@ void _moedas(GolpeGame g, String id, int moedas) =>
 String? _agir(GolpeGame g, String id, String acao, [String? alvo]) =>
     g.handleAction(id, {'kind': 'agir', 'acao': acao, 'alvoId': ?alvo}, _agora);
 
+/// Passa em todas as fases abertas (contestação, depois
+/// bloqueio, depois contestação do bloqueio), sem tempo.
 void _passarTodos(GolpeGame g, {String? exceto}) {
-  for (final j in g.jogadores) {
-    if (j.id == exceto) continue;
-    g.handleAction(j.id, {'kind': 'passar'}, _agora);
+  for (var volta = 0; volta < 4; volta++) {
+    for (final j in g.jogadores) {
+      if (j.id == exceto) continue;
+      g.handleAction(j.id, {'kind': 'passar'}, _agora);
+    }
   }
 }
 
@@ -103,14 +107,13 @@ void main() {
 
     test('config sanitiza, serializa e resume', () {
       const config = GolpeConfig(
-        segundosResposta: 99,
         slotDuque: 'x',
         slotEmbaixador: 'bobo',
         reforma: true,
         religiaoInicial: 'protestante',
       );
       final s = config.sanitized();
-      expect(s.segundosResposta, 25);
+      expect(s.resumo, contains('sem tempo'));
       expect(s.slotDuque, 'duque');
       expect(s.slotEmbaixador, 'bobo');
       final volta = GolpeConfig.fromJson(s.toJson());
@@ -215,9 +218,20 @@ void main() {
       _cartas(g, ator, ['assassino', 'duque']);
       _cartas(g, alvo, ['capitao', 'embaixador']);
       _agir(g, ator, 'assassinar', alvo);
-      _passarTodos(g, exceto: alvo);
-      // Janela ainda aberta para o alvo bloquear.
+      // Fase de contestação: bloquear ainda não pode.
+      expect(g.viewFor(alvo, _agora)['etapaJanela'], 'contestacao');
+      expect(
+        g.handleAction(alvo, {'kind': 'bloquear', 'papel': 'condessa'}, _agora),
+        isNotNull,
+      );
+      // Todos passam na contestação (o alvo por último)…
+      for (final id in _outros(g)) {
+        g.handleAction(id, {'kind': 'passar'}, _agora);
+      }
+      // …e só então abre a fase de bloqueio, esperando o alvo.
       expect(g.fase, 'janela');
+      expect(g.viewFor(alvo, _agora)['etapaJanela'], 'bloqueio');
+      expect(g.viewFor(alvo, _agora)['possoBloquearCom'], ['condessa']);
       g.handleAction(alvo, {'kind': 'bloquear', 'papel': 'condessa'}, _agora);
       expect(g.fase, 'janela_bloqueio');
       g.handleAction(ator, {'kind': 'contestar'}, _agora);
@@ -249,9 +263,16 @@ void main() {
         _moedas(g, alvo, 1);
         _cartas(g, ator, ['capitao', 'duque']);
         _agir(g, ator, 'extorquir', alvo);
+        // Contestação primeiro: ainda não dá para bloquear.
+        expect(g.viewFor(alvo, _agora)['etapaJanela'], 'contestacao');
+        expect(g.viewFor(alvo, _agora)['possoBloquearCom'], isEmpty);
+        for (final id in _outros(g)) {
+          g.handleAction(id, {'kind': 'passar'}, _agora);
+        }
         final view = g.viewFor(alvo, _agora);
+        expect(view['etapaJanela'], 'bloqueio');
         expect(view['possoBloquearCom'], ['capitao', 'embaixador']);
-        _passarTodos(g, exceto: ator);
+        g.handleAction(alvo, {'kind': 'passar'}, _agora);
         expect(g.moedasDe(alvo), 0);
         expect(g.moedasDe(ator), 3);
       },
@@ -362,9 +383,13 @@ void main() {
       _cartas(g, ator, ['bobo', 'condessa']);
       _cartas(g, alvo, ['duque', 'capitao']);
       _agir(g, ator, 'desordem', alvo);
+      for (final id in _outros(g)) {
+        g.handleAction(id, {'kind': 'passar'}, _agora);
+      }
       final view = g.viewFor(alvo, _agora);
+      expect(view['etapaJanela'], 'bloqueio');
       expect(view['possoBloquearCom'], ['bobo']);
-      _passarTodos(g, exceto: ator);
+      g.handleAction(alvo, {'kind': 'passar'}, _agora);
       g.handleAction(alvo, {'kind': 'desordem_alvo', 'indice': 0}, _agora);
       final viewAtor = g.viewFor(ator, _agora);
       expect((viewAtor['opcoesTroca'] as List).length, 4);
@@ -515,6 +540,60 @@ void main() {
       }
       _moedas(g, ator, 8);
       expect(_agir(g, ator, 'golpe', _outros(g).first), isNull);
+    });
+  });
+
+  group('sem tempo, fases em sequência', () {
+    test('tick com relógio adiantado não avança turno nem janela', () {
+      final g = _jogo();
+      final ator = _ator(g);
+      final depois = _agora.add(const Duration(hours: 5));
+      g.tick(depois);
+      expect(g.fase, 'turno');
+      expect(g.atorId, ator);
+      expect(g.secondsLeft(depois), 0);
+      _cartas(g, ator, ['duque', 'condessa']);
+      _agir(g, ator, 'taxar');
+      g.tick(depois);
+      expect(g.fase, 'janela');
+      expect(g.viewFor(_outros(g).first, depois)['etapaJanela'], 'contestacao');
+      expect(g.moedasDe(ator), 2, reason: 'não executou por tempo');
+    });
+
+    test('contestação espera todos; depois bloqueio espera o alvo', () {
+      final g = _jogo();
+      final ator = _ator(g);
+      final alvo = _outros(g).first;
+      _moedas(g, ator, 5);
+      _cartas(g, ator, ['assassino', 'duque']);
+      _cartas(g, alvo, ['condessa', 'capitao']);
+      _agir(g, ator, 'assassinar', alvo);
+      // Um passa, os outros não: continua na contestação.
+      g.handleAction(_outros(g).last, {'kind': 'passar'}, _agora);
+      g.tick(_agora.add(const Duration(hours: 1)));
+      expect(g.viewFor(alvo, _agora)['etapaJanela'], 'contestacao');
+      for (final id in _outros(g)) {
+        g.handleAction(id, {'kind': 'passar'}, _agora);
+      }
+      expect(g.viewFor(alvo, _agora)['etapaJanela'], 'bloqueio');
+      // Quem não é o alvo não responde no bloqueio.
+      final terceiro = _outros(g).last;
+      expect(g.viewFor(terceiro, _agora)['possoPassar'], isFalse);
+      g.tick(_agora.add(const Duration(hours: 2)));
+      expect(g.fase, 'janela', reason: 'bloqueio espera o alvo, sem tempo');
+      g.handleAction(alvo, {'kind': 'bloquear', 'papel': 'condessa'}, _agora);
+      expect(g.fase, 'janela_bloqueio');
+      _passarTodos(g, exceto: alvo);
+      expect(g.influenciasDe(alvo), 2, reason: 'bloqueio valeu');
+    });
+
+    test('Ajuda Externa vai direto ao bloqueio', () {
+      final g = _jogo();
+      final ator = _ator(g);
+      _agir(g, ator, 'ajuda');
+      expect(g.viewFor(_outros(g).first, _agora)['etapaJanela'], 'bloqueio');
+      _passarTodos(g, exceto: ator);
+      expect(g.moedasDe(ator), 4);
     });
   });
 

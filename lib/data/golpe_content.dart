@@ -480,7 +480,7 @@ String golpeNomeReligiao(String id) => switch (id) {
 const List<String> golpeExplicacao = [
   'Cada um guarda 2 influências secretas e 2 moedas. O baralho da Corte guarda o resto.',
   'Na sua vez: Renda (+1), Ajuda Externa (+2, bloqueável) ou Golpe de Estado (7 moedas, o alvo perde uma influência).',
-  'Também pode alegar um papel — Duque, Assassino, Capitão, Embaixador ou Condessa — mesmo sem ter a carta. Blefe faz parte.',
+  'Para ação de carta, toque em Usar uma carta, escolha qual carta vai alegar e depois a ação dela — mesmo sem ter a carta. Blefe faz parte.',
   'Quem duvidar contesta: se a carta existia, quem contestou perde uma influência e a carta revelada troca com a Corte; se era blefe, quem alegou perde.',
   'Ajuda Externa, Assassinato e Extorsão podem ser bloqueados alegando o papel certo — e o bloqueio também pode ser contestado.',
   'Com 10 ou mais moedas, o Golpe de Estado é obrigatório. Perdeu as 2 influências, saiu. O último de pé vence.',

@@ -882,6 +882,28 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.swap_horiz_rounded,
     ),
   ],
+  // 4.8.1: GOLPE sem tempo, fases em sequência e Usar uma carta.
+  '4.8.1': [
+    PaginaTour(
+      titulo: 'GOLPE sem tempo',
+      texto:
+          'Nenhuma fase tem relógio: primeiro a contestação, '
+          'com todos contestando ou passando; depois o '
+          'bloqueio, esperando quem pode bloquear. Só avança '
+          'quando todos responderem.',
+      imagem: 'assets/images/golpe/capa.webp',
+      icone: Icons.hourglass_disabled_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Usar uma carta',
+      texto:
+          'No turno, as ações normais ficam diretas e o botão '
+          'Usar uma carta mostra todas as cartas: escolha a que '
+          'vai alegar — mesmo blefando — e toque na ação dela.',
+      imagem: 'assets/images/golpe/capa.webp',
+      icone: Icons.style_rounded,
+    ),
+  ],
   // 4.8.0: casca nova estilo Dabar + GOLPE refeito (Coup +
   // expansões e A Reforma).
   '4.8.0': [
