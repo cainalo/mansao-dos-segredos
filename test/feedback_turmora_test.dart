@@ -1,7 +1,7 @@
 // Testes do sistema de feedback + ensinar jogando (frente E):
 // botão que responde, rodapé consistente, barra de etapas, espera
 // "quem falta", comemoração proporcional e guia de primeira vez
-// dos oito jogos com marca persistida.
+// dos nove jogos com marca persistida.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mansao_dos_segredos/ui/feedback_turmora.dart';
 import 'package:material_ui/material_ui.dart';
@@ -278,7 +278,7 @@ void main() {
   group('guia de primeira vez', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    test('3 cartões curtos para cada um dos oito jogos', () {
+    test('3 cartões curtos para cada um dos nove jogos', () {
       expect(guiaPrimeiraVezTurmora.keys, containsAll(JogoGuiaTurmora.values));
       for (final jogo in JogoGuiaTurmora.values) {
         final cartoes = guiaPrimeiraVezTurmora[jogo]!;

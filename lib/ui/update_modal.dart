@@ -928,6 +928,38 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.extension_rounded,
     ),
   ],
+  // 4.9.0: PERFIL, só as cartas em um celular só.
+  '4.9.0': [
+    PaginaTour(
+      titulo: 'Chegou o PERFIL!',
+      texto:
+          'O nono jogo da Turmora é o baralho de cartas digital '
+          'para um celular só, passando de mão em mão: pessoa, '
+          'lugar, coisa ou ano, adivinhando dica por dica.',
+      imagem: 'assets/images/perfil/capa.webp',
+      icone: Icons.search_rounded,
+    ),
+    PaginaTour(
+      titulo: 'A carta inteira na sua mão',
+      texto:
+          'Quem lê vê tudo: categoria, resposta com imagem e os '
+          '20 números — 14 dicas e 6 instruções misturadas, '
+          'como na carta física. Toque no número pedido para '
+          'marcar; o contador mostra usadas e restantes para '
+          'andar no tabuleiro.',
+      imagem: 'assets/images/perfil/pessoa.webp',
+      icone: Icons.lightbulb_rounded,
+    ),
+    PaginaTour(
+      titulo: 'Com o tabuleiro de vocês',
+      texto:
+          'O app é só as cartas: monte o baralho por categoria '
+          'e dificuldade, embaralhe e passe o celular a cada '
+          'acerto. Pontos e peões ficam no tabuleiro físico.',
+      imagem: 'assets/images/perfil/ano.webp',
+      icone: Icons.casino_rounded,
+    ),
+  ],
   // 4.7.0: GOLPE, blefe, moedas e poder.
   '4.7.0': [
     PaginaTour(

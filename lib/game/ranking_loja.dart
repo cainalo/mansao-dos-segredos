@@ -89,6 +89,7 @@ const Map<String, String> jogosRanking = {
   'quem-sou-eu': 'CODINOME',
   'devaneio': 'DEVANEIO',
   'golpe': 'GOLPE',
+  'perfil': 'PERFIL',
   'quiz': 'Quiz da turma',
   'cidade-dorme': 'Cidade Dorme',
 };

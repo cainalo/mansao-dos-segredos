@@ -833,6 +833,87 @@ const GameGuide golpeGuide = GameGuide(
       'apareceram, quem taxar está blefando. Conteste!',
 );
 
+/// Guia do PERFIL — baralho de cartas digital para um celular só,
+/// passando de mão em mão, para usar com o tabuleiro físico.
+const GameGuide perfilGuide = GameGuide(
+  slug: 'perfil',
+  title: 'PERFIL',
+  subtitle: 'só as cartas, um celular só',
+  capa: 'assets/images/perfil/capa.webp',
+  // Dossiê confidencial: azul tinta, kraft, carimbo vermelho e dourado.
+  identidade: GuiaIdentidade(
+    fundo: Color(0xFF0E1E33),
+    fundoClaro: Color(0xFF1D3A5F),
+    destaque: Color(0xFFD9A441),
+    destaqueSecundario: Color(0xFFC0392B),
+    papel: Color(0xFFF7ECD2),
+    tinta: Color(0xFF22303F),
+    acentos: [
+      Color(0xFFD9A441),
+      Color(0xFFC0392B),
+      Color(0xFF2E6DA4),
+      Color(0xFFC8A165),
+      Color(0xFFF7ECD2),
+      Color(0xFF7FB069),
+    ],
+  ),
+  objective:
+      'Um celular só, passando de mão em mão: o leitor anuncia '
+      'a categoria, cada jogador pede um número de dica e tenta '
+      'adivinhar pessoa, lugar, coisa ou ano.',
+  steps: [
+    'De 2 a 6 jogadores, com o tabuleiro físico de vocês. '
+        'Monte o baralho no app: categorias e dificuldade.',
+    'O leitor pega a carta no celular e anuncia só a categoria: '
+        'pessoa, lugar, coisa ou ano. A resposta fica só com ele.',
+    'O jogador da vez escolhe um número de 1 a 20 ainda não '
+        'escolhido. O leitor toca nesse número e lê o que saiu: '
+        'dica ou instrução.',
+    'Quem pediu pode dar um palpite. Errou ou passou, o '
+        'próximo escolhe outro número, rodando até alguém acertar.',
+    'Quem acerta anda no tabuleiro uma casa por dica não usada; '
+        'o leitor anda uma casa por dica usada. O contador na '
+        'tela mostra usadas e restantes.',
+    'Depois, o jogador à esquerda do leitor vira o novo leitor: '
+        'toque em próxima carta e passe o celular.',
+  ],
+  sections: [
+    (
+      title: 'Com o tabuleiro de vocês',
+      icon: Icons.casino_rounded,
+      body:
+          'O app é só as cartas: casas especiais, fichas e a '
+          'chegada ao fim do tabuleiro seguem as regras da '
+          'edição que vocês têm.',
+    ),
+    (
+      title: 'Instruções nas cartas',
+      icon: Icons.assignment_rounded,
+      body:
+          'Entre os 20 números há instruções misturadas: avance '
+          'ou volte casas, escolha um jogador para avançar ou '
+          'voltar, perca sua vez ou ganhe um palpite a qualquer '
+          'hora (ficha azul). Nas de avançar e voltar, depois de '
+          'cumprir, o jogador palpita normalmente.',
+    ),
+    (
+      title: 'Categorias e dificuldade',
+      icon: Icons.tune_rounded,
+      body:
+          'Pessoa, lugar, coisa e ano, do fácil ao difícil. '
+          'Desligue categorias ou limite a dificuldade para '
+          'crianças e para a primeira partida.',
+    ),
+  ],
+  win:
+      'Vence quem chegar ao fim do tabuleiro; no empate, '
+      'decide quem acertar a última carta.',
+  tip:
+      'Peça números variados: a maior parte das dicas é '
+      'indireta, e juntar duas ou três vale mais que chutar '
+      'na primeira.',
+);
+
 /// Guias exibidos no app, na ordem do catálogo.
 const List<GameGuide> turmoraGameGuides = [
   completeFraseGuide,
@@ -843,6 +924,7 @@ const List<GameGuide> turmoraGameGuides = [
   quemSouEuGuide,
   devaneioGuide,
   golpeGuide,
+  perfilGuide,
 ];
 
 /// Busca o guia pelo slug; retorna null se o jogo não tiver guia.

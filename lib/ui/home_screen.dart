@@ -4,7 +4,7 @@
 /// Noite, Ranking/Loja, Missões e Perfil — e barra inferior
 /// flutuante só de ícones, com som ao arrastar e ao tocar.
 ///
-/// Primeiros 10 segundos na página de Jogos: os 8 jogos em cards
+/// Primeiros 10 segundos na página de Jogos: os 9 jogos em cards
 /// grandes que rolam com a página, Jogar sozinho e Entrar com
 /// QR; a noite de
 /// jogos tem página própria em destaque. Tocar num jogo abre a

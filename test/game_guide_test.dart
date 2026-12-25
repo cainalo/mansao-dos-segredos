@@ -6,7 +6,7 @@ void main() {
   group('guia Como jogar do Complete a frase', () {
     test('guias dos jogos atuais, completos e coerentes com as regras', () {
       // Um jogo de cada vez: Complete a frase e, desde a 3.6.0, o Stop.
-      expect(turmoraGameGuides.length, 8);
+      expect(turmoraGameGuides.length, 9);
       final guide = turmoraGameGuides.first;
       expect(identical(guide, completeFraseGuide), isTrue);
       expect(guide.slug, 'ultima-palavra');
@@ -76,6 +76,7 @@ void main() {
           ('quem-sou-eu', 'CODINOME', 'descubra quem você é'),
           ('devaneio', 'DEVANEIO', 'dica, carta e sonho'),
           ('golpe', 'GOLPE', 'blefe, moedas e poder'),
+          ('perfil', 'PERFIL', 'só as cartas, um celular só'),
         ],
       );
     });

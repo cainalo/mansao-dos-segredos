@@ -15,6 +15,7 @@ import 'package:mansao_dos_segredos/ui/golpe_screen.dart';
 import 'package:mansao_dos_segredos/ui/impostor_screen.dart';
 import 'package:mansao_dos_segredos/ui/integracao_turmora.dart';
 import 'package:mansao_dos_segredos/ui/mimica_screen.dart';
+import 'package:mansao_dos_segredos/ui/perfil_screen.dart';
 import 'package:mansao_dos_segredos/ui/player_avatar.dart';
 import 'package:mansao_dos_segredos/ui/quem_sou_eu_screen.dart';
 import 'package:mansao_dos_segredos/ui/solo_frase_screen.dart';
@@ -38,6 +39,7 @@ void main() {
       JogoTurmora.codinome: QuemSouEuSoloScreen,
       JogoTurmora.devaneio: DevaneioSoloScreen,
       JogoTurmora.golpe: GolpeSoloScreen,
+      JogoTurmora.perfil: PerfilCartasScreen,
     };
     final setups = <Type>{
       CompleteFraseSetupScreen,

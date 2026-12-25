@@ -207,7 +207,7 @@ void main() {
     test('nomes e subtítulos são os decididos em 2026-12-19', () {
       expect(
         [for (final jogo in JogoTurmora.values) jogo.nome],
-        ['REMATE', 'STOP', 'RABISCO', 'FARSANTE', 'CORPO FALA', 'CODINOME', 'DEVANEIO', 'GOLPE'],
+        ['REMATE', 'STOP', 'RABISCO', 'FARSANTE', 'CORPO FALA', 'CODINOME', 'DEVANEIO', 'GOLPE', 'PERFIL'],
       );
       expect(
         [for (final jogo in JogoTurmora.values) jogo.subtitulo],
@@ -220,6 +220,7 @@ void main() {
           'descubra quem você é',
           'dica, carta e sonho',
           'blefe, moedas e poder',
+          'só as cartas, um celular só',
         ],
       );
     });

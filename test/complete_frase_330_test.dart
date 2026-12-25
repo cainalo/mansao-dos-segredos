@@ -1265,7 +1265,7 @@ void main() {
       expect(find.text('Jogar sozinho'), findsOneWidget);
       expect(find.text('Entrar com QR'), findsOneWidget);
       expect(find.text('Criar sala e mostrar QR codes'), findsNothing);
-      expect(find.byTooltip('Como jogar'), findsNWidgets(8)); // um por jogo
+      expect(find.byTooltip('Como jogar'), findsNWidgets(9)); // um por jogo
 
       // Tocar no card abre a capa; toque entra (guia 1ª vez por cima).
       await tester.tap(find.text('REMATE'));

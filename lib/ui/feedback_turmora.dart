@@ -997,12 +997,12 @@ class _ComemoracaoTurmoraState extends State<ComemoracaoTurmora>
   }
 }
 
-/// Os oito jogos da Turmora, com nome criativo, subtítulo descritivo
+/// Os nove jogos da Turmora, com nome criativo, subtítulo descritivo
 /// e as cores-assinatura espelhadas da identidade de cada jogo.
 ///
 /// Nome próprio (`JogoGuiaTurmora`) para não colidir com o
 /// `JogoTurmora` das capas (`capa_jogo.dart`) quando uma tela importa
-/// os dois arquivos; os valores são os mesmos oito jogos.
+/// os dois arquivos; os valores são os mesmos nove jogos.
 enum JogoGuiaTurmora {
   remate(
     id: 'remate',
@@ -1067,6 +1067,14 @@ enum JogoGuiaTurmora {
     corDestaque: Color(0xFFF2C14E),
     corPapel: Color(0xFFFFF6E0),
     corTinta: Color(0xFF12241C),
+  ),
+  perfil(
+    id: 'perfil',
+    nome: 'PERFIL',
+    subtitulo: 'só as cartas, um celular só',
+    corDestaque: Color(0xFFD9A441),
+    corPapel: Color(0xFFF7ECD2),
+    corTinta: Color(0xFF22303F),
   );
 
   const JogoGuiaTurmora({
@@ -1100,6 +1108,7 @@ enum JogoGuiaTurmora {
     'codinome' || 'quem-sou-eu' => JogoGuiaTurmora.codinome,
     'devaneio' => JogoGuiaTurmora.devaneio,
     'golpe' => JogoGuiaTurmora.golpe,
+    'perfil' => JogoGuiaTurmora.perfil,
     _ => null,
   };
 }
@@ -1308,6 +1317,29 @@ const Map<JogoGuiaTurmora, List<CartaoGuiaTurmora>> guiaPrimeiraVezTurmora = {
           'Com 10, o golpe é obrigatório.',
     ),
   ],
+  JogoGuiaTurmora.perfil: [
+    CartaoGuiaTurmora(
+      icone: Icons.phone_android_rounded,
+      titulo: 'Um celular só',
+      texto:
+          'Passe o celular para quem vai ler. O app é só o '
+          'baralho; os pontos ficam no tabuleiro de vocês.',
+    ),
+    CartaoGuiaTurmora(
+      icone: Icons.lightbulb_rounded,
+      titulo: 'Dica por dica',
+      texto:
+          'Você vê tudo: categoria, resposta e as 20 dicas. '
+          'Quem souber, grita: pessoa, lugar, coisa ou ano?',
+    ),
+    CartaoGuiaTurmora(
+      icone: Icons.emoji_events_rounded,
+      titulo: 'Menos dicas, mais pontos',
+      texto:
+          'Acertar na dica 1 vale 10; na dica 20, vale 1. '
+          'Revele a resposta e passe para o próximo leitor.',
+    ),
+  ],
 };
 
 /// Marca de "já viu o guia" por jogo, no `SharedPreferences`.
@@ -1350,7 +1382,7 @@ abstract final class PrimeiraVezTurmora {
     await preferencias.remove(chave(jogo));
   }
 
-  /// Apaga as marcas dos oito jogos.
+  /// Apaga as marcas dos nove jogos.
   static Future<void> limparTodos({SharedPreferences? prefs}) async {
     final preferencias = prefs ?? await SharedPreferences.getInstance();
     for (final jogo in JogoGuiaTurmora.values) {

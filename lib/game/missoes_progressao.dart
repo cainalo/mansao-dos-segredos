@@ -115,6 +115,7 @@ const List<String> jogosProgressao = [
   'quem-sou-eu',
   'devaneio',
   'golpe',
+  'perfil',
 ];
 
 /// Tipo de missão: diz de qual contador do dia sai o progresso.
@@ -272,7 +273,7 @@ const List<TituloProgressao> catalogoTitulos = [
   TituloProgressao(
     id: 'poliglota-da-bagunca',
     nome: 'Poliglota da Bagunça',
-    descricao: 'Jogue todos os 8 jogos da Turmora.',
+    descricao: 'Jogue todos os 9 jogos da Turmora.',
   ),
   TituloProgressao(
     id: 'morador-do-podio',

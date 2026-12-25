@@ -45,7 +45,7 @@
 /// * capa + guia de primeira vez + guia completo por jogo já são a
 ///   navegação "ver do que se trata" que o ambiente reusa
 ///   ([abrirJogoTurmora] e `showGameGuide`);
-/// * [JogoTurmora] é o catálogo estável dos oito jogos para a
+/// * [JogoTurmora] é o catálogo estável dos nove jogos para a
 ///   votação/fila da noite (slug, nome, subtítulo, identidade);
 /// * o registro de fim de partida e a celebração já funcionam por
 ///   jogo, então cada jogo da fila credita ranking/missões igual;
@@ -70,6 +70,8 @@ import 'capa_jogo.dart';
 import 'complete_frase_screen.dart';
 import 'devaneio_screen.dart';
 import 'golpe_screen.dart';
+import '../game/perfil_engine.dart' show PerfilConfig;
+import 'perfil_screen.dart';
 import 'desenho_screen.dart';
 import 'feedback_turmora.dart';
 import 'host_room_screen.dart';
@@ -94,6 +96,7 @@ String jogoIdDe(JogoTurmora jogo) => switch (jogo) {
   JogoTurmora.codinome => 'quem-sou-eu',
   JogoTurmora.devaneio => 'devaneio',
   JogoTurmora.golpe => 'golpe',
+  JogoTurmora.perfil => 'perfil',
 };
 
 /// Jogo do guia de primeira vez correspondente à capa.
@@ -106,6 +109,7 @@ JogoGuiaTurmora jogoGuiaDe(JogoTurmora jogo) => switch (jogo) {
   JogoTurmora.codinome => JogoGuiaTurmora.codinome,
   JogoTurmora.devaneio => JogoGuiaTurmora.devaneio,
   JogoTurmora.golpe => JogoGuiaTurmora.golpe,
+  JogoTurmora.perfil => JogoGuiaTurmora.perfil,
 };
 
 /// Próximo jogo sugerido depois de [jogo] (ordem do catálogo da
@@ -128,6 +132,7 @@ Widget telaDoJogo(JogoTurmora jogo, {ModoDeJogo? modoInicial}) =>
       JogoTurmora.codinome => QuemSouEuSetupScreen(modoInicial: modoInicial),
       JogoTurmora.devaneio => DevaneioSetupScreen(modoInicial: modoInicial),
       JogoTurmora.golpe => GolpeSetupScreen(modoInicial: modoInicial),
+      JogoTurmora.perfil => PerfilSetupScreen(modoInicial: modoInicial),
     };
 
 /// Abre um jogo do jeito da 4.4.0: **capa primeiro**, toque entra
@@ -1131,6 +1136,9 @@ Widget telaPartidaSoloDaNoite({
       config: configGolpeNoite(geral, itens),
       quantidadeBots: bots.clamp(2, 9),
     ),
+    // PERFIL é baralho de um celular só: na noite solo abre as
+    // cartas direto, sem bots nem pontuação no app.
+    JogoTurmora.perfil => const PerfilCartasScreen(config: PerfilConfig()),
   };
 }
 

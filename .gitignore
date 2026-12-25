@@ -60,3 +60,12 @@ app.*.map.json
 
 /assets/images/turmora/logo-redemoinho.webp
 /android/app/src/main/res/drawable/turmora_logo_foreground.png
+
+# Midias PERFIL materializadas dos .b64 versionados
+/assets/images/perfil/capa.webp
+/assets/images/perfil/pessoa.webp
+/assets/images/perfil/lugar.webp
+/assets/images/perfil/coisa.webp
+/assets/images/perfil/ano.webp
+/assets/images/perfil/respostas/*.webp
+/assets/audio/perfil_*.ogg

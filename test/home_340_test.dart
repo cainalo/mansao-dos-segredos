@@ -33,7 +33,7 @@ void main() {
       // jogadores (solo 1 humano + bots; sala 3–12).
       expect(find.text('REMATE'), findsOneWidget);
       expect(find.text('complete a frase'), findsOneWidget);
-      expect(find.text('1 a 12 jogadores'), findsNWidgets(8)); // oito jogos
+      expect(find.text('1 a 12 jogadores'), findsNWidgets(9)); // nove jogos
 
       // Nada da descrição nem dos chips antigos.
       expect(find.textContaining('duas frases secretas'), findsNothing);
@@ -48,7 +48,7 @@ void main() {
       // Marca, perfil e botão de como jogar continuam acessíveis.
       expect(find.text('Jogos da turma'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Seu personagem')), findsWidgets);
-      expect(find.byTooltip('Como jogar'), findsNWidgets(8));
+      expect(find.byTooltip('Como jogar'), findsNWidgets(9));
     });
 
     testWidgets('botão como jogar abre o guia sem entrar no jogo', (

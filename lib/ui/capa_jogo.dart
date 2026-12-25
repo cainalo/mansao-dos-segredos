@@ -58,7 +58,7 @@ import 'brand.dart';
 import 'game_guide.dart';
 import 'motion.dart';
 
-/// Os oito jogos da Turmora, na ordem do catálogo da home.
+/// Os nove jogos da Turmora, na ordem do catálogo da home.
 enum JogoTurmora {
   remate,
   stop,
@@ -67,7 +67,8 @@ enum JogoTurmora {
   corpoFala,
   codinome,
   devaneio,
-  golpe;
+  golpe,
+  perfil;
 
   /// Guia (nome, subtítulo e identidade) do jogo — fonte única dos
   /// nomes criativos decididos em 2026-12-19.
@@ -80,6 +81,7 @@ enum JogoTurmora {
     JogoTurmora.codinome => quemSouEuGuide,
     JogoTurmora.devaneio => devaneioGuide,
     JogoTurmora.golpe => golpeGuide,
+    JogoTurmora.perfil => perfilGuide,
   };
 
   /// Nome criativo grande da capa (ex.: REMATE).
@@ -101,6 +103,7 @@ enum JogoTurmora {
     JogoTurmora.codinome => 'Todo mundo sabe quem você é. Menos você.',
     JogoTurmora.devaneio => 'Uma dica, um sonho, uma carta escondida.',
     JogoTurmora.golpe => 'Diga quem você é. Se tiver coragem.',
+    JogoTurmora.perfil => 'Um celular só. Quem é, onde é, o que é?',
   };
 
   /// Quantidade de jogadores, como no guia.
@@ -113,10 +116,11 @@ enum JogoTurmora {
     JogoTurmora.codinome => '3 a 12 jogadores',
     JogoTurmora.devaneio => '3 a 12 jogadores',
     JogoTurmora.golpe => '3 a 10 jogadores',
+    JogoTurmora.perfil => '2 ou mais · 1 celular',
   };
 
   /// Jogo pelo slug do guia/sala (`complete-a-frase` também vale
-  /// para o REMATE); `null` se o slug não for de um dos oito.
+  /// para o REMATE); `null` se o slug não for de um dos nove.
   static JogoTurmora? porSlug(String slug) {
     final guia = gameGuideBySlug(slug);
     if (guia == null) return null;
@@ -504,6 +508,34 @@ class CapaJogoScreen extends StatelessWidget {
           ],
         ),
       ),
+      // Dossiê confidencial: serifado kraft com carimbo vermelho.
+      JogoTurmora.perfil => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            jogo.nome,
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            style: base.copyWith(
+              fontFamily: 'serif',
+              fontFamilyFallback: const ['Georgia', 'Times New Roman'],
+              letterSpacing: tamanho * 0.18,
+              shadows: [
+                Shadow(
+                  color: identidade.destaqueSecundario,
+                  offset: Offset(tamanho * 0.05, tamanho * 0.05),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: tamanho * 2.4,
+            height: 3,
+            color: identidade.destaqueSecundario,
+          ),
+        ],
+      ),
       // Ficha do arquivo: carimbo espaçado sobre o verde-gaveta.
       JogoTurmora.codinome => Text(
         jogo.nome,
@@ -602,7 +634,9 @@ class CapaJogoScreen extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              '${jogo.jogadores} · cada um no seu celular',
+              jogo == JogoTurmora.perfil
+                  ? '${jogo.jogadores} · passando de mão em mão'
+                  : '${jogo.jogadores} · cada um no seu celular',
               maxLines: 1,
               style: TextStyle(
                 color: identidade.papel.withValues(alpha: 0.75),
@@ -898,6 +932,58 @@ class _CenaCapaPainter extends CustomPainter {
         _cenaDevaneio(canvas, size, id);
       case JogoTurmora.golpe:
         _cenaGolpe(canvas, size, id);
+      case JogoTurmora.perfil:
+        _cenaPerfil(canvas, size, id);
+    }
+  }
+
+  /// Quadro de investigação: fichas kraft ligadas por fio
+  /// vermelho com pinos, sobre o azul tinta do dossiê.
+  void _cenaPerfil(Canvas canvas, Size size, GuiaIdentidade id) {
+    final random = math.Random(53);
+    // Fichas de papel espalhadas.
+    for (var i = 0; i < 14; i++) {
+      final cx = random.nextDouble() * size.width;
+      final cy = random.nextDouble() * size.height;
+      final w = 60 + random.nextDouble() * 90;
+      final h = w * 1.35;
+      canvas.save();
+      canvas.translate(cx, cy);
+      canvas.rotate((random.nextDouble() - 0.5) * 0.5);
+      final ficha = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: w, height: h),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(ficha, _tinta(id.papel, 0.16));
+      canvas.drawRRect(ficha, _traco(id.acento(3), 1.6, 0.5));
+      for (var linha = 0; linha < 4; linha++) {
+        final y = -h / 2 + 16 + linha * (h / 5);
+        canvas.drawLine(
+          Offset(-w / 2 + 10, y),
+          Offset(w / 2 - 10 - random.nextDouble() * 22, y),
+          _traco(id.papel, 2, 0.28),
+        );
+      }
+      canvas.restore();
+    }
+    // Fio vermelho ligando pinos.
+    final pinos = [
+      Offset(size.width * 0.14, size.height * 0.2),
+      Offset(size.width * 0.52, size.height * 0.1),
+      Offset(size.width * 0.86, size.height * 0.3),
+      Offset(size.width * 0.34, size.height * 0.82),
+      Offset(size.width * 0.76, size.height * 0.9),
+    ];
+    for (var i = 0; i < pinos.length - 1; i++) {
+      canvas.drawLine(
+        pinos[i],
+        pinos[i + 1],
+        _traco(id.destaqueSecundario, 2, 0.75),
+      );
+    }
+    for (final pino in pinos) {
+      canvas.drawCircle(pino, 6, _tinta(id.destaqueSecundario));
+      canvas.drawCircle(pino, 6, _traco(id.destaque, 1.6));
     }
   }
 
@@ -1232,7 +1318,75 @@ class _EmblemaPainter extends CustomPainter {
         _emblemaDevaneio(canvas, size, id);
       case JogoTurmora.golpe:
         _emblemaGolpe(canvas, size, id);
+      case JogoTurmora.perfil:
+        _emblemaPerfil(canvas, size, id);
     }
+  }
+
+  /// Ficha do dossiê com silhueta, lupa e carimbo.
+  void _emblemaPerfil(Canvas canvas, Size size, GuiaIdentidade id) {
+    final c = size.center(Offset.zero);
+    final u = size.width / 200;
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(-0.06);
+    final ficha = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset.zero, width: 118 * u, height: 158 * u),
+      Radius.circular(10 * u),
+    );
+    canvas.drawRRect(ficha.shift(Offset(6 * u, 7 * u)), _tinta(id.tinta));
+    canvas.drawRRect(ficha, _tinta(id.papel));
+    canvas.drawRRect(ficha, _traco(id.tinta, 4 * u));
+    // Foto da silhueta misteriosa.
+    final foto = Rect.fromCenter(
+      center: Offset(0, -34 * u),
+      width: 78 * u,
+      height: 72 * u,
+    );
+    canvas.drawRect(foto, _tinta(id.fundoClaro));
+    canvas.drawCircle(Offset(0, -48 * u), 15 * u, _tinta(id.tinta));
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(0, -14 * u),
+        width: 52 * u,
+        height: 34 * u,
+      ),
+      _tinta(id.tinta),
+    );
+    // Linhas da ficha.
+    for (var i = 0; i < 3; i++) {
+      final y = 22 * u + i * 17 * u;
+      canvas.drawLine(
+        Offset(-44 * u, y),
+        Offset((44 - i * 13) * u, y),
+        _traco(id.acento(3), 4 * u),
+      );
+    }
+    canvas.restore();
+    // Lupa sobre a ficha.
+    final lente = c + Offset(52 * u, 34 * u);
+    canvas.drawLine(
+      lente + Offset(24 * u, 24 * u),
+      lente + Offset(52 * u, 52 * u),
+      _traco(id.tinta, 13 * u),
+    );
+    canvas.drawCircle(lente, 34 * u, _tinta(id.destaque, 0.28));
+    canvas.drawCircle(lente, 34 * u, _traco(id.destaque, 6 * u));
+    // Carimbo vermelho girado.
+    canvas.save();
+    canvas.translate(c.dx - 46 * u, c.dy + 58 * u);
+    canvas.rotate(-0.22);
+    final carimbo = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset.zero, width: 74 * u, height: 30 * u),
+      Radius.circular(6 * u),
+    );
+    canvas.drawRRect(carimbo, _traco(id.destaqueSecundario, 4 * u));
+    canvas.drawCircle(
+      Offset.zero,
+      8 * u,
+      _traco(id.destaqueSecundario, 3.4 * u),
+    );
+    canvas.restore();
   }
 
   /// Duas cédulas de influência e a moeda do golpe.
