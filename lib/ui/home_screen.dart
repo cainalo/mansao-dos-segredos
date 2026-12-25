@@ -579,19 +579,19 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
       ),
       paginas: [
         TurmoraPaginaCasca(
-          icone: Icons.sports_esports_rounded,
+          icone: TurmoraIconeCasca.jogos,
           rotulo: 'Jogos',
           cor: TurmoraColors.yellow,
           conteudo: _paginaJogos(),
         ),
         TurmoraPaginaCasca(
-          icone: Icons.groups_rounded,
+          icone: TurmoraIconeCasca.noite,
           rotulo: 'Noite de jogos',
           cor: TurmoraColors.coral,
           conteudo: _paginaNoite(),
         ),
         TurmoraPaginaCasca(
-          icone: Icons.emoji_events_rounded,
+          icone: TurmoraIconeCasca.ranking,
           rotulo: 'Ranking e loja',
           cor: TurmoraColors.yellow,
           conteudo: RankingLojaScreen(
@@ -605,7 +605,7 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
           ),
         ),
         TurmoraPaginaCasca(
-          icone: Icons.flag_rounded,
+          icone: TurmoraIconeCasca.missoes,
           rotulo: 'Missões',
           cor: TurmoraColors.blue,
           selo: _moedasMissoesResgataveis > 0
@@ -614,7 +614,7 @@ class _TurmoraHomeScreenState extends State<TurmoraHomeScreen>
           conteudo: MissoesScreen(perfil: _profileExibicao, embutido: true),
         ),
         TurmoraPaginaCasca(
-          icone: Icons.person_rounded,
+          icone: TurmoraIconeCasca.perfil,
           rotulo: 'Perfil',
           cor: TurmoraColors.mint,
           conteudo: _paginaPerfil(),

@@ -43,16 +43,15 @@ class BotaoDeSom extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: TurmoraColors.border),
                 ),
-                child: Icon(
-                  silenciado
-                      ? Icons.volume_off_rounded
-                      : !som.musicaAtiva.value && !som.efeitosAtivos.value
-                      ? Icons.volume_mute_rounded
-                      : !som.musicaAtiva.value
-                      ? Icons.music_off_rounded
-                      : Icons.volume_up_rounded,
-                  color: silenciado ? TurmoraColors.muted : TurmoraColors.mint,
-                  size: tamanho * 0.5,
+                child: Center(
+                  child: _IconeSomProprio(
+                    silenciado: silenciado ||
+                        (!som.musicaAtiva.value && !som.efeitosAtivos.value),
+                    cor: silenciado
+                        ? TurmoraColors.muted
+                        : TurmoraColors.mint,
+                    tamanho: tamanho * 0.52,
+                  ),
                 ),
               ),
             ),
@@ -61,6 +60,84 @@ class BotaoDeSom extends StatelessWidget {
       },
     );
   }
+}
+
+/// Alto-falante desenhado em código (sem ícone genérico).
+class _IconeSomProprio extends StatelessWidget {
+  const _IconeSomProprio({
+    required this.silenciado,
+    required this.cor,
+    required this.tamanho,
+  });
+
+  final bool silenciado;
+  final Color cor;
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(tamanho),
+    painter: _IconeSomPainter(silenciado, cor),
+  );
+}
+
+class _IconeSomPainter extends CustomPainter {
+  const _IconeSomPainter(this.silenciado, this.cor);
+
+  final bool silenciado;
+  final Color cor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final cheio = Paint()..color = cor;
+    final traco = Paint()
+      ..color = cor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.1
+      ..strokeCap = StrokeCap.round;
+    final corpo = Path()
+      ..moveTo(w * 0.1, h * 0.4)
+      ..lineTo(w * 0.3, h * 0.4)
+      ..lineTo(w * 0.56, h * 0.18)
+      ..lineTo(w * 0.56, h * 0.82)
+      ..lineTo(w * 0.3, h * 0.6)
+      ..lineTo(w * 0.1, h * 0.6)
+      ..close();
+    canvas.drawPath(corpo, cheio);
+    if (silenciado) {
+      canvas.drawLine(
+        Offset(w * 0.66, h * 0.36),
+        Offset(w * 0.9, h * 0.64),
+        traco,
+      );
+      canvas.drawLine(
+        Offset(w * 0.9, h * 0.36),
+        Offset(w * 0.66, h * 0.64),
+        traco,
+      );
+    } else {
+      canvas.drawArc(
+        Rect.fromLTWH(w * 0.52, h * 0.3, w * 0.34, h * 0.4),
+        -1.1,
+        2.2,
+        false,
+        traco,
+      );
+      canvas.drawArc(
+        Rect.fromLTWH(w * 0.52, h * 0.16, w * 0.5, h * 0.68),
+        -1.1,
+        2.2,
+        false,
+        traco,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _IconeSomPainter old) =>
+      old.silenciado != silenciado || old.cor != cor;
 }
 
 /// Abre a folha inferior de ajustes de som, em português.

@@ -155,7 +155,7 @@ void main() {
         const PerfilCartasScreen(config: PerfilConfig(), seed: 7),
       );
       // Quem lê vê tudo: categoria, resposta e a lista de dicas.
-      expect(find.textContaining('TOQUE NO NÚMERO PEDIDO'), findsOneWidget);
+      expect(find.textContaining('usadas 0'), findsOneWidget);
       expect(find.textContaining('Acertou! Próxima carta'), findsOneWidget);
       expect(find.text('1'), findsWidgets);
       expect(tester.takeException(), isNull);
@@ -166,10 +166,10 @@ void main() {
         tester,
         const PerfilCartasScreen(config: PerfilConfig(), seed: 7),
       );
-      expect(find.textContaining('CARTA 1 DE'), findsOneWidget);
+      expect(find.textContaining('Carta 1 de'), findsOneWidget);
       await tester.tap(find.textContaining('Acertou! Próxima carta'));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.textContaining('CARTA 2 DE'), findsOneWidget);
+      expect(find.textContaining('Carta 2 de'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

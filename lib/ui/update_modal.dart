@@ -928,6 +928,20 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.extension_rounded,
     ),
   ],
+  // 4.9.1: regras visuais do Cainã — sem letrinha miúda nem
+  // texto explicativo, ícones próprios e barra fina só de ícones.
+  '4.9.1': [
+    PaginaTour(
+      titulo: 'Barra fina, ícones próprios',
+      texto:
+          'A barra de baixo ficou mais fina e minimalista, só '
+          'com ícones desenhados para a Turmora, sem legenda. '
+          'E o PERFIL perdeu a letrinha miúda e os textos '
+          'explicativos: só o título, a ação e a carta.',
+      imagem: 'assets/images/perfil/capa.webp',
+      icone: Icons.swipe_rounded,
+    ),
+  ],
   // 4.9.0: PERFIL, só as cartas em um celular só.
   '4.9.0': [
     PaginaTour(

@@ -226,7 +226,158 @@ double respiroTopoCasca(BuildContext context) =>
 /// Respiro interno final das páginas da casca: idem para a
 /// barra inferior flutuante.
 double respiroBaseCasca(BuildContext context) =>
-    MediaQuery.paddingOf(context).bottom + 92;
+    MediaQuery.paddingOf(context).bottom + 76;
+
+/// Ícones próprios da barra, desenhados em código (sem ícone
+/// genérico de biblioteca): cartas, lua, troféu, bandeira e
+/// silhueta.
+enum TurmoraIconeCasca { jogos, noite, ranking, missoes, perfil }
+
+class _IconeCasca extends StatelessWidget {
+  const _IconeCasca(this.tipo, {required this.cor, this.tamanho = 21});
+
+  final TurmoraIconeCasca tipo;
+  final Color cor;
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(tamanho),
+    painter: _IconeCascaPainter(tipo, cor),
+  );
+}
+
+class _IconeCascaPainter extends CustomPainter {
+  const _IconeCascaPainter(this.tipo, this.cor);
+
+  final TurmoraIconeCasca tipo;
+  final Color cor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final traco = Paint()
+      ..color = cor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.09
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final cheio = Paint()..color = cor;
+    switch (tipo) {
+      case TurmoraIconeCasca.jogos:
+        canvas.save();
+        canvas.translate(w * 0.36, h * 0.52);
+        canvas.rotate(-0.22);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: w * 0.52,
+              height: h * 0.74,
+            ),
+            Radius.circular(w * 0.1),
+          ),
+          traco,
+        );
+        canvas.restore();
+        canvas.save();
+        canvas.translate(w * 0.64, h * 0.48);
+        canvas.rotate(0.22);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: w * 0.52,
+              height: h * 0.74,
+            ),
+            Radius.circular(w * 0.1),
+          ),
+          traco,
+        );
+        canvas.drawCircle(Offset.zero, w * 0.09, cheio);
+        canvas.restore();
+      case TurmoraIconeCasca.noite:
+        final lua = Path()
+          ..addOval(
+            Rect.fromCircle(
+              center: Offset(w * 0.44, h * 0.52),
+              radius: w * 0.36,
+            ),
+          );
+        final corte = Path()
+          ..addOval(
+            Rect.fromCircle(
+              center: Offset(w * 0.64, h * 0.4),
+              radius: w * 0.32,
+            ),
+          );
+        canvas.drawPath(
+          Path.combine(PathOperation.difference, lua, corte),
+          cheio,
+        );
+        canvas.drawCircle(Offset(w * 0.8, h * 0.22), w * 0.07, cheio);
+        canvas.drawCircle(Offset(w * 0.88, h * 0.42), w * 0.05, cheio);
+      case TurmoraIconeCasca.ranking:
+        final taca = Path()
+          ..moveTo(w * 0.28, h * 0.16)
+          ..lineTo(w * 0.72, h * 0.16)
+          ..lineTo(w * 0.68, h * 0.48)
+          ..quadraticBezierTo(w * 0.64, h * 0.66, w * 0.5, h * 0.68)
+          ..quadraticBezierTo(w * 0.36, h * 0.66, w * 0.32, h * 0.48)
+          ..close();
+        canvas.drawPath(taca, traco);
+        canvas.drawArc(
+          Rect.fromLTWH(w * 0.08, h * 0.2, w * 0.24, h * 0.3),
+          -1.2,
+          2.4,
+          false,
+          traco,
+        );
+        canvas.drawArc(
+          Rect.fromLTWH(w * 0.68, h * 0.2, w * 0.24, h * 0.3),
+          1.9,
+          2.4,
+          false,
+          traco,
+        );
+        canvas.drawLine(
+          Offset(w * 0.5, h * 0.68),
+          Offset(w * 0.5, h * 0.82),
+          traco,
+        );
+        canvas.drawLine(
+          Offset(w * 0.32, h * 0.88),
+          Offset(w * 0.68, h * 0.88),
+          traco,
+        );
+      case TurmoraIconeCasca.missoes:
+        canvas.drawLine(
+          Offset(w * 0.3, h * 0.12),
+          Offset(w * 0.3, h * 0.9),
+          traco,
+        );
+        final bandeira = Path()
+          ..moveTo(w * 0.3, h * 0.16)
+          ..quadraticBezierTo(w * 0.55, h * 0.06, w * 0.82, h * 0.2)
+          ..quadraticBezierTo(w * 0.58, h * 0.34, w * 0.3, h * 0.44)
+          ..close();
+        canvas.drawPath(bandeira, cheio);
+      case TurmoraIconeCasca.perfil:
+        canvas.drawCircle(Offset(w * 0.5, h * 0.36), w * 0.2, cheio);
+        final ombros = Path()
+          ..moveTo(w * 0.16, h * 0.88)
+          ..quadraticBezierTo(w * 0.2, h * 0.6, w * 0.5, h * 0.6)
+          ..quadraticBezierTo(w * 0.8, h * 0.6, w * 0.84, h * 0.88)
+          ..close();
+        canvas.drawPath(ombros, cheio);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _IconeCascaPainter old) =>
+      old.tipo != tipo || old.cor != cor;
+}
 
 /// Uma página principal da casca.
 class TurmoraPaginaCasca {
@@ -238,7 +389,7 @@ class TurmoraPaginaCasca {
     this.selo,
   });
 
-  final IconData icone;
+  final TurmoraIconeCasca icone;
 
   /// Só para acessibilidade — a barra mostra só ícones.
   final String rotulo;
@@ -395,7 +546,7 @@ class _TurmoraCascaState extends State<TurmoraCasca> {
           ),
           // Barra inferior flutuante, só ícones, acima da base.
           Positioned(
-            bottom: base + 14,
+            bottom: base + 10,
             left: 0,
             right: 0,
             child: Center(
@@ -405,8 +556,8 @@ class _TurmoraCascaState extends State<TurmoraCasca> {
                   filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
+                      horizontal: 8,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.07),
@@ -448,8 +599,8 @@ class _TurmoraCascaState extends State<TurmoraCasca> {
         child: AnimatedContainer(
           duration: TurmoraMotion.micro,
           curve: TurmoraMotion.curve,
-          width: ativa ? 54 : 46,
-          height: 46,
+          width: ativa ? 46 : 40,
+          height: 38,
           margin: const EdgeInsets.symmetric(horizontal: 2),
           decoration: BoxDecoration(
             color: ativa
@@ -467,10 +618,10 @@ class _TurmoraCascaState extends State<TurmoraCasca> {
             clipBehavior: Clip.none,
             alignment: Alignment.center,
             children: [
-              Icon(
+              _IconeCasca(
                 pagina.icone,
-                color: ativa ? pagina.cor : TurmoraColors.muted,
-                size: 25,
+                cor: ativa ? pagina.cor : TurmoraColors.muted,
+                tamanho: 21,
               ),
               if (pagina.selo != null)
                 Positioned(

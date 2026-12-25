@@ -137,6 +137,153 @@ class _FundoDossiePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+
+/// Ícones próprios do PERFIL, desenhados em código no traço do
+/// dossiê (sem ícone genérico de biblioteca).
+enum _IconePerfil {
+  voltar,
+  ajuda,
+  baralho,
+  pessoa,
+  lugar,
+  coisa,
+  ano,
+  fechar,
+  embaralhar,
+  proxima,
+  check,
+  lupa,
+}
+
+class _IconeDossie extends StatelessWidget {
+  const _IconeDossie(this.tipo, {required this.cor, this.tamanho = 22});
+
+  final _IconePerfil tipo;
+  final Color cor;
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(tamanho),
+    painter: _IconeDossiePainter(tipo, cor),
+  );
+}
+
+class _IconeDossiePainter extends CustomPainter {
+  const _IconeDossiePainter(this.tipo, this.cor);
+
+  final _IconePerfil tipo;
+  final Color cor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final traco = Paint()
+      ..color = cor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.1
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final cheio = Paint()..color = cor;
+    Offset o(double x, double y) => Offset(w * x, h * y);
+    switch (tipo) {
+      case _IconePerfil.voltar:
+        canvas.drawLine(o(0.68, 0.18), o(0.34, 0.5), traco);
+        canvas.drawLine(o(0.34, 0.5), o(0.68, 0.82), traco);
+      case _IconePerfil.ajuda:
+        canvas.drawCircle(o(0.5, 0.5), w * 0.42, traco);
+        final arco = Path()
+          ..moveTo(w * 0.38, h * 0.38)
+          ..quadraticBezierTo(w * 0.4, h * 0.24, w * 0.52, h * 0.26)
+          ..quadraticBezierTo(w * 0.66, h * 0.3, w * 0.62, h * 0.44)
+          ..quadraticBezierTo(w * 0.58, h * 0.54, w * 0.5, h * 0.58);
+        canvas.drawPath(arco, traco);
+        canvas.drawCircle(o(0.5, 0.74), w * 0.055, cheio);
+      case _IconePerfil.baralho:
+        for (final (dx, ang) in [(0.38, -0.2), (0.62, 0.2)]) {
+          canvas.save();
+          canvas.translate(w * dx, h * 0.52);
+          canvas.rotate(ang);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(
+                center: Offset.zero,
+                width: w * 0.5,
+                height: h * 0.72,
+              ),
+              Radius.circular(w * 0.09),
+            ),
+            traco,
+          );
+          canvas.restore();
+        }
+        canvas.drawCircle(o(0.62, 0.48), w * 0.07, cheio);
+      case _IconePerfil.pessoa:
+        canvas.drawCircle(o(0.5, 0.34), w * 0.19, cheio);
+        final ombros = Path()
+          ..moveTo(w * 0.16, h * 0.88)
+          ..quadraticBezierTo(w * 0.2, h * 0.6, w * 0.5, h * 0.6)
+          ..quadraticBezierTo(w * 0.8, h * 0.6, w * 0.84, h * 0.88)
+          ..close();
+        canvas.drawPath(ombros, cheio);
+      case _IconePerfil.lugar:
+        final pino = Path()
+          ..moveTo(w * 0.5, h * 0.92)
+          ..quadraticBezierTo(w * 0.16, h * 0.58, w * 0.2, h * 0.36)
+          ..quadraticBezierTo(w * 0.24, h * 0.12, w * 0.5, h * 0.12)
+          ..quadraticBezierTo(w * 0.76, h * 0.12, w * 0.8, h * 0.36)
+          ..quadraticBezierTo(w * 0.84, h * 0.58, w * 0.5, h * 0.92)
+          ..close();
+        canvas.drawPath(pino, traco);
+        canvas.drawCircle(o(0.5, 0.38), w * 0.13, cheio);
+      case _IconePerfil.coisa:
+        canvas.drawCircle(o(0.36, 0.36), w * 0.2, traco);
+        canvas.drawLine(o(0.5, 0.5), o(0.84, 0.84), traco);
+        canvas.drawLine(o(0.68, 0.68), o(0.84, 0.6), traco);
+        canvas.drawLine(o(0.78, 0.78), o(0.9, 0.68), traco);
+      case _IconePerfil.ano:
+        canvas.drawLine(o(0.24, 0.14), o(0.76, 0.14), traco);
+        canvas.drawLine(o(0.24, 0.86), o(0.76, 0.86), traco);
+        final ampulheta = Path()
+          ..moveTo(w * 0.3, h * 0.14)
+          ..quadraticBezierTo(w * 0.34, h * 0.38, w * 0.5, h * 0.5)
+          ..quadraticBezierTo(w * 0.66, h * 0.38, w * 0.7, h * 0.14)
+          ..moveTo(w * 0.3, h * 0.86)
+          ..quadraticBezierTo(w * 0.34, h * 0.62, w * 0.5, h * 0.5)
+          ..quadraticBezierTo(w * 0.66, h * 0.62, w * 0.7, h * 0.86);
+        canvas.drawPath(ampulheta, traco);
+        canvas.drawCircle(o(0.5, 0.72), w * 0.06, cheio);
+      case _IconePerfil.fechar:
+        canvas.drawLine(o(0.26, 0.26), o(0.74, 0.74), traco);
+        canvas.drawLine(o(0.74, 0.26), o(0.26, 0.74), traco);
+      case _IconePerfil.embaralhar:
+        canvas.drawLine(o(0.14, 0.3), o(0.5, 0.3), traco);
+        canvas.drawLine(o(0.5, 0.3), o(0.78, 0.68), traco);
+        canvas.drawLine(o(0.14, 0.7), o(0.5, 0.7), traco);
+        canvas.drawLine(o(0.5, 0.7), o(0.78, 0.32), traco);
+        canvas.drawLine(o(0.66, 0.62), o(0.8, 0.7), traco);
+        canvas.drawLine(o(0.8, 0.7), o(0.68, 0.8), traco);
+        canvas.drawLine(o(0.66, 0.38), o(0.8, 0.3), traco);
+        canvas.drawLine(o(0.8, 0.3), o(0.68, 0.2), traco);
+      case _IconePerfil.proxima:
+        canvas.drawLine(o(0.16, 0.5), o(0.78, 0.5), traco);
+        canvas.drawLine(o(0.56, 0.28), o(0.8, 0.5), traco);
+        canvas.drawLine(o(0.8, 0.5), o(0.56, 0.72), traco);
+      case _IconePerfil.check:
+        canvas.drawLine(o(0.2, 0.54), o(0.42, 0.74), traco);
+        canvas.drawLine(o(0.42, 0.74), o(0.82, 0.28), traco);
+      case _IconePerfil.lupa:
+        canvas.drawCircle(o(0.42, 0.42), w * 0.28, traco);
+        canvas.drawLine(o(0.62, 0.62), o(0.86, 0.86), traco);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _IconeDossiePainter old) =>
+      old.tipo != tipo || old.cor != cor;
+}
+
 class _BotaoDossie extends StatelessWidget {
   const _BotaoDossie({
     required this.rotulo,
@@ -147,7 +294,7 @@ class _BotaoDossie extends StatelessWidget {
   });
 
   final String rotulo;
-  final IconData icone;
+  final _IconePerfil icone;
   final VoidCallback? onPressed;
   final Color cor;
   final bool compacto;
@@ -180,7 +327,7 @@ class _BotaoDossie extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icone, color: _papel, size: compacto ? 20 : 23),
+                _IconeDossie(icone, cor: _papel, tamanho: compacto ? 20 : 23),
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
@@ -267,10 +414,7 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
                         shape: const CircleBorder(),
                         child: IconButton(
                           tooltip: 'Voltar',
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            color: _papel,
-                          ),
+                          icon: const _IconeDossie(_IconePerfil.voltar, cor: _papel),
                           onPressed: () => Navigator.of(context).maybePop(),
                         ),
                       ),
@@ -285,17 +429,14 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
                             ),
                             Text(
                               'só as cartas, um celular só',
-                              style: _textoDossie(tamanho: 12.5, cor: _kraft),
+                              style: _textoDossie(tamanho: 15, cor: _kraft),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
                         tooltip: 'Como jogar',
-                        icon: const Icon(
-                          Icons.help_outline_rounded,
-                          color: _papel,
-                        ),
+                        icon: const _IconeDossie(_IconePerfil.ajuda, cor: _papel),
                         onPressed: () => showGameGuide(context, perfilGuide),
                       ),
                       const BotaoDeSom(tamanho: 36),
@@ -313,10 +454,12 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => const ColoredBox(
                               color: _tintaNoiteClara,
-                              child: Icon(
-                                Icons.search_rounded,
-                                color: _dourado,
-                                size: 72,
+                              child: Center(
+                                child: _IconeDossie(
+                                  _IconePerfil.lupa,
+                                  cor: _dourado,
+                                  tamanho: 72,
+                                ),
                               ),
                             ),
                           ),
@@ -325,7 +468,7 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text('CATEGORIAS', style: _rotuloDossie()),
+                            Text('Categorias', style: _textoDossie(tamanho: 17, cor: _dourado)),
                             const SizedBox(height: 9),
                             Wrap(
                               spacing: 9,
@@ -336,7 +479,7 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
                               ],
                             ),
                             const SizedBox(height: 18),
-                            Text('DIFICULDADE', style: _rotuloDossie()),
+                            Text('Dificuldade', style: _textoDossie(tamanho: 17, cor: _dourado)),
                             const SizedBox(height: 9),
                             PartyEscolha(
                               opcoes: const [
@@ -378,7 +521,7 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
                   const SizedBox(height: 14),
                   _BotaoDossie(
                     rotulo: 'Pegar o baralho · $_cartasNoBaralho cartas',
-                    icone: Icons.style_rounded,
+                    icone: _IconePerfil.baralho,
                     onPressed: _cartasNoBaralho == 0
                         ? null
                         : () {
@@ -389,13 +532,6 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
                               ),
                             );
                           },
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Um celular só, passando de mão em mão. '
-                    'Pontos e rodízio ficam com o tabuleiro de vocês.',
-                    textAlign: TextAlign.center,
-                    style: _textoDossie(tamanho: 12.5, cor: _kraft),
                   ),
                 ],
               ),
@@ -409,10 +545,10 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
   Widget _chipCategoria(PerfilCategoria categoria) {
     final ligada = _config.categorias.contains(categoria.name);
     final icone = switch (categoria) {
-      PerfilCategoria.pessoa => Icons.person_rounded,
-      PerfilCategoria.lugar => Icons.place_rounded,
-      PerfilCategoria.coisa => Icons.inventory_2_rounded,
-      PerfilCategoria.ano => Icons.calendar_month_rounded,
+      PerfilCategoria.pessoa => _IconePerfil.pessoa,
+      PerfilCategoria.lugar => _IconePerfil.lugar,
+      PerfilCategoria.coisa => _IconePerfil.coisa,
+      PerfilCategoria.ano => _IconePerfil.ano,
     };
     return TurmoraPressable(
       scale: 0.95,
@@ -437,7 +573,7 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icone, size: 19, color: ligada ? _tinta : _papel),
+              _IconeDossie(icone, tamanho: 20, cor: ligada ? _tinta : _papel),
               const SizedBox(width: 7),
               Text(
                 categoria.rotulo,
@@ -538,20 +674,20 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
                         shape: const CircleBorder(),
                         child: IconButton(
                           tooltip: 'Voltar',
-                          icon: const Icon(Icons.close_rounded, color: _papel),
+                          icon: const _IconeDossie(_IconePerfil.fechar, cor: _papel),
                           onPressed: () => Navigator.of(context).maybePop(),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'PERFIL · CARTA ${_indice + 1} DE ${_baralho.length}',
-                          style: _rotuloDossie(tamanho: 10.5),
+                          'Carta ${_indice + 1} de ${_baralho.length}',
+                          style: _textoDossie(tamanho: 15, cor: _dourado),
                         ),
                       ),
                       IconButton(
                         tooltip: 'Embaralhar o baralho',
-                        icon: const Icon(Icons.shuffle_rounded, color: _papel),
+                        icon: const _IconeDossie(_IconePerfil.embaralhar, cor: _papel),
                         onPressed: () => setState(_embaralhar),
                       ),
                       const BotaoDeSom(tamanho: 32),
@@ -603,7 +739,7 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
                       '${carta.categoria.rotulo.toUpperCase()} · '
                       '${carta.dificuldade.rotulo.toUpperCase()}',
                       style: _rotuloDossie(
-                        tamanho: 10.5,
+                        tamanho: 13,
                         cor: _vermelhoCarimbo,
                       ),
                     ),
@@ -642,10 +778,12 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
                       errorBuilder: (_, _, _) => const SizedBox(
                         width: 88,
                         height: 118,
-                        child: Icon(
-                          Icons.search_rounded,
-                          color: _azulTinta,
-                          size: 34,
+                        child: Center(
+                          child: _IconeDossie(
+                            _IconePerfil.lupa,
+                            cor: _azulTinta,
+                            tamanho: 34,
+                          ),
                         ),
                       ),
                     ),
@@ -656,20 +794,13 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'ANUNCIE A CATEGORIA · TOQUE NO NÚMERO PEDIDO',
-                style: _rotuloDossie(tamanho: 10),
-              ),
-            ),
-            Text(
-              'usadas ${_lidas.length} · restantes '
-              '${dicas.length - _lidas.length}',
-              style: _textoDossie(tamanho: 12.5, cor: _dourado),
-            ),
-          ],
+        Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            'usadas ${_lidas.length} · restantes '
+            '${dicas.length - _lidas.length}',
+            style: _textoDossie(tamanho: 15, cor: _dourado),
+          ),
         ),
         const SizedBox(height: 8),
         Expanded(
@@ -689,13 +820,13 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
         const SizedBox(height: 12),
         _BotaoDossie(
           rotulo: 'Acertou! Próxima carta',
-          icone: Icons.arrow_forward_rounded,
+          icone: _IconePerfil.proxima,
           onPressed: _proximaCarta,
         ),
         const SizedBox(height: 9),
         _BotaoDossie(
           rotulo: 'Embaralhar e recomeçar o baralho',
-          icone: Icons.shuffle_rounded,
+          icone: _IconePerfil.embaralhar,
           cor: _azulTinta,
           compacto: true,
           onPressed: () => setState(_embaralhar),
@@ -736,12 +867,6 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
                   carta.resposta,
                   textAlign: TextAlign.center,
                   style: _tituloDossie(tamanho: 26, respiro: 0.2),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Só quem lê vê · toque para fechar',
-                  textAlign: TextAlign.center,
-                  style: _textoDossie(tamanho: 12.5, cor: _kraft),
                 ),
               ],
             ),
@@ -795,12 +920,12 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
                   ? _dourado
                   : _azulTinta,
               child: lida
-                  ? const Icon(Icons.check_rounded, size: 16, color: _papel)
+                  ? const _IconeDossie(_IconePerfil.check, tamanho: 16, cor: _papel)
                   : Text(
                       '${item.numero}',
                       style: TextStyle(
                         color: item.ehInstrucao ? _tinta : _papel,
-                        fontSize: 12.5,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
