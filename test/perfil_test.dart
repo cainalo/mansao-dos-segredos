@@ -76,11 +76,14 @@ void main() {
       expect(perfilCartas.every((c) => c.resposta.trim().isNotEmpty), isTrue);
     });
 
-    test('toda carta tem imagem da resposta em disco, sem repetir', () {
+    test('toda carta tem imagem da resposta versionada, sem repetir', () {
+      // Confere o base64 versionado: em checkout limpo (CI) o
+      // .webp só nasce quando o teste de materialização roda, e
+      // a ordem dos arquivos de teste não é garantida.
       final vistos = <int>{};
       for (final carta in perfilCartas) {
         final arquivo = File(
-          'assets/images/perfil/respostas/${carta.imagem}',
+          'assets/images/perfil/midia-b64/respostas/${carta.imagem}.b64',
         );
         expect(arquivo.existsSync(), isTrue, reason: carta.imagem);
         expect(arquivo.lengthSync(), greaterThan(4000), reason: carta.imagem);
