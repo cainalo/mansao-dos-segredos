@@ -18,17 +18,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('banco de cartas', () {
-    test('120 cartas, 30 por categoria, dificuldades equilibradas', () {
-      expect(perfilCartas.length, 120);
+    test('400 cartas, 100 por categoria, dificuldades equilibradas', () {
+      expect(perfilCartas.length, 400);
       for (final categoria in PerfilCategoria.values) {
         final cartas = perfilCartas
             .where((c) => c.categoria == categoria)
             .toList();
-        expect(cartas.length, 30, reason: categoria.name);
+        expect(cartas.length, 100, reason: categoria.name);
         for (final dificuldade in PerfilDificuldade.values) {
           expect(
             cartas.where((c) => c.dificuldade == dificuldade).length,
-            10,
+            dificuldade == PerfilDificuldade.facil ? 34 : 33,
             reason: '${categoria.name}/${dificuldade.name}',
           );
         }
@@ -72,8 +72,15 @@ void main() {
     });
 
     test('ids únicos e resposta preenchida', () {
-      expect(perfilCartas.map((c) => c.id).toSet().length, 120);
+      expect(perfilCartas.map((c) => c.id).toSet().length, 400);
       expect(perfilCartas.every((c) => c.resposta.trim().isNotEmpty), isTrue);
+      expect(
+        perfilCartas
+            .map((c) => perfilNormalizarPalpite(c.resposta))
+            .toSet()
+            .length,
+        400,
+      );
     });
 
     test('toda carta tem imagem da resposta versionada, sem repetir', () {
@@ -94,7 +101,7 @@ void main() {
         }
         expect(vistos.add(hash), isTrue, reason: carta.imagem);
       }
-      expect(vistos.length, 120);
+      expect(vistos.length, 400);
     });
   });
 

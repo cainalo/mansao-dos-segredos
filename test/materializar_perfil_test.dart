@@ -1,5 +1,5 @@
 /// Materializa as mídias binárias do PERFIL a partir do base64
-/// versionado (capa, 4 categorias, 120 imagens das respostas e
+/// versionado (capa, 4 categorias, 400 imagens das respostas e
 /// 4 trilhas), no mesmo esquema do DEVANEIO/GOLPE: o conector de
 /// entrega só sobe texto, então o CI roda este teste antes de
 /// compilar e os binários nascem em disco.
@@ -31,7 +31,7 @@ void main() {
         reason: nome,
       );
     }
-    for (var i = 1; i <= 120; i++) {
+    for (var i = 1; i <= 400; i++) {
       final nome = 'perfil-carta-${i.toString().padLeft(2, '0')}.webp';
       _materializar(
         '$base/respostas/$nome.b64',

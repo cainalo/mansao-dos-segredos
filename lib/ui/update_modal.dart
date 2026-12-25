@@ -928,6 +928,20 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.extension_rounded,
     ),
   ],
+  // 4.10.0: banco do PERFIL ampliado para 400 cartas.
+  '4.10.0': [
+    PaginaTour(
+      titulo: 'PERFIL com 400 cartas',
+      texto:
+          'O baralho cresceu: agora são 100 cartas de pessoa, '
+          '100 de lugar, 100 de coisa e 100 de ano. Entraram '
+          'personagens, jogos, filmes, séries, esporte, livros '
+          'e clássicos, do antigo ao recente, para jogar de '
+          '9 a 48 anos sem repetir a noite inteira.',
+      imagem: 'assets/images/perfil/capa.webp',
+      icone: Icons.style_rounded,
+    ),
+  ],
   // 4.9.1: regras visuais do Cainã — sem letrinha miúda nem
   // texto explicativo, ícones próprios e barra fina só de ícones.
   '4.9.1': [
