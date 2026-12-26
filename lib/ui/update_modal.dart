@@ -928,6 +928,20 @@ const Map<String, List<PaginaTour>> tourPorVersao = {
       icone: Icons.extension_rounded,
     ),
   ],
+  // 4.11.0: PERFIL carta de verdade frente/verso.
+  '4.11.0': [
+    PaginaTour(
+      titulo: 'PERFIL: carta de verdade',
+      texto:
+          'A carta agora preenche quase a tela inteira: na '
+          'frente, a imagem com a categoria e a resposta; '
+          'toque e ela vira, mostrando as 20 dicas em cores '
+          'vivas, sem rolagem. Toque numa dica para expandir, '
+          'marcar como lida e ver quantas faltam.',
+      imagem: 'assets/images/perfil/capa.webp',
+      icone: Icons.style_rounded,
+    ),
+  ],
   // 4.10.0: banco do PERFIL ampliado para 400 cartas.
   '4.10.0': [
     PaginaTour(

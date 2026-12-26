@@ -37,12 +37,20 @@ const String perfilCapa = 'assets/images/perfil/capa.webp';
 
 const Color _tintaNoite = Color(0xFF0E1E33);
 const Color _tintaNoiteClara = Color(0xFF1D3A5F);
-const Color _azulTinta = Color(0xFF2E6DA4);
 const Color _vermelhoCarimbo = Color(0xFFC0392B);
 const Color _dourado = Color(0xFFD9A441);
 const Color _kraft = Color(0xFFC8A165);
 const Color _papel = Color(0xFFF7ECD2);
 const Color _tinta = Color(0xFF22303F);
+
+// Cores vivas do verso da carta e do modal da dica expandida
+// (pedido do Cainã em 2026-12-26: o verso inteiro no mesmo
+// estilo do modal, cores vivas e vibrantes bem marcadas;
+// a imagem fica só na frente).
+const Color _azulVivo = Color(0xFF1565C0);
+const Color _azulVivoFundo = Color(0xFF0D47A1);
+const Color _vermelhoVivo = Color(0xFFD63A2F);
+const Color _vermelhoVivoFundo = Color(0xFFB71C1C);
 
 TextStyle _tituloDossie({
   double tamanho = 26,
@@ -136,7 +144,6 @@ class _FundoDossiePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-
 
 /// Ícones próprios do PERFIL, desenhados em código no traço do
 /// dossiê (sem ícone genérico de biblioteca).
@@ -289,22 +296,20 @@ class _BotaoDossie extends StatelessWidget {
     required this.rotulo,
     required this.icone,
     required this.onPressed,
-    this.cor = _vermelhoCarimbo,
-    this.compacto = false,
   });
 
   final String rotulo;
   final _IconePerfil icone;
   final VoidCallback? onPressed;
-  final Color cor;
-  final bool compacto;
 
   @override
   Widget build(BuildContext context) {
     return TurmoraPressable(
       scale: 0.97,
       child: Material(
-        color: onPressed == null ? cor.withValues(alpha: 0.45) : cor,
+        color: onPressed == null
+            ? _vermelhoCarimbo.withValues(alpha: 0.45)
+            : _vermelhoCarimbo,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -315,11 +320,11 @@ class _BotaoDossie extends StatelessWidget {
                   onPressed!();
                 },
           child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: 18,
-              vertical: compacto ? 12 : 16,
-            ),
+            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             decoration: BoxDecoration(
+              color: onPressed == null
+                  ? _vermelhoCarimbo.withValues(alpha: 0.45)
+                  : _vermelhoCarimbo,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: _tinta, width: 2),
               boxShadow: const [BoxShadow(color: _tinta, offset: Offset(0, 4))],
@@ -327,7 +332,7 @@ class _BotaoDossie extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _IconeDossie(icone, cor: _papel, tamanho: compacto ? 20 : 23),
+                _IconeDossie(icone, cor: _papel, tamanho: 23),
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
@@ -336,7 +341,7 @@ class _BotaoDossie extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: _papel,
-                      fontSize: compacto ? 15 : 17,
+                      fontSize: 17,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -414,7 +419,10 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
                         shape: const CircleBorder(),
                         child: IconButton(
                           tooltip: 'Voltar',
-                          icon: const _IconeDossie(_IconePerfil.voltar, cor: _papel),
+                          icon: const _IconeDossie(
+                            _IconePerfil.voltar,
+                            cor: _papel,
+                          ),
                           onPressed: () => Navigator.of(context).maybePop(),
                         ),
                       ),
@@ -436,7 +444,10 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
                       ),
                       IconButton(
                         tooltip: 'Como jogar',
-                        icon: const _IconeDossie(_IconePerfil.ajuda, cor: _papel),
+                        icon: const _IconeDossie(
+                          _IconePerfil.ajuda,
+                          cor: _papel,
+                        ),
                         onPressed: () => showGameGuide(context, perfilGuide),
                       ),
                       const BotaoDeSom(tamanho: 36),
@@ -468,7 +479,10 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text('Categorias', style: _textoDossie(tamanho: 17, cor: _dourado)),
+                            Text(
+                              'Categorias',
+                              style: _textoDossie(tamanho: 17, cor: _dourado),
+                            ),
                             const SizedBox(height: 9),
                             Wrap(
                               spacing: 9,
@@ -479,7 +493,10 @@ class _PerfilSetupScreenState extends State<PerfilSetupScreen> {
                               ],
                             ),
                             const SizedBox(height: 18),
-                            Text('Dificuldade', style: _textoDossie(tamanho: 17, cor: _dourado)),
+                            Text(
+                              'Dificuldade',
+                              style: _textoDossie(tamanho: 17, cor: _dourado),
+                            ),
                             const SizedBox(height: 9),
                             PartyEscolha(
                               opcoes: const [
@@ -611,6 +628,8 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
   int _indice = 0;
 
   final Set<int> _lidas = {};
+  bool _virada = false;
+  PerfilItem? _expandida;
 
   PerfilConfig get _config => widget.config.sanitized();
   PerfilCarta? get _carta =>
@@ -636,6 +655,8 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
     ]..shuffle(_random);
     _indice = 0;
     _lidas.clear();
+    _virada = false;
+    _expandida = null;
   }
 
   void _proximaCarta() {
@@ -645,6 +666,8 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
         _embaralhar();
       } else {
         _lidas.clear();
+        _virada = false;
+        _expandida = null;
       }
     });
     ServicoDeSom.instancia.tocarMomento(
@@ -674,7 +697,10 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
                         shape: const CircleBorder(),
                         child: IconButton(
                           tooltip: 'Voltar',
-                          icon: const _IconeDossie(_IconePerfil.fechar, cor: _papel),
+                          icon: const _IconeDossie(
+                            _IconePerfil.fechar,
+                            cor: _papel,
+                          ),
                           onPressed: () => Navigator.of(context).maybePop(),
                         ),
                       ),
@@ -687,7 +713,10 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
                       ),
                       IconButton(
                         tooltip: 'Embaralhar o baralho',
-                        icon: const _IconeDossie(_IconePerfil.embaralhar, cor: _papel),
+                        icon: const _IconeDossie(
+                          _IconePerfil.embaralhar,
+                          cor: _papel,
+                        ),
                         onPressed: () => setState(_embaralhar),
                       ),
                       const BotaoDeSom(tamanho: 32),
@@ -713,162 +742,314 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
     );
   }
 
-  /// Ficha completa de quem lê: categoria, resposta e as 20
-  /// dicas numeradas, tudo visível de uma vez. Toque numa dica
-  /// para marcar como lida; a rolagem é só da lista de dicas.
+  /// Carta de verdade (pedido do Cainã, 2026-12-26): preenche
+  /// quase a tela inteira, pontas arredondadas. Frente: imagem
+  /// inteira com título estilizado da resposta. Toque vira a
+  /// carta; atrás, cores vivas no estilo do modal da dica
+  /// expandida, as 20 dicas/instruções escritas, sem rolagem.
   Widget _telaCarta(PerfilCarta carta) {
     final dicas = perfilItensDaCarta(carta);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          decoration: BoxDecoration(
-            color: _papel,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _tinta, width: 2.5),
-            boxShadow: const [BoxShadow(color: _tinta, offset: Offset(0, 5))],
-          ),
-          child: Row(
+        Expanded(
+          child: Stack(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${carta.categoria.rotulo.toUpperCase()} · '
-                      '${carta.dificuldade.rotulo.toUpperCase()}',
-                      style: _rotuloDossie(
-                        tamanho: 13,
-                        cor: _vermelhoCarimbo,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      carta.resposta,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: _tituloDossie(
-                        tamanho: 27,
-                        cor: _tinta,
-                        respiro: 0.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Imagem da resposta, só para quem lê (pedido do
-              // Cainã, 2026-12-25): pintura no estilo do Dabar,
-              // toque amplia em tela cheia.
-              GestureDetector(
-                onTap: () => _ampliarImagemResposta(carta),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.asset(
-                    'assets/images/perfil/respostas/${carta.imagem}',
-                    width: 88,
-                    height: 118,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Image.asset(
-                      'assets/images/perfil/${carta.categoria.name}.webp',
-                      width: 88,
-                      height: 118,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox(
-                        width: 88,
-                        height: 118,
-                        child: Center(
-                          child: _IconeDossie(
-                            _IconePerfil.lupa,
-                            cor: _azulTinta,
-                            tamanho: 34,
-                          ),
-                        ),
-                      ),
-                    ),
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    ServicoDeSom.instancia.efeito(
+                      EfeitoSonoro.vinheta,
+                      volumeRelativo: 0.6,
+                    );
+                    setState(() => _virada = !_virada);
+                  },
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: _virada ? 1 : 0),
+                    duration: const Duration(milliseconds: 520),
+                    curve: Curves.easeInOut,
+                    builder: (context, t, _) {
+                      final angulo = t * math.pi;
+                      final verso = t > 0.5;
+                      return Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0012)
+                          ..rotateY(angulo),
+                        child: verso
+                            ? Transform(
+                                alignment: Alignment.center,
+                                transform: Matrix4.identity()..rotateY(math.pi),
+                                child: _versoCarta(carta, dicas),
+                              )
+                            : _frenteCarta(carta),
+                      );
+                    },
                   ),
                 ),
               ),
+              if (_expandida != null)
+                Positioned.fill(child: _dicaExpandida(_expandida!)),
             ],
           ),
         ),
         const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Text(
-            'usadas ${_lidas.length} · restantes '
-            '${dicas.length - _lidas.length}',
-            style: _textoDossie(tamanho: 15, cor: _dourado),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-            decoration: BoxDecoration(
-              color: _papel.withValues(alpha: 0.97),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: _tinta, width: 2.2),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'usadas ${_lidas.length} · restantes ${dicas.length - _lidas.length}',
+                style: _textoDossie(tamanho: 15, cor: _dourado),
+              ),
             ),
-            child: ListView.builder(
-              itemCount: dicas.length,
-              itemBuilder: (context, i) => _linhaDica(dicas[i]),
+            IconButton(
+              tooltip: 'Embaralhar e recomeçar',
+              icon: const _IconeDossie(_IconePerfil.embaralhar, cor: _papel),
+              onPressed: () => setState(_embaralhar),
             ),
-          ),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 6),
         _BotaoDossie(
           rotulo: 'Acertou! Próxima carta',
           icone: _IconePerfil.proxima,
           onPressed: _proximaCarta,
         ),
-        const SizedBox(height: 9),
-        _BotaoDossie(
-          rotulo: 'Embaralhar e recomeçar o baralho',
-          icone: _IconePerfil.embaralhar,
-          cor: _azulTinta,
-          compacto: true,
-          onPressed: () => setState(_embaralhar),
-        ),
       ],
     );
   }
 
-  void _ampliarImagemResposta(PerfilCarta carta) {
-    ServicoDeSom.instancia.efeito(EfeitoSonoro.toque);
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.92),
-      builder: (dialogContext) => GestureDetector(
-        onTap: () => Navigator.of(dialogContext).pop(),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Flexible(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: Image.asset(
-                      'assets/images/perfil/respostas/${carta.imagem}',
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => Image.asset(
-                        'assets/images/perfil/${carta.categoria.name}.webp',
-                        fit: BoxFit.contain,
-                      ),
+  Widget _imagemCarta(PerfilCarta carta) => Image.asset(
+    'assets/images/perfil/respostas/${carta.imagem}',
+    fit: BoxFit.cover,
+    errorBuilder: (_, _, _) => Image.asset(
+      'assets/images/perfil/${carta.categoria.name}.webp',
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => const ColoredBox(color: _tintaNoiteClara),
+    ),
+  );
+
+  BoxDecoration get _decoracaoCarta => BoxDecoration(
+    borderRadius: BorderRadius.circular(28),
+    border: Border.all(color: _dourado, width: 2.5),
+    boxShadow: const [
+      BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 8)),
+    ],
+  );
+
+  Widget _frenteCarta(PerfilCarta carta) {
+    return Container(
+      decoration: _decoracaoCarta,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _imagemCarta(carta),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.transparent,
+                    Color(0xE60E1E33),
+                  ],
+                  stops: [0, 0.52, 1],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 16,
+              left: 16,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: _vermelhoCarimbo,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${carta.categoria.rotulo.toUpperCase()} · ${carta.dificuldade.rotulo.toUpperCase()}',
+                  style: _rotuloDossie(tamanho: 13, cor: _papel),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 20,
+              right: 20,
+              bottom: 22,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    carta.resposta,
+                    style: _tituloDossie(tamanho: 40, respiro: 0.2).copyWith(
+                      shadows: const [
+                        Shadow(
+                          color: Colors.black,
+                          blurRadius: 12,
+                          offset: Offset(0, 3),
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  Container(width: 64, height: 4, color: _dourado),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Toque para virar a carta',
+                    style: _textoDossie(tamanho: 15, cor: _kraft),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Verso no mesmo estilo do modal da dica expandida: cor
+  /// sólida viva e vibrante, borda dourada, círculo dourado e
+  /// texto creme. A imagem fica só na frente da carta.
+  Widget _versoCarta(PerfilCarta carta, List<PerfilItem> dicas) {
+    return Container(
+      decoration: _decoracaoCarta,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [_azulVivoFundo, _tintaNoite],
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  carta.resposta,
-                  textAlign: TextAlign.center,
-                  style: _tituloDossie(tamanho: 26, respiro: 0.2),
-                ),
-              ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          carta.resposta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _tituloDossie(tamanho: 23, respiro: 0.2),
+                        ),
+                      ),
+                      Text(
+                        carta.categoria.rotulo.toUpperCase(),
+                        style: _rotuloDossie(tamanho: 12, cor: _dourado),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Expanded(child: _colunaDicas(dicas)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dicaExpandida(PerfilItem item) {
+    final indice = item.numero - 1;
+    final lida = _lidas.contains(indice);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _expandida = null),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(28),
+        ),
+        padding: const EdgeInsets.all(22),
+        child: Center(
+          child: GestureDetector(
+            onTap: () {},
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: item.ehInstrucao ? _vermelhoVivo : _azulVivo,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: _dourado, width: 2),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: _dourado,
+                        child: Text(
+                          '${item.numero}',
+                          style: const TextStyle(
+                            color: _tinta,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          item.ehInstrucao
+                              ? 'INSTRUÇÃO'
+                              : 'DICA ${item.numero}',
+                          style: _rotuloDossie(tamanho: 16, cor: _dourado),
+                        ),
+                      ),
+                      if (lida)
+                        const _IconeDossie(
+                          _IconePerfil.check,
+                          tamanho: 26,
+                          cor: _dourado,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    item.texto,
+                    style: _textoDossie(tamanho: 27, altura: 1.25),
+                  ),
+                  const SizedBox(height: 24),
+                  _BotaoDossie(
+                    rotulo: lida ? 'Lida · Voltar' : 'Marcar como lida',
+                    icone: _IconePerfil.check,
+                    onPressed: () => setState(() {
+                      _lidas.add(indice);
+                      _expandida = null;
+                    }),
+                  ),
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _lidas.remove(indice);
+                      _expandida = null;
+                    }),
+                    child: Text(
+                      'Desmarcar',
+                      style: _textoDossie(tamanho: 15, cor: _kraft),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -876,14 +1057,20 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
     );
   }
 
+  Widget _colunaDicas(List<PerfilItem> itens) {
+    return Column(
+      children: [for (final item in itens) Expanded(child: _linhaDica(item))],
+    );
+  }
+
   Widget _linhaDica(PerfilItem item) {
     final indice = item.numero - 1;
     final lida = _lidas.contains(indice);
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => setState(() {
-        if (lida) {
-          _lidas.remove(indice);
-        } else {
+        _expandida = item;
+        if (!lida) {
           _lidas.add(indice);
           ServicoDeSom.instancia.efeito(
             EfeitoSonoro.toque,
@@ -892,53 +1079,59 @@ class _PerfilCartasScreenState extends State<PerfilCartasScreen> {
         }
       }),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        margin: const EdgeInsets.only(bottom: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
+          // Mesmo estilo do modal: cor sólida viva, dica em
+          // azul vivo e instrução em vermelho vivo; lida
+          // escurece um tom e ganha borda dourada cheia.
           color: item.ehInstrucao
-              ? _vermelhoCarimbo.withValues(alpha: lida ? 0.45 : 0.28)
-              : lida
-              ? _kraft.withValues(alpha: 0.35)
-              : _kraft.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(11),
+              ? (lida ? _vermelhoVivoFundo : _vermelhoVivo)
+              : (lida ? _azulVivoFundo : _azulVivo),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: item.ehInstrucao || lida
-                ? _vermelhoCarimbo
-                : _kraft.withValues(alpha: 0.6),
-            width: item.ehInstrucao || lida ? 1.8 : 1.2,
+            color: lida ? _dourado : _dourado.withValues(alpha: 0.55),
+            width: lida ? 1.8 : 1.2,
           ),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CircleAvatar(
-              key: ValueKey('${item.numero}-${item.ehInstrucao}-$lida'),
-              radius: 14,
-              backgroundColor: lida
-                  ? _vermelhoCarimbo
-                  : item.ehInstrucao
-                  ? _dourado
-                  : _azulTinta,
+              radius: 11,
+              // Círculo dourado igual ao do modal.
+              backgroundColor: _dourado,
               child: lida
-                  ? const _IconeDossie(_IconePerfil.check, tamanho: 16, cor: _papel)
+                  ? const _IconeDossie(
+                      _IconePerfil.check,
+                      tamanho: 13,
+                      cor: _tinta,
+                    )
                   : Text(
                       '${item.numero}',
-                      style: TextStyle(
-                        color: item.ehInstrucao ? _tinta : _papel,
-                        fontSize: 13.5,
+                      style: const TextStyle(
+                        color: _tinta,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 6),
             Expanded(
-              child: Text(
-                item.ehInstrucao ? 'INSTRUÇÃO · ${item.texto}' : item.texto,
-                style: _textoDossie(
-                  tamanho: 14.5,
-                  cor: lida ? _tinta.withValues(alpha: 0.55) : _tinta,
-                  peso: lida ? FontWeight.w600 : FontWeight.w800,
-                  altura: 1.3,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: 300,
+                  child: Text(
+                    item.ehInstrucao ? 'INSTRUÇÃO · ${item.texto}' : item.texto,
+                    style: _textoDossie(
+                      tamanho: 12.2,
+                      cor: _papel.withValues(alpha: lida ? 0.82 : 1),
+                      peso: lida ? FontWeight.w600 : FontWeight.w800,
+                      altura: 1.08,
+                    ),
+                  ),
                 ),
               ),
             ),
