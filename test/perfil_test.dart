@@ -161,10 +161,16 @@ void main() {
         tester,
         const PerfilCartasScreen(config: PerfilConfig(), seed: 7),
       );
-      // Quem lê vê tudo: categoria, resposta e a lista de dicas.
+      // Frente da carta: imagem, categoria e resposta.
+      expect(find.textContaining('Toque para virar'), findsOneWidget);
       expect(find.textContaining('usadas 0'), findsOneWidget);
       expect(find.textContaining('Acertou! Próxima carta'), findsOneWidget);
+      // Toque vira a carta: as 20 dicas/instruções, sem rolagem.
+      await tester.tapAt(const Offset(195, 360));
+      await tester.pumpAndSettle();
       expect(find.text('1'), findsWidgets);
+      expect(find.text('20'), findsOneWidget);
+      expect(find.byType(ListView), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
